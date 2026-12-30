@@ -1,0 +1,999 @@
+/* Tema oscuro (el único). */
+:root {
+  color-scheme: dark;
+  --fondo: #1b1a18;
+  --superficie: #252321;
+  --borde: #3b3733;
+  --texto: #ece6dc;
+  --suave: #a49b8f;
+  --acento: #d08a5a;
+  --acento-texto: #1b1a18;
+  --mecanico: #b8c0cc;
+  --mecanico-fondo: #2d3035;
+  --narrado: #ece6dc;
+  --aviso: #f08080;
+  --mencion: #7fc4e4;
+  --sombra: none;
+  --radio: 8px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  padding: .3em .7em;
+  cursor: pointer;
+}
+button:hover { border-color: var(--acento); }
+button.primario { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+input, select, textarea {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  padding: .3em .5em;
+}
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+.vacio { color: var(--suave); font-style: italic; }
+
+/* Barra superior */
+.barra {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem;
+  padding: .5rem 1rem; border-bottom: 1px solid var(--borde); background: var(--superficie);
+}
+.barra h1 { font-size: 1.15rem; margin: 0; }
+/* El nombre de la app va siempre; al lado, el de la partida abierta. */
+.nombre-app { font-size: 1.15rem; color: var(--acento); white-space: nowrap; }
+.barra h1:not(:empty)::before { content: "·"; margin-right: .4rem; color: var(--suave); font-weight: 400; }
+/* La lupa junto al título: busca en el diario (como Ctrl+F). */
+.titulo-y-lupa { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.titulo-y-lupa .lupa { padding: .15rem .4rem; font-size: .95rem; line-height: 1; }
+.titulo-y-lupa .lupa[aria-expanded="true"] { border-color: var(--acento); }
+.buscar-diario { display: flex; align-items: center; gap: .3rem; }
+.buscar-diario input { width: 15rem; }
+.buscar-diario button { padding: .15rem .45rem; }
+#buscar-diario-cuenta { font-size: .85rem; white-space: nowrap; }
+mark.busq { background: #6e5a2c; color: inherit; border-radius: 2px; }
+mark.busq.actual { background: var(--acento); color: var(--acento-texto); }
+.menu { display: flex; flex-wrap: wrap; gap: .3rem; }
+.menu button { font-size: .9rem; }
+
+/* Disposición */
+/* Las líneas entre columnas (.divisor) se arrastran para cambiar el ancho de la ficha y del panel. */
+.principal { flex: 1; display: grid; grid-template-columns: minmax(14rem, 1fr) 6px minmax(14rem, var(--ancho-panel, 300px)); min-height: 0; }
+.juego { display: flex; flex-direction: column; min-height: 0; padding: .75rem 1rem; gap: .5rem; }
+/* scrollbar-gutter: el lugar de la barra de desplazamiento queda reservado, así el panel no se angosta
+   (ni se reacomodan las filas) cuando el contenido pasa a necesitarla. */
+.panel { background: var(--superficie); overflow-y: auto; scrollbar-gutter: stable; padding: .5rem 1rem 1rem; }
+
+/* Ficha abierta al lado del registro (fichas, Contexto, Mapa de relaciones, secciones ⤢): queda hasta cerrarla. */
+/* En pantallas angostas la ficha se achica (hasta 15rem) antes que el registro (14rem). */
+.principal.con-lateral { grid-template-columns: minmax(14rem, 1fr) 6px minmax(15rem, var(--ancho-lateral, 440px)) 6px minmax(14rem, var(--ancho-panel, 300px)); }
+.divisor { cursor: col-resize; background: var(--borde); touch-action: none; }
+.divisor:hover, .divisor.arrastrando { background: var(--acento); }
+.lateral:not([hidden]) { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--superficie); container-type: inline-size; }
+.lateral-barra { display: flex; align-items: center; gap: .5rem; padding: .4rem .75rem; border-bottom: 1px solid var(--borde); }
+.lateral-barra [data-lateral-atras] { font-size: .85rem; }
+.lateral-extra { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; }
+.lateral-extra:empty { display: none; }
+.lateral-extra button { font-size: .85rem; }
+.lateral-extra button[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); }
+.lateral-barra .cerrar-dialogo { margin-left: auto; float: none; }
+.lateral-contenido { flex: 1; overflow-y: auto; padding: .6rem 1rem 1rem; }
+.lateral h2 { margin-top: 0; }
+.lateral form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+.lateral form label { display: flex; flex-direction: column; width: 100%; gap: .2rem; }
+.lateral form textarea, .lateral form input:not([type=checkbox]):not([type=radio]), .lateral form select { max-width: 100%; box-sizing: border-box; }
+.ficha-titulo small { font-weight: 400; }
+.ficha-msg { color: var(--acento); margin: .2rem 0; }
+@container (max-width: 640px) {
+  .ctx-cuerpo, .cx-cuerpo, .mz-cuerpo { flex-direction: column; }
+  .cx-lateral, .mz-lado { flex-basis: auto; max-height: none; }
+  .mz-lienzo { width: 100%; }
+}
+
+/* Buscador del panel: queda fijo arriba mientras se desplaza */
+.buscar-panel { position: sticky; top: -.5rem; z-index: 2; margin: 0 -1rem; padding: .5rem 1rem; background: var(--superficie); border-bottom: 1px solid var(--borde); }
+.buscar-panel input { width: 100%; box-sizing: border-box; }
+
+/* Diario */
+.diario { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .6rem; padding-right: .25rem; }
+.diario > div { position: relative; }
+.diario .borrar {
+  position: absolute; top: .2rem; right: .2rem; padding: 0 .4em; font-size: .85rem;
+  opacity: 0; border: none; background: transparent; color: var(--suave);
+}
+.diario > div:hover .borrar, .diario .borrar:focus { opacity: 1; }
+.diario .acc-entrada {
+  position: absolute; top: .2rem; padding: 0 .4em; font-size: .8rem;
+  opacity: 0; border: none; background: transparent; color: var(--suave);
+}
+.diario .acc-1 { right: 1.6rem; }
+.diario .acc-2 { right: 4.4rem; }
+.diario > div:hover .acc-entrada, .diario .acc-entrada:focus { opacity: 1; }
+.form-nota-diario { display: flex; flex-wrap: wrap; gap: .3rem; align-items: flex-start; margin-top: .3rem; }
+.form-nota-diario textarea { flex: 1 1 100%; font-family: inherit; resize: vertical; }
+.editada { color: var(--suave); font-size: .8rem; }
+.d-escena {
+  border-top: 2px solid var(--acento); padding-top: .4rem; margin-top: .4rem; color: var(--acento);
+}
+.d-escena .expectativa { color: var(--suave); font-style: italic; }
+.d-sistema { color: var(--suave); font-size: .9rem; }
+/* Bienvenida: lo que se ve mientras el diario está vacío */
+.bienvenida { margin: auto; max-width: 34rem; padding: 1rem; text-align: center; }
+.bienvenida p { margin: 0 0 .75rem; }
+.bienvenida-preguntas { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.d-sistema.aviso { color: var(--aviso); }
+.d-jugada, .d-nota {
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: .5rem .75rem; box-shadow: var(--sombra);
+}
+.d-nota { border-style: dashed; }
+@keyframes resaltar { from { box-shadow: 0 0 0 3px var(--acento, #d98a5f); } to { box-shadow: 0 0 0 0 transparent; } }
+#diario .resaltada { animation: resaltar 2.5s ease-out; }
+a.ver-diario { font-size: .8rem; white-space: nowrap; }
+.d-contexto {
+  background: var(--superficie); border: 1px solid var(--borde); border-left: 4px solid var(--acento);
+  border-radius: var(--radio); padding: .5rem .75rem; box-shadow: var(--sombra);
+}
+.d-contexto .rotulo-ctx { color: var(--acento); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .2rem; }
+/* Nota de escena: mismo formato que una nota de Contexto (borde de acento y rótulo), no el de una nota simple. */
+.d-nota.de-escena { border-style: solid; border-left: 4px solid var(--acento); margin-left: 0; }
+.d-nota.de-escena .rotulo-ctx { color: var(--acento); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .2rem; }
+.d-nota.de-escena .texto-nota::before { content: none; }
+/* Nota sumada a una ficha desde el diario (ej. aceptar «¿Anotar en Dorvan?»): cuadro con rótulo, como la nota de escena. */
+.nota-en-diario { border: 1px solid var(--borde); border-left: 4px solid var(--acento); border-radius: var(--radio); padding: .4rem .7rem; margin-top: .4rem; }
+.nota-en-diario .rotulo-ctx { color: var(--acento); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .2rem; }
+.nota-en-diario .rotulo-ctx button { text-transform: none; letter-spacing: normal; font-weight: 400; margin-left: .4rem; }
+.nota-en-diario .texto-nota::before { content: none; }
+.jugador { font-weight: 600; padding-right: 1.5rem; }
+.interpretado { color: var(--suave); font-size: .85rem; }
+.tiradas { margin: .2rem 0; }
+.tiradas > summary { cursor: pointer; color: var(--suave); font-size: .78rem; user-select: none; }
+.tiradas > summary:hover { color: var(--mecanico); }
+.l-mecanico {
+  font-family: ui-monospace, Consolas, monospace; font-size: .82rem; color: var(--mecanico);
+  background: var(--mecanico-fondo); border-radius: 4px; padding: .1rem .4rem; margin: .2rem 0;
+}
+.l-narrado { color: var(--narrado); margin-top: .2rem; }
+.l-titulo { font-weight: 700; margin-top: .4rem; color: var(--acento); }
+.l-ayuda { color: var(--suave); font-size: .88rem; font-style: italic; }
+.l-aviso { color: var(--aviso); }
+.mencion { color: var(--mencion); font-weight: 600; }
+
+/* Interpretación y entrada */
+.interpretacion {
+  background: var(--superficie); border: 1px solid var(--acento); border-radius: var(--radio);
+  padding: .5rem .75rem; display: flex; flex-direction: column; gap: .4rem;
+}
+.interpretacion .fila { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.interpretacion .etiqueta { color: var(--suave); }
+.interpretacion .previa { background: var(--mecanico-fondo); border-radius: 6px; padding: .3rem .5rem; }
+.interpretacion .pregunta { font-weight: 600; }
+.interpretacion .ancho { flex: 1; min-width: 12rem; }
+.entrada { display: flex; gap: .5rem; align-items: stretch; }
+.entrada textarea { flex: 1; resize: vertical; min-height: 2.6rem; }
+.autocompletar {
+  position: fixed; z-index: 50; max-height: 11rem; overflow-y: auto;
+  background: var(--superficie); border: 1px solid var(--acento); border-radius: var(--radio);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35); padding: .2rem;
+}
+.autocompletar[hidden] { display: none; }
+.autocompletar div { padding: .25rem .5rem; border-radius: 4px; cursor: pointer; }
+.autocompletar div.activo, .autocompletar div:hover { background: var(--mecanico-fondo); }
+.autocompletar .marca { color: var(--mencion); font-weight: 600; margin-right: .1rem; }
+/* Tachados (cerrados): se pueden elegir igual, pero se nota que están cerrados. */
+.autocompletar div.cerrado, .varios-op.cerrado, .ficha-titulo.cerrado .nombre { text-decoration: line-through; color: var(--suave); }
+.autocompletar div.cerrado .marca { color: var(--suave); }
+.botones-entrada { display: flex; flex-direction: column; gap: .3rem; }
+
+/* Barra de herramientas: atajos fijados, un menú por paquete y la probabilidad */
+/* El «?» (#fichas) queda a la derecha de la última fila de botones, sin ocupar una fila propia. */
+.herramientas { display: flex; gap: .4rem .8rem; align-items: flex-end; justify-content: space-between; }
+.atajos { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; flex: 1 1 auto; min-width: 0; }
+.atajos > button, .menu-atajos > summary { font-size: .88rem; }
+.atajos .separador { width: 1px; align-self: stretch; background: var(--borde); margin: 0 .2rem; }
+.menu-atajos { position: relative; }
+.menu-atajos > summary {
+  list-style: none; cursor: pointer; padding: .3em .7em; border: 1px dashed var(--borde); border-radius: 6px; color: var(--suave);
+}
+.menu-atajos > summary::-webkit-details-marker { display: none; }
+.menu-atajos > summary::after { content: " ▴"; font-size: .75em; }
+.menu-atajos > summary:hover, .menu-atajos[open] > summary { border-color: var(--acento); color: var(--texto); }
+.menu-atajos .menu {
+  position: absolute; bottom: calc(100% + .3rem); left: 0; z-index: 5; width: max-content; max-width: min(24rem, 90vw);
+  background: var(--superficie); border: 1px solid var(--acento); border-radius: var(--radio); padding: .3rem;
+  display: flex; flex-direction: column; flex-wrap: nowrap; gap: .15rem; box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+  /* Llega hasta casi arriba de la pantalla y, si aun así no entra, se desplaza (barra visible). */
+  max-height: calc(100vh - 14rem); overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: var(--acento) transparent;
+}
+.menu-atajos .menu > * { flex: none; }
+.menu-atajos .item { display: flex; gap: .2rem; }
+.menu-atajos .grupo { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); padding: .35rem .5rem .1rem; }
+.menu-atajos .grupo:not(:first-child) { border-top: 1px solid var(--borde); margin-top: .2rem; }
+.menu-atajos .item > button:first-child {
+  flex: 1; text-align: left; border-color: transparent; background: transparent; display: flex; flex-direction: column; padding: .25em .5em;
+}
+.menu-atajos .item > button:first-child:hover { background: var(--mecanico-fondo); border-color: var(--borde); }
+.menu-atajos .item small { color: var(--suave); font-size: .78rem; line-height: 1.3; }
+/* Nombres de otras tablas o botones dentro de una descripción («[[Nombre]]») y la línea «Tira:» de cada atajo. */
+.ref-nombre { color: var(--mencion); font-weight: 600; }
+.menu-atajos .tira { margin: -.15em 0 .3em .5em; }
+.menu-atajos .tira summary { color: var(--suave); font-size: .74rem; cursor: pointer; width: max-content; }
+.menu-atajos .tira summary:hover { color: var(--mencion); }
+.menu-atajos .tira > div { display: flex; flex-wrap: wrap; align-items: center; gap: .25em; margin-top: .25em; }
+.ref-ficha { color: var(--mencion); border: 1px solid var(--mencion); border-radius: 999px; padding: 0 .5em; font-size: .74rem; line-height: 1.5; }
+.ref-ficha.ref-proc { border-style: dashed; }
+.ref-ficha em { color: var(--suave); }
+.ref-ficha.ref-tabla, .ref-ficha.ref-proc { cursor: pointer; }
+.ref-ficha.ref-proc:hover, .ref-ficha.ref-proc.abierta { background: rgba(127, 196, 228, .15); }
+.tira-sub { flex-basis: 100%; margin: .15em 0 .1em .6em; padding-left: .5em; border-left: 2px dashed var(--mencion); font-size: .74rem; color: var(--suave); }
+.tira-sub > div { display: flex; flex-wrap: wrap; align-items: center; gap: .25em; margin-top: .2em; }
+.ref-ficha.ref-tabla:hover { background: var(--mencion); color: var(--fondo); }
+.ref-ficha.ref-tabla:hover em { color: inherit; }
+.menu-atajos .fijar { border-color: transparent; background: transparent; color: var(--suave); padding: 0 .45em; }
+.menu-atajos .fijar.activa { color: var(--acento); }
+.menu-atajos .origen { font-style: normal; font-size: .72rem; color: var(--suave); border: 1px solid var(--borde); border-radius: 4px; padding: 0 .35em; margin-left: .3em; }
+.menu-atajos .mover { padding: .1rem .5rem .3rem; font-size: .8rem; color: var(--suave); }
+.menu-atajos .mover select { font-size: .8rem; max-width: 100%; }
+/* Filtro de cada menú: queda fijo arriba aunque se desplacen las opciones. */
+.menu-atajos .filtro-menu {
+  position: sticky; top: -.3rem; z-index: 1; margin: -.3rem -.3rem .15rem; padding: .45rem .6rem; width: calc(100% + .6rem); box-sizing: border-box;
+  font-size: .85rem; background: var(--superficie); border: 0; border-bottom: 1px solid var(--borde); border-radius: var(--radio) var(--radio) 0 0;
+}
+.menu-atajos .filtro-menu:focus { outline: none; border-bottom-color: var(--acento); }
+.menu-atajos .filtro-menu + .grupo { border-top: 0; margin-top: 0; }
+.menu-atajos .filtro-vacio { margin: .3rem .5rem; font-size: .82rem; }
+.vista-atajos { display: inline-flex; gap: .2rem; align-items: center; margin-left: .4rem; font-size: .78rem; color: var(--suave); }
+.vista-atajos button { font-size: .78rem; padding: .1em .55em; border-color: transparent; background: transparent; color: var(--suave); }
+.vista-atajos button.activa { border-color: var(--acento); color: var(--acento); }
+/* Lupa de los menús: cuadro de búsqueda y resultados (se abren hacia arriba, como los menús) */
+.buscar-menu { position: relative; display: inline-flex; gap: .2rem; align-items: center; }
+.buscar-menu .lupa { font-size: .85rem; padding: .1em .5em; border-color: transparent; background: transparent; }
+.buscar-menu .lupa.activa, .buscar-menu .lupa:hover { border-color: var(--acento); }
+.buscar-menu input { font-size: .85rem; width: 14rem; max-width: 50vw; }
+.menu-halladas {
+  position: absolute; bottom: calc(100% + .3rem); left: 0; z-index: 5; width: max-content; min-width: 14rem; max-width: min(24rem, 90vw);
+  background: var(--superficie); border: 1px solid var(--acento); border-radius: var(--radio); padding: .3rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45); max-height: calc(100vh - 14rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--acento) transparent;
+}
+.menu-halladas ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .1rem; }
+.menu-halladas li button { width: 100%; text-align: left; border-color: transparent; background: transparent; padding: .25em .5em; }
+.menu-halladas li button:hover { background: var(--mecanico-fondo); border-color: var(--borde); }
+.menu-halladas .vacio { margin: .2rem .4rem; color: var(--suave); }
+.fichas { flex: none; display: flex; gap: .3rem; align-items: center; font-size: .85rem; color: var(--suave); }
+.fichas select { font-size: .85rem; padding: .1em .3em; }
+.fichas select.activa { border-color: var(--acento); color: var(--acento); }
+.fichas button { padding: .1em .55em; }
+
+/* Etiqueta editable, tiradas descartadas, notas y sugerencias */
+.etiqueta-editable { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin: .15rem 0; }
+.etiqueta-editable select { font-size: .82rem; padding: .05em .3em; color: var(--suave); border-color: transparent; background: var(--mecanico-fondo); }
+.etiqueta-editable select:hover, .etiqueta-editable select:focus { border-color: var(--acento); color: var(--texto); }
+.etiqueta-editable button { font-size: .8rem; padding: .05em .5em; }
+.aprendido { font-size: .75rem; color: var(--suave); border: 1px dotted var(--borde); border-radius: 4px; padding: 0 .3em; }
+.etiqueta-editable button[data-aprender] { font-size: .75rem; padding: 0 .4em; }
+.descartada { opacity: .55; }
+.descartada .jugador, .descartada .lineas, .descartada .texto-nota { text-decoration: line-through; }
+.d-nota.colgada { margin-left: 1.5rem; }
+.d-nota.colgada .texto-nota::before { content: "↳ "; color: var(--suave); }
+.texto-nota { padding-right: 1.5rem; }
+.sugerencia { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; font-size: .85rem; color: var(--suave); margin-top: .3rem; }
+.sugerencia input { font-size: .85rem; padding: .05em .4em; width: 12rem; max-width: 100%; }
+.sugerencia button { font-size: .8rem; padding: .05em .5em; }
+.sugerencia textarea.nota-sug { font-size: .85rem; padding: .1em .4em; flex: 1 1 100%; resize: vertical; min-height: 1.8em; font-family: inherit; }
+/* Cuadro de nota debajo de los botones de una ficha (acciones con `con_nota`, ej. Avanzar +1 de un hilo). */
+.acciones-ficha-caja textarea.nota-accion { display: block; width: 100%; box-sizing: border-box; resize: vertical; font-family: inherit; margin: 0 0 .6em; }
+.sugerencia.hecha { color: var(--suave); }
+.sugerencia .mover-barra { display: inline-flex; gap: .25rem; align-items: center; margin-right: .4rem; } /* «¿Mover !Hilo con esta nota?»: nombre de la barra, cuánto va y −1 / +1 */
+
+/* Panel lateral */
+.panel h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 1rem 0 .3rem; }
+.panel p { margin: .2rem 0; }
+.panel .expectativa { color: var(--suave); font-style: italic; font-size: .9rem; }
+.escena-sel { width: 100%; margin: .1rem 0 .3rem; }
+.escena-sub { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); margin: .6rem 0 .15rem; }
+.premisa { white-space: pre-wrap; }
+.escena-notas, .escena-datos { margin: .1rem 0; padding-left: 1.1rem; }
+.escena-notas li, .escena-datos li { margin: .15rem 0; }
+.escena-notas .ver-diario { font-size: .8rem; }
+.seccion > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: .4rem; margin: .9rem 0 .3rem; }
+.seccion > summary::-webkit-details-marker { display: none; }
+.seccion > summary::before { content: "▸"; color: var(--suave); font-size: .75rem; width: .8em; }
+.seccion[open] > summary::before { content: "▾"; }
+.seccion > summary h2 { margin: 0; }
+/* Color por panel: franja a la izquierda + título y flecha del mismo color, para distinguirlos de un vistazo. */
+.seccion { --sec: var(--suave); border-left: 3px solid var(--sec); padding-left: .55rem; }
+.seccion > summary h2, .seccion > summary::before { color: var(--sec); }
+.seccion > summary:hover h2 { color: var(--sec); filter: brightness(1.2); }
+.seccion[data-seccion="escena"] { --sec: #e0b25a; }
+.seccion[data-seccion="contexto"] { --sec: #b9a5e8; }
+.seccion[data-seccion="conexiones"] { --sec: #6fd0c0; }
+/* Los paneles de paquetes (listas y valores) reciben su color desde app.js (el del paquete, o la paleta en rueda). */
+.seccion > summary:hover h2 { color: var(--texto); }
+.seccion .resumen { color: var(--suave); font-size: .75rem; border: 1px solid var(--borde); border-radius: 999px; padding: 0 .45em; }
+.seccion[open] .resumen { display: none; }
+.valores .valor { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .1rem 0; }
+.valores .nombre-valor { font-size: .9rem; }
+.valores .nombre-valor[title] { cursor: help; text-decoration: underline dotted var(--borde); }
+.contador { display: flex; align-items: center; gap: .4rem; }
+.contador button { padding: 0 .55em; }
+.contador .numero { font-size: 1.3rem; font-weight: 700; min-width: 2ch; text-align: center; }
+.lista ul { list-style: none; margin: 0; padding: 0; }
+.lista li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem; padding: .15rem 0; border-bottom: 1px dotted var(--borde); }
+/* El nombre ocupa lo que mide (y crece hasta llenar la fila): con un nombre corto, los campos entran en el mismo
+   renglón; con uno largo, los campos bajan al renglón siguiente y el nombre se ve entero. */
+.lista li .nombre { cursor: pointer; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Una sola línea: nombre, campos (tipo, relación, lugar…), registro y tachar. Las notas y los hijos van abajo. */
+.lista li select.campo[data-campo] { order: 1; flex: 0 1 5rem; min-width: 0; }
+.lista li .acciones, .lista li button.reg { order: 2; }
+.lista li .nombre:hover { text-decoration: underline; }
+/* Elementos de cada panel: el color del panel, aclarado. */
+.seccion.lista li .nombre, .seccion.valores .nombre-valor { color: color-mix(in srgb, var(--sec) 55%, white); }
+.seccion.lista li.cerrado .nombre { color: var(--suave); }
+/* El subtítulo del grupo va en el color de la sección y en negrita, para no confundirlo con los tachados (grises). */
+.lista li.separador-grupo { display: flex; align-items: center; gap: .4rem; padding: .45rem 0 .05rem; border-bottom: none; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sec, var(--acento)); }
+.lista li.separador-grupo::after { content: ""; flex: 1; border-top: 1px solid color-mix(in srgb, var(--sec, var(--acento)) 45%, transparent); }
+.lista li .notas { width: 100%; color: var(--suave); font-size: .82rem; order: 3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.lista li .acciones button { padding: 0 .4em; font-size: .85rem; }
+/* Campo «barra» (avance de un hilo, reloj): una línea propia debajo del nombre, con − y +. */
+.lista li .barra { order: 3; width: 100%; display: flex; align-items: center; gap: .3rem; font-size: .8rem; color: var(--suave); }
+.lista li .barra button { padding: 0 .45em; font-size: .8rem; line-height: 1.3; }
+.lista li .barra .segs { display: flex; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.lista li .barra .segs i { flex: 1 1 0; min-width: 2px; height: .55rem; border: 1px solid var(--borde); border-radius: 2px; }
+/* Campo con valores y «Otro (a mano)…»: el número escrito va al lado del selector. */
+.campo-libre-num { width: 5.5em; margin-left: .3rem; }
+.lista li .barra .segs i.lleno { background: var(--sec, var(--acento)); border-color: transparent; }
+/* Más de 30 casilleros: una sola barra que se llena (con tantos, los casilleros no entran en la fila). */
+.lista li .barra .segs.continua { display: block; height: .55rem; border: 1px solid var(--borde); border-radius: 2px; overflow: hidden; }
+.lista li .barra .segs.continua i { display: block; height: 100%; min-width: 0; border: 0; border-radius: 0; }
+.lista li .barra.completa .num { color: var(--texto); font-weight: 700; }
+.lista li .barra .num { min-width: 3.2ch; text-align: right; }
+.lista li .barra .rotulo { flex: 0 0 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); }
+.lista li.cerrado .nombre { text-decoration: line-through; color: var(--suave); }
+.lista li.cerrado { opacity: .65; font-size: .9rem; }
+.lista li.cerrado:hover, .lista li.cerrado:focus-within { opacity: 1; }
+.lista .marca { color: var(--mencion); }
+.agregar { display: flex; flex-direction: column; gap: .25rem; margin-top: .3rem; }
+.agregar .fila, .agregar .campos { display: flex; gap: .3rem; }
+.agregar input { flex: 1; min-width: 0; }
+.agregar .campos select { flex: 1; min-width: 0; color: var(--suave); }
+/* Campos «varios» (aliados, enemigos, hilos…): un renglón por campo, con las opciones una al lado de la otra. */
+fieldset.varios { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .8rem; width: 100%; box-sizing: border-box; border: 1px solid var(--borde, #444); border-radius: 6px; margin: 0; padding: .15rem .6rem .3rem; max-height: 6.5rem; overflow-y: auto; font-size: .9rem; }
+fieldset.varios legend { padding: 0 .3rem; font-size: .85rem; color: var(--suave); }
+fieldset.varios .vacio { color: var(--suave); font-size: .85rem; }
+.varios-op, :is(.lateral, dialog) form label.varios-op { display: flex; flex-direction: row; align-items: center; gap: .35rem; padding: .1rem 0; cursor: pointer; }
+fieldset.varios label.varios-op, :is(.lateral, dialog) form fieldset.varios label.varios-op { display: inline-flex; gap: .25rem; width: auto; padding: 0; white-space: nowrap; }
+.varios-op input { width: auto; margin: 0; }
+.varios-op .marca { color: var(--mencion); }
+/* Campo «relaciones»: una fila por personaje y una columna por nivel (una sola marca por fila). */
+fieldset.varios.relaciones { display: block; max-height: 16rem; padding-top: 0; }
+.tabla-rel { border-collapse: collapse; width: 100%; }
+.tabla-rel th, .tabla-rel td { padding: .12rem .3rem; text-align: center; }
+.tabla-rel thead th { position: sticky; top: 0; background: var(--superficie); color: var(--suave); font-weight: normal; font-size: .8rem; }
+.tabla-rel tbody th { text-align: left; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
+.tabla-rel tbody tr:hover { background: rgba(127, 127, 127, .1); }
+.tabla-rel input { width: auto; margin: 0; cursor: pointer; }
+.tabla-rel tr.cerrado th { text-decoration: line-through; color: var(--suave); }
+.tabla-rel .marca { color: var(--mencion); }
+.agregar select, .lista li select.campo, .sugerencia select { font-size: .8rem; padding: .05em .2em; max-width: 8.5rem; }
+.agregar .campos select { max-width: none; }
+.lista li select.campo { color: var(--suave); border-color: transparent; background: transparent; }
+.lista li select.campo:hover, .lista li select.campo:focus { border-color: var(--acento); color: var(--texto); }
+/* Campos sin dato: solo se ven al pasar el cursor por el elemento (o editándolo). Ocupan su lugar siempre
+   (transparentes), así la fila no cambia de tamaño al pasar el cursor. */
+.lista li:not(:hover):not(:focus-within) select.campo.sin-dato { opacity: 0; }
+.lista li .rel { order: 3; }
+.lista li .rel.llena { color: var(--acento); }
+.lista li ul.hijos { order: 4; width: 100%; margin: .15rem 0 0 .7rem; padding-left: .5rem; border-left: 1px solid var(--borde); }
+.lista li ul.hijos li:last-child { border-bottom: 0; }
+.lista li button.reg { padding: 0 .4em; font-size: .78rem; color: var(--suave); background: transparent; border-color: transparent; }
+.lista li button.reg:hover { border-color: var(--acento); color: var(--texto); }
+.lista li:not(:hover):not(:focus-within) button.reg.sin-dato { opacity: 0; }
+.agregar-ficha { gap: .6rem; }
+.agregar-ficha select, .agregar-ficha input, .agregar-ficha textarea { max-width: none; width: 100%; font-size: inherit; }
+.agregar-ficha .varios-op input { width: auto; }
+.agregar input[name^="campo-"] { flex: 1; min-width: 0; font-size: .8rem; }
+/* Registro de un elemento (en el diálogo de edición) */
+:is(dialog, .lateral) ul.registro { list-style: none; margin: .3rem 0; padding: 0; max-height: 14rem; overflow: auto; }
+:is(dialog, .lateral) ul.registro li { display: flex; align-items: baseline; gap: .4rem; padding: .2rem 0; border-bottom: 1px dotted var(--borde); }
+:is(dialog, .lateral) ul.registro .reg-meta { color: var(--suave); font-size: .75rem; white-space: nowrap; }
+:is(dialog, .lateral) ul.registro .reg-texto { flex: 1; }
+/* «En el diario» (fichas y Contexto): mezcla cuadros editables y líneas; sin alto máximo (los cuadros no deben quedar con barra). */
+:is(dialog, .lateral) ul.registro.en-diario { max-height: none; flex: 1 1 100%; }
+/* En las fichas (formulario en fila): el título «En el diario» y «Ver N anteriores» ocupan todo el ancho. */
+:is(dialog, .lateral) form > :is(h3.anot-titulo, p.anot-vacio, details:has(> ul.en-diario)) { flex: 1 1 100%; }
+/* «Lo nombran» (fichas): lo que dice el nombre sin su símbolo, plegado debajo de «Sobre…». */
+:is(dialog, .lateral) details.lo-nombran { margin-top: .6rem; }
+:is(dialog, .lateral) details.lo-nombran > summary { color: var(--suave); cursor: pointer; font-size: .9rem; }
+:is(dialog, .lateral) ul.registro li.con-cuadro { display: block; border-bottom: 0; padding: .3rem 0; }
+#form-registro { display: flex; gap: .3rem; }
+#form-registro input { flex: 1; min-width: 0; }
+
+/* Mapa de hexágonos */
+dialog:has(.dlg-mapa) { width: min(1100px, calc(100vw - 2rem)); }
+.mapa-btn { margin-top: .3rem; width: 100%; }
+.mapa-lienzo { overflow: auto; max-height: max(55vh, calc(100vh - 20rem)); border: 1px solid var(--borde); border-radius: var(--radio); }
+.mapa-lienzo svg { display: block; }
+.hx polygon { fill: var(--acento); fill-opacity: 0; stroke: var(--borde); stroke-width: 1; cursor: pointer; }
+.hx:hover polygon { stroke: var(--acento); }
+.hx.sel polygon { stroke: var(--texto); stroke-width: 2.5; }
+.hx.aqui polygon { stroke: #fff; stroke-width: 3; }
+.hx.niebla polygon { fill: var(--suave); }
+.hx text { text-anchor: middle; pointer-events: none; fill: var(--texto); paint-order: stroke; stroke: rgba(0, 0, 0, .55); stroke-width: 2px; }
+.hx .hx-aqui { stroke: none; text-anchor: start; font-size: 11px; opacity: 1; }
+.hx .hx-marca { font-size: 11px; stroke: none; opacity: 1; }
+.hx-ley-marca { display: inline-block; min-width: 1.5em; text-align: center; border-radius: 1em; background: #1b1b1f; border: 1px solid #fff; padding: 0 .2em; font-weight: 400; }
+.hx .hx-marca-fondo { fill: #1b1b1f; fill-opacity: .88; stroke: #fff; stroke-width: 1.2; pointer-events: none; }
+.sugerencia .sug-pregunta { flex: 1 1 100%; font-size: .95rem; color: var(--texto); } /* la pregunta del paquete va en su renglón, arriba de los cuadros */
+.sugerencia .tirar-de-nuevo { margin-left: .6rem; } /* «Tirar de nuevo» al lado de «Anotar ×», separado un poco */
+.sugerencia .sug-aviso { font-size: .8rem; font-style: italic; color: var(--suave); margin-left: .5rem; }
+.hx .hx-ter { font-size: 7.5px; font-style: italic; opacity: .9; }
+.hx polygon.hx-interior, .hx.sel polygon.hx-interior, .hx.aqui polygon.hx-interior, .hx:hover polygon.hx-interior { stroke: none; pointer-events: none; }
+.mapa-zoom button { padding: 0 .6em; }
+.mapa-ver { margin-left: .5rem; white-space: nowrap; }
+.mapa-config small { margin-left: .5rem; }
+.mapa-aqui { color: var(--acento); margin-right: .4rem; }
+.mapa-saber select { font-size: .85rem; }
+.mapa-acciones { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0 0; }
+/* «? Qué hace cada uno»: explicación desplegable de los botones de una ficha. */
+details.que-hace { margin: .35rem 0 .2rem; font-size: .85rem; }
+details.que-hace > summary { cursor: pointer; color: var(--suave); user-select: none; width: max-content; max-width: 100%; }
+details.que-hace > summary:hover, details.que-hace[open] > summary { color: var(--acento); }
+details.que-hace[open] { padding: .1rem 0 .2rem .6rem; border-left: 2px solid var(--borde); }
+details.que-hace ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+details.que-hace li { margin: .15rem 0; }
+.hx.solo-terreno .hx-nom { font-weight: 400; font-style: italic; }
+.hx .hx-cod { font-size: 8px; opacity: .55; }
+.hx .hx-nom { font-size: 9px; font-weight: 600; }
+.mapa-leyenda { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .8rem; color: var(--suave); margin: .4rem 0; }
+.mapa-leyenda i { display: inline-block; width: .8rem; height: .8rem; background: var(--acento); margin-right: .25rem; vertical-align: -.1rem; border-radius: 2px; }
+.mapa-config select { font-size: .85rem; }
+/* Paneles que se abren desde la barra (opciones, leyenda). */
+.mapa-panel { border: 1px solid var(--borde); border-radius: var(--radio); padding: .1rem .6rem; margin: 0 0 .5rem; }
+.mapa-panel .mapa-config, .mapa-panel .mapa-lote, .mapa-panel .mapa-leyenda { margin: .4rem 0; }
+.mapa-info h3 { margin: .4rem 0 .2rem; }
+/* Vista del mapa en la ficha de la derecha: compacta, y el mapa ocupa todo el alto que sobra (sin bajar). */
+.lateral-contenido > .dlg-mapa.con-lienzo { display: flex; flex-direction: column; min-height: 100%; }
+.dlg-mapa.con-lienzo > * { flex: none; }
+.dlg-mapa.con-lienzo > .mapa-lienzo { flex: 1 1 0; min-height: 16rem; max-height: none; }
+.mapa-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: 0 0 .4rem; }
+.mapa-cab h2 { margin: 0; font-size: 1.2rem; }
+.mapa-cab .mapa-config { margin: 0; font-size: .9rem; }
+.mapa-cab button { font-size: .85rem; }
+.mapa-cab .mapa-ver { margin-left: .3rem; }
+.mapa-info h3 { margin: .35rem 0 .15rem; }
+.mapa-info p { margin: .2rem 0; }
+.mapa-info-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem; }
+.mapa-info-cab h3 { margin-bottom: 0; }
+.mapa-info-cab .mapa-dentro { color: var(--suave); }
+.mapa-info .mapa-acciones { align-items: center; margin: .4rem 0 0; }
+.mapa-info details.que-hace { margin: .25rem 0 0; }
+.mapa-msg, .mapa-lote { color: var(--acento); margin: .3rem 0; }
+.mapa-confirmar { padding: .4rem .6rem; border: 1px solid #c0453f; border-radius: var(--radio); color: var(--texto); }
+button.peligro { border-color: #c0453f; color: #f0a09b; }
+.gen-ayuda { width: 100%; margin: 0; color: var(--suave); }
+.gen-fila { display: flex; flex-wrap: wrap; gap: .6rem; width: 100%; }
+dialog form .gen-num { width: auto; flex: 1; min-width: 7rem; }
+dialog form fieldset { width: 100%; border: 1px solid var(--borde); border-radius: var(--radio); margin: 0; }
+dialog form .gen-opcion { flex-direction: row; align-items: flex-start; gap: .5rem; padding: .15rem 0; }
+.gen-terrenos { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+dialog form .gen-terrenos .gen-opcion { width: auto; align-items: center; }
+.gen-botones { width: 100%; }
+
+/* Diálogos */
+dialog {
+  border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); color: var(--texto);
+  width: min(900px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.25rem;
+}
+dialog::backdrop { background: rgba(0, 0, 0, .4); }
+dialog h2 { margin-top: 0; }
+.cerrar-dialogo { float: right; border: none; font-size: 1.3rem; padding: 0 .4em; }
+dialog form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+dialog form label { display: flex; flex-direction: column; width: 100%; gap: .2rem; }
+.partidas, .paquetes, .avisos-lista { padding-left: 0; list-style: none; }
+.partidas li, .paquetes li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .3rem 0; border-bottom: 1px solid var(--borde); }
+dialog:has(.dlg-partidas) { width: min(720px, calc(100vw - 2rem)); }
+.nueva-partida input { flex: 1; min-width: 0; }
+.partidas li { flex-wrap: nowrap; gap: .75rem; padding: .6rem .7rem; margin-bottom: .4rem; border: 1px solid var(--borde); border-radius: var(--radio); }
+/* Cada partida en dos renglones: nombre y datos a la izquierda, botones a la derecha */
+.partidas li.partida { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cabeza acciones" "datos acciones"; align-items: center; gap: .2rem .75rem; padding: .45rem .7rem; }
+.partidas li.abierta { border-color: var(--acento); }
+.partidas li.vacia { border-style: dashed; justify-content: center; }
+.partida-cabeza { grid-area: cabeza; min-width: 0; }
+.partida-nombre { display: block; overflow-wrap: anywhere; }
+.partida-datos { grid-area: datos; opacity: .8; }
+.partida-datos button.enlace { font-size: inherit; }
+.partida-acciones { grid-area: acciones; display: flex; align-items: center; gap: .4rem; }
+@media (max-width: 520px) {
+  .partidas li.partida { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cabeza" "datos" "acciones"; }
+  .partida-acciones { justify-content: flex-end; }
+}
+/* Espacio usado (ventana Partidas) y aviso de que no se está guardando */
+.espacio-usado { margin-top: 1rem; border-top: 1px solid var(--borde); padding-top: .6rem; }
+/* Papelera (ventana Partidas): plegada, como «Espacio usado» */
+.papelera { margin-top: 1rem; border-top: 1px solid var(--borde); padding-top: .6rem; }
+.papelera > summary { cursor: pointer; font-weight: bold; }
+.papelera > p { font-size: .85rem; margin: .4rem 0; }
+.espacio-usado > summary { cursor: pointer; font-weight: bold; }
+.espacio-usado.lleno > summary { color: var(--aviso); }
+.espacio-barra { height: .5rem; border-radius: 999px; background: var(--borde); overflow: hidden; margin: .5rem 0; }
+.espacio-barra > span { display: block; height: 100%; background: var(--acento); }
+.espacio-usado.lleno .espacio-barra > span { background: var(--aviso); }
+.espacio-aviso { color: var(--aviso); font-size: .9rem; }
+/* Un renglón parejo por cosa: nombre | tamaño | enlaces (columnas fijas para que los tamaños queden alineados) */
+.espacio-usado > p { font-size: .85rem; margin: .4rem 0; }
+.espacio-lista { list-style: none; padding: 0; margin: 0; font-size: .9rem; }
+.espacio-lista > li { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 9rem; align-items: baseline; gap: 0 .6rem; padding: .2rem 0; border-bottom: 1px solid var(--borde); }
+.espacio-lista > li:last-child { border-bottom: none; }
+.espacio-nombre { overflow-wrap: anywhere; }
+.espacio-lista > li > b { text-align: right; }
+.espacio-lista > li > .espacio-otras { grid-column: 1 / -1; }
+.espacio-botones button.enlace { font-size: .85rem; }
+.espacio-botones button.enlace.peligro { color: #f0a09b; }
+.espacio-otras > p { margin: .2rem 0; }
+@media (max-width: 520px) {
+  .espacio-lista > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .espacio-lista > li > .espacio-botones:not(:empty) { grid-column: 1 / -1; text-align: right; }
+}
+.espacio-otras { font-size: .85em; }
+.espacio-otras > summary { cursor: pointer; color: var(--suave, inherit); }
+.espacio-otras ul { list-style: none; padding: 0 0 0 .8rem; margin: .2rem 0 0; }
+.espacio-otras li { display: flex; gap: .5rem; justify-content: space-between; }
+.espacio-otras li > span { overflow-wrap: anywhere; font-family: monospace; }
+.espacio-botones { white-space: nowrap; }
+.aviso-sin-lugar { background: var(--aviso); color: #1b1b1b; padding: .4rem .8rem; font-size: .9rem; }
+.aviso-sin-lugar button { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: bold; text-decoration: underline; cursor: pointer; }
+.partidas .renombrar { flex-wrap: nowrap; margin: 0; }
+.partidas .renombrar input { flex: 1; min-width: 0; font-weight: bold; }
+.insignia { background: var(--acento); color: var(--acento-texto); border-radius: 999px; padding: 0 .5em; font-size: .75rem; }
+button.peligro:hover { border-color: var(--aviso); color: var(--aviso); }
+.avisos-lista li { color: var(--aviso); font-size: .9rem; }
+.paq-dep { flex-basis: 100%; font-size: .85rem; color: var(--suave); }
+.paq-dep.paq-dep-falta { color: var(--aviso); font-weight: 600; }
+.opcion { width: 100%; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.opcion label { width: auto; flex: 1; }
+.opcion small { width: 100%; color: var(--suave); }
+.opcion .pesos { width: 100%; display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
+.opcion .pesos label { flex: 0 0 auto; }
+.opcion .pesos input { width: 4rem; }
+table.tabla { border-collapse: collapse; font-size: .88rem; width: 100%; margin-bottom: 1rem; }
+table.tabla td, table.tabla th { border: 1px solid var(--borde); padding: .2rem .4rem; text-align: left; vertical-align: top; }
+table.tabla td:first-child { white-space: nowrap; width: 1%; }
+ol.columnas { list-style: none; padding: 0; columns: 5 9.5rem; column-gap: 1rem; font-size: .88rem; }
+ol.columnas li { break-inside: avoid; padding: .1rem 0; border-bottom: 1px dotted var(--borde); }
+table.cruzada td { text-align: center; white-space: nowrap; }
+table.cruzada th { white-space: nowrap; }
+table.cruzada.girada tbody th { white-space: normal; min-width: 14em; font-weight: normal; }
+
+/* Celular */
+@media (max-width: 760px) {
+  .principal, .principal.con-lateral { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  /* Con una ficha abierta: registro arriba (con un mínimo), ficha en el medio y panel abajo, más bajos. */
+  .principal.con-lateral { grid-template-rows: minmax(12rem, 1fr) auto auto; }
+  .divisor { display: none; }
+  .lateral:not([hidden]) { border-top: 1px solid var(--borde); max-height: 38vh; }
+  .principal.con-lateral .panel { max-height: 25vh; }
+  .panel { border-top: 1px solid var(--borde); max-height: 40vh; }
+  .juego { padding: .5rem; }
+  /* El registro toma el alto que necesita para mostrar entera la última entrada (o la bienvenida) y el panel se queda con el resto:
+     como mucho 40vh, como mínimo 1.75rem. Al usar el panel recupera sus 40vh (`usando-panel`, en app.js) hasta la próxima entrada. */
+  .principal:not(.con-lateral):not(.usando-panel) { grid-template-rows: minmax(calc(100% - 40vh), max-content) minmax(1.75rem, 1fr); }
+  .principal:not(.con-lateral):not(.usando-panel) .panel { max-height: none; }
+  .diario { flex: 1 1 var(--alto-ultima, 0px); }
+  .principal.con-bienvenida .diario { flex: 1 1 auto; }
+  .principal.con-bienvenida .bienvenida { padding: .5rem; }
+}
+
+/* Editor de paquetes */
+dialog.editor { width: min(1150px, calc(100vw - 1rem)); height: calc(100vh - 1rem); max-height: none; padding: 0; }
+dialog.editor[open] { display: flex; flex-direction: column; }
+#ed-raiz { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.ed-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: .75rem 1.25rem .4rem; flex-wrap: wrap; }
+.ed-cab h2 { margin: 0; font-size: 1.1rem; }
+.ed-cab h2 small { color: var(--suave); font-weight: 400; }
+.ed-acciones { display: flex; gap: .4rem; flex-wrap: wrap; }
+.ed-estado { font-size: .8rem; color: var(--suave); }
+.ed-estado.sucio { color: var(--acento); }
+.ed-pestanas { display: flex; gap: .2rem; padding: 0 1.25rem; border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
+.ed-pestanas button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--suave); padding: .4em .8em; }
+.ed-pestanas button.activa { color: var(--texto); border-bottom-color: var(--acento); }
+.ed-cuerpo { flex: 1; overflow-y: auto; padding: .75rem 1.25rem 1rem; }
+.ed-avisos { border-top: 1px solid var(--borde); padding: .4rem 1.25rem; font-size: .82rem; color: var(--suave); max-height: 8rem; overflow-y: auto; }
+.ed-avisos.con-avisos { color: var(--aviso); }
+.ed-avisos ul { margin: .2rem 0 0; padding-left: 1.2rem; }
+.ed-cuerpo h3 { margin: 1.2rem 0 .2rem; color: var(--acento); font-size: 1rem; }
+.ed-cuerpo h4 { margin: .6rem 0 .3rem; font-size: .85rem; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; }
+.ed-ayuda, .ed-nota { color: var(--suave); font-size: .85rem; margin: .2rem 0 .6rem; }
+.ed-nota { border-left: 3px solid var(--acento); padding-left: .6rem; }
+.ed-fila { display: flex; gap: .6rem; flex-wrap: wrap; }
+.ed-fila > .ed-campo { flex: 1 1 11rem; }
+.ed-campo { display: flex; flex-direction: column; gap: .15rem; font-size: .85rem; margin: .25rem 0; }
+.ed-campo > span { color: var(--suave); }
+.ed-campo input[type="text"], .ed-campo input[type="number"], .ed-campo select, .ed-campo textarea { width: 100%; box-sizing: border-box; }
+.ed-campo.ed-c-check { flex-direction: row; align-items: center; gap: .4rem; }
+.ed-campo.ed-c-check > span { order: 2; }
+.ed-campo small { color: var(--suave); }
+.ed-json, #ed-adv-texto { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
+.ed-grande { width: 100%; box-sizing: border-box; }
+.ed-mal { border-color: var(--aviso) !important; }
+.ed-error { color: var(--aviso) !important; }
+.ed-tarjeta { border: 1px solid var(--borde); border-radius: var(--radio); padding: .5rem .75rem; margin: .6rem 0; }
+.ed-subtarjeta { border-left: 2px solid var(--borde); padding: .1rem 0 .1rem .75rem; margin: .5rem 0; }
+.ed-clave { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .3rem; }
+.ed-clave label { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--suave); }
+.ed-clave input { font-family: ui-monospace, Consolas, monospace; }
+.ed-barra { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-bottom: .4rem; }
+.ed-barra select { max-width: 100%; min-width: 14rem; }
+.ed-mover { display: inline-flex; gap: .15rem; }
+.ed-mover button { padding: 0 .5em; }
+.ed-pasos { display: flex; flex-direction: column; gap: .4rem; }
+.ed-paso { border: 1px solid var(--borde); border-radius: 6px; padding: .35rem .6rem; background: var(--fondo); }
+.ed-paso-cab { display: flex; align-items: center; gap: .5rem; }
+.ed-paso-cab select { flex: 1; min-width: 0; }
+.ed-n { color: var(--suave); font-size: .8rem; min-width: 1.2rem; }
+.ed-anidado { border-left: 2px solid var(--acento); padding-left: .6rem; margin: .4rem 0; }
+.ed-titulo-anidado { font-size: .8rem; color: var(--acento); margin-bottom: .2rem; }
+.ed-nuevo-paso { display: flex; gap: .4rem; }
+.ed-entradas { display: flex; flex-direction: column; gap: .15rem; margin-bottom: .5rem; }
+.ed-entrada { border-bottom: 1px solid var(--borde); padding-bottom: .15rem; }
+.ed-entrada-fila { display: flex; gap: .4rem; align-items: flex-end; }
+.ed-entrada-fila > .ed-campo { flex: 0 0 6rem; margin: .1rem 0; }
+.ed-entrada-fila > .ed-campo.ed-ancho { flex: 1; }
+details.ed-mas { margin: .2rem 0; font-size: .85rem; }
+details.ed-mas > summary { cursor: pointer; color: var(--suave); }
+details.ed-mas[open] { padding: .3rem 0 .3rem .6rem; border-left: 2px solid var(--borde); }
+@media (max-width: 760px) {
+  dialog.editor { width: 100vw; height: 100vh; border-radius: 0; }
+  .ed-entrada-fila { flex-wrap: wrap; }
+}
+.ed-grid { width: 100%; }
+.ed-grid th { font-weight: 600; font-size: .8rem; }
+.ed-grid td:first-child { white-space: normal; width: auto; }
+.ed-grid input.ed-celda { width: 100%; min-width: 4.5rem; box-sizing: border-box; }
+.ed-valor { display: flex; gap: .4rem; align-items: flex-end; flex-wrap: wrap; }
+.ed-valor .ed-campo { flex: 1 1 7rem; margin: .1rem 0; }
+.ed-res { align-items: flex-end; }
+.ed-regla { display: flex; gap: .4rem; align-items: center; margin: .15rem 0; }
+.ed-regla input[type="text"], .ed-regla select { flex: 1; min-width: 0; box-sizing: border-box; }
+.ed-regla select { flex: 0 0 9rem; }
+.ed-asist input { max-width: 18rem; }
+.ed-probar { width: 100%; box-sizing: border-box; }
+.ed-probar-res { margin-top: .4rem; font-size: .85rem; color: var(--suave); }
+.ed-probar-res .gana { color: var(--texto); }
+.ed-probar-res code { font-size: .78rem; }
+
+/* Botón ⤢ de cada sección del panel: abre la sección en una ventana. */
+.seccion > summary .expandir { margin-left: auto; border: none; background: transparent; color: var(--suave); padding: 0 .35em; font-size: .95rem; line-height: 1; }
+.seccion > summary .expandir:hover { color: var(--acento); }
+.seccion[open] > summary .resumen + .expandir { margin-left: auto; }
+.seccion > summary .agregar-btn { margin-left: auto; border: none; background: transparent; color: var(--suave); padding: 0 .35em; font-size: 1.1rem; line-height: 1; }
+.seccion > summary .agregar-btn:hover { color: var(--acento); }
+.seccion > summary .mapa-cab { margin-left: auto; border: none; background: transparent; color: var(--suave); padding: 0 .35em; font-size: 1rem; line-height: 1; }
+.seccion > summary .mapa-cab:hover { color: var(--acento); }
+.seccion > summary .mapa-cab + .agregar-btn, .seccion > summary .mapa-cab + .expandir { margin-left: 0; }
+.seccion > summary .agregar-btn + .expandir, .seccion[open] > summary .resumen + .agregar-btn + .expandir { margin-left: 0; }
+/* Ojo para ocultar / mostrar los tachados de una lista: va antes del +. */
+.seccion > summary .tachados-btn { margin-left: auto; border: none; background: transparent; color: var(--suave); padding: 0 .35em; line-height: 1; display: inline-flex; align-items: center; }
+.seccion > summary .tachados-btn:hover { color: var(--acento); }
+.seccion > summary .tachados-btn.ocultos { color: var(--sec, var(--acento)); }
+.seccion > summary .mapa-cab + .tachados-btn, .seccion > summary .tachados-btn + .agregar-btn, .seccion > summary .tachados-btn + .expandir { margin-left: 0; }dialog:has(.dlg-seccion) { width: min(900px, calc(100vw - 2rem)); }
+.dlg-seccion .mapa-btn { margin-bottom: .5rem; }
+
+/* Contexto: notas de la partida. */
+button.enlace { border: none; background: transparent; padding: 0; color: var(--mencion); text-align: left; }
+button.enlace:hover { text-decoration: underline; }
+/* El nombre de la tabla en una línea de tirada del diario: abre la tabla; con la letra de la línea. */
+button.enlace-tabla { font: inherit; cursor: pointer; }
+.suave { color: var(--suave); }
+.seccion.contexto ul { list-style: none; margin: 0; padding: 0; }
+.seccion.contexto li { padding: .15rem 0; }
+.seccion.contexto li .notas { display: block; color: var(--suave); font-size: .82rem; }
+.ctx-nueva { margin-top: .4rem; }
+.ctx-nueva .fila { display: flex; gap: .3rem; }
+.ctx-nueva input { flex: 1; min-width: 0; }
+dialog:has(.dlg-contexto) { width: min(1100px, calc(100vw - 2rem)); }
+dialog:has(.dlg-ctx-pedir) { width: min(720px, calc(100vw - 2rem)); }
+.dlg-ctx-pedir textarea, .dlg-contexto textarea { width: 100%; resize: vertical; }
+.ctx-barra { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .3rem 0 .6rem; }
+.ctx-cuerpo { display: flex; gap: 1rem; align-items: flex-start; }
+.ctx-mover { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.ctx-mover button { padding: 0 .35em; font-size: .75rem; }
+.ctx-editor { flex: 1; min-width: 0; }
+.ctx-etiquetas { margin: .3rem 0 0; }
+.nota-escena { width: 100%; }
+.nota-escena textarea { display: block; width: 100%; box-sizing: border-box; }
+.nota-escena-pie { display: block; text-align: right; }
+/* Cuadros de texto que crecen con lo escrito (js: ajustarAlto): sin barra de desplazamiento ni tirador para estirarlos. */
+textarea.auto-alto { box-sizing: border-box; overflow-y: hidden; resize: none; }
+/* Cartel de una nota que está en dos lugares (sale al cambiar el texto del cuadro). */
+.aviso-compartida { display: block; color: var(--acento); margin: .15em 0; }
+.aviso-compartida[hidden] { display: none; }
+/* Un mensaje del diario que no se corrige desde la ficha (tirada, aviso…): se ve como el cuadro, pero sin editar. */
+.nota-lectura { background: var(--superficie); border: 1px solid var(--borde); border-radius: 6px; padding: .3em .5em; white-space: pre-wrap; max-height: 8.5em; overflow-y: auto; }
+.mencion.sin-anotar { border-bottom: 1px dashed var(--mencion); }
+a.mencion.etiqueta { text-decoration: none; }
+a.mencion.etiqueta:hover { text-decoration: underline; }
+@media (max-width: 700px) { .ctx-cuerpo { flex-direction: column; } }
+
+/* Conexiones: mapa mental de la partida. */
+dialog:has(.dlg-conexiones) { width: min(1200px, calc(100vw - 2rem)); }
+.cx-barra { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .3rem 0 .6rem; }
+.cx-cuerpo { display: flex; gap: 1rem; align-items: flex-start; }
+.cx-lienzo { flex: 1 1 60%; min-width: 0; }
+.cx-lateral { flex: 0 0 22rem; max-width: 100%; max-height: 72vh; overflow: auto; }
+.cx-mapa { width: 100%; height: auto; max-height: 68vh; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); }
+.cx-mapa .cx-nodo { cursor: pointer; }
+.cx-mapa .cx-nodo rect { fill: var(--superficie); }
+.cx-mapa .cx-nodo.centro rect { fill: var(--mecanico-fondo); }
+.cx-mapa .cx-nodo:hover rect, .cx-mapa .cx-nodo:focus rect { fill: var(--mecanico-fondo); }
+.cx-mapa text { fill: var(--texto); font-size: 12.5px; pointer-events: none; }
+.cx-mapa .cx-fuerza { font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; }
+.cx-leyenda { margin: .4rem 0 0; }
+.cx-tipo { border-left: 10px solid var(--c); padding-left: .3rem; margin-right: .3rem; white-space: nowrap; }
+.cx-filtros { display: flex; flex-wrap: wrap; gap: .5rem; margin: .3rem 0; }
+.cx-vecinos { list-style: none; margin: 0 0 .6rem; padding: 0; }
+.cx-vecinos li { padding: .35rem 0; border-bottom: 1px solid var(--borde); }
+.cx-tipo-in { width: 7rem; }
+.cx-nueva, .cx-elegir { border-top: 1px solid var(--borde); margin-top: .6rem; padding-top: .3rem; }
+.cx-nueva label { display: block; margin: .25rem 0; }
+.cx-resultado { margin-top: .5rem; }
+.cx-resultado tr.elegido td { font-weight: 700; color: var(--acento); }
+.cx-puntos { letter-spacing: 1px; color: var(--acento); }
+.cx-ficha { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 800px) { .cx-cuerpo { flex-direction: column; } .cx-lateral { flex-basis: auto; max-height: none; } }
+
+/* Mapa de mazmorra */
+dialog:has(.dlg-mazmorra) { width: min(1200px, calc(100vw - 2rem)); }
+.mz-barra { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.mz-msg { color: var(--acento); margin: .25rem 0; }
+.mz-cuerpo { display: flex; gap: 1rem; align-items: flex-start; }
+.mz-lienzo { flex: 1 1 auto; min-width: 0; max-height: 68vh; overflow: auto; background: #171513; border: 1px solid var(--borde); border-radius: var(--radio); }
+.mz-lado { flex: 0 0 18rem; max-height: 68vh; overflow: auto; }
+.mz-acciones h4 { margin: .25rem 0 0; }
+.mz-acciones .mapa-acciones { margin-top: .35rem; }
+.mz-lista { list-style: none; padding: 0; margin: .5rem 0; font-size: .9rem; }
+.mz-lista li { margin: .15rem 0; }
+.mz-lista .activo { font-weight: 700; }
+.mz-aviso { color: var(--aviso); font-size: .8rem; }
+.mz-ficha { border-top: 1px solid var(--borde); margin-top: .5rem; padding-top: .5rem; }
+.mz-nota-jug { display: block; width: 100%; box-sizing: border-box; margin-top: .4rem; resize: vertical; }
+.as-nota-pt { margin: .4rem 0; }
+/* Plano de mazmorra (oscuro). Dos estilos de dibujo: .mz-piedra (paredes de bloques) y .mz-cueva (borde irregular, rayado por fuera).
+   Ojo: .mz-grilla, .mz-grilla-l, .mz-rayado y .mz-rayado-c se pintan con un patrón puesto en el mismo elemento: acá no se les da color. */
+.mz-mapa { display: block; }
+.mz-mapa .mz-fondo { fill: #171513; }   /* el mismo color va de fondo en .mz-lienzo y .mz-chico */
+.mz-mapa .mz-baldosa, .mz-mapa .mz-piso { fill: #3a3630; stroke: none; }
+.mz-mapa .mz-linea { fill: none; stroke: #4f4a42; stroke-width: 1; }
+.mz-mapa .mz-piso-l { fill: none; stroke: #3a3630; }
+.mz-mapa .mz-grilla { stroke: none; }
+.mz-mapa .mz-grilla-l, .mz-mapa .mz-rayado { fill: none; }
+.mz-mapa .mz-piso-l, .mz-mapa .mz-grilla-l, .mz-mapa .mz-muro-borde, .mz-mapa .mz-muro, .mz-mapa .mz-junta { stroke-linejoin: miter; stroke-linecap: butt; }
+.mz-mapa .mz-muro-borde, .mz-mapa .mz-muro, .mz-mapa .mz-junta { fill: none; }
+.mz-mapa .mz-muro-borde { stroke: #0b0a09; }
+.mz-mapa .mz-muro { stroke: #8c8374; }
+.mz-mapa .mz-junta { stroke: #49443c; stroke-dasharray: 1.6 9; }
+.mz-mapa.mz-cueva .mz-piso-l, .mz-mapa.mz-cueva .mz-grilla-l, .mz-mapa.mz-cueva .mz-rayado, .mz-mapa.mz-cueva .mz-roca { stroke-linejoin: round; stroke-linecap: round; }
+/* .mz-interior: el plano interior de un punto de interés (piso de madera, paredes finas y claras, sin juntas). */
+.mz-mapa.mz-interior .mz-baldosa, .mz-mapa.mz-interior .mz-piso { fill: #5c4430; }
+.mz-mapa.mz-interior .mz-linea { stroke: #4a3624; }
+.mz-mapa.mz-interior .mz-muro { stroke: #d9ccb4; }
+.mz-mapa.mz-interior .mz-junta { stroke: none; }
+.mz-mapa .mz-escalon-fondo { fill: #3a2a1c; stroke: #0b0a09; stroke-width: 1; }
+.mz-mapa .mz-roca { fill: none; stroke: #9a907f; }
+.mz-mapa .mz-roca-c { fill: #9a907f; stroke: none; }
+.mz-mapa .mz-raya { fill: none; stroke: #6c655a; stroke-width: 1.1; stroke-linecap: round; }
+.mz-mapa .mz-el { cursor: pointer; }
+.mz-mapa .mz-peldano { stroke: #b8ae9b; stroke-width: 1.6; pointer-events: none; }
+.mz-mapa .mz-puerta { fill: #8d6a43; stroke: #0b0a09; stroke-width: 1.5; pointer-events: none; }
+.mz-mapa .mz-txt { fill: var(--texto); font-size: 13px; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: #1f1c19; stroke-width: 3px; stroke-linejoin: round; }
+.mz-mapa .mz-txt-chico { font-size: 10px; }
+/* Estados: lo que puso la última tirada, lo elegido, lo superpuesto, lo no explorado (con «Revelar»). */
+.mz-mapa .mz-marca { fill: none; stroke: none; pointer-events: none; }
+.mz-mapa .mz-nuevo > .mz-marca-area { fill: var(--acento); fill-opacity: .2; stroke: var(--acento); stroke-width: 2.5; }
+.mz-mapa .mz-nuevo > .mz-marca-linea { stroke: var(--acento); stroke-opacity: .25; }
+.mz-mapa .mz-choque > .mz-marca-area { fill: var(--aviso); fill-opacity: .15; stroke: var(--aviso); stroke-width: 2.5; stroke-dasharray: 6 4; }
+.mz-mapa .mz-choque > .mz-marca-linea { stroke: var(--aviso); stroke-opacity: .35; }
+/* Una sala, pasillo o escalera con un punto de interés ligado: en dorado (como los espacios ocupados del asentamiento). */
+.mz-mapa .mz-punto > .mz-marca-area { fill: #d9a520; fill-opacity: .3; stroke: #d9a520; stroke-width: 2.5; }
+.mz-mapa .mz-punto > .mz-marca-linea { stroke: #d9a520; stroke-opacity: .4; }
+.mz-mapa .mz-sel > .mz-marca-area { fill: var(--acento); fill-opacity: .28; stroke: var(--acento); stroke-width: 3.5; stroke-dasharray: none; }
+.mz-mapa .mz-sel > .mz-marca-linea { stroke: var(--acento); stroke-opacity: .45; }
+/* Dónde está el jugador: borde amarillo y «Estás acá» bajo el nombre (va después, así se ve aunque esté elegido o sea nuevo). */
+.mz-mapa .mz-aqui > .mz-marca-area { stroke: #f2d14b; stroke-width: 4; stroke-dasharray: none; filter: drop-shadow(0 0 4px rgba(242, 209, 75, .7)); }
+.mz-mapa .mz-aqui > .mz-marca-linea { stroke: #f2d14b; stroke-opacity: .5; }
+.mz-mapa .mz-aqui-txt { fill: #f2d14b; font-size: 10px; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: #1f1c19; stroke-width: 3px; stroke-linejoin: round; }
+.mz-aqui-lista { color: #c9a92e; font-weight: 600; }
+.mz-puntos { margin: .35rem 0; }
+.mz-mapa .mz-apagado { opacity: .35; }
+.mz-mapa .mz-apagado .mz-apagado { opacity: 1; }   /* en la cueva, lo no explorado ya va junto en un grupo apagado */
+.mz-mapa .mz-salida { cursor: pointer; }
+.mz-mapa .mz-salida circle { fill: var(--fondo); stroke: var(--acento); stroke-width: 2; }
+.mz-mapa .mz-salida text { fill: var(--acento); font-size: 9px; pointer-events: none; }
+.mz-mapa .mz-actual circle { fill: var(--acento); }
+.mz-mapa .mz-actual text { fill: var(--acento-texto); font-size: 10px; }
+/* Pasaje secreto: la flecha y su puerta en violeta. */
+.mz-mapa .mz-secreta circle { stroke: #b48ef0; }
+.mz-mapa .mz-secreta text { fill: #b48ef0; }
+.mz-mapa .mz-secreta.mz-actual circle { fill: #b48ef0; }
+.mz-mapa .mz-secreta.mz-actual text { fill: var(--acento-texto); }
+.mz-mapa .mz-puerta.mz-secreta { fill: #8a63c9; }
+.mz-mapa .mz-puerta-g { cursor: pointer; outline: none; }
+.mz-mapa .mz-puerta-toque { fill: transparent; stroke: none; pointer-events: all; }
+.mz-mapa .mz-puerta-g:hover .mz-puerta, .mz-mapa .mz-puerta-g:focus-visible .mz-puerta { stroke: var(--acento); }
+.mz-mapa .mz-puerta-g.mz-sel .mz-puerta { stroke: var(--acento); stroke-width: 3; filter: drop-shadow(0 0 4px var(--acento)); }
+.mz-mapa .mz-entrada { fill: var(--suave); font-size: 11px; }
+@media (max-width: 800px) { .mz-cuerpo { flex-direction: column; } .mz-lado { flex-basis: auto; max-height: none; } }
+.mz-en-linea { margin-top: .5rem; }
+.mz-en-linea .mz-chico, .mz-chico { width: 100%; max-width: 520px; height: auto; max-height: 340px; background: #171513; border: 1px solid var(--borde); border-radius: var(--radio); }
+.mz-pie { font-size: .85rem; color: var(--suave); margin: .25rem 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.mz-foto { display: inline-block; max-width: 100%; cursor: pointer; border-radius: var(--radio); }
+.mz-foto:hover .mz-chico, .mz-foto:focus .mz-chico { border-color: var(--acento); }
+.mz-lienzo.mz-libre [data-mz-el], .mz-lienzo.mz-libre [data-mz-salida] { touch-action: none; cursor: grab; }
+.mz-lienzo.mz-libre [data-mz-el]:active, .mz-lienzo.mz-libre [data-mz-salida]:active { cursor: grabbing; }
+.mz-lienzo:not(.mz-libre) [data-mz-el], .mz-lienzo:not(.mz-libre) [data-mz-salida] { cursor: pointer; }
+/* Con una pieza elegida (panel «Piezas»): tocar el plano la coloca. */
+.mz-lienzo.mz-colocando, .mz-lienzo.mz-colocando svg *, .as-lienzo.as-colocando, .as-lienzo.as-colocando svg * { cursor: crosshair !important; }
+.mz-piezas .mz-barra b { display: inline-block; min-width: 8.5rem; }
+.mz-piezas button[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); font-weight: 700; }
+.mz-msg.mz-colocar button { margin-left: .4rem; }
+.as-lienzo.as-pintando { touch-action: none; }
+.as-elegido { margin: .25rem 0; }
+.mz-lienzo, .mapa-lienzo { cursor: grab; user-select: none; }
+.mz-lienzo.arrastrando, .mapa-lienzo.arrastrando { cursor: grabbing; }
+
+/* Fichas del plano de mazmorra */
+:is(.mz-mapa, .as-mapa) .mz-ficha-g { cursor: grab; touch-action: none; }
+:is(.mz-mapa, .as-mapa) .mz-ficha-g circle { stroke: #111; stroke-width: 2; }
+:is(.mz-mapa, .as-mapa) .mz-ficha-g:active { cursor: grabbing; }
+:is(.mz-mapa, .as-mapa) .mz-ficha-sel circle { stroke: var(--acento); stroke-width: 3.5; }
+.as-mapa .mz-ficha-g circle { stroke-width: 1.3; }
+.as-mapa .mz-ficha-sel circle { stroke-width: 2.4; }
+:is(.mz-mapa, .as-mapa) .mz-ficha-n { fill: #fff; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: #000; stroke-width: 2.5px; stroke-linejoin: round; }
+:is(.mz-mapa, .as-mapa) .mz-ficha-n.mz-ficha-oscuro { fill: #111; stroke: #fff; }
+.mz-tacho { display: inline-block; padding: .2rem .7rem; border: 2px dashed var(--borde); border-radius: var(--radio); color: var(--suave); }
+.mz-tacho.mz-tacho-sobre { border-color: var(--aviso); color: var(--aviso); background: var(--superficie); font-weight: 700; }
+
+/* Ayuda: guías, tutoriales, avisos de «qué sigue» y notas «?» (js/ayuda.js) */
+#capa-ayuda { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+#capa-ayuda > * { pointer-events: none; }
+#capa-ayuda .ayuda-aviso, #capa-ayuda .ayuda-tarjeta { pointer-events: auto; }
+.ayuda-avisos {
+  position: absolute; right: 1rem; bottom: 1rem; width: min(24rem, calc(100vw - 2rem));
+  display: flex; flex-direction: column; gap: .5rem; align-items: stretch;
+}
+.ayuda-aviso, .ayuda-tarjeta {
+  position: relative; background: var(--superficie); border: 1px solid var(--acento); border-radius: var(--radio);
+  padding: .7rem .9rem .7rem; box-shadow: 0 6px 22px rgba(0, 0, 0, .45); font-size: .92rem; line-height: 1.4;
+}
+.ayuda-aviso.ayuda-nota { border-color: var(--borde); max-height: 75vh; overflow: auto; }
+h2 .mapa-guia { font-size: .85rem; font-weight: 400; vertical-align: middle; margin-left: .3rem; }
+.ayuda-titulo { display: block; margin-bottom: .2rem; padding-right: 1.4rem; }
+.ayuda-texto p { margin: .25rem 0; }
+.ayuda-x { position: absolute; top: .2rem; right: .3rem; border: none; background: transparent; font-size: 1.1rem; padding: 0 .35em; color: var(--suave); }
+.ayuda-botones { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+.ayuda-botones button { font-size: .85rem; }
+.ayuda-botones button[disabled] { opacity: .45; cursor: default; }
+.ayuda-tarjeta {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 1rem;
+  width: min(32rem, calc(100vw - 2rem)); max-height: 60vh; overflow: auto;
+}
+.ayuda-tarjeta.arriba { bottom: auto; top: 4.5rem; }
+.ayuda-progreso { color: var(--suave); font-size: .78rem; margin-bottom: .2rem; }
+.ayuda-nota-chica { color: var(--suave); font-size: .8rem; margin: .3rem 0 0; }
+.ayuda-resalte { outline: 3px solid var(--acento) !important; outline-offset: 2px; border-radius: 6px; animation: ayuda-pulso 1.6s ease-in-out infinite; }
+@keyframes ayuda-pulso { 0%, 100% { outline-color: var(--acento); } 50% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .ayuda-resalte { animation: none; } }
+button.ayuda-i {
+  width: 1.35em; height: 1.35em; padding: 0; border-radius: 50%; font-size: .72rem; line-height: 1; font-weight: 700;
+  color: var(--suave); vertical-align: middle; margin-left: .3em;
+}
+button.ayuda-i:hover { color: var(--texto); }
+.menu-atajos .item-guia button { width: 100%; text-align: left; border-color: transparent; background: var(--mecanico-fondo); color: var(--acento); font-size: .85rem; margin-bottom: .15rem; }
+
+/* Ventana de guías */
+.ayuda-intro { color: var(--suave); }
+.ayuda-guia { border: 1px solid var(--borde); border-radius: var(--radio); padding: .4rem .8rem; margin: .5rem 0; }
+.ayuda-guia > summary { cursor: pointer; padding: .2rem 0; }
+.ayuda-guia > summary small { color: var(--suave); margin-left: .4em; }
+.ayuda-seccion { border-top: 1px dotted var(--borde); margin-top: .5rem; padding-top: .2rem; }
+.ayuda-seccion h4 { margin: .4rem 0 .1rem; }
+.ayuda-seccion.ayuda-destacada { border-radius: var(--radio); animation: resaltar 2.5s ease-out; }   /* la que abrió un aviso */
+.ayuda-ejemplos { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin: .3rem 0; }
+.ayuda-ejemplos small { width: 100%; color: var(--suave); }
+button.ayuda-ejemplo { font-size: .85rem; text-align: left; font-style: italic; }
+.ayuda-tuts { list-style: none; padding: 0; margin: .2rem 0; }
+.ayuda-tuts li { display: flex; gap: .6rem; justify-content: space-between; align-items: center; padding: .3rem 0; border-bottom: 1px dotted var(--borde); }
+.ayuda-tuts small { color: var(--suave); }
+.ayuda-opcion { flex-direction: row !important; align-items: center; gap: .5rem; }
+
+/* Pistas para interpretar una tirada (desplegable debajo del resultado) */
+.pistas { margin-top: .35rem; }
+.pistas-fila { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.plegado-cuerpo p { margin: .25rem 0; }
+.pistas-boton { font-size: .8rem; padding: .05em .55em; color: var(--suave); background: transparent; }
+.pistas-boton:hover { color: var(--acento); }
+.pistas-cuerpo { margin-top: .35rem; border-left: 3px solid var(--borde); padding-left: .6rem; font-size: .88rem; }
+.pistas-sec { margin: .25rem 0; }
+.pistas-sec > summary { cursor: pointer; color: var(--acento); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; user-select: none; }
+.pistas-sec > summary:hover { color: var(--texto); }
+.pistas-sec ul, .pistas-sec ol { margin: .2rem 0; padding-left: 1.2rem; }
+.pistas-sec li { margin: .15rem 0; }
+.pistas-sec p { margin: .2rem 0; }
+.pistas-ficha { margin: .3rem 0; padding-bottom: .25rem; border-bottom: 1px dotted var(--borde); }
+.pistas-ficha:last-child { border-bottom: none; }
+.pistas-campos { color: var(--suave); font-size: .82rem; }
+.pistas-texto { margin-top: .15rem; }
+.pistas-frag { color: var(--suave); font-size: .82rem; }
+.pistas-frag mark { background: transparent; color: var(--acento); font-weight: 700; }
+.pistas-escena { max-height: 16rem; overflow-y: auto; padding-right: .3rem; }
+.pistas-escena .m-nota { color: var(--suave); font-style: italic; }
+.pistas-escena .m-escena { color: var(--acento); }
+.pistas-preguntas li { margin: .25rem 0; }
+.pistas-pie { display: flex; flex-wrap: wrap; gap: .35rem; margin: .45rem 0 .2rem; }
+.pistas-pie button { font-size: .8rem; padding: .05em .6em; }
+.pistas button.enlace { background: transparent; border: none; padding: 0; color: var(--mencion); cursor: pointer; text-decoration: underline; font-size: inherit; }
+.pistas-relevantes { margin: .2rem 0; padding-left: 1.4rem; }
+.pistas-relevantes > li { margin: .35rem 0; }
+.pistas-puntaje { font-size: .72rem; color: var(--acento-texto); background: var(--acento); border-radius: 999px; padding: 0 .45em; font-weight: 700; }
+.pistas-motivos { color: var(--suave); font-size: .82rem; }
+.pistas-resto > summary { color: var(--suave); }
+.pistas-resto > .pistas-sec { margin-left: .5rem; }
+
+/* Botón «Reabrir escena» en el mensaje de fin de escena */
+.reabrir-escena { margin-top: .35rem; font-size: .85rem; padding: .15rem .6rem; }
+
+/* Botones que deja un procedimiento debajo del resultado (paso `botones`, ej. «Intercambio: Casi imposible … Casi seguro») */
+.botones-resultado { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .4rem; }
+.botones-resultado .rotulo-botones { color: var(--suave); font-size: .85rem; margin-right: .2rem; }
+.botones-resultado button { font-size: .85rem; padding: .15rem .55rem; }
+/* Cuadro de texto opcional de un grupo (`con_texto`, ej. «¿Qué intentás?»): en su propia línea, debajo de los botones. */
+.botones-resultado .texto-botones { flex: 1 1 100%; font-size: .9rem; padding: .25rem .45rem; }
+
+/* Ficha del plano de mazmorra en el panel lateral: el plano ocupa el alto libre (centrado), paneles plegados y botones abajo. */
+.lateral-contenido > .dlg-mazmorra.con-lienzo { display: flex; flex-direction: column; min-height: 100%; }
+.dlg-mazmorra.con-lienzo > * { flex: none; }
+.dlg-mazmorra .mapa-cab .mz-sel-mapa { display: flex; flex-direction: row; align-items: center; gap: .4rem; font-size: .9rem; }
+.dlg-mazmorra .mz-grupo { display: inline-flex; align-items: center; gap: .3rem; }
+.dlg-mazmorra .mz-nivel-txt { min-width: 6.5em; text-align: center; font-size: .85rem; }
+.dlg-mazmorra .mz-zoom-txt { min-width: 2.6em; text-align: center; font-size: .85rem; color: var(--suave); }
+.dlg-mazmorra.con-lienzo > .mz-lienzo { flex: 1 1 0; min-height: 16rem; max-height: none; display: flex; }
+.dlg-mazmorra .mz-lienzo > svg { flex: none; margin: auto; }
+.dlg-mazmorra .mz-lado { max-height: none; overflow: visible; flex: none; }
+.dlg-mazmorra .mz-lado h3 { margin: .35rem 0 .15rem; }
+.dlg-mazmorra .mz-lado .mz-acciones .mapa-acciones { margin: .3rem 0 0; }
+.dlg-mazmorra .mz-ficha { margin-top: .4rem; padding-top: .35rem; }
+.dlg-mazmorra .mz-ficha .mz-mover { margin: .25rem 0 0; }
+.dlg-mazmorra .mapa-panel .mz-lista { margin: .3rem 0; max-height: 14rem; overflow: auto; }
+
+table.tabla tr.insertable { cursor: pointer; }
+table.tabla tr.insertable:hover td { background: var(--hover, rgba(255,255,255,.07)); }
+/* Carpeta para guardar partidas (ventana Partidas) */
+.carpeta-guardado { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin: .4rem 0 .6rem; font-size: .9rem; }
+.carpeta-guardado > span { flex: 1; min-width: 14rem; }
+.partida-lugar { white-space: nowrap; }
+
+/* Plano de un asentamiento (opcional, js/asentamiento.js): el plano ocupa el alto libre del panel lateral, centrado. */
+.lateral-contenido > .dlg-asentamiento.con-lienzo { display: flex; flex-direction: column; min-height: 100%; }
+.dlg-asentamiento.con-lienzo > * { flex: none; }
+.dlg-asentamiento .mz-grupo { display: inline-flex; align-items: center; gap: .3rem; }
+.dlg-asentamiento .mz-zoom-txt { min-width: 2.6em; text-align: center; font-size: .85rem; color: var(--suave); }
+.dlg-asentamiento.con-lienzo > .as-lienzo { flex: 1 1 0; min-height: 16rem; overflow: auto; display: flex; background: #8fa878; border: 1px solid var(--borde); border-radius: var(--radio); cursor: grab; }
+.as-lienzo > svg { flex: none; margin: auto; display: block; }
+.as-lienzo.arrastrando { cursor: grabbing; }
+.as-mapa .as-destacado { cursor: help; }
+.as-mapa .as-ocupado { cursor: pointer; }
+.as-mapa .as-ocupado:hover { filter: brightness(1.12); }
+.dlg-asentamiento .aviso, .lateral-contenido p.aviso { background: color-mix(in srgb, var(--aviso) 35%, transparent); border-left: 3px solid var(--aviso); padding: .35rem .6rem; font-size: .88rem; border-radius: 3px; }

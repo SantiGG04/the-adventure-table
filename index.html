@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Adventure Table</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="titulo-y-lupa">
+      <span class="nombre-app">The Adventure Table</span>
+      <h1 id="titulo-partida"></h1>
+      <button type="button" id="lupa-diario" class="lupa" title="Buscar en el diario" aria-label="Buscar en el diario" aria-expanded="false">🔍</button>
+      <div id="buscar-diario" class="buscar-diario" role="search" hidden>
+        <input type="search" id="buscar-diario-texto" placeholder="Buscar en el diario…" aria-label="Buscar en el diario" autocomplete="off">
+        <span id="buscar-diario-cuenta" class="suave" aria-live="polite"></span>
+        <button type="button" data-busq="ant" title="La de más arriba, más vieja (Enter)" aria-label="Anterior">↑</button>
+        <button type="button" data-busq="sig" title="La de más abajo, más nueva (Mayús + Enter)" aria-label="Siguiente">↓</button>
+        <button type="button" data-busq="cerrar" title="Cerrar la búsqueda (Esc)" aria-label="Cerrar la búsqueda">×</button>
+      </div>
+    </div>
+    <nav class="menu">
+      <button data-accion="partidas" title="Abrir, crear o borrar partidas">Partidas</button>
+      <button data-accion="exportar" title="Guardar esta partida en un archivo (copia de seguridad o para pasarla a otro navegador)">Exportar</button>
+      <button data-accion="importar-partida" title="Cargar una partida desde un archivo exportado">Importar</button>
+      <button data-accion="paquetes" title="Elegir qué herramientas (paquetes de contenido) usa esta partida">Paquetes</button>
+      <button data-accion="opciones" title="Preferencias de The Adventure Table y opciones de cada herramienta">Opciones</button>
+      <button data-accion="tablas" title="Ver el contenido de las tablas y tirar en cualquiera">Tablas</button>
+      <button data-accion="guias" title="Cómo se usa cada herramienta: guías, ejemplos para escribir y tutoriales paso a paso">Guías</button>
+    </nav>
+  </header>
+
+  <main class="principal">
+    <section class="juego">
+      <div id="diario" class="diario" aria-live="polite"></div>
+
+      <div id="interpretacion" class="interpretacion" hidden></div>
+
+      <div class="herramientas">
+        <div id="atajos" class="atajos"></div>
+        <div id="fichas" class="fichas" hidden></div>
+      </div>
+
+      <form id="form-entrada" class="entrada" autocomplete="off">
+        <textarea id="texto-entrada" rows="2" placeholder="Escribí una pregunta o lo que hace tu personaje… (@PNJ, #lugar, !hilo, %PJ)"></textarea>
+        <div class="botones-entrada">
+          <button type="submit" class="primario" title="Interpretar y tirar (Enter)">Enviar</button>
+          <button type="button" id="enviar-nota" title="Guardar como nota, sin tirar (Ctrl+Enter)">Nota</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="divisor" class="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho de la ficha" title="Arrastrá para cambiar el ancho de la ficha" hidden></div>
+    <section id="lateral" class="lateral" aria-label="Ficha abierta" hidden>
+      <div class="lateral-barra">
+        <button type="button" data-lateral-atras disabled title="Volver a la ficha anterior">← Atrás</button>
+        <span id="lateral-extra" class="lateral-extra"></span>
+        <button type="button" class="cerrar-dialogo" data-lateral-cerrar title="Cerrar la ficha" aria-label="Cerrar la ficha">×</button>
+      </div>
+      <div id="lateral-contenido" class="lateral-contenido"></div>
+    </section>
+
+    <div id="divisor-panel" class="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho del panel" title="Arrastrá para cambiar el ancho del panel"></div>
+    <aside class="panel" id="panel">
+      <div class="buscar-panel">
+        <input type="search" id="buscar-panel" placeholder="Buscar en el panel…" autocomplete="off"
+          title="Muestra solo lo que coincide en todas las listas del panel (nombre, notas, campos y registro). Varias palabras: tienen que estar todas."
+          aria-label="Buscar en el panel">
+      </div>
+      <div id="panel-cuerpo"></div>
+    </aside>
+  </main>
+
+  <dialog id="dialogo"><div id="dialogo-contenido"></div></dialog>
+  <dialog id="editor-paquete" class="editor"><div id="ed-raiz"></div></dialog>
+  <input type="file" id="archivo" accept=".json,.js" hidden>
+
+  <script src="js/utiles.js"></script>
+  <script src="js/almacen.js"></script>
+  <script src="js/expresiones.js"></script>
+  <script src="js/paquetes.js"></script>
+  <script src="js/motor.js"></script>
+  <script src="js/conexiones.js"></script>
+  <script src="js/mazmorra.js"></script>
+  <script src="js/asentamiento.js"></script>
+  <script src="js/interior.js"></script>
+  <script src="js/partida.js"></script>
+  <script src="js/interprete.js"></script>
+  <script src="js/pistas.js"></script>
+  <script src="js/aprendizaje.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/ayuda.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
