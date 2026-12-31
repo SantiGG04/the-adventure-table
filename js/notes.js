@@ -235,6 +235,9 @@ window.Narrador = Narrador;
 
   // ---------- Which part goes ----------
 
+  // Does it already end in a sign, even inside quotes or parentheses? If not, a period goes before what follows.
+  const ENDS_IN_SIGN = /[.!?…:;,—–-]["'»”’)\]]*$/;
+
   const crop = (t, n) => (t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : t);
   const stem = (w) => w.replace(/(?:es|s)$/, "");
   const usefulWords = (text) => new Set(wordsOf(text).filter((w) => w.length > 3 && !isCommon(w)).map(stem));
@@ -265,7 +268,7 @@ window.Narrador = Narrador;
       for (const i of list) {
         const f = all[i], gap = last !== null && i !== last + 1;
         const heading = f.title && (last === null || all[last].section !== f.section) && keyOf(f.title) !== own ? f.title + ": " : "";
-        text += (last === null ? "" : gap ? " … " : " ") + heading + f.text;
+        text += (last === null ? "" : gap ? " … " : ENDS_IN_SIGN.test(text) ? " " : ". ") + heading + f.text;
         last = i;
       }
       return text;

@@ -4261,7 +4261,12 @@
 
     // Cleaning
     const dirty = "---\nedad: 40\n---\n![[retrato.png]]\n> [!info] Ficha\n**Posadera** de [[Robledal|la aldea]] y prima de [[Gente/Ana Torres]]. #pnj\n- [ ] Tiene _una_ ==deuda== ^abc\n%% borrar\nesto %%\n```js\nconst x = 1;\n```\nCobra `1d6` monedas[^1]. ![mapa](a (1).png)\n<!-- nada -->\n| Oficio | Edad |\n|---|---|\n| Cocina | 40 |\nVer [su libro](https://ejemplo.test/x).\n%% sin cerrar\nEsto tampoco";
-    equal(block({ "Mara Vell.md": dirty }, "¿Mara Vell?").used[0].text, "Ficha Posadera de la aldea y prima de Ana Torres. Tiene una deuda Cobra monedas. Oficio, Edad Cocina, 40 Ver su libro.", "without front matter, links, images, comments, code or format marks");
+    equal(block({ "Mara Vell.md": dirty }, "¿Mara Vell?").used[0].text, "Ficha. Posadera de la aldea y prima de Ana Torres. Tiene una deuda. Cobra monedas. Oficio, Edad. Cocina, 40. Ver su libro.", "without front matter, links, images, comments, code or format marks");
+
+    const lines = (text, language) => block({ "Mara Vell.md": text }, "¿Mara Vell?", { language }).used[0].text;
+    equal([lines("Perdió el anillo de su abuela\nBruno le prestó un bote\n\n- Teme al agua\n- Sabe nadar"), lines("She lost her ring\nBruno lent her a boat", "en")],
+      ["Perdió el anillo de su abuela. Bruno le prestó un bote. Teme al agua. Sabe nadar", "She lost her ring. Bruno lent her a boat"], "lines without a period at the end are joined with one");
+    equal(lines("¿Miente?\n¡Sí!\nTiene:\nun bote,\nuna red;\ny dijo «basta.»\n(Es zurda)\nDuerme…\nCanta.\n## Casa\nChica"), "¿Miente? ¡Sí! Tiene: un bote, una red; y dijo «basta.» (Es zurda). Duerme… Canta. Casa: Chica", "…but none is added where there is already a sign");
 
     // Which part goes, and the limits
     const filler = (n, w) => Array.from({ length: n }, (x, i) => "Frase de relleno " + w + " número " + i + ".").join(" ");
