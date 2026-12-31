@@ -4230,16 +4230,17 @@
       const options = {};
       const hex = (g, feature, more) => g.add("lugares", { nombre: "Valle", campos: Object.assign({ tipo: "casilla", codigo: "0101", terreno: "bosque", principal: feature }, more) });
       // Runs several procedures and joins them in one entry, like a held result with «Does anything happen?».
-      const run = async (steps, rolls, prepare) => {
+      const run = async (steps, rolls, prepare, each) => {
         const g = testGame(ids);
         g.useContent(c);
         Object.assign(g.datos.opciones, options);
         if (prepare) prepare(g);
         if (Array.isArray(rolls)) sequence(rolls.concat(Array(20).fill(1))); else fixedDice(rolls);   // the extra ones, for the texts with variants
         const e = { tipo: "jugada", texto: "¿?", lineas: [], rastro: { tiradas: [], elegidos: [] } };
-        for (const [proc, entry] of steps) {
+        for (const [n, [proc, entry]] of steps.entries()) {
           const r = await new N.Engine(c, g, fakeUi(proc === "as_presentar" ? ["__azar"] : [])).execute(proc, entry || {});
           e.lineas.push(...r.lineas); e.rastro.tiradas.push(...r.tiradas); e.rastro.elegidos.push(...r.elegidos);
+          if (each) each(n, r.tiradas);
         }
         return N.query.data(g, c, g.annotate(e));
       };
@@ -4272,6 +4273,26 @@
       const quiet = await run([enter, ["vj_evento", half]], [1, 2, NO], river);
       equal([(await run([enter], [1, 2], river)).tipo, quiet.tipo, quiet.palabras.length], ["lugar", "lugar", 2], "lugar: what a hex is like on entering, also if nothing happens" + of);
       equal(await types([[[enter, ["vj_evento", half]], [1, 2, YES, 3, 4], river]]), ["suceso"], "suceso: if something does happen on entering, that rules" + of);
+      // If something happens, `palabras` brings only what happens; what the place is like is still in the context. Many different
+      // rolls, in a hex, a settlement and a dungeon (its rooms and corridors bring words of several types, or none).
+      const settle = ["as_presentar", { lugar: "Valle" }], explore = ["exp_terreno", { terreno: "bosque" }];
+      for (const [name, step, event, prepare] of [["a described hex", enter, "vj_evento", river], ["an explored hex", explore, "vj_evento"], ["a settlement", settle, "as_evento", (g) => hex(g, "asentamiento")],
+        ["a room", ["mz_sala"], "mz_evento"], ["a corridor", ["mz_pasillo"], "mz_evento"]]) {
+        const wrong = [];
+        let withPlace = 0;
+        for (let seed = 1; seed <= 60; seed++) {
+          let place = [], happened = [];
+          const x = await run([step, [event, { probabilidad: "casi_seguro" }]], seed, prepare, (n, rolls) => {
+            const texts = rolls.filter((t) => t.palabras).map((t) => t.texto);
+            if (n) happened = texts; else place = texts;
+          });
+          if (x.tipo !== "suceso") continue;   // it came up that nothing happens
+          if (place.length) withPlace++;
+          const inContext = U.normalizeText(x.contexto);
+          if (JSON.stringify(x.palabras) !== JSON.stringify(happened) || !place.concat(happened).every((w) => inContext.includes(U.normalizeText(w)))) wrong.push([place, x.palabras, x.contexto]);
+        }
+        equal([withPlace > 0, wrong.slice(0, 2)], [true, []], "suceso: in " + name + ", only the words of what happens; those of the place, in the context" + of);
+      }
       const known = await run([enter, ["vj_evento", half]], [NO], (g) => hex(g, "rio", { detalle: "x" }));
       equal([known.tipo, known.palabras.length, known.palabras[0].endsWith(" " + answer("no") + "."), /\d/.test(known.palabras[0]), /\d/.test(known.contexto)], ["oraculo", 1, true, false, true],
         "oraculo: entering a hex already described where nothing happens sends only the answer; how long it takes goes in the context" + of);

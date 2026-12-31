@@ -130,9 +130,12 @@ window.Narrador = Narrador;
 
   // From the most important to the least: the general notes and the result, whole; what the Hints place
   // on top (with the full sheet of those involved) and, at the end, the names of the rest that is still open. If it does not fit, the end is cut.
-  function contextOf(game, content, d, general, outcome, words, T) {
+  // `apart`: words of the roll that are not sent as such. If the result does not say them, they are listed below it.
+  function contextOf(game, content, d, general, outcome, words, apart, T) {
     const blocks = general.map((g) => g.texto), alreadyThere = new Set(general.map((g) => g.id));
-    if (saysMore(outcome, words)) blocks.push(T("query.full_result", { excerpted: cropText(outcome, C.LIMITS.resultado) }));
+    const excerpted = cropText(outcome, C.LIMITS.resultado), said = U.normalizeText(excerpted);
+    if (saysMore(outcome, words)) blocks.push(T("query.full_result", { excerpted }));
+    if (!apart.every((w) => said.includes(U.normalizeText(w)))) blocks.push(T("query.also_rolled", { words: apart.join(" / ") }));
     const inv = new Map(d.involucrados.map((f) => [f.lista + ":" + f.id, f]));
     for (const x of d.relevant) {
       if (x.tipo === "nota" && alreadyThere.has(x.id)) continue;
@@ -175,10 +178,13 @@ window.Narrador = Narrador;
     const type = typeOf(content, d.rolled.tiradas);
     // Of a yes or a no, only the line that says it, if the roll told something else before (e.g. how long it takes to cross a hex).
     const answer = type === "oraculo" && lines("narrado").filter((l) => interpretableOnes(content, d.rolled.tiradas).some((t) => l.includes(cleaned(t.texto)))).pop();
-    const words = wordsOf(content, d.rolled.tiradas, answer || outcome);
+    // If something happens, only the words of what happens: the rest (e.g. what the place is like) go in the context.
+    const happens = type === "suceso" ? d.rolled.tiradas.filter((t) => t.tipo === type) : [];
+    const apart = happens.length ? interpretableOnes(content, d.rolled.tiradas).filter((t) => t.palabras && t.tipo !== type).map((t) => cleaned(t.texto)) : [];
+    const words = wordsOf(content, happens.length ? happens : d.rolled.tiradas, answer || outcome);
     return Object.assign(type ? { tipo: type } : {}, {
       idioma: content.idioma,
-      contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, T),
+      contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, apart, T),
       hechos: factsOf(d.escena.messages),
       pregunta: cleaned(d.rolled.player || d.rolled.etiqueta),
       palabras: words,

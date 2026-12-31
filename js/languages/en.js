@@ -65,6 +65,7 @@ Narrador.language.add("en", {
   "query.crossed_out": ", crossed out",
   "query.note": "Note{x}: {text}",
   "query.full_result": "Full result: {excerpted}",
+  "query.also_rolled": "Also rolled: {words}",
   "query.note_2": "Note “{name}”: {excerpt}",
   "query.also_in_the_game": "Also in the game:",
   "query.the_ai_returned_no_text_try_again": "The AI returned no text. Try again.",
