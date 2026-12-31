@@ -225,6 +225,16 @@ window.Narrador = Narrador;
     }).reverse();
   }
 
+  // The entry left by «Generate» on the plan of a dungeon: it says how the dungeon was built, not something that happened in the
+  // story. It is recognized by its label, which the app wrote in the interface's language of that moment.
+  function isGeneration(x) {
+    const label = String(x.interpretacion || "");
+    return !!x.revelado && !x.texto && !x.interp && N.language.everyone("app.generate", { name: "\n" }).some((t) => {
+      const [start, end] = t.split("\n");
+      return label.startsWith(start) && label.endsWith(end);
+    });
+  }
+
   // What happened in the scene, in order. If it does not all fit, the start of the scene and the most recent part remain.
   // `last`: a fact that goes at the end, whole, whatever is left out.
   function factsOf(messages, last) {
@@ -248,6 +258,7 @@ window.Narrador = Narrador;
     const question = askedText(d.rolled.player || d.rolled.etiqueta);
     // An answer that brought an event: the answer is already a fact, and what is asked about is the event.
     const besides = besidesAnEvent(e, d.rolled.tiradas);
+    const happened = d.escena.messages.filter((m) => !isGeneration(game.journalEntry(m.id)));
     const outcome = besides ? besides.event : lines("narrado").join(" ") || lines("mecanico")[0] || "";
     const type = besides ? "suceso" : typeOf(content, d.rolled.tiradas);
     // Of a yes or a no, only the line that says it, if the roll told something else before (e.g. how long it takes to cross a hex).
@@ -259,7 +270,7 @@ window.Narrador = Narrador;
     return Object.assign(type ? { tipo: type } : {}, {
       idioma: content.idioma,
       contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, apart, besides, T),
-      hechos: factsOf(withoutRepeated(game, content, d.escena.messages, e), besides ? [question, besides.answer].filter(Boolean).join(" → ") : ""),
+      hechos: factsOf(withoutRepeated(game, content, happened, e), besides ? [question, besides.answer].filter(Boolean).join(" → ") : ""),
       pregunta: besides || askedForEvent(content, e) ? T("query.what_happens_now") : question,
       palabras: words,
     });

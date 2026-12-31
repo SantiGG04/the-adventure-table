@@ -4134,6 +4134,17 @@
         const asked = N.query.data(p, c, roll(p, "$Pal", "Dos"));
         equal([asked.hechos.slice(1), asked.pregunta], [["$50, US$5 y Rhan", "Tono de la aventura → Uno", "20 rumores → Uno", "¿Qué hay? → Uno", "Sale de Tono de la aventura → Uno"], "Pal"], say("the «$» that asks for a table is not sent; that of a price, yes"));
 
+        // «Generate» on the plan of a dungeon, in either language of the interface
+        p = newOne();
+        for (const label of N.language.everyone("app.generate", { name: "Cloacas" })) {
+          p.annotate({ tipo: "jugada", texto: "", interpretacion: label, lineas: [{ tipo: "mecanico", texto: "Tamaño de la mazmorra → Chica" }, { tipo: "mecanico", texto: "8" }], revelado: true });
+          roll(p, "", "Una sala vacía.", { interpretacion: "Tras una puerta", revelado: true });
+          roll(p, label, "Sí.");
+        }
+        const generated = facts(p, roll(p, t.other, t.no)).slice(1);
+        equal([generated.length, generated.filter((x) => x.includes("Tamaño") || x.endsWith("8")), generated.filter((x) => x.startsWith("Tras una puerta")).length], [4, [], 2], say("generating a dungeon is not a fact; what is found in it, and what the player writes, is"));
+        equal(N.hints.build(p, c, p.datos.diario[p.datos.diario.length - 1]).escena.messages.length, 7, say("the Hints still show it"));
+
         // What moves the story on
         for (const [name, more] of [["an intent with `acumula`", tag("viaje", {})], ["one that cannot be rolled again", tag("cierre", {})], ["what is still drawn on a plan", Object.assign(tag("quiere", {}), { mazmorra: { x: 1 } })]]) {
           p = newOne();
