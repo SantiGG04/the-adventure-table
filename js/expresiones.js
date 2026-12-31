@@ -7,6 +7,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const PROHIBIDAS = new Set(["__proto__", "prototype", "constructor"]);
 
   const FUNCIONES = {
@@ -43,7 +44,7 @@ window.Narrador = Narrador;
     donde: (lista, campo, valor) => (Array.isArray(lista) ? lista : []).filter((x) => x && x.campos && texto(x.campos[campo]) === texto(valor)),
   };
 
-  function sinTildes(s) { return String(s).toLowerCase().split("ñ").map((p) => p.normalize("NFD").replace(/[̀-ͯ]/g, "")).join("ñ"); }
+  function sinTildes(s) { return String(s).toLowerCase().split("ñ").map((p) => p.normalize("NFD").replace(/[̀-ͯ]/g, "")).join(T("expresiones.n")); }
 
   // ---- Análisis léxico ----
   function tokenizar(src) {
@@ -64,7 +65,7 @@ window.Narrador = Narrador;
           if (src[j] === "\\" && j + 1 < src.length) { s += src[j + 1]; j += 2; continue; }
           s += src[j]; j++;
         }
-        if (j >= src.length) throw new Error("Texto sin cerrar en: " + src);
+        if (j >= src.length) throw new Error(T("expresiones.texto_sin_cerrar_en", { src }));
         t.push({ t: "str", v: s });
         i = j + 1; continue;
       }
@@ -77,7 +78,7 @@ window.Narrador = Narrador;
       const dos = src.slice(i, i + 2);
       if (["==", "!=", "<=", ">=", "&&", "||"].includes(dos)) { t.push({ t: "op", v: dos }); i += 2; continue; }
       if ("+-*/%<>!?:.()[],".includes(c)) { t.push({ t: "op", v: c }); i++; continue; }
-      throw new Error("Carácter inesperado '" + c + "' en: " + src);
+      throw new Error(T("expresiones.caracter_inesperado_en", { c, src }));
     }
     t.push({ t: "fin" });
     return t;
@@ -90,7 +91,7 @@ window.Narrador = Narrador;
     const ver = () => tk[p];
     const es = (v) => tk[p].t === "op" && tk[p].v === v;
     const tomar = (v) => {
-      if (!es(v)) throw new Error("Se esperaba '" + v + "' en: " + src);
+      if (!es(v)) throw new Error(T("expresiones.se_esperaba_en", { v, src }));
       p++;
     };
 
@@ -128,7 +129,7 @@ window.Narrador = Narrador;
         if (es(".")) {
           p++;
           const n = ver();
-          if (n.t !== "id") throw new Error("Se esperaba un nombre después de '.' en: " + src);
+          if (n.t !== "id") throw new Error(T("expresiones.se_esperaba_un_nombre_despues_de", { src }));
           p++;
           x = { k: "prop", obj: x, nombre: { k: "lit", v: n.v } };
         } else if (es("[")) {
@@ -137,7 +138,7 @@ window.Narrador = Narrador;
           tomar("]");
           x = { k: "prop", obj: x, nombre: i };
         } else if (es("(")) {
-          if (x.k !== "var") throw new Error("Solo se pueden llamar funciones por nombre en: " + src);
+          if (x.k !== "var") throw new Error(T("expresiones.solo_se_pueden_llamar_funciones_por", { src }));
           p++;
           const args = [];
           if (!es(")")) {
@@ -161,11 +162,11 @@ window.Narrador = Narrador;
         return { k: "var", nombre: a.v };
       }
       if (es("(")) { p++; const x = expr(); tomar(")"); return x; }
-      throw new Error("Expresión incompleta: " + src);
+      throw new Error(T("expresiones.expresion_incompleta", { src }));
     }
 
     const arbol = expr();
-    if (ver().t !== "fin") throw new Error("Sobra texto en la expresión: " + src);
+    if (ver().t !== "fin") throw new Error(T("expresiones.sobra_texto_en_la_expresion", { src }));
     return arbol;
   }
 
@@ -197,7 +198,7 @@ window.Narrador = Narrador;
       case "llamada": {
         // Primero las de siempre; después las que trae el contexto (ej. el motor: las que miran la partida).
         const f = FUNCIONES[n.nombre] || (ctx && ctx.__funciones && ctx.__funciones[n.nombre]);
-        if (!f) throw new Error("Función desconocida: " + n.nombre);
+        if (!f) throw new Error(T("expresiones.funcion_desconocida", { nombre: n.nombre }));
         return f.apply(null, n.args.map((a) => evaluar(a, ctx)));
       }
       case "bin": {
@@ -221,7 +222,7 @@ window.Narrador = Narrador;
         }
       }
     }
-    throw new Error("Nodo desconocido");
+    throw new Error(T("expresiones.nodo_desconocido"));
   }
 
   // Un objeto con `texto` (ej. lo que devuelve una tirada) se muestra por su texto.

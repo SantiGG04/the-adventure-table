@@ -14,6 +14,7 @@
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const I = {};
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const azar = (n) => N.utiles.azar(n);
@@ -247,7 +248,7 @@
       mp.base = raiz.id;
       mp.nivel = p.nivel;
       mapas[p.nivel] = mp;
-      const etq = "E" + escaleras.length;
+      const etq = T("mazmorra.letras")[2] + escaleras.length;
       const abajo = { id: raiz.sig++, tipo: "escalera", celdas: [[e.x, e.y]], d: e.d, etiqueta: etq, superpone: false, suelta: true };
       if (e.r.el.g) abajo.g = e.r.el.g;
       raiz.elementos.push(abajo);
@@ -268,7 +269,7 @@
     raiz.gen = { grupos: grupos.map(({ els, ...g }) => g), ver: false };
     MZ.estado(datos).actual = raiz.id;
     raiz.aqui = { mapa: raiz.id, el: rb[0].el.id };
-    const metros = (el) => { const f = (n) => String(Math.round(n * escala * 10) / 10).replace(".", ","); return f(el.ancho) + " × " + f(el.alto) + " m"; };
+    const metros = (el) => { const f = (n) => N.idioma.decimal(Math.round(n * escala * 10) / 10); return f(el.ancho) + " × " + f(el.alto) + " m"; };
     // Las habitaciones en el orden de sus grupos (la de entrada primero).
     habitaciones.sort((a, b) => a.g - b.g);
     for (const h of habitaciones) h.medidas = metros(h.el);
@@ -276,7 +277,7 @@
   };
 
   I.nombrePiso = function (n) {
-    return n === 0 ? "planta baja" : n === 1 ? "planta alta" : n > 1 ? "piso " + n : n === -1 ? "sótano" : "sótano " + -n;
+    return n === 0 ? T("interior.planta_baja") : n === 1 ? T("interior.planta_alta") : n > 1 ? T("interior.piso", { n }) : n === -1 ? T("interior.sotano") : T("interior.sotano_2", { x: -n });
   };
 
   // ¿Es el plano (o su planta baja) el interior de un lugar?

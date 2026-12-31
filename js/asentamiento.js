@@ -15,6 +15,7 @@
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const A = {};
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   A.DIR = DIR;
@@ -120,7 +121,7 @@
   A.objeto = (plano, ref) => (ref && Array.isArray(plano[ref.tipo]) && plano[ref.tipo][ref.i]) || null;
   // `p`: { tipo: "casa" | "carpa" | "espacio" | "cultivo" | "muelle" }. Devuelve { ref } o { error }.
   A.colocar = function (plano, p, x, y) {
-    if (!dentro(plano, x, y)) return { error: "Tocá adentro del plano." };
+    if (!dentro(plano, x, y)) return { error: T("asentamiento.toca_adentro_del_plano") };
     const L = plano.lado, poner = (lista, o) => { (plano[lista] = plano[lista] || []).push(o); return { ref: { tipo: lista, i: plano[lista].length - 1 } }; };
     const caja = (w, h) => ({ x: Math.min(x, L - w), y: Math.min(y, L - h), w, h });
     const tipo = p && p.tipo;
@@ -141,9 +142,9 @@
         const a = x - DIR[d][0], b = y - DIR[d][1];
         if (dentro(plano, a, b) && !agua(a, b)) { const n = largoDesde(a, b, d); if (n && (!mejor || n > mejor.largo)) mejor = { x: a, y: b, d, largo: n }; }
       }
-      return mejor ? poner("muelles", mejor) : { error: "Un muelle va en la orilla: tocá la tierra pegada al agua (o el agua pegada a la tierra)." };
+      return mejor ? poner("muelles", mejor) : { error: T("asentamiento.un_muelle_va_en_la_orilla") };
     }
-    return { error: "No sé poner eso." };
+    return { error: T("asentamiento.no_se_poner_eso") };
   };
   // Corre lo de `ref` dx, dy cuadrados (sin salirse del plano).
   A.moverObjeto = function (plano, ref, dx, dy) {
@@ -551,7 +552,7 @@
     const at = (x, y) => (x >= 0 && y >= 0 && x < L && y < L ? fila[y][x] : null);
     const de = (cs) => (x, y) => cs.includes(at(x, y));
     const id = "as" + (++svgSeq);
-    let o = '<svg class="as-mapa" viewBox="0 0 ' + W + " " + W + '"' + (op.ancho ? ' width="' + Math.round(op.ancho) + '" height="' + Math.round(op.ancho) + '"' : "") + ' role="img" aria-label="' + escapar("Plano de " + (op.titulo || "el asentamiento")) + '">';
+    let o = '<svg class="as-mapa" viewBox="0 0 ' + W + " " + W + '"' + (op.ancho ? ' width="' + Math.round(op.ancho) + '" height="' + Math.round(op.ancho) + '"' : "") + ' role="img" aria-label="' + escapar(T("asentamiento.plano_de", { titulo: (op.titulo || T("asentamiento.el_asentamiento")) })) + '">';
     o += "<defs>" + [0, 1].map((d) => '<pattern id="' + id + "c" + d + '" patternUnits="userSpaceOnUse" width="5" height="5"' + (d ? ' patternTransform="rotate(90)"' : "") + '><rect width="5" height="5" fill="' + K.cultivo + '"/><path d="M0 1.5H5" stroke="' + K.cultivo_raya + '" stroke-width="1.4"/></pattern>').join("") + "</defs>";
     o += '<rect width="' + W + '" height="' + W + '" fill="' + K.fondo + '"/>';
     // Manchas suaves en el pasto.
@@ -666,7 +667,7 @@
       const ins = C * 0.12, x0 = e.x * C + ins, y0 = e.y * C + ins, w = e.w * C - 2 * ins, h = e.h * C - 2 * ins;
       const ocup = !!(e.destacado && esp[e.espacio]);   // un punto de interés lo ocupa
       const techo = ocup ? K.ocupado : e.destacado ? K.destacado : K.techo, borde = ocup ? K.ocupado_borde : e.destacado ? K.destacado_borde : K.techo_borde;
-      const titulo = e.destacado ? "<title>" + escapar("Espacio " + e.espacio + ": " + (esp[e.espacio] || "libre")) + "</title>" : "";
+      const titulo = e.destacado ? "<title>" + escapar(T("asentamiento.espacio", { espacio: e.espacio, x: (esp[e.espacio] || T("asentamiento.libre")) })) + "</title>" : "";
       const attr = e.destacado ? ' class="as-destacado' + (ocup ? " as-ocupado" : "") + '" data-as-espacio="' + e.espacio + '"' : "";
       // El número del espacio, sobre los ocupados; y un aro rojo en el que se quiere ver (`op.resaltar`).
       const marca = (cx, cy, r) => (ocup ? '<text x="' + f(cx) + '" y="' + f(cy) + '" font-size="' + f(Math.min(C * 0.8, r * 1.1)) + '" font-family="Georgia, serif" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="' + K.ocupado_texto + '">' + e.espacio + "</text>" : "") +

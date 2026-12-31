@@ -8,21 +8,22 @@
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = N.utiles;
   const C = {};
 
   C.FUERZA_MIN = 1;
   C.FUERZA_MAX = 5;
   C.FUERZA_DEFECTO = 3;
-  C.NOMBRES_FUERZA = { 1: "muy débil", 2: "débil", 3: "media", 4: "fuerte", 5: "muy fuerte" };
+  C.NOMBRES_FUERZA = { 1: T("conexiones.muy_debil"), 2: T("conexiones.debil"), 3: T("conexiones.media"), 4: T("conexiones.fuerte"), 5: T("conexiones.muy_fuerte") };
 
   // Tipos que se sugieren al crear una a mano (el tipo es texto libre) y su color en el mapa.
   C.TIPOS = [
-    { id: "aliado", texto: "Aliado", color: "#2e8b57" },
-    { id: "enemigo", texto: "Enemigo", color: "#c0392b" },
-    { id: "familia", texto: "Familia", color: "#8e5bb5" },
-    { id: "trabajo", texto: "Trabajo", color: "#2874a6" },
-    { id: "otro", texto: "Otro", color: "#7f8c8d" },
+    { id: "aliado", texto: T("conexiones.aliado"), color: "#2e8b57" },
+    { id: "enemigo", texto: T("conexiones.enemigo"), color: "#c0392b" },
+    { id: "familia", texto: T("conexiones.familia"), color: "#8e5bb5" },
+    { id: "trabajo", texto: T("conexiones.trabajo"), color: "#2874a6" },
+    { id: "otro", texto: T("conexiones.otro"), color: "#7f8c8d" },
   ];
 
   C.limitarFuerza = function (f) {

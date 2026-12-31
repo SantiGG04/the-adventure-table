@@ -7,10 +7,11 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = N.utiles;
 
   // Intención siempre disponible: anotar en el diario sin tirar nada.
-  const NOTA = { id: "nota", texto: "Nota (sin tirar)", procedimiento: null, patrones: [], repetible: false };
+  const NOTA = { id: "nota", texto: T("interprete.nota_sin_tirar"), procedimiento: null, patrones: [], repetible: false };
 
   // Caracteres que separan un atajo del resto del texto.
   const BORDE = "\\s¿?¡!.,;:()";

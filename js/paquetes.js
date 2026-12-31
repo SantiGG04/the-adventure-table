@@ -5,6 +5,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = N.utiles;
   const CLAVE_IMPORTADOS = "narrador.paquetes.importados";
   const CLAVE_EDITADOS = "narrador.paquetes.editados"; // versiones propias de paquetes que vienen con la app
@@ -19,8 +20,8 @@ window.Narrador = Narrador;
   // ---- Registro ----
 
   function registrar(datos, origen) {
-    if (!U.esObjeto(datos) || !datos.id) throw new Error("El paquete no tiene id.");
-    if (datos.formato !== FORMATO) throw new Error("El paquete '" + datos.id + "' usa el formato " + datos.formato + "; este motor entiende el formato " + FORMATO + ".");
+    if (!U.esObjeto(datos) || !datos.id) throw new Error(T("paquetes.el_paquete_no_tiene_id"));
+    if (datos.formato !== FORMATO) throw new Error(T("paquetes.el_paquete_usa_el_formato_este", { id: datos.id, formato: datos.formato, FORMATO }));
     P.disponibles.set(datos.id, { datos, origen });
   }
 
@@ -37,7 +38,7 @@ window.Narrador = Narrador;
     const carga = (async () => {
       for (const a of archivos) {
         try { await P.cargarScript(base + a); }
-        catch (e) { P.errores.push("No se pudo cargar el paquete " + a); }
+        catch (e) { P.errores.push(T("paquetes.no_se_pudo_cargar_el_paquete", { a })); }
       }
     })();
     P.cargas.push(carga);
@@ -48,7 +49,7 @@ window.Narrador = Narrador;
       const s = document.createElement("script");
       s.src = url;
       s.onload = () => ok();
-      s.onerror = () => mal(new Error("No se pudo cargar " + url));
+      s.onerror = () => mal(new Error(T("paquetes.no_se_pudo_cargar", { url })));
       document.head.appendChild(s);
     });
   };
@@ -120,7 +121,7 @@ window.Narrador = Narrador;
       try {
         const reg = P.disponibles.get(id);
         if (reg && reg.origen === "app") {
-          if (!U.esObjeto(editados[id]) || editados[id].formato !== FORMATO) throw new Error("La versión propia de '" + id + "' no es válida.");
+          if (!U.esObjeto(editados[id]) || editados[id].formato !== FORMATO) throw new Error(T("paquetes.la_version_propia_de_no_es", { id }));
           P.disponibles.set(id, { datos: editados[id], origen: "app", editado: true, original: reg.datos });
         } else if (!reg) {
           registrar(editados[id], "importado"); // el original no está en esta instalación: queda como paquete propio
@@ -133,8 +134,8 @@ window.Narrador = Narrador;
 
   // Guarda el paquete tal como quedó en el editor (conserva su id). Falla si el navegador no deja guardar.
   P.guardarEdicion = function (datos) {
-    if (!U.esObjeto(datos) || !datos.id) throw new Error("El paquete no tiene id.");
-    if (datos.formato !== FORMATO) throw new Error("El formato tiene que ser " + FORMATO + ".");
+    if (!U.esObjeto(datos) || !datos.id) throw new Error(T("paquetes.el_paquete_no_tiene_id"));
+    if (datos.formato !== FORMATO) throw new Error(T("paquetes.el_formato_tiene_que_ser", { FORMATO }));
     const copia = U.clonar(datos);
     const reg = P.disponibles.get(copia.id);
     if (reg && reg.origen === "app") {
@@ -162,8 +163,8 @@ window.Narrador = Narrador;
   };
 
   P.nuevo = function (id, nombre) {
-    if (!P.idValido(id)) throw new Error("El id solo puede tener minúsculas sin tildes, números, guiones y guion bajo (ej. mis-tablas).");
-    if (P.disponibles.has(id)) throw new Error("Ya hay un paquete con el id '" + id + "'.");
+    if (!P.idValido(id)) throw new Error(T("paquetes.el_id_solo_puede_tener_minusculas"));
+    if (P.disponibles.has(id)) throw new Error(T("paquetes.ya_hay_un_paquete_con_el", { id }));
     return P.guardarEdicion({
       formato: FORMATO, id, nombre: nombre || id, nombre_corto: nombre || id, version: "1.0.0", idioma: "es", licencia: "", requiere: [],
       opciones: {}, estado: { valores: {}, listas: {} }, tablas: {}, procedimientos: {}, textos: {}, reformulaciones: {}, interprete: { atajos: [] },
@@ -173,12 +174,12 @@ window.Narrador = Narrador;
   // Copia propia de un paquete (de la app, importado o propio) con otro id.
   P.duplicar = function (id, idNuevo, nombre) {
     const reg = P.disponibles.get(id);
-    if (!reg) throw new Error("No existe el paquete '" + id + "'.");
-    if (!P.idValido(idNuevo)) throw new Error("El id solo puede tener minúsculas sin tildes, números, guiones y guion bajo (ej. basico-mio).");
-    if (P.disponibles.has(idNuevo)) throw new Error("Ya hay un paquete con el id '" + idNuevo + "'.");
+    if (!reg) throw new Error(T("paquetes.no_existe_el_paquete", { id }));
+    if (!P.idValido(idNuevo)) throw new Error(T("paquetes.el_id_solo_puede_tener_minusculas_2"));
+    if (P.disponibles.has(idNuevo)) throw new Error(T("paquetes.ya_hay_un_paquete_con_el_2", { idNuevo }));
     const copia = U.clonar(reg.datos);
     copia.id = idNuevo;
-    copia.nombre = nombre || (reg.datos.nombre || id) + " (copia)";
+    copia.nombre = nombre || T("paquetes.copia", { nombre: (reg.datos.nombre || id) });
     copia.reemplaza = reg.datos.reemplaza || id;
     return P.guardarEdicion(copia);
   };
@@ -186,7 +187,7 @@ window.Narrador = Narrador;
   // El archivo listo para poner en paquetes/ o importar en otro navegador.
   P.exportar = function (id) {
     const reg = P.disponibles.get(id);
-    if (!reg) throw new Error("No existe el paquete '" + id + "'.");
+    if (!reg) throw new Error(T("paquetes.no_existe_el_paquete", { id }));
     return "Narrador.paquete(" + JSON.stringify(reg.datos, null, 1) + ");\n";
   };
 
@@ -229,7 +230,7 @@ window.Narrador = Narrador;
     const lista = [], faltan = [];
     for (const id of ids) {
       const reg = P.disponibles.get(id);
-      if (reg) lista.push(reg.datos); else faltan.push("Falta el paquete '" + id + "'.");
+      if (reg) lista.push(reg.datos); else faltan.push(T("paquetes.falta_el_paquete", { id }));
     }
     const c = P.combinarDatos(lista, ids);
     c.avisos.unshift(...faltan);
@@ -253,11 +254,11 @@ window.Narrador = Narrador;
       c.paquetes.push(d);
       for (const r of d.requiere || []) {
         // Una copia propia (`reemplaza`) cumple lo que pedía el paquete original.
-        if (!ids.includes(r) && !lista.some((x) => x.reemplaza === r)) c.avisos.push("'" + d.id + "' requiere el paquete '" + r + "', que no está activo.");
+        if (!ids.includes(r) && !lista.some((x) => x.reemplaza === r)) c.avisos.push(T("paquetes.requiere_el_paquete_que_no_esta", { id: d.id, r }));
       }
       for (const [k, t] of Object.entries(d.tablas || {})) {
         try { c.tablas[k] = normalizarTabla(k, t, d.id, c.avisos); }
-        catch (e) { c.avisos.push("Tabla '" + k + "' (" + d.id + "): " + e.message); }
+        catch (e) { c.avisos.push(T("paquetes.tabla", { k, id: d.id, message: e.message })); }
       }
       for (const [k, v] of Object.entries(d.procedimientos || {})) c.procedimientos[k] = Object.assign({ id: k, paquete: d.id }, v);
       // Procedimientos que corren cada vez que se cierra una escena (venga de donde venga el cierre). Se suman los de todos los paquetes.
@@ -357,33 +358,33 @@ window.Narrador = Narrador;
     const tiene = (id) => lista.some((x) => x.id === id);
     if (!tiene("abierta")) {
       lista.push({
-        id: "abierta", texto: "Pregunta abierta (elegís cómo)", procedimiento: "pregunta_abierta", peso: 2,
+        id: "abierta", texto: T("paquetes.pregunta_abierta_elegis_como"), procedimiento: "pregunta_abierta", peso: 2,
         patrones: ["^(que|cual|cuales|como|cuanto|cuanta|cuantos|cuantas|quien|quienes|donde|adonde|cuando|por que|para que)\\b"],
       });
     }
     if (!tiene("tabla")) {
       lista.push({
-        id: "tabla", texto: "Tirar en una tabla por nombre", procedimiento: "{tabla}", peso: 3, oculta: true,
+        id: "tabla", texto: T("paquetes.tirar_en_una_tabla_por_nombre"), procedimiento: "{tabla}", peso: 3, oculta: true,
         patrones: ["^(tira|tirar|tiro|tirame|consulta|consultar)\\b"],
-        parametros: { tabla: { texto: "Tabla", catalogo: true } },
+        parametros: { tabla: { texto: T("paquetes.tabla_2"), catalogo: true } },
       });
     }
     if (!c.procedimientos.pregunta_abierta) {
       const ofrecidas = lista.filter((i) => i.ofrecer_en_abierta && i.procedimiento && !i.sombra).map((i) => ({ id: i.procedimiento, texto: i.texto, aprender: { intencion: i.id } }));
       c.procedimientos.pregunta_abierta = {
-        id: "pregunta_abierta", nombre: "Pregunta abierta",
+        id: "pregunta_abierta", nombre: T("paquetes.pregunta_abierta"),
         pasos: [
           { preguntar: "abierta.como", guardar: "op",
             proponer: { texto: "entrada.texto", cantidad: 3, tablas: { intencion: "tabla", parametro: "tabla" } },
-            otra: { texto: "Otra…", ayuda: "Elegí de la lista cómo resolverlo (la próxima vez con una frase parecida se usa directo):", intencion: "tabla", parametro: "tabla", intenciones: true },
+            otra: { texto: T("paquetes.otra"), ayuda: T("paquetes.elegi_de_la_lista_como_resolverlo"), intencion: "tabla", parametro: "tabla", intenciones: true },
             opciones: ofrecidas },
           { si: "vacio(op)", entonces: [{ decir: "abierta.reformular", tipo: "ayuda" }] },
           { si: "!vacio(op)", entonces: [{ llamar: "{op}" }] },
         ],
       };
     }
-    if (!c.textos["abierta.como"]) c.textos["abierta.como"] = ["No estoy seguro de cómo responder esto. ¿Cómo lo resuelvo?"];
-    if (!c.textos["abierta.reformular"]) c.textos["abierta.reformular"] = ["Probá reformularla como una pregunta de sí o no (por ejemplo: «¿Hay…?», «¿Está…?»)."];
+    if (!c.textos["abierta.como"]) c.textos["abierta.como"] = [T("paquetes.no_estoy_seguro_de_como_responder")];
+    if (!c.textos["abierta.reformular"]) c.textos["abierta.reformular"] = [T("paquetes.proba_reformularla_como_una_pregunta_de")];
   }
 
   // Campo de una lista (ej. la relación de un PNJ). `valores` acepta textos o { id, texto }.
@@ -412,7 +413,7 @@ window.Narrador = Narrador;
   function normalizarSimple(def, dado) {
     if (Array.isArray(def.lista)) return def.lista.map((t, i) => ({ id: String(i + 1), texto: t, rango: [i + 1, i + 1] }));
     if (Array.isArray(def.entradas)) return def.entradas.map(normalizarEntrada);
-    throw new Error("le faltan 'entradas' o 'lista'");
+    throw new Error(T("paquetes.le_faltan_entradas_o_lista"));
   }
 
   function normalizarEje(eje) {
@@ -434,38 +435,38 @@ window.Narrador = Narrador;
     for (const e of entradas) {
       if (!e.rango) continue;
       for (let n = e.rango[0]; n <= e.rango[1]; n++) {
-        if (usados.has(n)) avisos.push(nombre + ": el " + n + " aparece en '" + usados.get(n) + "' y en '" + e.texto + "'.");
+        if (usados.has(n)) avisos.push(T("paquetes.el_aparece_en_y_en", { nombre, n, get: usados.get(n), texto: e.texto }));
         usados.set(n, e.texto);
       }
     }
     const faltan = [];
     for (let n = ext[0]; n <= ext[1]; n++) if (!usados.has(n)) faltan.push(n);
-    if (faltan.length) avisos.push(nombre + ": no hay resultado para " + faltan.slice(0, 10).join(", ") + (faltan.length > 10 ? "…" : "") + ".");
+    if (faltan.length) avisos.push(T("paquetes.no_hay_resultado_para", { nombre, faltan: faltan.slice(0, 10).join(", "), x: (faltan.length > 10 ? "…" : "") }));
   }
 
   // De qué habla lo que sale de una tabla, para interpretarlo con IA (`tipo_interpretacion`, opcional). Un tipo nuevo se
   // suma acá: lo ofrece el editor y lo manda js/consulta.js.
-  P.TIPOS_INTERPRETACION = [{ id: "persona", texto: "Persona" }, { id: "gancho", texto: "Gancho" }];
+  P.TIPOS_INTERPRETACION = [{ id: "persona", texto: T("paquetes.persona") }, { id: "gancho", texto: T("paquetes.gancho") }];
 
   function normalizarTabla(id, def, paquete, avisos) {
     const t = Object.assign({}, def, { id, paquete, nombre: def.nombre || id });
     if (t.tipo_interpretacion && !P.TIPOS_INTERPRETACION.some((x) => x.id === t.tipo_interpretacion)) {
-      avisos.push("Tabla '" + t.nombre + "' (" + paquete + "): el tipo de interpretación '" + t.tipo_interpretacion + "' no existe (" + P.TIPOS_INTERPRETACION.map((x) => x.id).join(", ") + "). Se usa sin tipo.");
+      avisos.push(T("paquetes.tabla_el_tipo_de_interpretacion_no", { nombre: t.nombre, paquete, tipo_interpretacion: t.tipo_interpretacion, TIPOS_INTERPRETACION: P.TIPOS_INTERPRETACION.map((x) => x.id).join(", ") }));
       delete t.tipo_interpretacion;
     }
     t.dado = def.dado || "d100";
-    if (t.dado !== "pesos" && !U.leerDado(t.dado)) throw new Error("dado inválido '" + t.dado + "'");
-    const etiqueta = "Tabla '" + t.nombre + "' (" + paquete + ")";
+    if (t.dado !== "pesos" && !U.leerDado(t.dado)) throw new Error(T("paquetes.dado_invalido", { dado: t.dado }));
+    const etiqueta = T("paquetes.tabla_3", { nombre: t.nombre, paquete });
 
     if (def.tipo === "simple") {
       t.entradas = normalizarSimple(def, t.dado);
       if (t.dado !== "pesos") revisarCobertura(etiqueta, t.entradas, t.dado, avisos);
       return t;
     }
-    if (def.tipo !== "cruzada") throw new Error("tipo desconocido '" + def.tipo + "'");
+    if (def.tipo !== "cruzada") throw new Error(T("paquetes.tipo_desconocido", { tipo: def.tipo }));
 
     t.ejes = (def.ejes || []).map(normalizarEje);
-    if (!t.ejes.length) throw new Error("una tabla cruzada necesita 'ejes'");
+    if (!t.ejes.length) throw new Error(T("paquetes.una_tabla_cruzada_necesita_ejes"));
     t.resultados = (def.resultados || []).map(normalizarEntrada);
     t.celdasN = {};
 
@@ -501,7 +502,7 @@ window.Narrador = Narrador;
         revisarCobertura(nombreCelda, entradas, t.dado, avisos);
         t.celdasN[clave] = { modo: "rangos", entradas };
       } else {
-        avisos.push(nombreCelda + ": falta la celda.");
+        avisos.push(T("paquetes.falta_la_celda", { nombreCelda }));
       }
     }
     return t;
@@ -518,21 +519,21 @@ window.Narrador = Narrador;
   function validarAyuda(c) {
     const ay = c.ayuda;
     for (const [id, t] of Object.entries(ay.tutoriales)) {
-      const donde = "Ayuda, tutorial '" + id + "'";
-      if (!Array.isArray(t.pasos) || !t.pasos.length) { c.avisos.push(donde + ": no tiene pasos."); continue; }
+      const donde = T("paquetes.ayuda_tutorial", { id });
+      if (!Array.isArray(t.pasos) || !t.pasos.length) { c.avisos.push(T("paquetes.no_tiene_pasos", { donde })); continue; }
       t.pasos.forEach((p, i) => {
-        const en = donde + ", paso " + (i + 1);
-        if (!p || (!p.texto && !p.titulo)) c.avisos.push(en + ": no tiene texto.");
+        const en = T("paquetes.paso", { donde, x: (i + 1) });
+        if (!p || (!p.texto && !p.titulo)) c.avisos.push(T("paquetes.no_tiene_texto", { en }));
         const [tipo, ...resto] = String((p && p.donde) || "").split(":");
         const valor = resto.join(":");
-        if (p && p.donde && !DONDE_FIJOS.includes(tipo) && !(DONDE_CON_VALOR.includes(tipo) && valor)) c.avisos.push(en + ": «donde» '" + p.donde + "' no se entiende (" + DONDE_FIJOS.concat(DONDE_CON_VALOR.map((x) => x + ":…")).join(", ") + ").");
-        if (p && p.donde && tipo === "seccion" && valor && !/^(escena|contexto|conexiones)$/.test(valor) && !/^(lista|valores):/.test(valor)) c.avisos.push(en + ": la sección '" + valor + "' tiene que ser lista:<id>, valores:<paquete>, escena, contexto o conexiones.");
-        if (p && p.donde && tipo === "seccion" && /^lista:/.test(valor) && !c.estado.listas[valor.slice(6)]) c.avisos.push(en + ": la lista '" + valor.slice(6) + "' no existe.");
-        if (p && p.donde && tipo === "atajo" && !c.interprete.atajos.some((a) => a.texto === valor)) c.avisos.push(en + ": no hay un atajo llamado '" + valor + "'.");
+        if (p && p.donde && !DONDE_FIJOS.includes(tipo) && !(DONDE_CON_VALOR.includes(tipo) && valor)) c.avisos.push(T("paquetes.donde_no_se_entiende", { en, donde: p.donde, DONDE_FIJOS: DONDE_FIJOS.concat(DONDE_CON_VALOR.map((x) => x + ":…")).join(", ") }));
+        if (p && p.donde && tipo === "seccion" && valor && !/^(escena|contexto|conexiones)$/.test(valor) && !/^(lista|valores):/.test(valor)) c.avisos.push(T("paquetes.la_seccion_tiene_que_ser_lista", { en, valor }) + "<id>" + T("paquetes.valores") + "<paquete>" + T("paquetes.escena_contexto_o_conexiones"));
+        if (p && p.donde && tipo === "seccion" && /^lista:/.test(valor) && !c.estado.listas[valor.slice(6)]) c.avisos.push(T("paquetes.la_lista_no_existe", { en, valor: valor.slice(6) }));
+        if (p && p.donde && tipo === "atajo" && !c.interprete.atajos.some((a) => a.texto === valor)) c.avisos.push(T("paquetes.no_hay_un_atajo_llamado", { en, valor }));
         if (p && p.abrir) {
           const [ta, ...ra] = String(p.abrir).split(":");
-          if (!ABRIR_FIJOS.includes(ta) && !(ABRIR_CON_VALOR.includes(ta) && ra.join(":"))) c.avisos.push(en + ": «abrir» '" + p.abrir + "' no se entiende.");
-          if (ABRIR_CON_VALOR.includes(ta) && ra.length && !c.estado.listas[ra.join(":")]) c.avisos.push(en + ": la lista '" + ra.join(":") + "' no existe.");
+          if (!ABRIR_FIJOS.includes(ta) && !(ABRIR_CON_VALOR.includes(ta) && ra.join(":"))) c.avisos.push(T("paquetes.abrir_no_se_entiende", { en, abrir: p.abrir }));
+          if (ABRIR_CON_VALOR.includes(ta) && ra.length && !c.estado.listas[ra.join(":")]) c.avisos.push(T("paquetes.la_lista_no_existe_2", { en, ra: ra.join(":") }));
         }
       });
     }
@@ -547,23 +548,23 @@ window.Narrador = Narrador;
     };
     buscar(c.procedimientos);
     ay.sugerencias.forEach((s, i) => {
-      const en = "Ayuda, aviso " + (i + 1) + (s.id ? " ('" + s.id + "')" : "");
+      const en = T("paquetes.ayuda_aviso", { x: (i + 1) }) + (s.id ? " ('" + s.id + "')" : "");
       const w = s.cuando || {};
-      if (!s.texto) c.avisos.push(en + ": no tiene texto.");
-      if (!w.procedimiento && !w.intencion && !w.evento) c.avisos.push(en + ": «cuando» tiene que decir un procedimiento, una intención o un evento.");
-      if (w.procedimiento && !c.procedimientos[w.procedimiento]) c.avisos.push(en + ": el procedimiento '" + w.procedimiento + "' no existe.");
-      if (w.intencion && !c.interprete.intenciones.some((x) => x.id === w.intencion)) c.avisos.push(en + ": la intención '" + w.intencion + "' no existe.");
+      if (!s.texto) c.avisos.push(T("paquetes.no_tiene_texto", { en }));
+      if (!w.procedimiento && !w.intencion && !w.evento) c.avisos.push(T("paquetes.cuando_tiene_que_decir_un_procedimiento", { en }));
+      if (w.procedimiento && !c.procedimientos[w.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe", { en, procedimiento: w.procedimiento }));
+      if (w.intencion && !c.interprete.intenciones.some((x) => x.id === w.intencion)) c.avisos.push(T("paquetes.la_intencion_no_existe", { en, intencion: w.intencion }));
       // Si algún procedimiento arma el nombre del evento con {expresiones}, no se puede saber cuáles existen: no se avisa.
       const calculado = [...propios].some((x) => x.includes("{"));
-      if (w.evento && !EVENTOS_AYUDA.includes(w.evento) && !propios.has(w.evento) && !calculado) c.avisos.push(en + ": el evento '" + w.evento + "' no existe (" + EVENTOS_AYUDA.concat([...propios]).join(", ") + ").");
-      if (s.lista_vacia && !c.estado.listas[s.lista_vacia]) c.avisos.push(en + ": la lista '" + s.lista_vacia + "' no existe.");
-      if (s.tutorial && !ay.tutoriales[s.tutorial]) c.avisos.push(en + ": el tutorial '" + s.tutorial + "' no existe.");
+      if (w.evento && !EVENTOS_AYUDA.includes(w.evento) && !propios.has(w.evento) && !calculado) c.avisos.push(T("paquetes.el_evento_no_existe", { en, evento: w.evento, EVENTOS_AYUDA: EVENTOS_AYUDA.concat([...propios]).join(", ") }));
+      if (s.lista_vacia && !c.estado.listas[s.lista_vacia]) c.avisos.push(T("paquetes.la_lista_no_existe_3", { en, lista_vacia: s.lista_vacia }));
+      if (s.tutorial && !ay.tutoriales[s.tutorial]) c.avisos.push(T("paquetes.el_tutorial_no_existe", { en, tutorial: s.tutorial }));
       const g = ay.guias[s.paquete];
-      if (s.guia && !(g && (g.secciones || []).some((x) => x && x.id === s.guia))) c.avisos.push(en + ": la guía de su paquete no tiene una sección con id '" + s.guia + "'.");
+      if (s.guia && !(g && (g.secciones || []).some((x) => x && x.id === s.guia))) c.avisos.push(T("paquetes.la_guia_de_su_paquete_no", { en, guia: s.guia }));
     });
     for (const [pid, g] of Object.entries(ay.guias)) {
       (g.secciones || []).forEach((s, i) => {
-        if (s && s.tutorial && !ay.tutoriales[s.tutorial]) c.avisos.push("Ayuda, guía de '" + pid + "', sección " + (i + 1) + ": el tutorial '" + s.tutorial + "' no existe.");
+        if (s && s.tutorial && !ay.tutoriales[s.tutorial]) c.avisos.push(T("paquetes.ayuda_guia_de_seccion_el_tutorial", { pid, x: (i + 1), tutorial: s.tutorial }));
       });
     }
   }
@@ -572,29 +573,29 @@ window.Narrador = Narrador;
   function validarPistas(c) {
     const lista = (x) => (x === undefined || x === null ? [] : [].concat(x).map(String));
     c.interpretacion.guias.forEach((g, i) => {
-      const en = "Interpretación, guía " + (i + 1) + (g.id ? " ('" + g.id + "')" : "");
+      const en = T("paquetes.interpretacion_guia", { x: (i + 1) }) + (g.id ? " ('" + g.id + "')" : "");
       const w = g.cuando || {};
-      if (!Array.isArray(g.preguntas) || !g.preguntas.length) c.avisos.push(en + ": no tiene preguntas.");
-      for (const t of lista(w.tabla)) if (!c.tablas[t]) c.avisos.push(en + ": la tabla '" + t + "' no existe.");
-      for (const l of lista(w.lista)) if (!c.estado.listas[l]) c.avisos.push(en + ": la lista '" + l + "' no existe.");
-      for (const x of lista(w.intencion)) if (!c.interprete.intenciones.some((y) => y.id === x)) c.avisos.push(en + ": la intención '" + x + "' no existe.");
+      if (!Array.isArray(g.preguntas) || !g.preguntas.length) c.avisos.push(T("paquetes.no_tiene_preguntas", { en }));
+      for (const t of lista(w.tabla)) if (!c.tablas[t]) c.avisos.push(T("paquetes.la_tabla_no_existe", { en, t }));
+      for (const l of lista(w.lista)) if (!c.estado.listas[l]) c.avisos.push(T("paquetes.la_lista_no_existe_4", { en, l }));
+      for (const x of lista(w.intencion)) if (!c.interprete.intenciones.some((y) => y.id === x)) c.avisos.push(T("paquetes.la_intencion_no_existe_2", { en, x }));
       // El resultado se busca entre las entradas de las tablas nombradas (si hay una sola forma de saberlo).
       for (const t of lista(w.tabla)) {
         const tb = c.tablas[t];
         const ids = tb && Array.isArray(tb.entradas) ? tb.entradas.map((x) => x.id) : tb && Array.isArray(tb.resultados) ? tb.resultados.map((x) => x.id) : null;
-        if (ids) for (const r of lista(w.resultado)) if (!ids.includes(r)) c.avisos.push(en + ": la tabla '" + t + "' no tiene un resultado '" + r + "'.");
+        if (ids) for (const r of lista(w.resultado)) if (!ids.includes(r)) c.avisos.push(T("paquetes.la_tabla_no_tiene_un_resultado", { en, t, r }));
       }
     });
     const RELACIONES = ["principal", "involucrado", "conexion", "escena"];
     c.interpretacion.ganchos.forEach((g, i) => {
-      const en = "Interpretación, gancho " + (i + 1) + (g.id ? " ('" + g.id + "')" : "");
+      const en = T("paquetes.interpretacion_gancho", { x: (i + 1) }) + (g.id ? " ('" + g.id + "')" : "");
       const w = g.cuando || {};
-      if (!Array.isArray(g.plantillas) || !g.plantillas.length) c.avisos.push(en + ": no tiene plantillas.");
-      for (const l of lista(w.lista)) if (!c.estado.listas[l]) c.avisos.push(en + ": la lista '" + l + "' no existe.");
-      for (const r of lista(w.relacion)) if (!RELACIONES.includes(r)) c.avisos.push(en + ": la relación '" + r + "' no existe (" + RELACIONES.join(", ") + ").");
+      if (!Array.isArray(g.plantillas) || !g.plantillas.length) c.avisos.push(T("paquetes.no_tiene_plantillas", { en }));
+      for (const l of lista(w.lista)) if (!c.estado.listas[l]) c.avisos.push(T("paquetes.la_lista_no_existe_4", { en, l }));
+      for (const r of lista(w.relacion)) if (!RELACIONES.includes(r)) c.avisos.push(T("paquetes.la_relacion_no_existe", { en, r, RELACIONES: RELACIONES.join(", ") }));
     });
     for (const t of c.interpretacion.inspiracion) {
-      if (!c.interprete.atajos.some((a) => a.texto === t)) c.avisos.push("Interpretación: no hay un atajo llamado '" + t + "' (se usa para «tirar más» en las pistas).");
+      if (!c.interprete.atajos.some((a) => a.texto === t)) c.avisos.push(T("paquetes.interpretacion_no_hay_un_atajo_llamado", { t }));
     }
   }
 
@@ -605,187 +606,187 @@ window.Narrador = Narrador;
     // `principal` de una acción (botón en naranja): true/false o una condición.
     const revisarPrincipal = (a, donde) => {
       if (a.principal === undefined || typeof a.principal === "boolean") return;
-      if (typeof a.principal !== "string") { c.avisos.push(donde + ": 'principal' tiene que ser true, false o una condición."); return; }
+      if (typeof a.principal !== "string") { c.avisos.push(T("paquetes.principal_tiene_que_ser_true_false", { donde })); return; }
       const err = E.validar(a.principal);
-      if (err) c.avisos.push(donde + ": la condición 'principal' no se entiende (" + err + ").");
+      if (err) c.avisos.push(T("paquetes.la_condicion_principal_no_se_entiende", { donde, err }));
     };
     for (const [lk, l] of Object.entries(c.estado.listas)) {
       const gen = l.mapa && l.mapa.generador;
       if (gen) {
-        if (!c.procedimientos[gen.procedimiento]) c.avisos.push("Lista '" + lk + "', generador de mapas: el procedimiento '" + (gen.procedimiento || "") + "' no existe.");
-        if (gen.rio && gen.rio.procedimiento && !c.procedimientos[gen.rio.procedimiento]) c.avisos.push("Lista '" + lk + "', generador de mapas: el procedimiento del río '" + gen.rio.procedimiento + "' no existe.");
+        if (!c.procedimientos[gen.procedimiento]) c.avisos.push(T("paquetes.lista_generador_de_mapas_el", { lk, procedimiento: (gen.procedimiento || "") }));
+        if (gen.rio && gen.rio.procedimiento && !c.procedimientos[gen.rio.procedimiento]) c.avisos.push(T("paquetes.lista_generador_de_mapas_el_2", { lk, procedimiento: gen.rio.procedimiento }));
         const vt = ((l.campos || {})[gen.campo_terreno] || {}).valores || [];
-        if (gen.mar && gen.mar.sigue !== undefined && !(typeof gen.mar.sigue === "number" && gen.mar.sigue >= 0 && gen.mar.sigue <= 1)) c.avisos.push("Lista '" + lk + "', generador de mapas: mar.sigue tiene que ser un número entre 0 y 1.");
-        if (gen.mar && gen.mar.costa && !vt.some((v) => v.id === gen.mar.costa)) c.avisos.push("Lista '" + lk + "', generador de mapas: la costa '" + gen.mar.costa + "' no es un valor del terreno.");
-        if (!(l.campos || {})[gen.campo_terreno]) c.avisos.push("Lista '" + lk + "', generador de mapas: el campo de terreno '" + (gen.campo_terreno || "") + "' no existe.");
+        if (gen.mar && gen.mar.sigue !== undefined && !(typeof gen.mar.sigue === "number" && gen.mar.sigue >= 0 && gen.mar.sigue <= 1)) c.avisos.push(T("paquetes.lista_generador_de_mapas_mar_sigue", { lk }));
+        if (gen.mar && gen.mar.costa && !vt.some((v) => v.id === gen.mar.costa)) c.avisos.push(T("paquetes.lista_generador_de_mapas_la_costa", { lk, costa: gen.mar.costa }));
+        if (!(l.campos || {})[gen.campo_terreno]) c.avisos.push(T("paquetes.lista_generador_de_mapas_el_campo", { lk, campo_terreno: (gen.campo_terreno || "") }));
       }
       // Descubrir al recorrer y acciones al llegar.
       const desc = l.mapa && l.mapa.descubrir;
       if (desc) {
-        for (const k of ["al_llegar", "vecinas"]) if (desc[k] && ["terreno", "todo"].indexOf(desc[k]) < 0) c.avisos.push("Lista '" + lk + "', mapa: descubrir." + k + " tiene que ser 'terreno' o 'todo'.");
+        for (const k of ["al_llegar", "vecinas"]) if (desc[k] && ["terreno", "todo"].indexOf(desc[k]) < 0) c.avisos.push(T("paquetes.lista_mapa_descubrir_tiene_que_ser", { lk, k }));
         const ct = desc.campo_terreno || (gen && gen.campo_terreno);
-        if (!ct || !(l.campos || {})[ct]) c.avisos.push("Lista '" + lk + "', mapa: descubrir necesita un campo de terreno que exista.");
+        if (!ct || !(l.campos || {})[ct]) c.avisos.push(T("paquetes.lista_mapa_descubrir_necesita_un_campo", { lk }));
       }
       for (const a of (l.mapa && l.mapa.al_llegar_acciones) || []) {
         if (a.intencion && !a.procedimiento) {
-          if (!(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push("Lista '" + lk + "', mapa, acción al llegar '" + (a.texto || "") + "': la intención '" + a.intencion + "' no existe.");
-        } else if (!c.procedimientos[a.procedimiento]) c.avisos.push("Lista '" + lk + "', mapa, acción al llegar '" + (a.texto || "") + "': el procedimiento '" + (a.procedimiento || "") + "' no existe.");
-        if (a.donde !== undefined && !["aqui", "todas"].includes(a.donde)) c.avisos.push("Lista '" + lk + "', mapa, acción al llegar '" + (a.texto || "") + "': 'donde' tiene que ser \"aqui\" o \"todas\".");
-        if (a.si) { const err = N.expresiones.validar(a.si); if (err) c.avisos.push("Lista '" + lk + "', mapa, acción al llegar '" + (a.texto || "") + "': la condición 'si' no se entiende (" + err + ")."); }
-        revisarPrincipal(a, "Lista '" + lk + "', mapa, acción al llegar '" + (a.texto || "") + "'");
+          if (!(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_la", { lk, texto: (a.texto || ""), intencion: a.intencion }));
+        } else if (!c.procedimientos[a.procedimiento]) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_el", { lk, texto: (a.texto || ""), procedimiento: (a.procedimiento || "") }));
+        if (a.donde !== undefined && !["aqui", "todas"].includes(a.donde)) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_donde", { lk, texto: (a.texto || "") }));
+        if (a.si) { const err = N.expresiones.validar(a.si); if (err) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_la_2", { lk, texto: (a.texto || ""), err })); }
+        revisarPrincipal(a, T("paquetes.lista_mapa_accion_al_llegar", { lk, texto: (a.texto || "") }));
       }
-      if (l.mapa && U.esObjeto(l.mapa.mazmorra)) revisarPrincipal(l.mapa.mazmorra, "Lista '" + lk + "', mapa.mazmorra («Entrar en la mazmorra»)");
+      if (l.mapa && U.esObjeto(l.mapa.mazmorra)) revisarPrincipal(l.mapa.mazmorra, T("paquetes.lista_mapa_mazmorra_entrar_en_la", { lk }));
       const gz = l.mapa && U.esObjeto(l.mapa.mazmorra) && l.mapa.mazmorra.generar;
       if (gz) {
-        const d = "Lista '" + lk + "', mapa.mazmorra.generar";
-        if (!U.esObjeto(gz) || !c.procedimientos[gz.procedimiento]) c.avisos.push(d + ": el procedimiento '" + ((gz && gz.procedimiento) || "") + "' no existe.");
-        else for (const [t, pr] of Object.entries(gz.desde || {})) if (!c.procedimientos[pr]) c.avisos.push(d + ", desde '" + t + "': el procedimiento '" + pr + "' no existe.");
-        if (U.esObjeto(gz) && !Object.keys(gz.desde || {}).length) c.avisos.push(d + ": falta 'desde' (qué procedimiento se corre desde una salida de cada tipo: sala, pasillo, escalera).");
+        const d = T("paquetes.lista_mapa_mazmorra_generar", { lk });
+        if (!U.esObjeto(gz) || !c.procedimientos[gz.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_2", { d, x: ((gz && gz.procedimiento) || "") }));
+        else for (const [t, pr] of Object.entries(gz.desde || {})) if (!c.procedimientos[pr]) c.avisos.push(T("paquetes.desde_el_procedimiento_no_existe", { d, t, pr }));
+        if (U.esObjeto(gz) && !Object.keys(gz.desde || {}).length) c.avisos.push(T("paquetes.falta_desde_que_procedimiento_se_corre", { d }));
       }
       const pz = l.mapa && U.esObjeto(l.mapa.mazmorra) && l.mapa.mazmorra.puntos;
       if (pz) {
-        const d = "Lista '" + lk + "', mapa.mazmorra.puntos";
-        if (!U.esObjeto(pz)) c.avisos.push(d + ": tiene que ser un objeto ({ campos, dentro }).");
+        const d = T("paquetes.lista_mapa_mazmorra_puntos", { lk });
+        if (!U.esObjeto(pz)) c.avisos.push(T("paquetes.tiene_que_ser_un_objeto", { d }));
         else {
-          for (const k of Object.keys(U.esObjeto(pz.campos) ? pz.campos : {})) if (!(l.campos || {})[k]) c.avisos.push(d + ": el campo '" + k + "' no existe.");
-          if (pz.campos !== undefined && !U.esObjeto(pz.campos)) c.avisos.push(d + ": 'campos' tiene que ser un objeto (campo: valor).");
-          if (pz.dentro && !(l.campos || {})[pz.dentro]) c.avisos.push(d + ": el campo '" + pz.dentro + "' (dentro) no existe.");
+          for (const k of Object.keys(U.esObjeto(pz.campos) ? pz.campos : {})) if (!(l.campos || {})[k]) c.avisos.push(T("paquetes.el_campo_no_existe", { d, k }));
+          if (pz.campos !== undefined && !U.esObjeto(pz.campos)) c.avisos.push(T("paquetes.campos_tiene_que_ser_un_objeto", { d }));
+          if (pz.dentro && !(l.campos || {})[pz.dentro]) c.avisos.push(T("paquetes.el_campo_dentro_no_existe", { d, dentro: pz.dentro }));
         }
       }
       for (const m of (l.mapa && Array.isArray(l.mapa.marcas) ? l.mapa.marcas : [])) {
-        const d = "Lista '" + lk + "', mapa, marca '" + ((m && (m.texto || m.icono)) || "") + "'";
-        if (!U.esObjeto(m) || !m.icono) { c.avisos.push(d + ": falta 'icono'."); continue; }
-        if (!(l.campos || {})[m.campo]) c.avisos.push(d + ": el campo '" + (m.campo || "") + "' no existe.");
-        if (!Array.isArray(m.valores) || !m.valores.length) c.avisos.push(d + ": falta 'valores' (una lista de valores del campo).");
+        const d = T("paquetes.lista_mapa_marca", { lk, x: ((m && (m.texto || m.icono)) || "") });
+        if (!U.esObjeto(m) || !m.icono) { c.avisos.push(T("paquetes.falta_icono", { d })); continue; }
+        if (!(l.campos || {})[m.campo]) c.avisos.push(T("paquetes.el_campo_no_existe_2", { d, campo: (m.campo || "") }));
+        if (!Array.isArray(m.valores) || !m.valores.length) c.avisos.push(T("paquetes.falta_valores_una_lista_de_valores", { d }));
       }
       const gm = l.mapa && l.mapa.generador && l.mapa.generador.mazmorras;
       if (gm) {
-        const d = "Lista '" + lk + "', mapa, generador.mazmorras";
-        if (!c.procedimientos[gm.procedimiento]) c.avisos.push(d + ": el procedimiento '" + (gm.procedimiento || "") + "' no existe.");
-        if (gm.entrada && !c.procedimientos[gm.entrada]) c.avisos.push(d + ": el procedimiento de entrada '" + gm.entrada + "' no existe.");
-        if (!Array.isArray(gm.opciones) || !gm.opciones.length || gm.opciones.some((x) => !U.esObjeto(x) || typeof x.prob !== "number" || !x.texto)) c.avisos.push(d + ": 'opciones' tiene que ser una lista de { texto, prob } (prob de 0 a 1).");
-        if (gm.si) { const err = N.expresiones.validar(gm.si); if (err) c.avisos.push(d + ": la condición 'si' no se entiende (" + err + ")."); }
+        const d = T("paquetes.lista_mapa_generador_mazmorras", { lk });
+        if (!c.procedimientos[gm.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_3", { d, procedimiento: (gm.procedimiento || "") }));
+        if (gm.entrada && !c.procedimientos[gm.entrada]) c.avisos.push(T("paquetes.el_procedimiento_de_entrada_no_existe", { d, entrada: gm.entrada }));
+        if (!Array.isArray(gm.opciones) || !gm.opciones.length || gm.opciones.some((x) => !U.esObjeto(x) || typeof x.prob !== "number" || !x.texto)) c.avisos.push(T("paquetes.opciones_tiene_que_ser_una_lista", { d }));
+        if (gm.si) { const err = N.expresiones.validar(gm.si); if (err) c.avisos.push(T("paquetes.la_condicion_si_no_se_entiende", { d, err })); }
       }
       const gr = l.mapa && l.mapa.guia_rapida;
-      if (gr && !gr.texto) c.avisos.push("Lista '" + lk + "', mapa: guia_rapida necesita un texto.");
+      if (gr && !gr.texto) c.avisos.push(T("paquetes.lista_mapa_guia_rapida_necesita_un", { lk }));
       // Capacidad (ej. puntos de interés por tamaño de asentamiento): el campo del que sale el máximo y el que dice «dentro de» tienen que existir.
       const cap = l.capacidad;
       if (cap) {
-        if (!(l.campos || {})[cap.campo]) c.avisos.push("Lista '" + lk + "', capacidad: el campo '" + (cap.campo || "") + "' no existe.");
+        if (!(l.campos || {})[cap.campo]) c.avisos.push(T("paquetes.lista_capacidad_el_campo_no_existe", { lk, campo: (cap.campo || "") }));
         const cd = (l.campos || {})[cap.dentro];
-        if (!cd || cd.tipo !== "lista" || cd.lista !== lk) c.avisos.push("Lista '" + lk + "', capacidad: 'dentro' tiene que ser un campo de esta lista que apunte a la misma lista (ej. «dentro»).");
-        if (!U.esObjeto(cap.valores) || !Object.keys(cap.valores).length) c.avisos.push("Lista '" + lk + "', capacidad: falta 'valores' (máximo por cada valor del campo).");
+        if (!cd || cd.tipo !== "lista" || cd.lista !== lk) c.avisos.push(T("paquetes.lista_capacidad_dentro_tiene_que_ser", { lk }));
+        if (!U.esObjeto(cap.valores) || !Object.keys(cap.valores).length) c.avisos.push(T("paquetes.lista_capacidad_falta_valores_maximo", { lk }));
         else {
           const ids = (((l.campos || {})[cap.campo] || {}).valores || []).map((v) => v.id);
           for (const [vk, vv] of Object.entries(cap.valores)) {
-            if (ids.length && !ids.includes(vk)) c.avisos.push("Lista '" + lk + "', capacidad: '" + vk + "' no es un valor del campo '" + cap.campo + "'.");
-            if (typeof vv !== "number" || vv < 0) c.avisos.push("Lista '" + lk + "', capacidad: el máximo de '" + vk + "' tiene que ser un número.");
+            if (ids.length && !ids.includes(vk)) c.avisos.push(T("paquetes.lista_capacidad_no_es_un_valor", { lk, vk, campo: cap.campo }));
+            if (typeof vv !== "number" || vv < 0) c.avisos.push(T("paquetes.lista_capacidad_el_maximo_de_tiene", { lk, vk }));
           }
         }
       }
       // Campos que dependen de otros (`mostrar`, `inferir`, `orden`): todo lo que nombran tiene que existir.
       const existe = (ck) => !!(l.campos || {})[ck];
       for (const [ck, m] of Object.entries(l.mostrar || {})) {
-        if (!existe(ck)) c.avisos.push("Lista '" + lk + "', mostrar: el campo '" + ck + "' no existe.");
+        if (!existe(ck)) c.avisos.push(T("paquetes.lista_mostrar_el_campo_no_existe", { lk, ck }));
         // Una condición `{ "alguna": [ … ] }` se cumple si se cumple cualquiera de las de adentro.
         for (const cond of [].concat(m || []).flatMap((x) => x && Array.isArray(x.alguna) ? x.alguna : [x])) {
-          if (!existe((cond || {}).campo)) c.avisos.push("Lista '" + lk + "', mostrar '" + ck + "': depende del campo '" + ((cond || {}).campo || "") + "', que no existe.");
+          if (!existe((cond || {}).campo)) c.avisos.push(T("paquetes.lista_mostrar_depende_del_campo_que", { lk, ck, x: ((cond || {}).campo || "") }));
         }
       }
       for (const [ck, reglas] of Object.entries(l.inferir || {})) {
-        if (!existe(ck)) c.avisos.push("Lista '" + lk + "', inferir: el campo '" + ck + "' no existe.");
-        for (const r of reglas || []) if (!existe(r.campo)) c.avisos.push("Lista '" + lk + "', inferir '" + ck + "': usa el campo '" + (r.campo || "") + "', que no existe.");
+        if (!existe(ck)) c.avisos.push(T("paquetes.lista_inferir_el_campo_no_existe", { lk, ck }));
+        for (const r of reglas || []) if (!existe(r.campo)) c.avisos.push(T("paquetes.lista_inferir_usa_el_campo_que", { lk, ck, campo: (r.campo || "") }));
       }
-      if (l.agrupar && !existe(l.agrupar)) c.avisos.push("Lista '" + lk + "', agrupar: el campo '" + l.agrupar + "' no existe.");
+      if (l.agrupar && !existe(l.agrupar)) c.avisos.push(T("paquetes.lista_agrupar_el_campo_no_existe", { lk, agrupar: l.agrupar }));
       for (const a of [].concat(l.absorbe || [])) {
-        if (!a || !a.lista) c.avisos.push("Lista '" + lk + "', absorbe: falta 'lista'.");
+        if (!a || !a.lista) c.avisos.push(T("paquetes.lista_absorbe_falta_lista", { lk }));
         for (const [ck, ex] of Object.entries((a && a.campos) || {})) {
-          if (!existe(ck)) c.avisos.push("Lista '" + lk + "', absorbe '" + a.lista + "': el campo '" + ck + "' no existe.");
+          if (!existe(ck)) c.avisos.push(T("paquetes.lista_absorbe_el_campo_no_existe", { lk, lista: a.lista, ck }));
           const err = N.expresiones.validar(String(ex));
-          if (err) c.avisos.push("Lista '" + lk + "', absorbe '" + a.lista + "', campo '" + ck + "': la expresión no se entiende (" + err + ").");
+          if (err) c.avisos.push(T("paquetes.lista_absorbe_campo_la_expresion_no", { lk, lista: a.lista, ck, err }));
         }
       }
       if (l.al_agregar !== undefined) {
         const aa = l.al_agregar;
-        if (!U.esObjeto(aa) || !c.procedimientos[aa.procedimiento]) c.avisos.push("Lista '" + lk + "': el procedimiento '" + ((aa && aa.procedimiento) || "") + "' (al_agregar) no existe.");
-        else if (aa.si) { const err = N.expresiones.validar(String(aa.si)); if (err) c.avisos.push("Lista '" + lk + "', al_agregar: la condición 'si' no se entiende (" + err + ")."); }
+        if (!U.esObjeto(aa) || !c.procedimientos[aa.procedimiento]) c.avisos.push(T("paquetes.lista_el_procedimiento_al_agregar_no", { lk, x: ((aa && aa.procedimiento) || "") }));
+        else if (aa.si) { const err = N.expresiones.validar(String(aa.si)); if (err) c.avisos.push(T("paquetes.lista_al_agregar_la_condicion_si", { lk, err })); }
       }
-      if (typeof l.diario_en_escena === "string") { const err = N.expresiones.validar(l.diario_en_escena); if (err) c.avisos.push("Lista '" + lk + "', diario_en_escena: la condición no se entiende (" + err + ")."); }
+      if (typeof l.diario_en_escena === "string") { const err = N.expresiones.validar(l.diario_en_escena); if (err) c.avisos.push(T("paquetes.lista_diario_en_escena_la_condicion", { lk, err })); }
       // `orden` no avisa: puede nombrar campos de un paquete que no está activo (ej. la relación de otro).
       for (const [ck, cd] of Object.entries(l.campos || {})) {
-        if (cd.tipo && !["texto", "lista", "varios", "relaciones", "valores", "barra"].includes(cd.tipo)) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': el tipo '" + cd.tipo + "' no existe (texto, lista, varios, relaciones, valores o barra).");
+        if (cd.tipo && !["texto", "lista", "varios", "relaciones", "valores", "barra"].includes(cd.tipo)) c.avisos.push(T("paquetes.lista_campo_el_tipo_no_existe", { lk, ck, tipo: cd.tipo }));
         if (cd.tipo === "relaciones") {
-          for (const lx of cd.listas || []) if (!c.estado.listas[lx]) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': apunta a la lista '" + lx + "', que no existe.");
-          if (!Array.isArray(cd.listas) || !cd.listas.length) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': un campo de relaciones necesita 'listas'.");
+          for (const lx of cd.listas || []) if (!c.estado.listas[lx]) c.avisos.push(T("paquetes.lista_campo_apunta_a_la_lista", { lk, ck, lx }));
+          if (!Array.isArray(cd.listas) || !cd.listas.length) c.avisos.push(T("paquetes.lista_campo_un_campo_de_relaciones", { lk, ck }));
           const nv = (cd.niveles || []).map((v) => v.id);
-          if (!nv.length) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': un campo de relaciones necesita 'niveles'.");
-          if (cd.defecto && nv.length && !nv.includes(String(cd.defecto))) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': el defecto '" + cd.defecto + "' no es uno de sus niveles.");
-          if (cd.panel_con && !(cd.listas || []).includes(cd.panel_con)) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': panel_con '" + cd.panel_con + "' tiene que ser una de sus listas.");
+          if (!nv.length) c.avisos.push(T("paquetes.lista_campo_un_campo_de_relaciones_2", { lk, ck }));
+          if (cd.defecto && nv.length && !nv.includes(String(cd.defecto))) c.avisos.push(T("paquetes.lista_campo_el_defecto_no_es", { lk, ck, defecto: cd.defecto }));
+          if (cd.panel_con && !(cd.listas || []).includes(cd.panel_con)) c.avisos.push(T("paquetes.lista_campo_panel_con_tiene_que", { lk, ck, panel_con: cd.panel_con }));
           for (const j of [].concat(cd.junta || [])) {
-            if (!U.esObjeto(j) || !j.campo) { c.avisos.push("Lista '" + lk + "', campo '" + ck + "', junta: falta 'campo'."); continue; }
-            if (j.con && !c.estado.listas[j.con]) c.avisos.push("Lista '" + lk + "', campo '" + ck + "', junta '" + j.campo + "': la lista '" + j.con + "' no existe.");
-            if (!j.con && !j.valor) c.avisos.push("Lista '" + lk + "', campo '" + ck + "', junta '" + j.campo + "': necesita 'con' (una lista) o 'valor' (un nivel).");
-            if (j.valor && nv.length && !nv.includes(String(j.valor))) c.avisos.push("Lista '" + lk + "', campo '" + ck + "', junta '" + j.campo + "': '" + j.valor + "' no es uno de sus niveles.");
+            if (!U.esObjeto(j) || !j.campo) { c.avisos.push(T("paquetes.lista_campo_junta_falta_campo", { lk, ck })); continue; }
+            if (j.con && !c.estado.listas[j.con]) c.avisos.push(T("paquetes.lista_campo_junta_la_lista_no", { lk, ck, campo: j.campo, con: j.con }));
+            if (!j.con && !j.valor) c.avisos.push(T("paquetes.lista_campo_junta_necesita_con_una", { lk, ck, campo: j.campo }));
+            if (j.valor && nv.length && !nv.includes(String(j.valor))) c.avisos.push(T("paquetes.lista_campo_junta_no_es_uno", { lk, ck, campo: j.campo, valor: j.valor }));
           }
         }
         if (cd.tipo === "barra") {
-          if (cd.max_campo && !existe(cd.max_campo)) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': el máximo sale del campo '" + cd.max_campo + "', que no existe.");
-          if (cd.rotulo_campo && !existe(cd.rotulo_campo)) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': el rótulo sale del campo '" + cd.rotulo_campo + "', que no existe.");
-          if (!cd.max_campo && !(Number(cd.max) > 0)) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': una barra necesita 'max' (un número) o 'max_campo'.");
-          if (cd.al_llenarse && !c.procedimientos[cd.al_llenarse]) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': el procedimiento '" + cd.al_llenarse + "' (al_llenarse) no existe.");
-          if (cd.al_mover && !c.procedimientos[cd.al_mover.procedimiento]) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': el procedimiento '" + (cd.al_mover.procedimiento || "") + "' (al_mover) no existe.");
+          if (cd.max_campo && !existe(cd.max_campo)) c.avisos.push(T("paquetes.lista_campo_el_maximo_sale_del", { lk, ck, max_campo: cd.max_campo }));
+          if (cd.rotulo_campo && !existe(cd.rotulo_campo)) c.avisos.push(T("paquetes.lista_campo_el_rotulo_sale_del", { lk, ck, rotulo_campo: cd.rotulo_campo }));
+          if (!cd.max_campo && !(Number(cd.max) > 0)) c.avisos.push(T("paquetes.lista_campo_una_barra_necesita_max", { lk, ck }));
+          if (cd.al_llenarse && !c.procedimientos[cd.al_llenarse]) c.avisos.push(T("paquetes.lista_campo_el_procedimiento_al", { lk, ck, al_llenarse: cd.al_llenarse }));
+          if (cd.al_mover && !c.procedimientos[cd.al_mover.procedimiento]) c.avisos.push(T("paquetes.lista_campo_el_procedimiento_al_mover", { lk, ck, procedimiento: (cd.al_mover.procedimiento || "") }));
         }
-        if (cd.tipo === "varios") for (const lx of cd.listas || []) if (!c.estado.listas[lx]) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': apunta a la lista '" + lx + "', que no existe.");
-        if (cd.tipo === "lista" && !c.estado.listas[cd.lista]) c.avisos.push("Lista '" + lk + "', campo '" + ck + "': apunta a la lista '" + (cd.lista || "") + "', que no existe.");
+        if (cd.tipo === "varios") for (const lx of cd.listas || []) if (!c.estado.listas[lx]) c.avisos.push(T("paquetes.lista_campo_apunta_a_la_lista", { lk, ck, lx }));
+        if (cd.tipo === "lista" && !c.estado.listas[cd.lista]) c.avisos.push(T("paquetes.lista_campo_apunta_a_la_lista_2", { lk, ck, lista: (cd.lista || "") }));
       }
     }
     // Tiradas sugeridas en las fichas (`acciones` de cada lista).
     for (const [lk, l] of Object.entries(c.estado.listas)) {
       for (const [i, a] of (l.acciones || []).entries()) {
-        const donde = "Lista '" + lk + "', acción " + (i + 1) + (a && a.texto ? " («" + a.texto + "»)" : "");
-        if (!U.esObjeto(a) || !a.texto) { c.avisos.push(donde + ": falta 'texto'."); continue; }
-        if (!a.intencion && !a.procedimiento) c.avisos.push(donde + ": necesita 'intencion' o 'procedimiento'.");
-        if (a.procedimiento && !/[{]/.test(a.procedimiento) && !c.procedimientos[a.procedimiento] && !c.tablas[a.procedimiento]) c.avisos.push(donde + ": el procedimiento '" + a.procedimiento + "' no existe.");
-        if (a.intencion && !(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(donde + ": la intención '" + a.intencion + "' no existe.");
-        if (a.si) { const err = N.expresiones.validar(a.si); if (err) c.avisos.push(donde + ": la condición 'si' no se entiende (" + err + ")."); }
+        const donde = T("paquetes.lista_accion", { lk, x: (i + 1) }) + (a && a.texto ? " («" + a.texto + "»)" : "");
+        if (!U.esObjeto(a) || !a.texto) { c.avisos.push(T("paquetes.falta_texto", { donde })); continue; }
+        if (!a.intencion && !a.procedimiento) c.avisos.push(T("paquetes.necesita_intencion_o_procedimiento", { donde }));
+        if (a.procedimiento && !/[{]/.test(a.procedimiento) && !c.procedimientos[a.procedimiento] && !c.tablas[a.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_4", { donde, procedimiento: a.procedimiento }));
+        if (a.intencion && !(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(T("paquetes.la_intencion_no_existe_3", { donde, intencion: a.intencion }));
+        if (a.si) { const err = N.expresiones.validar(a.si); if (err) c.avisos.push(T("paquetes.la_condicion_si_no_se_entiende_2", { donde, err })); }
         revisarPrincipal(a, donde);
       }
     }
     const revisarPasos = (pasos, donde) => {
       for (const p of pasos || []) {
-        if (p.tirar && !/[{]/.test(p.tirar) && !c.tablas[p.tirar]) c.avisos.push(donde + ": la tabla '" + p.tirar + "' no existe.");
+        if (p.tirar && !/[{]/.test(p.tirar) && !c.tablas[p.tirar]) c.avisos.push(T("paquetes.la_tabla_no_existe_2", { donde, tirar: p.tirar }));
         // `llamar` también acepta una tabla (se corre su procedimiento propio, ej. las de Palabras por tema).
-        if (p.llamar && !/[{]/.test(p.llamar) && !c.procedimientos[p.llamar] && !c.tablas[p.llamar]) c.avisos.push(donde + ": el procedimiento '" + p.llamar + "' no existe.");
-        if (typeof p.dado === "string" && !/[{]/.test(p.dado) && !U.leerExpresionDados(p.dado)) c.avisos.push(donde + ": la tirada '" + p.dado + "' no se entiende (ej. 1d10, 1d7+2d4+3).");
-        if (p.elegir && !c.estado.listas[p.elegir]) c.avisos.push(donde + ": la lista '" + p.elegir + "' no existe.");
-        if (p.elegir && p.filtro !== undefined) { const err = N.expresiones.validar(String(p.filtro)); if (err) c.avisos.push(donde + ": el filtro de 'elegir' no se entiende (" + err + ")."); }
-        if (p.sugerir && !c.estado.listas[p.sugerir]) c.avisos.push(donde + ": la lista '" + p.sugerir + "' no existe.");
-        if (p.sugerir_nota && !c.estado.listas[p.sugerir_nota]) c.avisos.push(donde + ": la lista '" + p.sugerir_nota + "' no existe.");
-        if (p.buscar && !/[{]/.test(p.buscar) && !c.estado.listas[p.buscar]) c.avisos.push(donde + ": la lista '" + p.buscar + "' no existe.");
-        if (p.capacidad && !/[{]/.test(p.capacidad) && !c.estado.listas[p.capacidad]) c.avisos.push(donde + ": la lista '" + p.capacidad + "' no existe.");
-        if (p.capacidad && !(c.estado.listas[p.capacidad] || {}).capacidad) c.avisos.push(donde + ": la lista '" + p.capacidad + "' no declara 'capacidad'.");
-        if (p.actualizar && !/[{]/.test(p.actualizar) && !c.estado.listas[p.actualizar]) c.avisos.push(donde + ": la lista '" + p.actualizar + "' no existe.");
+        if (p.llamar && !/[{]/.test(p.llamar) && !c.procedimientos[p.llamar] && !c.tablas[p.llamar]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_5", { donde, llamar: p.llamar }));
+        if (typeof p.dado === "string" && !/[{]/.test(p.dado) && !U.leerExpresionDados(p.dado)) c.avisos.push(T("paquetes.la_tirada_no_se_entiende_ej", { donde, dado: p.dado }));
+        if (p.elegir && !c.estado.listas[p.elegir]) c.avisos.push(T("paquetes.la_lista_no_existe_5", { donde, elegir: p.elegir }));
+        if (p.elegir && p.filtro !== undefined) { const err = N.expresiones.validar(String(p.filtro)); if (err) c.avisos.push(T("paquetes.el_filtro_de_elegir_no_se", { donde, err })); }
+        if (p.sugerir && !c.estado.listas[p.sugerir]) c.avisos.push(T("paquetes.la_lista_no_existe_6", { donde, sugerir: p.sugerir }));
+        if (p.sugerir_nota && !c.estado.listas[p.sugerir_nota]) c.avisos.push(T("paquetes.la_lista_no_existe_7", { donde, sugerir_nota: p.sugerir_nota }));
+        if (p.buscar && !/[{]/.test(p.buscar) && !c.estado.listas[p.buscar]) c.avisos.push(T("paquetes.la_lista_no_existe_8", { donde, buscar: p.buscar }));
+        if (p.capacidad && !/[{]/.test(p.capacidad) && !c.estado.listas[p.capacidad]) c.avisos.push(T("paquetes.la_lista_no_existe_9", { donde, capacidad: p.capacidad }));
+        if (p.capacidad && !(c.estado.listas[p.capacidad] || {}).capacidad) c.avisos.push(T("paquetes.la_lista_no_declara_capacidad", { donde, capacidad: p.capacidad }));
+        if (p.actualizar && !/[{]/.test(p.actualizar) && !c.estado.listas[p.actualizar]) c.avisos.push(T("paquetes.la_lista_no_existe_10", { donde, actualizar: p.actualizar }));
         if (p.avanzar && !/[{]/.test(p.avanzar)) {
           const la = c.estado.listas[p.avanzar];
-          if (!la) c.avisos.push(donde + ": la lista '" + p.avanzar + "' no existe.");
-          else if (p.campo && !/[{]/.test(p.campo) ? ((la.campos || {})[p.campo] || {}).tipo !== "barra" : !Object.values(la.campos || {}).some((x) => x.tipo === "barra")) c.avisos.push(donde + ": «avanzar» necesita un campo «barra» en la lista '" + p.avanzar + "'" + (p.campo ? " (el campo '" + p.campo + "' no lo es)" : "") + ".");
+          if (!la) c.avisos.push(T("paquetes.la_lista_no_existe_11", { donde, avanzar: p.avanzar }));
+          else if (p.campo && !/[{]/.test(p.campo) ? ((la.campos || {})[p.campo] || {}).tipo !== "barra" : !Object.values(la.campos || {}).some((x) => x.tipo === "barra")) c.avisos.push(T("paquetes.avanzar_necesita_un_campo_barra_en", { donde, avanzar: p.avanzar, x: (p.campo ? " " + T("paquetes.el_campo_no_lo_es", { campo: p.campo }) : "") }));
         }
-        if (p.avanzar !== undefined && !p.elemento) c.avisos.push(donde + ": «avanzar» necesita 'elemento'.");
+        if (p.avanzar !== undefined && !p.elemento) c.avisos.push(T("paquetes.avanzar_necesita_elemento", { donde }));
         // `acciones` de un `sugerir_nota` (ej. «Anotar y avanzar»): el procedimiento puede ser de otro paquete (si no está, el botón no sale).
         for (const a of p.sugerir_nota !== undefined && Array.isArray(p.acciones) ? p.acciones : []) {
-          if (!U.esObjeto(a) || !a.procedimiento) { c.avisos.push(donde + ", acciones: cada una necesita 'procedimiento'."); continue; }
-          if (a.si !== undefined) { const err = E.validar(String(a.si)); if (err) c.avisos.push(donde + ", acción '" + (a.texto || a.procedimiento) + "': la condición 'si' no se entiende (" + err + ")."); }
+          if (!U.esObjeto(a) || !a.procedimiento) { c.avisos.push(T("paquetes.acciones_cada_una_necesita", { donde })); continue; }
+          if (a.si !== undefined) { const err = E.validar(String(a.si)); if (err) c.avisos.push(T("paquetes.accion_la_condicion_si_no_se", { donde, texto: (a.texto || a.procedimiento), err })); }
         }
-        if (p.para_cada && !/[{]/.test(p.para_cada) && !c.estado.listas[p.para_cada]) c.avisos.push(donde + ": la lista '" + p.para_cada + "' no existe.");
+        if (p.para_cada && !/[{]/.test(p.para_cada) && !c.estado.listas[p.para_cada]) c.avisos.push(T("paquetes.la_lista_no_existe_12", { donde, para_cada: p.para_cada }));
         for (const b of Array.isArray(p.botones) ? p.botones : []) {
-          if (b && b.para_cada && !/[{]/.test(b.para_cada) && !c.estado.listas[b.para_cada]) c.avisos.push(donde + ", botones: la lista '" + b.para_cada + "' no existe.");
-          if (b && b.procedimiento && !/[{]/.test(b.procedimiento) && !c.procedimientos[b.procedimiento] && !c.tablas[b.procedimiento]) c.avisos.push(donde + ", botones: el procedimiento '" + b.procedimiento + "' no existe.");
+          if (b && b.para_cada && !/[{]/.test(b.para_cada) && !c.estado.listas[b.para_cada]) c.avisos.push(T("paquetes.botones_la_lista_no_existe", { donde, para_cada: b.para_cada }));
+          if (b && b.procedimiento && !/[{]/.test(b.procedimiento) && !c.procedimientos[b.procedimiento] && !c.tablas[b.procedimiento]) c.avisos.push(T("paquetes.botones_el_procedimiento_no_existe", { donde, procedimiento: b.procedimiento }));
         }
-        if (p.ubicar && !/[{]/.test(p.ubicar) && !(c.estado.listas[p.ubicar] || {}).mapa) c.avisos.push(donde + ": la lista '" + p.ubicar + "' no existe o no tiene mapa.");
-        if (p.ubicar !== undefined && !p.de) c.avisos.push(donde + ": «ubicar» necesita 'de' (el elemento donde te ubica).");
-        if (p.buscar && (!!p.subir !== !!p.hasta)) c.avisos.push(donde + ": «buscar» con 'subir' necesita también 'hasta' (y al revés).");
+        if (p.ubicar && !/[{]/.test(p.ubicar) && !(c.estado.listas[p.ubicar] || {}).mapa) c.avisos.push(T("paquetes.la_lista_no_existe_o_no", { donde, ubicar: p.ubicar }));
+        if (p.ubicar !== undefined && !p.de) c.avisos.push(T("paquetes.ubicar_necesita_de_el_elemento_donde", { donde }));
+        if (p.buscar && (!!p.subir !== !!p.hasta)) c.avisos.push(T("paquetes.buscar_con_subir_necesita_tambien_hasta", { donde }));
         for (const r of p.reformular !== undefined ? p.reglas || [] : []) {
-          if (!c.reformulaciones[r]) c.avisos.push(donde + ": la reformulación '" + r + "' no existe.");
+          if (!c.reformulaciones[r]) c.avisos.push(T("paquetes.la_reformulacion_no_existe", { donde, r }));
         }
         const expresiones = [p.si, p.valor, p.reformular, p.repetir_si, p.repetir, p.de, p.elemento, p.opciones_de, p.cerrado, p.cuanto, p.filtro];
         if (p.buscar !== undefined && typeof p.id === "string") expresiones.push(p.id);
@@ -806,37 +807,37 @@ window.Narrador = Narrador;
         revisarPasos(p.pasos, donde);
       }
     };
-    for (const pr of Object.values(c.procedimientos)) revisarPasos(pr.pasos, "Procedimiento '" + pr.id + "'");
-    for (const id of c.al_cerrar_escena) if (!c.procedimientos[id]) c.avisos.push("Al cerrar escena: el procedimiento '" + id + "' no existe.");
+    for (const pr of Object.values(c.procedimientos)) revisarPasos(pr.pasos, T("paquetes.procedimiento", { id: pr.id }));
+    for (const id of c.al_cerrar_escena) if (!c.procedimientos[id]) c.avisos.push(T("paquetes.al_cerrar_escena_el_procedimiento_no", { id }));
     for (const t of Object.values(c.tablas)) {
-      if (t.procedimiento && !c.procedimientos[t.procedimiento]) c.avisos.push("Tabla '" + t.id + "': el procedimiento '" + t.procedimiento + "' no existe.");
+      if (t.procedimiento && !c.procedimientos[t.procedimiento]) c.avisos.push(T("paquetes.tabla_el_procedimiento_no_existe", { id: t.id, procedimiento: t.procedimiento }));
       for (const pat of t.temas || []) {
-        try { new RegExp(pat); } catch (e) { c.avisos.push("Tabla '" + t.id + "': tema inválido " + pat); }
+        try { new RegExp(pat); } catch (e) { c.avisos.push(T("paquetes.tabla_tema_invalido", { id: t.id, pat })); }
       }
-      for (const e of t.entradas || []) revisarPasos(e.luego, "Tabla '" + t.id + "'");
+      for (const e of t.entradas || []) revisarPasos(e.luego, T("paquetes.tabla_4", { id: t.id }));
       for (const r of t.resultados || []) {
-        revisarPasos(r.luego, "Tabla '" + t.id + "'");
-        if (r.si) { const err = E.validar(r.si); if (err) c.avisos.push("Tabla '" + t.id + "': " + err); }
+        revisarPasos(r.luego, T("paquetes.tabla_4", { id: t.id }));
+        if (r.si) { const err = E.validar(r.si); if (err) c.avisos.push(T("paquetes.tabla_5", { id: t.id, err })); }
       }
     }
     for (const rf of Object.values(c.reformulaciones)) {
       for (const r of rf.reglas || []) {
         if (r.de === undefined) continue;
-        try { new RegExp(r.de, "iu"); } catch (e) { c.avisos.push("Reformulación '" + rf.id + "': patrón inválido " + r.de); }
+        try { new RegExp(r.de, "iu"); } catch (e) { c.avisos.push(T("paquetes.reformulacion_patron_invalido", { id: rf.id, de: r.de })); }
       }
     }
     for (const it of c.interprete.intenciones) {
       for (const pat of it.patrones || []) {
-        try { new RegExp(pat); } catch (e) { c.avisos.push("Intención '" + it.id + "': patrón inválido " + pat); }
+        try { new RegExp(pat); } catch (e) { c.avisos.push(T("paquetes.intencion_patron_invalido", { id: it.id, pat })); }
       }
     }
     if (c.interprete.fichas) {
       const [t, e] = String(c.interprete.fichas).split(".");
-      if (!c.tablas[t] || !(c.tablas[t].ejes || []).some((x) => x.id === e)) c.avisos.push("Intérprete: el eje de las fichas '" + c.interprete.fichas + "' no existe.");
+      if (!c.tablas[t] || !(c.tablas[t].ejes || []).some((x) => x.id === e)) c.avisos.push(T("paquetes.interprete_el_eje_de_las_fichas", { fichas: c.interprete.fichas }));
     }
     for (const s of c.interprete.sugerencias) {
-      if (!c.estado.listas[s.lista]) c.avisos.push("Sugerencia: la lista '" + s.lista + "' no existe.");
-      try { new RegExp(s.patron, "u"); } catch (e) { c.avisos.push("Sugerencia: patrón inválido " + s.patron); }
+      if (!c.estado.listas[s.lista]) c.avisos.push(T("paquetes.sugerencia_la_lista_no_existe", { lista: s.lista }));
+      try { new RegExp(s.patron, "u"); } catch (e) { c.avisos.push(T("paquetes.sugerencia_patron_invalido", { patron: s.patron })); }
     }
   }
 

@@ -6,6 +6,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = N.utiles;
   const E = N.expresiones;
   const MAX_PASOS = 2000;
@@ -175,7 +176,7 @@ window.Narrador = Narrador;
     // Aplica un conjunto de reglas. Devuelve null si el conjunto es `requerida` y ninguna regla coincide.
     reformular(texto, id) {
       const conjunto = this.c.reformulaciones[id];
-      if (!conjunto) throw new Error("No existe la reformulación '" + id + "'.");
+      if (!conjunto) throw new Error(T("motor.no_existe_la_reformulacion", { id }));
       let t = String(texto);
       const reglas = conjunto.reglas || [];
       if (conjunto.modo === "todas") {
@@ -218,7 +219,7 @@ window.Narrador = Narrador;
     // `quedarse` ("menor" o "mayor"): el dado se tira dos veces y vale el menor (o el mayor); la línea muestra las dos.
     tirarTabla(id, ejes, ctx, quedarse) {
       const t = this.c.tablas[id];
-      if (!t) throw new Error("No existe la tabla '" + id + "'.");
+      if (!t) throw new Error(T("motor.no_existe_la_tabla", { id }));
       ctx = ctx || this.nuevoContexto();
       const tiradas = [];
       let res;
@@ -274,11 +275,11 @@ window.Narrador = Narrador;
         if ((v === undefined || v === null || v === "") && eje.de) v = E.evaluar(eje.de, ctx);
         if ((v === undefined || v === null || v === "") && eje.defecto !== undefined) v = eje.defecto;
         const valor = eje.valores.find((x) => x.id === String(v));
-        if (!valor) throw new Error("La tabla '" + t.nombre + "' necesita un valor válido para '" + eje.texto + "' (llegó: " + v + ").");
+        if (!valor) throw new Error(T("motor.la_tabla_necesita_un_valor_valido", { nombre: t.nombre, texto: eje.texto, v }));
         elegidos.push({ eje, valor });
       }
       const celda = t.celdasN[elegidos.map((x) => x.valor.id).join("|")];
-      if (!celda) throw new Error("La tabla '" + t.nombre + "' no tiene esa celda.");
+      if (!celda) throw new Error(T("motor.la_tabla_no_tiene_esa_celda", { nombre: t.nombre }));
       return { elegidos, celda };
     }
 
@@ -294,7 +295,7 @@ window.Narrador = Narrador;
       if (!entrada) return null;
       let s = t.nombre;
       if (elegidos && elegidos.length) s += " (" + elegidos.map((x) => (x.valor.numerico ? x.eje.texto + " " + x.valor.texto : x.valor.texto)).join(" · ") + ")";
-      return { entrada, ejes: elegidos, tabla: t, tiradas: [], celda: null, linea: s + " → " + entrada.texto + (ultima ? " (lo más alto de la tabla: no se tira)" : " (ya estaba: no se tira)") };
+      return { entrada, ejes: elegidos, tabla: t, tiradas: [], celda: null, linea: s + " → " + entrada.texto + (ultima ? " " + T("motor.lo_mas_alto_de_la_tabla") : " " + T("motor.ya_estaba_no_se_tira")) };
     }
 
     tirarCruzada(t, ejes, ctx, quedarse) {
@@ -320,11 +321,11 @@ window.Narrador = Narrador;
       }
       const dado = r.dadoTexto || t.dado;
       // Con dos tiradas («quedarse»): «7 y 15, el menor: 7».
-      const num = (x) => (x.todas ? x.todas.join(" y ") + ", " + (x.quedarse === "mayor" ? "el mayor" : "el menor") + ": " + x.tirada : String(x.tirada));
-      const tiradas = r.tiradas.map((x, i) => (i < r.tiradas.length - 1 ? num(x) + " [" + x.texto + ", se vuelve a tirar" + (x.motivo ? ": " + x.motivo : "") + "]" : num(x))).join(" → ");
+      const num = (x) => (x.todas ? x.todas.join(" " + T("motor.y") + " ") + ", " + (x.quedarse === "mayor" ? T("motor.el_mayor") : T("motor.el_menor")) + ": " + x.tirada : String(x.tirada));
+      const tiradas = r.tiradas.map((x, i) => (i < r.tiradas.length - 1 ? T("motor.se_vuelve_a_tirar", { num: num(x), texto: x.texto, x: (x.motivo ? ": " + x.motivo : "") }) : num(x))).join(" → ");
       s += " · " + dado + ": " + tiradas;
       if (r.detalle) s += " (" + r.detalle + ")";
-      s += " → " + (r.entrada ? r.entrada.texto : "sin resultado");
+      s += " → " + (r.entrada ? r.entrada.texto : T("motor.sin_resultado"));
       return s;
     }
 
@@ -393,14 +394,14 @@ window.Narrador = Narrador;
           sesion.resultado = ctx.resultado;
         }
       } else {
-        throw new Error("No existe el procedimiento ni la tabla '" + id + "'.");
+        throw new Error(T("motor.no_existe_el_procedimiento_ni_la", { id }));
       }
     }
 
     async correrPasos(pasos, ctx, sesion, prof) {
-      if (prof > MAX_PROFUNDIDAD) throw new Error("Demasiados procedimientos anidados.");
+      if (prof > MAX_PROFUNDIDAD) throw new Error(T("motor.demasiados_procedimientos_anidados"));
       for (const p of pasos) {
-        if (++sesion.pasos > MAX_PASOS) throw new Error("El procedimiento no termina (demasiados pasos).");
+        if (++sesion.pasos > MAX_PASOS) throw new Error(T("motor.el_procedimiento_no_termina_demasiados"));
         await this.correrPaso(p, ctx, sesion, prof);
       }
     }
@@ -445,7 +446,7 @@ window.Narrador = Narrador;
           if (previo && previo.valor) {
             guardar(previo.valor);
             sesion.conservados[clave] = conBoton(previo);
-            if (!p.silencioso) linea("mecanico", previo.linea + " (se mantiene)", { tabla: id });
+            if (!p.silencioso) linea("mecanico", T("motor.se_mantiene", { linea: previo.linea }), { tabla: id });
             if (previo.rastro) sesion.tiradas.push(previo.rastro);
             if (p.narrar) {
               const rotulo = this.c.tablas[id] && this.c.tablas[id].rotulo;
@@ -520,7 +521,7 @@ window.Narrador = Narrador;
           if (p.detalle || !r.simple) titulo = r.texto;
           guardar(t);
           if (!p.repetir_si || !E.evaluar(p.repetir_si, ctx)) break;
-          descartadas.push(ver(r) + " [se vuelve a tirar" + (p.motivo ? ": " + E.interpolar(p.motivo, ctx) : "") + "]");
+          descartadas.push(T("motor.se_vuelve_a_tirar_2", { ver: ver(r), x: (p.motivo ? ": " + E.interpolar(p.motivo, ctx) : "") }));
         }
         if (!p.silencioso) linea("mecanico", (p.texto ? E.interpolar(p.texto, ctx) + " · " : "") + titulo + ": " + descartadas.concat([ver(r)]).join(" → "));
         return;
@@ -545,7 +546,7 @@ window.Narrador = Narrador;
         }
         const n = U.azar(activos.length);
         const elegido = activos[n - 1];
-        if (!p.silencioso) linea("mecanico", (p.texto ? E.interpolar(p.texto, ctx) : def.texto) + " al azar · d" + activos.length + ": " + n + " → " + elegido.nombre);
+        if (!p.silencioso) linea("mecanico", T("motor.al_azar_d", { x: (p.texto ? E.interpolar(p.texto, ctx) : def.texto), nActivos: activos.length, n, nombre: elegido.nombre }));
         sesion.elegidos.push({ lista, id: elegido.id, nombre: elegido.nombre });
         guardar(this.conCampos(lista, elegido));
         return;
@@ -627,7 +628,7 @@ window.Narrador = Narrador;
         const viejo = real.nombre;
         this.partida.editar(lista, real.id, cambios);
         if (eraElUltimo) this.partida.mencionar(lista, cambios.nombre, real.id);
-        if (!p.silencioso) linea("mecanico", def.texto + ": " + (cambios.nombre ? viejo + " → " + cambios.nombre : real.nombre) + (cambios.cerrado === true ? " (liberado)" : cambios.cerrado === false ? " (reabierto)" : " actualizado"));
+        if (!p.silencioso) linea("mecanico", def.texto + ": " + (cambios.nombre ? viejo + " → " + cambios.nombre : real.nombre) + (cambios.cerrado === true ? " " + T("motor.liberado") : cambios.cerrado === false ? " " + T("motor.reabierto") : " " + T("motor.actualizado")));
         guardar(this.conCampos(lista, real));
         return;
       }
@@ -651,7 +652,7 @@ window.Narrador = Narrador;
         const def = this.c.estado.listas[lista] || { texto: lista };
         // En una lista con `agrupar` (ej. Marcadores de progreso) la línea dice el grupo del elemento («Reloj · …»).
         const grupo = def.agrupar ? ((((def.campos || {})[def.agrupar] || {}).valores) || []).find((v) => v && typeof v === "object" && String(v.id) === N.paquetes.valorCampo(def, real.campos, def.agrupar)) : null;
-        if (!p.silencioso) linea("mecanico", (grupo ? grupo.texto || grupo.id : def.texto || lista) + " · " + real.nombre + ": " + (N.rotuloBarra(this.c, lista, real, ck) || cd.texto || ck) + " " + b.valor + " → " + ahora + " de " + b.max);
+        if (!p.silencioso) linea("mecanico", T("motor.de", { x: (grupo ? grupo.texto || grupo.id : def.texto || lista), nombre: real.nombre, x2: (N.rotuloBarra(this.c, lista, real, ck) || cd.texto || ck), valor: b.valor, ahora, max: b.max }));
         const r = { antes: b.valor, ahora, max: b.max, lleno: ahora >= b.max };
         guardar(r);
         if (r.lleno && b.valor < b.max && cd.al_llenarse && this.c.procedimientos[cd.al_llenarse]) {
@@ -679,7 +680,7 @@ window.Narrador = Narrador;
         if (p.fijar.startsWith("estado.")) {
           const k = p.fijar.slice(7);
           const def = this.c.estado.valores[k];
-          if (!def) throw new Error("No existe el valor de estado '" + k + "'.");
+          if (!def) throw new Error(T("motor.no_existe_el_valor_de_estado", { k }));
           const antes = this.partida.valor(k, def);
           const ahora = this.partida.fijarValor(k, v, def);
           if (!p.silencioso && antes !== ahora) linea("mecanico", (def.texto || k) + ": " + antes + " → " + ahora);
@@ -699,7 +700,7 @@ window.Narrador = Narrador;
         const el = this.partida.agregar(lista, { nombre, notas: E.interpolar(p.notas || "", ctx), campos, diario: "proximo" });
         if (p.mencionar) this.partida.mencionar(lista, this.partida.nombreUnico(lista, el), el.id);
         const def = this.c.estado.listas[lista] || { texto: lista };
-        if (!p.silencioso) linea("mecanico", "Agregado a " + def.texto + ": " + nombre);
+        if (!p.silencioso) linea("mecanico", T("motor.agregado_a", { texto: def.texto, nombre }));
         guardar(el);
         return;
       }
@@ -745,7 +746,7 @@ window.Narrador = Narrador;
             if (b.por_eje) {
               const [t, idEje] = String(b.por_eje).split(".");
               const eje = this.c.tablas[t] && this.c.tablas[t].ejes ? this.c.tablas[t].ejes.find((x) => x.id === idEje) : null;
-              if (!eje) throw new Error("Paso «botones»: no existe el eje " + b.por_eje);
+              if (!eje) throw new Error(T("motor.paso_botones_no_existe_el_eje", { por_eje: b.por_eje }));
               for (const v of eje.valores) {
                 botones.push(Object.assign({}, base, { texto: v.texto, atajo: [].concat(v.atajo || [])[0] || undefined,
                   parametros: Object.assign({}, params, { [b.parametro || idEje]: v.id }) }));
@@ -851,7 +852,7 @@ window.Narrador = Narrador;
         if (!MZ || !datos) return;
         const v = (k) => (p[k] === undefined ? undefined : E.evaluar(String(p[k]), ctx));
         const tipo = p.colocar;
-        if (tipo === "nuevo") { const m = MZ.nuevo(datos, E.interpolar(p.nombre || "", ctx).trim()); if (p.resumen) m.resumen = E.interpolar(String(p.resumen), ctx).trim(); if (U.esObjeto(p.datos)) m.datos = Object.fromEntries(Object.entries(p.datos).map(([k, x]) => [k, E.evaluar(String(x), ctx)])); if (!p.silencioso) linea("mecanico", "Mapa de la mazmorra: empieza «" + m.nombre + "»."); this.marcarNota(m, sesion.lineas, prof); return; }
+        if (tipo === "nuevo") { const m = MZ.nuevo(datos, E.interpolar(p.nombre || "", ctx).trim()); if (p.resumen) m.resumen = E.interpolar(String(p.resumen), ctx).trim(); if (U.esObjeto(p.datos)) m.datos = Object.fromEntries(Object.entries(p.datos).map(([k, x]) => [k, E.evaluar(String(x), ctx)])); if (!p.silencioso) linea("mecanico", T("motor.mapa_de_la_mazmorra_empieza", { nombre: m.nombre })); this.marcarNota(m, sesion.lineas, prof); return; }
         const mapa = this.mapaMazmorra(true);
         let el = null;
         // "datos": suma datos (expresiones) a los de la mazmorra actual y, con `resumen`, cambia la línea bajo su nombre.
@@ -865,24 +866,24 @@ window.Narrador = Narrador;
         else if (tipo === "pasillo") el = MZ.colocarPasillo(mapa, { largo: v("largo"), giro: v("giro"), lado: v("lado"), por_lado: v("por_lado"), cruce: v("cruce"), ciego: v("ciego"), etiqueta: v("etiqueta") });
         else if (tipo === "escalera") el = MZ.colocarEscalera(mapa, { etiqueta: v("etiqueta"), sentido: v("sentido") }, datos);
         else if (tipo === "puerta") { MZ.colocarPuerta(mapa); return; }
-        else if (tipo === "secreta") { if (!MZ.colocarSecreta(mapa)) linea("ayuda", "En el plano no hay una pared con lugar para el pasaje escondido: no se dibujó."); return; }
+        else if (tipo === "secreta") { if (!MZ.colocarSecreta(mapa)) linea("ayuda", T("motor.en_el_plano_no_hay_una")); return; }
         else if (tipo === "nivel") {
           const r = p.pendiente ? MZ.cruzarEscaleras(datos, mapa) : MZ.cambiarNivel(datos, mapa, v("cambio"));
           // El jugador llega a la escalera de llegada del otro nivel (no mientras se genera la mazmorra entera: ponerAqui lo evita).
           if (r) { const ll = r.mapa.elementos.filter((e) => e.llegada).pop(); if (ll) MZ.ponerAqui(datos, r.mapa, ll.id); }
-          if (r && !p.silencioso) linea("mecanico", "Plano: lo que sigue se dibuja en «" + r.mapa.nombre + "»" + (r.nuevo ? " (plano nuevo)" : "") + ".");
+          if (r && !p.silencioso) linea("mecanico", T("motor.plano_lo_que_sigue_se_dibuja", { nombre: r.mapa.nombre, x: (r.nuevo ? " " + T("motor.plano_nuevo") : "") }));
           return;
         }
-        else throw new Error("No sé colocar '" + tipo + "' en el mapa.");
+        else throw new Error(T("motor.no_se_colocar_en_el_mapa", { tipo }));
         // Colocar no deja línea (solo avisa si algo se movió o no entró): el plano se mira desde su ficha.
-        if (!el) { linea("ayuda", "En el plano, esto da contra algo que ya está dibujado: no se dibujó (si hace falta, acomodá lo que ya hay)."); return; }
+        if (!el) { linea("ayuda", T("motor.en_el_plano_esto_da_contra")); return; }
         // La frase que describe a este elemento (el `decir` justo antes de dibujarlo) no es parte de lo que quedó antes.
         const ult = sesion.lineas[sesion.lineas.length - 1];
         if (ult && ult === this._ultDecir) (this._propias = this._propias || new WeakSet()).add(ult);
         this.marcarNota(el, sesion.lineas, prof);   // lo narrado a partir de acá (contenido, detalles) queda en la ficha de este elemento
         MZ.ponerAqui(datos, mapa, el.id);   // el jugador queda en lo último que se dibujó (no mientras se genera la mazmorra entera)
-        if (el.aviso) linea("ayuda", "En el plano, " + el.etiqueta + " " + el.aviso + ".");
-        if (el.superpone) linea("ayuda", "En el mapa, " + el.etiqueta + " se superpone con algo ya dibujado: acomodala o borrala desde el mapa.");
+        if (el.aviso) linea("ayuda", T("motor.en_el_plano", { etiqueta: el.etiqueta, aviso: el.aviso }));
+        if (el.superpone) linea("ayuda", T("motor.en_el_mapa_se_superpone_con", { etiqueta: el.etiqueta }));
         return;
       }
 
@@ -979,7 +980,7 @@ window.Narrador = Narrador;
         return;
       }
 
-      throw new Error("Paso desconocido: " + JSON.stringify(p));
+      throw new Error(T("motor.paso_desconocido", { stringify: JSON.stringify(p) }));
     }
   }
 

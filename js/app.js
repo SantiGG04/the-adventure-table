@@ -5,9 +5,12 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = N.utiles;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = U.escaparHtml;
+  // «Tabla: Clima» → «Clima», para las listas donde ya se sabe que son tablas.
+  const sinTabla = (t) => { const p = T("app.tabla_3", { nombre: "" }); return t.startsWith(p) ? t.slice(p.length) : t; };
 
   const CLAVE_PREFERENCIAS = "narrador.preferencias";
   const PREFERENCIAS = { confirmar: false, marcaNota: "//" };
@@ -83,7 +86,7 @@ window.Narrador = Narrador;
     const igual = casilla ? campo.checked === campo.defaultChecked : !ilegible && campo.value === campo.defaultValue;
     const r = igual ? {} : N.preferencias.cambiar(App.prefs, campo.name, casilla ? campo.checked : campo.value, ilegible);
     const fila = campo.closest(".opcion"), error = r.error || "";
-    fila.querySelector(".pref-error").textContent = error ? error + " No se guardó." : "";
+    fila.querySelector(".pref-error").textContent = error ? T("app.no_se_guardo", { error }) : "";
     if (error) campo.setAttribute("aria-invalid", "true"); else campo.removeAttribute("aria-invalid");
     if (error) fila.querySelector(".pref-guardado").textContent = "";
     if (igual || error) return error;
@@ -99,11 +102,11 @@ window.Narrador = Narrador;
   async function avisarPreferencia(fila, pudo) {
     await N.almacen.listo();
     if (!pudo || N.almacen.error()) {
-      fila.querySelector(".pref-error").textContent = "No se pudo guardar en este navegador: el cambio puede perderse al recargar.";
+      fila.querySelector(".pref-error").textContent = T("app.no_se_pudo_guardar_en_este");
       return;
     }
     const aviso = fila.querySelector(".pref-guardado");
-    aviso.textContent = "Guardado ✓";
+    aviso.textContent = T("app.guardado");
     clearTimeout(aviso.espera);
     aviso.espera = setTimeout(() => { aviso.textContent = ""; }, 2000);
   }
@@ -116,13 +119,15 @@ window.Narrador = Narrador;
     // Cerrar la ventana también es salir del campo. Lo que no se pudo guardar se avisa acá, porque el motivo ya no se ve.
     $("#dialogo").addEventListener("close", () => {
       const mal = Array.from(document.querySelectorAll("#form-preferencias input")).map((c) => [c, guardarCampoPreferencia(c)]).filter(([, error]) => error);
-      if (mal.length) alert(mal.map(([c, error]) => "No se guardó «" + c.closest(".opcion").querySelector("label").textContent + "». " + error).join("\n\n") + "\n\nSigue el valor anterior.");
+      if (mal.length) alert(mal.map(([c, error]) => T("app.no_se_guardo_2", { closest: c.closest(".opcion").querySelector("label").textContent, error })).join("\n\n") + "\n\n" + T("app.sigue_el_valor_anterior"));
     });
   }
 
   // ---------- Arranque ----------
 
   async function iniciar() {
+    document.documentElement.lang = N.idioma.actual;
+    N.idioma.aplicar(document);
     // Primero, dónde está todo: la base de datos del navegador (y la carpeta, si se eligió una).
     await N.almacen.iniciar();
     N.almacen.alCambiarEstado = () => avisoGuardado();
@@ -134,7 +139,7 @@ window.Narrador = Narrador;
     let p = ultima ? N.Partida.abrir(ultima) : null;
     // Si la última no está (por ejemplo, en una carpeta sin permiso), la más reciente de las que hay.
     if (!p) { const otra = N.Partida.listarGuardadas()[0]; if (otra) p = N.Partida.abrir(otra.id); }
-    usarPartida(p || nuevaPartida("Mi partida"));
+    usarPartida(p || nuevaPartida(T("app.mi_partida")));
     setInterval(copiaDuranteSiToca, 60 * 1000);
     conectarEventos();
     N.ayuda.alIniciar();
@@ -199,10 +204,7 @@ window.Narrador = Narrador;
       const i = lista.indexOf("exploracion-variantes");
       if (i >= 0) {
         if (lista.includes("exploracion")) lista.splice(i, 1); else lista[i] = "exploracion";
-        setTimeout(() => alert("Mis tablas ya no existe: su contenido se repartió entre los paquetes de la app.\n\n" +
-          "· Exploración: el mapa, la lista Lugares, el viaje, las mazmorras y los asentamientos (con Buscar lugar y Lugar al azar).\n" +
-          "· Básico: Encuentro, Dificultad y Dinámica del encuentro, y los campos de PNJs, PJs y Marcadores (tipo, aliados, enemigos…).\n" +
-          "· PNJ: «Crear un PNJ», ahora con género y edad.\n\nTu partida sigue igual: no se perdió nada."), 60);
+        setTimeout(() => alert(T("app.mis_tablas_ya_no_existe_su")), 60);
       }
       App.partida.datos.paquetes_retirados = retirados.concat("exploracion-variantes");
       App.partida.guardar();
@@ -211,36 +213,35 @@ window.Narrador = Narrador;
     const yaVistos = App.partida.datos.paquetes_sumados || [];
     const antes = yaVistos.length, sumados = N.paquetes.sumarNuevos(lista, yaVistos);
     if (yaVistos.length !== antes) { App.partida.datos.paquetes_sumados = yaVistos; App.partida.guardar(); }
-    if (sumados.length) setTimeout(() => alert("Se activó en esta partida un paquete nuevo: " + sumados.map((id) => N.paquetes.disponibles.get(id).datos.nombre_corto || id).join(", ") +
-      ".\n\nEs contenido propio de la app: reemplaza o completa lo de otros paquetes. Si no lo querés, destildalo en Paquetes (no se vuelve a activar solo)."), 50);
+    if (sumados.length) setTimeout(() => alert(T("app.se_activo_en_esta_partida_un", { sumados: sumados.map((id) => N.paquetes.disponibles.get(id).datos.nombre_corto || id).join(", ") })), 50);
     App.contenido = N.paquetes.combinar(App.partida.datos.paquetes);
     alinearTerrenosMapa();
     // Listas que un paquete juntó en otra (ej. Relojes y Conflictos → Marcadores de progreso): se pasan una vez, con copia.
     const abs = App.partida.absorberListas(App.contenido);
     if (abs.movidos) {
       App.partida.guardar();
-      setTimeout(() => alert("Esta partida se pasó al formato nuevo: " + abs.movidos + " elemento(s) de listas que ahora están dentro de otra " +
-        "(ej. Relojes y Conflictos dentro de los Marcadores de progreso).\n\n" +
-        (abs.respaldo ? "Se guardó una copia de la partida como estaba antes: la podés descargar desde Partidas → «Espacio usado»."
-          : "No se pudo guardar una copia de antes (no hay lugar en el navegador). Si querés una, exportá la partida desde la versión anterior.")), 50);
+      setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato", { movidos: abs.movidos }) +
+        "\n\n" +
+        (abs.respaldo ? T("app.se_guardo_una_copia_de_la")
+          : T("app.no_se_pudo_guardar_una_copia"))), 50);
     }
     // Valores de campo que un paquete reemplazó (ej. las 7 relaciones de antes → las 5 de ahora): se pasan una vez, con copia.
     const conv = App.partida.convertirValores(App.contenido);
     if (conv.cambiados) {
       App.partida.guardar();
-      setTimeout(() => alert("Esta partida se pasó al formato nuevo: " + conv.cambiados + " dato(s) de las fichas tenían un valor que cambió de nombre " +
-        "(ej. la relación «Amado» ahora es «Aliado»).\n\n" +
-        (conv.respaldo ? "Se guardó una copia de la partida como estaba antes: la podés descargar desde Partidas → «Espacio usado»."
-          : "No se pudo guardar una copia de antes (no hay lugar en el navegador).")), 50);
+      setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato_2", { cambiados: conv.cambiados }) +
+        "\n\n" +
+        (conv.respaldo ? T("app.se_guardo_una_copia_de_la")
+          : T("app.no_se_pudo_guardar_una_copia_2"))), 50);
     }
     // Campos que un campo «relaciones» juntó (ej. Relación con el PJ, Amigos / aliados y Enemigos → Relaciones): una vez, con copia.
     const rels = App.partida.convertirRelaciones(App.contenido);
     if (rels.cambiados) {
       App.partida.guardar();
-      setTimeout(() => alert("Esta partida se pasó al formato nuevo: en " + rels.cambiados + " ficha(s), varios campos se juntaron en uno: " +
-        rels.textos.map((t) => "«" + t + "»").join(", ") + " (un cuadro con cada personaje y su relación).\n\n" +
-        (rels.respaldo ? "Se guardó una copia de la partida como estaba antes: la podés descargar desde Partidas → «Espacio usado»."
-          : "No se pudo guardar una copia de antes (no hay lugar en el navegador).")), 50);
+      setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato_3", { cambiados: rels.cambiados, textos: rels.textos.map((t) => "«" + t + "»").join(", ") }) +
+        "\n\n" +
+        (rels.respaldo ? T("app.se_guardo_una_copia_de_la")
+          : T("app.no_se_pudo_guardar_una_copia_2"))), 50);
     }
     App.motor = new N.Motor(App.contenido, App.partida, { preguntar: preguntarAlJugador, contexto: pedirContexto, ubicar: ubicarDesdeMotor });
     App.interp = null;
@@ -299,17 +300,17 @@ window.Narrador = Narrador;
     p.guardar();
     if (!n || App.partida !== p) return;
     pintarTodo();
-    alert("Las mazmorras de esta partida se rehicieron con las tablas nuevas: " + n + ". Cada una tiene tipo, tamaño, entrada y plano nuevos, " +
-      "en el mismo lugar del mapa.\n\nSe borraron las de antes, con sus fichas, lo anotado adentro y sus planos. En el diario quedan sus tiradas, como historia.\n\n" +
-      (respaldo ? "Se guardó una copia de la partida como estaba justo antes (reemplaza la de un cambio anterior, si había): la podés descargar desde Partidas → «Espacio usado»."
-        : "No se pudo guardar una copia de antes (no hay lugar en el navegador)."));
+    alert(T("app.las_mazmorras_de_esta_partida_se", { n }) +
+      "\n\n" +
+      (respaldo ? T("app.se_guardo_una_copia_de_la_2")
+        : T("app.no_se_pudo_guardar_una_copia_2")));
   }
 
   // ---------- Pintado ----------
 
   function pintarTodo() {
     $("#titulo-partida").textContent = App.partida.datos.nombre;
-    document.title = "The Adventure Table · " + App.partida.datos.nombre;
+    document.title = T("app.the_adventure_table", { nombre: App.partida.datos.nombre });
     pintarDiario();
     pintarPanel();
     pintarAtajos();
@@ -339,7 +340,7 @@ window.Narrador = Narrador;
     }
     return t || null;
   }
-  const enlaceTabla = (t) => '<button type="button" class="enlace enlace-tabla" data-abrir-tabla="' + esc(t.id) + '" title="Ver la tabla «' + esc(t.nombre) + '»">' + esc(t.nombre) + "</button>";
+  const enlaceTabla = (t) => '<button type="button" class="enlace enlace-tabla" data-abrir-tabla="' + esc(t.id) + '" title="' + T("app.ver_la_tabla", { nombre: esc(t.nombre) }) + '">' + esc(t.nombre) + "</button>";
   function lineaConTabla(l) {
     const t = tablaDeLinea(l), texto = String(l.texto || "");
     return t ? enlaceTabla(t) + enlazarNombres(texto.slice(t.nombre.length)) : enlazarNombres(texto);
@@ -381,7 +382,7 @@ window.Narrador = Narrador;
     usados.sort((a, b) => a.desde - b.desde);
     let h = "", ult = 0;
     for (const m of usados) {
-      h += esc(texto.slice(ult, m.desde)) + '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.k) + '" data-id="' + esc(m.id) + '" title="Abrir la ficha">' + esc(texto.slice(m.desde, m.hasta)) + "</a>";
+      h += esc(texto.slice(ult, m.desde)) + '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.k) + '" data-id="' + esc(m.id) + '" title="' + T("app.abrir_la_ficha") + '">' + esc(texto.slice(m.desde, m.hasta)) + "</a>";
       ult = m.hasta;
     }
     return h + esc(texto.slice(ult));
@@ -390,7 +391,7 @@ window.Narrador = Narrador;
   // La interpretación de una tirada, como etiqueta editable: al cambiarla se vuelve a tirar.
   function pintarEtiqueta(e) {
     const it = e.interp;
-    if (e.descartada) return '<div class="interpretado">' + esc(e.interpretacion || "") + " · descartada</div>";
+    if (e.descartada) return '<div class="interpretado">' + T("app.descartada", { interpretacion: esc(e.interpretacion || "") }) + "</div>";
     // Tirada lanzada con un atajo: el tipo de tirada no se cambia. Primero se elige lo que falta (y se aprieta «Tirar»);
     // una vez tirada, todo queda como texto y solo se puede volver a tirar con los mismos datos.
     if (it.desdeAtajo) {
@@ -405,13 +406,13 @@ window.Narrador = Narrador;
         let ops = opcionesParametro(def, v);
         if (it.soloGrupo && def.catalogo) ops = ops.filter((o) => o.grupo === it.soloGrupo).map((o) => ({ id: o.id, texto: o.texto }));
         h += '<select data-pend="' + esc(e.id) + '" data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' + opcionVacia(def, v) +
-          opcionesHtml(ops, v, (t) => t.replace(/^Tabla: /, "")) + "</select>";
+          opcionesHtml(ops, v, sinTabla) + "</select>";
       }
-      if (!tiraAlElegir(selectores)) h += '<button type="button" class="primario" data-tirar="' + esc(e.id) + '">Tirar</button>';
+      if (!tiraAlElegir(selectores)) h += '<button type="button" class="primario" data-tirar="' + esc(e.id) + '">' + T("app.tirar") + "</button>";
       return h + "</div>";
     }
     const actual = intencionDe(it.intencion);
-    let h = '<div class="interpretado etiqueta-editable"><select data-reinterp="' + esc(e.id) + '" data-campo="intencion" title="Qué entendí (cambialo para volver a tirar)">' +
+    let h = '<div class="interpretado etiqueta-editable"><select data-reinterp="' + esc(e.id) + '" data-campo="intencion" title="' + T("app.que_entendi_cambialo_para_volver_a") + '">' +
       opcionesIntencion(it.intencion, grupoActual(it)) + "</select>";
     for (const [k, def] of Object.entries((actual && actual.parametros) || {})) {
       const v = it.parametros[k];
@@ -419,9 +420,9 @@ window.Narrador = Narrador;
       if (!ops0) continue;
       const ops = filtrarPorGrupo(ops0, def, grupoActual(it));
       h += '<select data-reinterp="' + esc(e.id) + '" data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' + opcionVacia(def, v) +
-        opcionesHtml(ops, v, (t) => t.replace(/^Tabla: /, "")) + "</select>";
+        opcionesHtml(ops, v, sinTabla) + "</select>";
     }
-    if (it.aprendido) h += '<span class="aprendido" title="Interpretado según una corrección tuya anterior">aprendido</span>';
+    if (it.aprendido) h += '<span class="aprendido" title="' + T("app.interpretado_segun_una_correccion_tuya") + '">' + T("app.aprendido") + "</span>";
     if (e.previa) h += '<span class="aprendido">' + esc(e.interpretacion || "") + "</span>";
     h += pintarAprendizaje(e);
     return h + "</div>";
@@ -434,7 +435,7 @@ window.Narrador = Narrador;
   function botonTirarDeNuevo(e) {
     const it = e.interp;
     if (!it || e.descartada || e.revelado || (it.desdeAtajo && it.pendiente)) return "";
-    if (e.previa) return '<button type="button" class="primario tirar-de-nuevo" data-retirar="' + esc(e.id) + '">Tirar de nuevo</button>';
+    if (e.previa) return '<button type="button" class="primario tirar-de-nuevo" data-retirar="' + esc(e.id) + '">' + T("app.tirar_de_nuevo") + "</button>";
     const actual = intencionDe(it.intencion);
     if (actual && actual.repetible === false) return "";
     // Una tirada que dibujó en el plano de una mazmorra se rehace en su lugar (ver el clic en `data-reroll`); si después se
@@ -442,7 +443,7 @@ window.Narrador = Narrador;
     if (e.mazmorra && N.mazmorra && !N.mazmorra.deshacible(App.partida.datos, e.mazmorra)) return "";
     // Si la tirada mantiene una parte (`conservar_al_repetir`), el paquete puede decir qué hace el botón (ej. «Tirar otros datos del lugar»).
     const c = Object.values(e.conservados || {}).find((x) => x && x.boton);
-    return '<button type="button" class="primario tirar-de-nuevo" data-reroll="' + esc(e.id) + '" title="' + esc(c ? c.ayuda || c.boton : "Tirar de nuevo con los mismos datos") + '">' + esc(c ? c.boton : "Tirar de nuevo") + "</button>";
+    return '<button type="button" class="primario tirar-de-nuevo" data-reroll="' + esc(e.id) + '" title="' + esc(c ? c.ayuda || c.boton : T("app.tirar_de_nuevo_con_los_mismos")) + '">' + esc(c ? c.boton : T("app.tirar_de_nuevo")) + "</button>";
   }
 
   function sugerenciasYTirarDeNuevo(e) {
@@ -493,7 +494,7 @@ window.Narrador = Narrador;
     const valor = (it.campos || {})[ck];
     if (otros.length === 1) {
       const o = otros[0], v = nivelRelacion(cd, valor, o.id);
-      const t = (cd.texto || ck) + " con " + nombreVisible(con, o);
+      const t = T("app.con", { texto: (cd.texto || ck), nombreVisible: nombreVisible(con, o) });
       return { linea: "", sel: '<select class="campo" data-rel-lista="' + esc(lista) + '" data-id="' + esc(it.id) + '" data-campo="' + esc(ck) + '" data-con="' + esc(o.id) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '">' +
         (cd.niveles || []).map((n) => '<option value="' + esc(n.id) + '"' + (n.id === v ? " selected" : "") + ">" + esc(n.texto) + "</option>").join("") + "</select>" };
     }
@@ -571,7 +572,7 @@ window.Narrador = Narrador;
   function queHaceValores(d) {
     const vals = (d.valores || []).filter((v) => U.esObjeto(v) && v.descripcion);
     if (!vals.length) return "";
-    return '<details class="que-hace"' + (App.queHaceAbierto ? " open" : "") + '><summary>? Qué hace cada uno</summary><ul>' +
+    return '<details class="que-hace"' + (App.queHaceAbierto ? " open" : "") + "><summary>" + T("app.que_hace_cada_uno") + "</summary><ul>" +
       vals.map((v) => "<li><b>" + esc(v.texto || v.id) + ":</b> " + esc(v.descripcion) + "</li>").join("") + "</ul></details>";
   }
 
@@ -617,14 +618,14 @@ window.Narrador = Narrador;
           const v = nivelRelacion(d, valor, it.id);
           if ((propio && propio.lista === l && propio.id === it.id) || (it.cerrado && v === def0)) continue;
           const quien = nombreVisible(l, it);
-          filas += "<tr" + (it.cerrado ? ' class="cerrado" title="Tachado"' : "") + '><th scope="row">' + (ldef.mencion ? '<span class="marca">' + esc(ldef.mencion) + "</span>" : "") + esc(quien) + "</th>" +
+          filas += "<tr" + (it.cerrado ? ' class="cerrado" title="' + T("app.tachado") + '"' : "") + '><th scope="row">' + (ldef.mencion ? '<span class="marca">' + esc(ldef.mencion) + "</span>" : "") + esc(quien) + "</th>" +
             niveles.map((n) => '<td><input type="radio" name="campo-' + esc(k) + "-" + esc(it.id) + '" data-rel="' + esc(k) + '" data-id="' + esc(it.id) + '" value="' + esc(n.id) + '"' +
               (n.id === v ? " checked" : "") + ' title="' + esc(quien + ": " + n.texto) + '" aria-label="' + esc(quien + ": " + n.texto) + '"></td>').join("") + "</tr>";
         }
       }
       return '<fieldset class="varios relaciones"><legend>' + nombre + "</legend>" + (filas
         ? '<table class="tabla-rel"><thead><tr><th></th>' + niveles.map((n) => '<th scope="col">' + esc(n.texto) + "</th>").join("") + "</tr></thead><tbody>" + filas + "</tbody></table>"
-        : '<span class="vacio">Todavía no hay con quién.</span>') + "</fieldset>";
+        : '<span class="vacio">' + T("app.todavia_no_hay_con_quien") + "</span>") + "</fieldset>";
     }
     if (d.tipo === "varios") {
       const elegidos = Array.isArray(valor) ? valor.map(String) : [];
@@ -633,11 +634,11 @@ window.Narrador = Narrador;
         const ldef = App.contenido.estado.listas[l] || {};
         for (const it of App.partida.lista(l)) {
           if ((propio && propio.lista === l && propio.id === it.id) || (it.cerrado && elegidos.indexOf(it.id) < 0)) continue;
-          ops += '<label class="varios-op' + (it.cerrado ? ' cerrado" title="Tachado' : "") + '"><input type="checkbox" name="campo-' + esc(k) + '" value="' + esc(it.id) + '"' + (elegidos.indexOf(it.id) >= 0 ? " checked" : "") + "> " +
+          ops += '<label class="varios-op' + (it.cerrado ? ' cerrado" title="' + T("app.tachado") : "") + '"><input type="checkbox" name="campo-' + esc(k) + '" value="' + esc(it.id) + '"' + (elegidos.indexOf(it.id) >= 0 ? " checked" : "") + "> " +
             (ldef.mencion ? '<span class="marca">' + esc(ldef.mencion) + "</span>" : "") + esc(nombreVisible(l, it)) + "</label>";
         }
       }
-      return '<fieldset class="varios"><legend>' + nombre + "</legend>" + (ops || '<span class="vacio">Todavía no hay a quién elegir.</span>') + "</fieldset>";
+      return '<fieldset class="varios"><legend>' + nombre + "</legend>" + (ops || '<span class="vacio">' + T("app.todavia_no_hay_a_quien_elegir") + "</span>") + "</fieldset>";
     }
     if (d.tipo === "barra") {
       // En la ficha y al agregar: un número (en el panel, la barra con − y +; ver barraHtml).
@@ -651,8 +652,8 @@ window.Narrador = Narrador;
       const fuera = propio && propio.lista === d.lista ? conDescendientes(d.lista, propio.id) : new Set();
       const ops = App.partida.lista(d.lista).filter((it) => !fuera.has(it.id) && (!it.cerrado || it.id === v) && (!perezoso || it.id === v));
       return '<select name="campo-' + esc(k) + '" ' + (atributos || "") + (perezoso ? ' data-perezoso="1"' : "") + ' title="' + nombre + '" aria-label="' + nombre + '">' +
-        '<option value="">' + (nombreSiVacio ? nombre + "…" : "(sin dato)") + "</option>" +
-        ops.map((it) => '<option value="' + esc(it.id) + '"' + (it.id === v ? " selected" : "") + ">" + esc(nombreVisible(d.lista, it)) + (it.cerrado ? " (tachado)" : "") + "</option>").join("") + "</select>";
+        '<option value="">' + (nombreSiVacio ? nombre + "…" : T("app.sin_dato")) + "</option>" +
+        ops.map((it) => '<option value="' + esc(it.id) + '"' + (it.id === v ? " selected" : "") + ">" + esc(nombreVisible(d.lista, it)) + (it.cerrado ? " " + T("app.tachado_2") : "") + "</option>").join("") + "</select>";
     }
     const v = valor !== undefined && valor !== null && valor !== "" ? String(valor) : d.defecto;
     // `libre`: además de los valores, «Otro (a mano)…» deja escribir uno (`"libre": "numero"`: solo números mayores que 0).
@@ -663,10 +664,10 @@ window.Narrador = Narrador;
       d.valores.map((o) => '<option value="' + esc(o.id) + '"' + (o.id === v ? " selected" : "") + ">" +
         esc(nombreSiVacio && o.id === "" ? (d.texto || k) + "…" : o.texto) + "</option>").join("") +
       (propioV && enPanel ? '<option value="' + esc(v) + '" selected>' + esc(v) + "</option>" : "") +
-      (libre ? '<option value="__otro__"' + (propioV && !enPanel ? " selected" : "") + ">Otro (a mano)…</option>" : "") + "</select>";
+      (libre ? '<option value="__otro__"' + (propioV && !enPanel ? " selected" : "") + ">" + T("app.otro_a_mano") + "</option>" : "") + "</select>";
     if (libre && !enPanel) {
       sel += '<input class="campo-libre-num" name="campo-' + esc(k) + '-libre" ' + (d.libre === "numero" ? 'type="number" min="1" step="1"' + (Number(d.max) > 0 ? ' max="' + Number(d.max) + '"' : "") : 'type="text"') +
-        ' value="' + esc(propioV ? v : "") + '" aria-label="' + esc((d.texto || k) + " (a mano)") + '" placeholder="Escribí…"' + (propioV ? "" : " hidden") + ">";
+        ' value="' + esc(propioV ? v : "") + '" aria-label="' + esc(T("app.a_mano", { texto: (d.texto || k) })) + '" placeholder="' + T("app.escribi") + '"' + (propioV ? "" : " hidden") + ">";
     }
     return sel;
   }
@@ -691,12 +692,12 @@ window.Narrador = Narrador;
     else for (let i = 1; i <= b.max; i++) segs += '<i class="' + (i <= b.valor ? "lleno" : "") + '"></i>';
     // `color` en el campo: el de los casilleros llenos de esa barra (ej. el lado en contra de un reloj enfrentado).
     const color = /^#[0-9a-f]{3,8}$/i.test(String(cd.color || "")) ? ' style="--sec:' + cd.color + '"' : "";
-    return '<span class="barra' + (b.valor >= b.max ? " completa" : "") + '"' + color + ' title="' + esc(nombre + ": " + b.valor + " de " + b.max + (cd.descripcion ? " — " + cd.descripcion : "")) + '">' +
+    return '<span class="barra' + (b.valor >= b.max ? " completa" : "") + '"' + color + ' title="' + esc(T("app.de", { nombre, valor: b.valor, max: b.max }) + (cd.descripcion ? " — " + cd.descripcion : "")) + '">' +
       (rotulo ? '<span class="rotulo">' + esc(rotulo) + "</span>" : "") +
-      '<button type="button"' + datos + ' data-delta="-1" aria-label="' + esc("Bajar " + nombre) + '"' + (b.valor <= 0 ? " disabled" : "") + ">−</button>" +
+      '<button type="button"' + datos + ' data-delta="-1" aria-label="' + esc(T("app.bajar", { nombre })) + '"' + (b.valor <= 0 ? " disabled" : "") + ">−</button>" +
       '<span class="segs' + (continua ? " continua" : "") + '">' + segs + "</span>" +
       '<span class="num">' + b.valor + "/" + b.max + "</span>" +
-      '<button type="button"' + datos + ' data-delta="1" aria-label="' + esc("Subir " + nombre) + '"' + (b.valor >= b.max ? " disabled" : "") + ">+</button></span>";
+      '<button type="button"' + datos + ' data-delta="1" aria-label="' + esc(T("app.subir", { nombre })) + '"' + (b.valor >= b.max ? " disabled" : "") + ">+</button></span>";
   }
 
   // − / + de una barra del panel. Si se llena y el campo declara `al_llenarse`, corre ese procedimiento (deja su mensaje en el diario).
@@ -755,63 +756,63 @@ window.Narrador = Narrador;
       const def = App.contenido.estado.listas[s.lista];
       const lista = esc(def ? def.texto : s.lista);
       if (s.tipo === "marcar") {
-        if (s.estado === "anotada") h += '<div class="sugerencia hecha">✓ Símbolos agregados: ' + esc(s.marcas.map((m) => m.marca + m.nombre).join(", ")) + "</div>";
+        if (s.estado === "anotada") h += '<div class="sugerencia hecha">' + T("app.simbolos_agregados") + " " + esc(s.marcas.map((m) => m.marca + m.nombre).join(", ")) + "</div>";
         else if (!s.estado) {
-          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">¿Marcar <b>' + esc(s.marcas.map((m) => m.marca + m.nombre).join(", ")) + "</b> en el texto? " +
-            '<button class="primario">Marcar</button><button type="button" data-descartar-sugerencia title="No marcar">×</button></form>';
+          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">' + T("app.marcar_en_el_texto", { marcas: esc(s.marcas.map((m) => m.marca + m.nombre).join(", ")) }) + " " +
+            '<button class="primario">' + T("app.marcar") + '</button><button type="button" data-descartar-sugerencia title="' + T("app.no_marcar") + '">×</button></form>';
         }
         return;
       }
       if (s.tipo === "mover") {
         // «¿Mover !Hilo con esta nota?» con −1 / +1 por cada barra que se ve en el panel (un conflicto: Ganar y Perder).
         const it = App.partida.lista(s.lista).find((x) => x.id === s.id);
-        const ficha = it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">Abrir ficha</button>' : "";
-        const conEsta = e.tipo === "jugada" ? "con esta tirada" : "con esta nota";
+        const ficha = it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.abrir_ficha") + "</button>" : "";
+        const conEsta = e.tipo === "jugada" ? T("app.con_esta_tirada") : T("app.con_esta_nota");
         if (s.estado === "anotada") h += '<div class="sugerencia hecha">✓ ' + esc(it ? nombreVisible(s.lista, it) : s.nombre) + ": " + esc(s.hecho || "") + ", " + conEsta + ficha + "</div>";
         else if (!s.estado && it && !it.cerrado && def) {
           const barras = Object.entries(def.campos || {}).filter(([ck, cd]) => cd.tipo === "barra" && cd.al_mover && cd.panel !== false && campoVisible(s.lista, ck, it.campos));
           if (!barras.length) return;
-          const mando = (ck, delta, nombre, no) => '<button type="button" data-mover-sug data-mover-campo="' + esc(ck) + '" data-delta="' + delta + '" aria-label="' + esc((delta > 0 ? "Subir " : "Bajar ") + nombre) + '"' + (no ? " disabled" : "") + ">" + (delta > 0 ? "+1" : "−1") + "</button>";
-          h += '<form class="sugerencia sug-mover" data-entrada="' + esc(e.id) + '" data-i="' + i + '">¿Mover <b>' + esc((def.mencion || "") + nombreVisible(s.lista, it)) + "</b> " + conEsta + "? " +
+          const mando = (ck, delta, nombre, no) => '<button type="button" data-mover-sug data-mover-campo="' + esc(ck) + '" data-delta="' + delta + '" aria-label="' + esc((delta > 0 ? T("app.subir_2") + " " : T("app.bajar_2") + " ") + nombre) + '"' + (no ? " disabled" : "") + ">" + (delta > 0 ? "+1" : "−1") + "</button>";
+          h += '<form class="sugerencia sug-mover" data-entrada="' + esc(e.id) + '" data-i="' + i + '">' + T("app.mover", { x: esc((def.mencion || "") + nombreVisible(s.lista, it)), conEsta }) + " " +
             barras.map(([ck, cd]) => {
               const b = N.barra(App.contenido, s.lista, it, ck), nombre = N.rotuloBarra(App.contenido, s.lista, it, ck) || cd.texto || ck;
-              return '<span class="mover-barra" title="' + esc(nombre + ": " + b.valor + " de " + b.max) + '">' + esc(nombre) + " <small>" + b.valor + "/" + b.max + "</small> " + mando(ck, -1, nombre, b.valor <= 0) + mando(ck, 1, nombre, b.valor >= b.max) + "</span>";
+              return '<span class="mover-barra" title="' + esc(T("app.de", { nombre, valor: b.valor, max: b.max })) + '">' + esc(nombre) + " <small>" + b.valor + "/" + b.max + "</small> " + mando(ck, -1, nombre, b.valor <= 0) + mando(ck, 1, nombre, b.valor >= b.max) + "</span>";
             }).join(" ") +
-            '<button type="button" data-descartar-sugerencia title="No mover">×</button></form>';
+            '<button type="button" data-descartar-sugerencia title="' + T("app.no_mover") + '">×</button></form>';
         }
         return;
       }
       if (s.tipo === "registro") {
-        if (s.estado === "anotada") h += '<div class="sugerencia hecha">✓ Agregado al registro de ' + esc(s.nombre) + "</div>";
+        if (s.estado === "anotada") h += '<div class="sugerencia hecha">' + T("app.agregado_al_registro_de", { nombre: esc(s.nombre) }) + "</div>";
         else if (!s.estado && def && def.registro) {
           const origenes = (def.registro.origenes || []).map((o) => (typeof o === "string" ? { id: o, texto: o } : o));
-          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">¿Agregar al registro de <b>' + esc(s.nombre) + "</b>? " +
-            '<input name="texto" class="con-menciones" value="' + esc(s.texto) + '" aria-label="Texto del registro">' +
-            (origenes.length ? '<select name="origen" aria-label="De dónde salió">' + origenes.map((o) => '<option value="' + esc(o.id) + '"' + (o.id === "nota" ? " selected" : "") + ">" + esc(o.texto) + "</option>").join("") + "</select>" : "") +
-            '<button class="primario">Agregar</button><button type="button" data-descartar-sugerencia title="No agregar">×</button></form>';
+          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">' + T("app.agregar_al_registro_de", { nombre: esc(s.nombre) }) + " " +
+            '<input name="texto" class="con-menciones" value="' + esc(s.texto) + '" aria-label="' + T("app.texto_del_registro") + '">' +
+            (origenes.length ? '<select name="origen" aria-label="' + T("app.de_donde_salio") + '">' + origenes.map((o) => '<option value="' + esc(o.id) + '"' + (o.id === "nota" ? " selected" : "") + ">" + esc(o.texto) + "</option>").join("") + "</select>" : "") +
+            '<button class="primario">' + T("app.agregar") + '</button><button type="button" data-descartar-sugerencia title="' + T("app.no_agregar") + '">×</button></form>';
         }
         return;
       }
       if (s.tipo === "nombre") {
-        if (s.estado === "anotada") h += '<div class="sugerencia hecha">✓ ' + esc(s.nombre) + " pasó a llamarse " + esc(s.texto) + "</div>";
+        if (s.estado === "anotada") h += '<div class="sugerencia hecha">' + T("app.paso_a_llamarse", { nombre: esc(s.nombre), texto: esc(s.texto) }) + "</div>";
         else if (!s.estado && def) {
-          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">¿Llamar a <b>' + esc(s.nombre) + "</b> así? " +
-            '<input name="texto" value="' + esc(s.texto) + '" aria-label="Nuevo nombre">' +
-            '<button class="primario">Renombrar</button><button type="button" data-descartar-sugerencia title="No renombrar">×</button></form>';
+          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">' + T("app.llamar_a_asi", { nombre: esc(s.nombre) }) + " " +
+            '<input name="texto" value="' + esc(s.texto) + '" aria-label="' + T("app.nuevo_nombre") + '">' +
+            '<button class="primario">' + T("app.renombrar") + '</button><button type="button" data-descartar-sugerencia title="' + T("app.no_renombrar") + '">×</button></form>';
         }
         return;
       }
       if (s.tipo === "campos") {
-        if (s.estado === "anotada") h += '<div class="sugerencia hecha">✓ ' + esc(s.nombre) + " marcado como " + esc(s.texto) + "</div>";
+        if (s.estado === "anotada") h += '<div class="sugerencia hecha">' + T("app.marcado_como", { nombre: esc(s.nombre), texto: esc(s.texto) }) + "</div>";
         else if (!s.estado && def) {
-          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">¿Marcar <b>' + esc(s.nombre) + "</b> como <b>" + esc(s.texto) + "</b>? " +
-            '<button class="primario">Marcar</button><button type="button" data-descartar-sugerencia title="No marcar">×</button></form>';
+          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">' + T("app.marcar_como", { nombre: esc(s.nombre), texto: esc(s.texto) }) + " " +
+            '<button class="primario">' + T("app.marcar") + '</button><button type="button" data-descartar-sugerencia title="' + T("app.no_marcar") + '">×</button></form>';
         }
         return;
       }
       if (s.tipo === "nota-en") {
         const it = App.partida.lista(s.lista).find((x) => x.id === s.id);
-        const ficha = it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">Abrir ficha</button>' : "";
+        const ficha = it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.abrir_ficha") + "</button>" : "";
         if (s.estado === "anotada") {
           // Se muestra la nota misma en un cuadro (como las notas de escena). Si después se corrigió en la ficha, va el texto
           // de la ficha (el cuadro de notas o la línea del registro enlazada a este mensaje); si ya no está, el que se anotó.
@@ -819,25 +820,25 @@ window.Narrador = Narrador;
           const a = enFicha.find((x) => x.texto === s.texto) || (enFicha.length === 1 ? enFicha[0] : null);
           const texto = a ? a.texto : s.texto;
           // Con un botón que se lleva la nota (ej. «Anotar y avanzar»), la nota quedó en el mensaje de ese botón (más abajo).
-          if (!a && s.boton && texto) h += '<div class="sugerencia hecha">✓ Anotado en ' + esc(it ? nombreVisible(s.lista, it) : s.nombre) + " con «" + esc(s.boton) + "» (la nota está en ese mensaje, más abajo)" + ficha + "</div>";
+          if (!a && s.boton && texto) h += '<div class="sugerencia hecha">' + T("app.anotado_en_con_la_nota_esta", { x: esc(it ? nombreVisible(s.lista, it) : s.nombre), boton: esc(s.boton), ficha }) + "</div>";
           else h += texto
-            ? '<div class="nota-en-diario"><div class="rotulo-ctx">Nota de ' + esc(it ? nombreVisible(s.lista, it) : s.nombre) + ficha + "</div>" +
+            ? '<div class="nota-en-diario"><div class="rotulo-ctx">' + T("app.nota_de", { x: esc(it ? nombreVisible(s.lista, it) : s.nombre), ficha }) + "</div>" +
               '<div class="texto-nota">' + resaltarMenciones(texto) + "</div></div>"
-            : '<div class="sugerencia hecha">✓ ' + esc(s.nombre) + ": sin nota" + ficha + "</div>";
+            : '<div class="sugerencia hecha">' + T("app.sin_nota", { nombre: esc(s.nombre), ficha }) + "</div>";
         }
         else if (!s.estado && it) {
-          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">¿Anotar en <b>' + esc(nombreVisible(s.lista, it)) + "</b> (" + lista + ")? " +
-            '<textarea name="notas" rows="1" class="nota-sug" placeholder="Nota (opcional)" aria-label="Nota">' + esc(s.texto || "") + "</textarea>" +
-            '<button class="primario">Anotar</button>' +
+          h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">' + T("app.anotar_en", { nombreVisible: esc(nombreVisible(s.lista, it)), lista }) + " " +
+            '<textarea name="notas" rows="1" class="nota-sug" placeholder="' + T("app.nota_opcional") + '" aria-label="' + T("app.nota") + '">' + esc(s.texto || "") + "</textarea>" +
+            '<button class="primario">' + T("app.anotar") + "</button>" +
             (s.botones || []).map((b, j) => '<button data-boton-sug="' + j + '">' + esc(b.texto) + "</button>").join("") +
-            '<button type="button" data-descartar-sugerencia title="No anotar">×</button></form>';
+            '<button type="button" data-descartar-sugerencia title="' + T("app.no_anotar") + '">×</button></form>';
         }
         return;
       }
       if (s.estado === "anotada") {
         const it = s.nombre ? App.partida.buscar(s.lista, s.nombre) : null;
-        h += '<div class="sugerencia hecha">✓ Anotado en ' + lista + ": " + esc(s.nombre) + (s.enSala ? ", en " + esc(s.enSala) : "") +
-          (it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">Abrir ficha</button>' : "") + "</div>";
+        h += '<div class="sugerencia hecha">' + T("app.anotado_en", { lista, nombre: esc(s.nombre) }) + (s.enSala ? T("app.en", { enSala: esc(s.enSala) }) : "") +
+          (it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.abrir_ficha") + "</button>" : "") + "</div>";
       }
       else if (!s.estado && def) {
         // Con `s.id` (sugerencia «sobre» algo que ya existe) se completa ese elemento: los campos parten de los suyos.
@@ -845,12 +846,12 @@ window.Narrador = Narrador;
         const vals = sobre ? Object.assign({}, sobre.campos, s.campos) : s.campos;
         if (sobre) for (const k of s.vaciar || []) vals[k] = "";
         h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">' +
-          (s.pregunta ? '<span class="sug-pregunta">' + esc(s.pregunta) + "</span>" : sobre ? "¿Completar <b>" + esc(nombreVisible(s.lista, sobre)) + "</b> (" + lista + ")? " : "¿Anotar en <b>" + lista + "</b>? ") +
-          '<input name="nombre" value="' + esc(s.nombre) + '" placeholder="Nombre" aria-label="Nombre">' +
+          (s.pregunta ? '<span class="sug-pregunta">' + esc(s.pregunta) + "</span>" : sobre ? T("app.completar", { nombreVisible: esc(nombreVisible(s.lista, sobre)), lista }) + " " : T("app.anotar_en_2", { lista }) + " ") +
+          '<input name="nombre" value="' + esc(s.nombre) + '" placeholder="' + T("app.nombre") + '" aria-label="' + T("app.nombre") + '">' +
           camposSimples(s.lista).map(([k, d]) => selectCampo(k, d, valorEfectivo(s.lista, vals, k), mostrarAttr(s.lista, k, vals))).join("") +
-          '<textarea name="notas" rows="1" class="nota-sug" placeholder="Nota (opcional)" aria-label="Nota">' + esc(s.notas || "") + "</textarea>" +
-          '<button class="primario">Anotar</button>' +
-          '<button type="button" data-descartar-sugerencia title="No anotar">×</button>' +
+          '<textarea name="notas" rows="1" class="nota-sug" placeholder="' + T("app.nota_opcional") + '" aria-label="' + T("app.nota") + '">' + esc(s.notas || "") + "</textarea>" +
+          '<button class="primario">' + T("app.anotar") + "</button>" +
+          '<button type="button" data-descartar-sugerencia title="' + T("app.no_anotar") + '">×</button>' +
           (s.aviso ? '<span class="sug-aviso">' + esc(s.aviso) + "</span>" : "") + "</form>";
       }
     });
@@ -862,9 +863,9 @@ window.Narrador = Narrador;
   function pintarFormNota(e, modo) {
     const nueva = modo === "agregar", interpreta = modo === "interpretar";
     return '<form class="form-nota-diario" data-entrada="' + esc(e.id) + '" data-modo="' + modo + '">' +
-      '<textarea name="texto" rows="2" placeholder="' + (interpreta ? "¿Qué significa en tu historia?" : nueva ? "Nota sobre esto" : "Nota") + '" aria-label="' + (interpreta ? "Interpretación" : "Texto de la nota") + '">' +
+      '<textarea name="texto" rows="2" placeholder="' + (interpreta ? T("app.que_significa_en_tu_historia") : nueva ? T("app.nota_sobre_esto") : T("app.nota")) + '" aria-label="' + (interpreta ? T("app.interpretacion") : T("app.texto_de_la_nota")) + '">' +
       esc(nueva ? "" : interpreta ? e.significado || "" : e.texto) + "</textarea>" +
-      '<button class="primario">' + (nueva ? "Agregar nota" : "Guardar") + '</button><button type="button" data-cancelar-nota>Cancelar</button>' + (interpreta ? pintarIA(e.id) + pintarEnvioIA(e.id) : "") + "</form>";
+      '<button class="primario">' + (nueva ? T("app.agregar_nota") : T("app.guardar")) + '</button><button type="button" data-cancelar-nota>' + T("app.cancelar") + "</button>" + (interpreta ? pintarIA(e.id) + pintarEnvioIA(e.id) : "") + "</form>";
   }
 
   // ---- Interpretar con IA (opcional; ver js/consulta.js) ----
@@ -889,14 +890,14 @@ window.Narrador = Narrador;
     if (!iaPrendida()) return "";
     const s = consultaIA.de(id);
     const boton = (op, texto, titulo) => '<button type="button" data-ia="' + op + '" data-id="' + esc(id) + '" title="' + esc(titulo) + '">' + texto + "</button>";
-    const pedir = boton("pedir", "Interpretar con IA", "Pedirle una idea a la IA. No se guarda nada hasta que la elijas");
+    const pedir = boton("pedir", T("app.interpretar_con_ia"), T("app.pedirle_una_idea_a_la_ia"));
     let h = "";
-    if (s.esperando) h = '<p class="ia-espera">Esperando a la IA… ' + boton("cancelar", "Cancelar el pedido", "Dejar de esperar la respuesta") + "</p>";
+    if (s.esperando) h = '<p class="ia-espera">' + T("app.esperando_a_la_ia") + " " + boton("cancelar", T("app.cancelar_el_pedido"), T("app.dejar_de_esperar_la_respuesta")) + "</p>";
     else {
       if (s.error) h += '<p class="ia-error" role="alert">' + esc(s.error) + "</p>";
       if (s.propuesta) {
-        h += '<div class="ia-propuesta"><small>Propuesta de la IA (sin guardar)</small><div class="texto-nota">' + resaltarMenciones(s.propuesta) + "</div>" +
-          boton("usar", "Usar", "Guardarla como tu interpretación; después la podés editar") + boton("pedir", "Otra", "Pedir otra propuesta") + boton("descartar", "Descartar", "Sacarla sin guardar nada") + "</div>";
+        h += '<div class="ia-propuesta"><small>' + T("app.propuesta_de_la_ia_sin_guardar") + '</small><div class="texto-nota">' + resaltarMenciones(s.propuesta) + "</div>" +
+          boton("usar", T("app.usar"), T("app.guardarla_como_tu_interpretacion")) + boton("pedir", T("app.otra"), T("app.pedir_otra_propuesta")) + boton("descartar", T("app.descartar"), T("app.sacarla_sin_guardar_nada")) + "</div>";
       } else h += pedir;
     }
     return '<div class="ia' + (s.esperando || s.error || s.propuesta ? " ia-ancha" : "") + '" data-ia-de="' + esc(id) + '" aria-live="polite">' + h + "</div>";
@@ -909,14 +910,14 @@ window.Narrador = Narrador;
   function pintarEnvioIA(id) {
     if (!iaPrendida()) return "";
     const abierto = App.envioIA === id;
-    return '<details class="ia-envio" data-envio-ia="' + esc(id) + '"' + (abierto ? " open" : "") + "><summary>Ver qué se manda</summary><div>" + (abierto ? htmlEnvioIA(id) : "") + "</div></details>";
+    return '<details class="ia-envio" data-envio-ia="' + esc(id) + '"' + (abierto ? " open" : "") + "><summary>" + T("app.ver_que_se_manda") + "</summary><div>" + (abierto ? htmlEnvioIA(id) : "") + "</div></details>";
   }
   function htmlEnvioIA(id) {
     const e = App.partida.entradaDiario(id);
     if (!e) return "";
     const d = datosIA(e);
-    const valor = (v) => (v === undefined ? "<i>no se manda</i>" : !v.length ? "<i>vacío</i>" : Array.isArray(v) ? "<ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : esc(v));
-    return "<dl>" + [["Tipo", d.tipo], ["Contexto", d.contexto], ["Hechos", d.hechos], ["Pregunta", d.pregunta], ["Palabras", d.palabras]]
+    const valor = (v) => (v === undefined ? "<i>" + T("app.no_se_manda") + "</i>" : !v.length ? "<i>" + T("app.vacio") + "</i>" : Array.isArray(v) ? "<ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : esc(v));
+    return "<dl>" + [[T("app.tipo"), d.tipo], [T("app.contexto"), d.contexto], [T("app.hechos"), d.hechos], [T("app.pregunta"), d.pregunta], [T("app.palabras"), d.palabras]]
       .map(([nombre, v]) => "<dt>" + nombre + "</dt><dd>" + valor(v) + "</dd>").join("") + "</dl>";
   }
   function refrescarEnvioIA() {
@@ -940,7 +941,7 @@ window.Narrador = Narrador;
       consultaIA.pedir(id, datosIA(e), opcionesIA());
     } else if (op === "usar") {
       const campo = document.querySelector('.form-nota-diario[data-entrada="' + CSS.escape(id) + '"] textarea');
-      if (campo && campo.value.trim() && !confirm("¿Reemplazar lo que está escrito en el cuadro por la propuesta de la IA?")) return;
+      if (campo && campo.value.trim() && !confirm(T("app.reemplazar_lo_que_esta_escrito_en"))) return;
       App.partida.guardarSignificado(id, consultaIA.tomar(id));
       abrirEditorNota(null);
     }
@@ -950,32 +951,32 @@ window.Narrador = Narrador;
   // para escribirlo). En una tirada descartada se ve, pero no se cambia.
   function pintarSignificado(e) {
     if (!e.descartada && App.editorNota && App.editorNota.id === e.id && App.editorNota.modo === "interpretar") return pintarFormNota(e, "interpretar");
-    return htmlSignificado(e.significado, e.descartada ? "" : '<div class="significado-acciones"><button type="button" class="pistas-boton" data-interpretar="' + esc(e.id) + '" title="Corregir la interpretación">Editar</button>' +
-      '<button type="button" class="pistas-boton" data-borrar-significado="' + esc(e.id) + '" title="Borrar la interpretación (la tirada queda)">Borrar</button></div>');
+    return htmlSignificado(e.significado, e.descartada ? "" : '<div class="significado-acciones"><button type="button" class="pistas-boton" data-interpretar="' + esc(e.id) + '" title="' + T("app.corregir_la_interpretacion") + '">' + T("app.editar") + "</button>" +
+      '<button type="button" class="pistas-boton" data-borrar-significado="' + esc(e.id) + '" title="' + T("app.borrar_la_interpretacion_la_tirada") + '">' + T("app.borrar") + "</button></div>");
   }
   function htmlSignificado(texto, acciones) {
-    return texto ? '<div class="significado"><span class="tilde" title="Tu interpretación" aria-label="Interpretación">✓</span><div class="texto-nota">' + resaltarMenciones(texto) + "</div>" + (acciones || "") + "</div>" : "";
+    return texto ? '<div class="significado"><span class="tilde" title="' + T("app.tu_interpretacion") + '" aria-label="' + T("app.interpretacion") + '">✓</span><div class="texto-nota">' + resaltarMenciones(texto) + "</div>" + (acciones || "") + "</div>" : "";
   }
 
   // El botón «Interpretación»: solo si la tirada da algo para interpretar (ver `seInterpreta` en js/pistas.js) y todavía
   // no tiene nada escrito (después se cambia con «Editar»).
   function botonInterpretar(e) {
     if (e.significado || (App.editorNota && App.editorNota.id === e.id && App.editorNota.modo === "interpretar") || !N.pistas.seInterpreta(App.contenido, e)) return "";
-    return '<button type="button" class="pistas-boton" data-interpretar="' + esc(e.id) + '" title="Escribir qué significa esto en tu historia">Interpretación</button>';
+    return '<button type="button" class="pistas-boton" data-interpretar="' + esc(e.id) + '" title="' + T("app.escribir_que_significa_esto_en_tu") + '">' + T("app.interpretacion") + "</button>";
   }
 
   function pintarEntradaDiario(e) {
-    const borrar = '<button class="borrar" title="Borrar del diario" data-borrar="' + esc(e.id) + '">×</button>';
+    const borrar = '<button class="borrar" title="' + T("app.borrar_del_diario") + '" data-borrar="' + esc(e.id) + '">×</button>';
     const ed = App.editorNota && App.editorNota.id === e.id ? App.editorNota.modo : null;
     // Botones al pasar el cursor: editar el texto (solo notas) y sumarle una nota a la entrada.
     const acc = e.descartada ? "" :
-      (e.tipo === "nota" ? '<button class="acc-entrada acc-2" title="Editar esta nota" data-editar-nota="' + esc(e.id) + '">✎</button>' : "") +
-      (e.tipo === "jugada" || e.tipo === "nota" || e.tipo === "escena" ? '<button class="acc-entrada acc-1" title="Agregar una nota sobre esto" data-nota-sobre="' + esc(e.id) + '">＋ nota</button>' : "");
+      (e.tipo === "nota" ? '<button class="acc-entrada acc-2" title="' + T("app.editar_esta_nota") + '" data-editar-nota="' + esc(e.id) + '">✎</button>' : "") +
+      (e.tipo === "jugada" || e.tipo === "nota" || e.tipo === "escena" ? '<button class="acc-entrada acc-1" title="' + T("app.agregar_una_nota_sobre_esto") + '" data-nota-sobre="' + esc(e.id) + '">' + T("app.nota_2") + "</button>" : "");
     const agregando = ed === "agregar" ? pintarFormNota(e, "agregar") : "";
     if (e.tipo === "escena") {
       // El nombre abre la nota de la escena en Contexto (premisa y notas «>»).
       const nota = App.partida.notaDeEscena(e.escena);
-      return '<div class="d-escena">' + borrar + acc + (nota ? '<button type="button" class="enlace" data-ctx-abrir="' + esc(nota.id) + '" title="Abrir la nota de la escena en Contexto"><strong>' + esc(e.texto) + "</strong></button>" : "<strong>" + esc(e.texto) + "</strong>") +
+      return '<div class="d-escena">' + borrar + acc + (nota ? '<button type="button" class="enlace" data-ctx-abrir="' + esc(nota.id) + '" title="' + T("app.abrir_la_nota_de_la_escena") + '"><strong>' + esc(e.texto) + "</strong></button>" : "<strong>" + esc(e.texto) + "</strong>") +
         (e.expectativa ? '<div class="expectativa">' + esc(e.expectativa) + "</div>" : "") + agregando + "</div>";
     }
     if (e.tipo === "sistema") return '<div class="d-sistema">' + borrar + esc(e.texto) + "</div>";
@@ -983,7 +984,7 @@ window.Narrador = Narrador;
       // Si lo escrito quedó en un cuadro de la nota y después se corrigió allá, se ve el texto corregido.
       const nota = App.partida.notasContexto().find((n) => n.id === e.notaId);
       const cuadro = nota && (nota.anotaciones || []).find((a) => a.diario === e.id);
-      return '<div class="d-contexto">' + borrar + '<div class="rotulo-ctx">Contexto' + (e.titulo ? " · " + esc(e.titulo) : "") + "</div>" +
+      return '<div class="d-contexto">' + borrar + '<div class="rotulo-ctx">' + T("app.contexto") + (e.titulo ? " · " + esc(e.titulo) : "") + "</div>" +
         '<div class="texto-nota">' + resaltarMenciones(cuadro ? cuadro.texto : e.texto) + "</div></div>";
     }
     if (e.tipo === "nota") {
@@ -991,8 +992,8 @@ window.Narrador = Narrador;
       const etiqueta = e.interp && !e.descartada ? pintarEtiqueta(e) :
         (e.aprendizaje && !e.descartada ? '<div class="interpretado etiqueta-editable">' + pintarAprendizaje(e) + "</div>" : "");
       return '<div class="d-nota' + (e.sobre ? " colgada" : "") + (e.deEscena ? " de-escena" : "") + (e.descartada ? " descartada" : "") + '">' + borrar + acc +
-        (e.deEscena ? '<div class="rotulo-ctx" title="Se ve como un cuadro en la nota de la escena, en Contexto">Nota de escena</div>' : "") +
-        (ed === "editar" ? pintarFormNota(e, "editar") : '<div class="texto-nota">' + resaltarMenciones(e.texto) + (e.editada ? ' <span class="editada" title="Se corrigió el texto">(editada)</span>' : "") + "</div>") +
+        (e.deEscena ? '<div class="rotulo-ctx" title="' + T("app.se_ve_como_un_cuadro_en") + '">' + T("app.nota_de_escena") + "</div>" : "") +
+        (ed === "editar" ? pintarFormNota(e, "editar") : '<div class="texto-nota">' + resaltarMenciones(e.texto) + (e.editada ? ' <span class="editada" title="' + T("app.se_corrigio_el_texto") + '">' + T("app.editada") + "</span>" : "") + "</div>") +
         etiqueta + sugerenciasYTirarDeNuevo(e) + agregando + "</div>";
     }
     let h = '<div class="d-jugada' + (e.descartada ? " descartada" : "") + '">' + borrar + acc;
@@ -1011,7 +1012,7 @@ window.Narrador = Narrador;
       let j = i;
       while (j < lineas.length && lineas[j].tipo === "mecanico") j++;
       const grupo = lineas.slice(i, j);
-      h += '<details class="tiradas"><summary>' + (grupo.length === 1 ? "1 tirada" : grupo.length + " tiradas") + "</summary>" + grupo.map(linea).join("") + "</details>";
+      h += '<details class="tiradas"><summary>' + (grupo.length === 1 ? T("app.1_tirada") : T("app.tiradas", { nGrupo: grupo.length })) + "</summary>" + grupo.map(linea).join("") + "</details>";
       i = j - 1;
     }
     // Mensaje de cierre de escena: mientras siga siendo la última y esté cerrada, se puede reabrir.
@@ -1020,7 +1021,7 @@ window.Narrador = Narrador;
     const esCierre = (x) => x.tipo === "jugada" && !x.descartada && (x.cierraEscena || (ult && x.escena === ult.numero && (U.normalizar(x.texto || "") === "fin de escena" || U.normalizar(x.interpretacion || "") === "fin de escena" || (x.interp && x.interp.intencion === "fin_escena"))));
     if (e.tipo === "jugada" && esCierre(e) && ult && !ult.abierta && ult.numero === e.escena &&
         App.partida.datos.diario.filter(esCierre).pop() === e) {
-      h += '<button type="button" class="reabrir-escena" data-reabrir-escena="' + esc(ult.numero) + '" title="Cancela el cierre: la escena vuelve a estar abierta">Reabrir escena</button>';
+      h += '<button type="button" class="reabrir-escena" data-reabrir-escena="' + esc(ult.numero) + '" title="' + T("app.cancela_el_cierre_la_escena_vuelve") + '">' + T("app.reabrir_escena") + "</button>";
     }
     return h + "</div>" + pintarSignificado(e) + (e.descartada ? "" : pintarBotonesEntrada(e) + pintarPistas(e) + pintarPlanoEnEntrada(e) + sugerenciasYTirarDeNuevo(e)) + agregando + "</div>";
   }
@@ -1040,15 +1041,15 @@ window.Narrador = Narrador;
       for (const [k, def] of selectoresDe(it)) {
         const v = (o.parametros || {})[k];
         h += '<select data-ret-oferta="' + i + '" data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' +
-          opcionesHtml(opcionesParametro(def, v), v, (t) => t.replace(/^Tabla: /, "")) +
-          '<option value="' + NO_TIRAR + '">No hacer esta tirada</option></select>';
+          opcionesHtml(opcionesParametro(def, v), v, sinTabla) +
+          '<option value="' + NO_TIRAR + '">' + T("app.no_hacer_esta_tirada") + "</option></select>";
       }
       h += "</div>";
       if (o.aviso) avisos.push(o.aviso);
     });
-    h += '<div class="lineas"><div class="l-ayuda">Elegí y apretá «Tirar»: ahí aparece todo lo que salió.</div>' +
+    h += '<div class="lineas"><div class="l-ayuda">' + T("app.elegi_y_apreta_tirar_ahi_aparece") + "</div>" +
       avisos.map((a) => '<div class="l-ayuda">' + esc(a) + "</div>").join("") + "</div>";
-    return h + '<div class="botones-resultado"><button type="button" class="primario" data-soltar="' + esc(e.id) + '">Tirar</button></div>';
+    return h + '<div class="botones-resultado"><button type="button" class="primario" data-soltar="' + esc(e.id) + '">' + T("app.tirar") + "</button></div>";
   }
 
   // «Tirar» en un resultado retenido: corre las tiradas elegidas (salvo «No hacer esta tirada») y suma lo que dan a la
@@ -1084,7 +1085,7 @@ window.Narrador = Narrador;
           sugerencias.push(...(r.sugerencias || []));
         }
       } catch (err) {
-        lineas.push({ tipo: "aviso", texto: "Error: " + err.message });
+        lineas.push({ tipo: "aviso", texto: T("app.error", { message: err.message }) });
       }
       App.ocupado = false;
     }
@@ -1125,7 +1126,7 @@ window.Narrador = Narrador;
 
   function botonesDeGrupo(e, g, gi) {
     return g.botones.map((b, bi) => '<button type="button" data-boton-entrada="' + esc(e.id) + '" data-g="' + gi + '" data-b="' + bi + '"' +
-      (b.descripcion || b.atajo ? ' title="' + esc(descPlana(b.descripcion) || "Atajo al escribir: " + b.atajo) + '"' : "") + ">" + esc(b.texto) + "</button>").join("");
+      (b.descripcion || b.atajo ? ' title="' + esc(descPlana(b.descripcion) || T("app.atajo_al_escribir", { atajo: b.atajo })) + '"' : "") + ">" + esc(b.texto) + "</button>").join("");
   }
 
   // Un grupo de botones se ve si tiene botones (o, plegado, una explicación) y, con `clave`, si esta es la última entrada que la usa.
@@ -1147,8 +1148,8 @@ window.Narrador = Narrador;
     if (!e.botones || !e.botones.length || e.descartada) return res;
     e.botones.forEach((g, gi) => {
       if (!g.plegado || !grupoVisible(e, g)) return;
-      res.botones += '<button type="button" class="pistas-boton" data-plegado="' + esc(e.id) + '" data-g="' + gi + '" aria-expanded="' + !!g.abierto + '">' +
-        (g.abierto ? "▾ " : "▸ ") + esc(g.titulo || "Más") + "</button>";
+      res.botones += '<button type="button" class="pistas-boton" data-plegado="' + esc(e.id) + '" data-g="' + gi + '" aria-expanded="' +  !!g.abierto + '">' +
+        (g.abierto ? "▾ " : "▸ ") + esc(g.titulo || T("app.mas")) + "</button>";
       if (g.abierto) res.cuerpos += '<div class="pistas-cuerpo plegado-cuerpo">' + htmlExplicacion(g.explicacion) +
         (g.botones && g.botones.length ? '<div class="botones-resultado">' + botonesDeGrupo(e, g, gi) + "</div>" : "") + "</div>";
     });
@@ -1169,7 +1170,7 @@ window.Narrador = Narrador;
   // Se arma al abrirlo, con lo que hay en ese momento; queda abierto o cerrado en el diario.
 
   function enlaceElemento(lista, id, nombre) {
-    return '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(lista) + '" data-id="' + esc(id) + '" title="Abrir la ficha">' + esc(nombre) + "</a>";
+    return '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(lista) + '" data-id="' + esc(id) + '" title="' + T("app.abrir_la_ficha") + '">' + esc(nombre) + "</a>";
   }
 
   function pistasSeccion(titulo, cuerpo, abierta, clase) {
@@ -1187,69 +1188,69 @@ window.Narrador = Narrador;
 
     // Lo más relevante, de más a menos
     if (d.relevantes.length) {
-      h += pistasSeccion("Lo más relevante", '<p class="suave"><small>Ordenado por un puntaje: involucrados, conexiones (según su intensidad) y lo nombrado hace poco en la escena. Los pesos se ajustan en Opciones.</small></p>' +
+      h += pistasSeccion(T("app.lo_mas_relevante"), '<p class="suave"><small>' + T("app.ordenado_por_un_puntaje_involucrados") + "</small></p>" +
         '<ol class="pistas-relevantes">' + d.relevantes.map((x) => {
           const nombre = x.tipo === "nota"
             ? '<button type="button" class="enlace" data-ctx-abrir="' + esc(x.id) + '">' + esc(x.nombre) + "</button>"
             : enlaceElemento(x.lista, x.id, x.nombre);
-          return "<li>" + nombre + ' <small class="suave">' + esc(x.listaTexto) + (x.cerrado ? " · tachado" : "") + '</small> <span class="pistas-puntaje" title="Puntaje de relevancia">' + x.puntaje + "</span>" +
+          return "<li>" + nombre + ' <small class="suave">' + esc(x.listaTexto) + (x.cerrado ? " · " + T("app.tachado_3") : "") + '</small> <span class="pistas-puntaje" title="' + T("app.puntaje_de_relevancia") + '">' + x.puntaje + "</span>" +
             '<div class="pistas-motivos">' + esc(x.motivos.join(" · ")) + "</div>" +
             (x.campos && x.campos.length ? '<div class="pistas-campos">' + esc(x.campos.join(" · ")) + "</div>" : "") +
             (x.fragmento ? '<div class="pistas-frag">' + esc(x.fragmento).replace(/«([^»]*)»/g, "<mark>$1</mark>") + "</div>" : "") + "</li>";
         }).join("") + "</ol>" +
-        (d.relevantesTotal > d.relevantes.length ? '<p class="suave"><small>…y ' + (d.relevantesTotal - d.relevantes.length) + " más con menos puntaje (están en «Todo lo demás»).</small></p>" : ""), true, "pistas-top");
+        (d.relevantesTotal > d.relevantes.length ? '<p class="suave"><small>' + T("app.y_mas_con_menos_puntaje_estan", { x: (d.relevantesTotal - d.relevantes.length) }) + "</small></p>" : ""), true, "pistas-top");
     }
 
     // Ganchos: lo más relevante cruzado con las palabras de la tirada (plantillas del paquete)
     if (d.ganchos.length) {
-      h += pistasSeccion("Ganchos (" + d.ganchos.length + ")", '<p class="suave"><small>Cruces entre lo más relevante y las palabras de la tirada. Son puntos de partida para pensar, no respuestas.</small></p>' +
+      h += pistasSeccion(T("app.ganchos", { nGanchos: d.ganchos.length }), '<p class="suave"><small>' + T("app.cruces_entre_lo_mas_relevante_y") + "</small></p>" +
         L(d.ganchos.map((g) => esc(g.texto).replace(/«([^»]*)»/g, "<b>«$1»</b>"))), true, "pistas-ganchos");
     }
 
     // Preguntas guía
-    if (d.preguntas.length) h += pistasSeccion("Preguntas para pensarla", L(d.preguntas.map(esc)), true, "pistas-preguntas");
+    if (d.preguntas.length) h += pistasSeccion(T("app.preguntas_para_pensarla"), L(d.preguntas.map(esc)), true, "pistas-preguntas");
 
     // Todo lo demás, plegado
     let resto = "";
     if (d.involucrados.length) {
-      resto += pistasSeccion("Involucrados (" + d.involucrados.length + ")", d.involucrados.map((f) => {
+      resto += pistasSeccion(T("app.involucrados", { nInvolucrados: d.involucrados.length }), d.involucrados.map((f) => {
         const cs = Object.values(f.campos).map((c) => esc(c.texto) + ": <b>" + esc(c.valor) + "</b>");
-        let x = '<div class="pistas-ficha"><div>' + enlaceElemento(f.lista, f.id, f.nombre) + ' <small class="suave">' + esc(f.listaTexto) + (f.cerrado ? " · tachado" : "") + "</small></div>";
+        let x = '<div class="pistas-ficha"><div>' + enlaceElemento(f.lista, f.id, f.nombre) + ' <small class="suave">' + esc(f.listaTexto) + (f.cerrado ? " · " + T("app.tachado_3") : "") + "</small></div>";
         if (cs.length) x += '<div class="pistas-campos">' + cs.join(" · ") + "</div>";
         if (f.notas) x += '<div class="pistas-texto">' + esc(f.notas).replace(/\n/g, "<br>") + "</div>";
-        if (f.registro.length) x += '<div class="pistas-texto"><small class="suave">Registro' + (f.registroTotal > f.registro.length ? " (últimas " + f.registro.length + " de " + f.registroTotal + ")" : "") + "</small>" + L(f.registro.map(esc)) + "</div>";
+        if (f.registro.length) x += '<div class="pistas-texto"><small class="suave">' + T("app.registro") + (f.registroTotal > f.registro.length ? " " + T("app.ultimas_de", { nRegistro: f.registro.length, registroTotal: f.registroTotal }) : "") + "</small>" + L(f.registro.map(esc)) + "</div>";
         if (f.conexiones.length) {
-          x += '<div class="pistas-texto"><small class="suave">Conexiones</small>' + L(f.conexiones.map((c) =>
-            enlaceElemento(c.lista, c.id, c.nombre) + ' <small class="suave">' + esc(c.listaTexto) + (c.cerrado ? " · tachado" : "") + "</small>" +
-            (c.tipo ? " · " + esc(c.tipo) : "") + ' <span class="cx-puntos" title="Intensidad ' + c.fuerza + ' de 5">' + puntos(c.fuerza) + "</span>" + (c.nota ? " · " + esc(c.nota) : ""))) + "</div>";
+          x += '<div class="pistas-texto"><small class="suave">' + T("app.conexiones") + "</small>" + L(f.conexiones.map((c) =>
+            enlaceElemento(c.lista, c.id, c.nombre) + ' <small class="suave">' + esc(c.listaTexto) + (c.cerrado ? " · " + T("app.tachado_3") : "") + "</small>" +
+            (c.tipo ? " · " + esc(c.tipo) : "") + ' <span class="cx-puntos" title="' + T("app.intensidad_de_5", { fuerza: c.fuerza }) + '">' + puntos(c.fuerza) + "</span>" + (c.nota ? " · " + esc(c.nota) : ""))) + "</div>";
         }
         return x + "</div>";
       }).join(""), false);
     } else {
-      resto += pistasSeccion("Involucrados", '<p class="vacio">Esta tirada no nombra a nadie de tus listas.</p>', false);
+      resto += pistasSeccion(T("app.involucrados_2"), '<p class="vacio">' + T("app.esta_tirada_no_nombra_a_nadie") + "</p>", false);
     }
     const nm = d.escena.mensajes.length;
-    let esc2 = nm ? '<ol class="pistas-escena">' + d.escena.mensajes.map((m) => '<li class="m-' + esc(m.tipo) + '">' + (m.tipo === "nota" ? "<small class=\"suave\">Nota</small> " : "") +
+    let esc2 = nm ? '<ol class="pistas-escena">' + d.escena.mensajes.map((m) => '<li class="m-' + esc(m.tipo) + '">' + (m.tipo === "nota" ? "<small class=\"suave\">" + T("app.nota") + "</small> " : "") +
       (m.tipo === "jugada" ? [m.texto && "<b>" + esc(m.texto) + "</b>", esc(m.respuesta || ""), m.significado && '<span class="pistas-significado">' + esc(m.significado) + "</span>"].filter(Boolean).join(" → ") : esc(m.texto)) + "</li>").join("") + "</ol>"
-      : '<p class="vacio">Todavía no pasó nada antes de esto en la escena.</p>';
-    if (d.escena.nombrados.length) esc2 += '<p><small class="suave">Nombrados en la escena:</small> ' + d.escena.nombrados.map((n) => enlaceElemento(n.lista, n.id, n.nombre) + ' <small class="suave">(' + esc(n.listaTexto) + ")</small>").join(" · ") + "</p>";
-    resto += pistasSeccion("Escena " + (d.escena.numero || "(sin escena)") + ": " + nm + (nm === 1 ? " mensaje" : " mensajes") + " hasta acá", esc2, false);
+      : '<p class="vacio">' + T("app.todavia_no_paso_nada_antes_de") + "</p>";
+    if (d.escena.nombrados.length) esc2 += '<p><small class="suave">' + T("app.nombrados_en_la_escena") + "</small> " + d.escena.nombrados.map((n) => enlaceElemento(n.lista, n.id, n.nombre) + ' <small class="suave">(' + esc(n.listaTexto) + ")</small>").join(" · ") + "</p>";
+    resto += pistasSeccion(T("app.escena_mensaje_hasta_aca", { x: (d.escena.numero || T("app.sin_escena")), nm }), esc2, false);
     if (d.relacionados.length) {
-      resto += pistasSeccion("Relacionados (" + d.relacionados.length + ")", L(d.relacionados.map((x) => enlaceElemento(x.lista, x.id, x.nombre) + ' <small class="suave">' + esc(x.listaTexto) + " · " + esc(x.motivos.join(", ")) + "</small>")), false);
+      resto += pistasSeccion(T("app.relacionados", { nRelacionados: d.relacionados.length }), L(d.relacionados.map((x) => enlaceElemento(x.lista, x.id, x.nombre) + ' <small class="suave">' + esc(x.listaTexto) + " · " + esc(x.motivos.join(", ")) + "</small>")), false);
     }
     const cx = d.contexto;
     if (cx.relacionadas.length || cx.otras.length) {
-      let c = cx.relacionadas.map((n) => '<div class="pistas-ficha"><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '" title="Abrir la nota entera">' + esc(n.titulo) + '</button> <small class="suave">' + esc(n.motivo) + '</small><div class="pistas-texto">' + htmlNota(n.fragmento || n.texto) + "</div></div>").join("");
-      if (cx.otras.length) c += '<p><small class="suave">Otras notas (solo el título):</small> ' + cx.otras.map((n) => '<button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '">' + esc(n.titulo) + "</button>").join(" · ") + "</p>";
-      resto += pistasSeccion("Contexto (" + cx.relacionadas.length + " de " + (cx.relacionadas.length + cx.otras.length) + " notas relacionadas)", c, false);
+      let c = cx.relacionadas.map((n) => '<div class="pistas-ficha"><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '" title="' + T("app.abrir_la_nota_entera") + '">' + esc(n.titulo) + '</button> <small class="suave">' + esc(n.motivo) + '</small><div class="pistas-texto">' + htmlNota(n.fragmento || n.texto) + "</div></div>").join("");
+      if (cx.otras.length) c += '<p><small class="suave">' + T("app.otras_notas_solo_el_titulo") + "</small> " + cx.otras.map((n) => '<button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '">' + esc(n.titulo) + "</button>").join(" · ") + "</p>";
+      resto += pistasSeccion(T("app.contexto_de_notas_relacionadas", { nRelacionadas: cx.relacionadas.length, x: (cx.relacionadas.length + cx.otras.length) }), c, false);
     }
-    if (d.otros.length) resto += pistasSeccion("Otros abiertos", d.otros.map((g) => "<p><small class=\"suave\">" + esc(g.listaTexto) + ":</small> " + esc(g.nombres.join(", ")) + "</p>").join(""), false);
-    h += '<details class="pistas-sec pistas-resto"><summary>Todo lo demás</summary>' + resto + "</details>";
+    if (d.otros.length) resto += pistasSeccion(T("app.otros_abiertos"), d.otros.map((g) => "<p><small class=\"suave\">" + esc(g.listaTexto) + ":</small> " + esc(g.nombres.join(", ")) + "</p>").join(""), false);
+    h += '<details class="pistas-sec pistas-resto"><summary>' + T("app.todo_lo_demas") + "</summary>" + resto + "</details>";
 
     // Pie: más palabras (una tirada que va al diario) y copiar
     h += '<div class="pistas-pie">';
-    for (const i of d.inspiracion) h += '<button type="button" data-pistas-mas="' + i.atajo + '" data-entrada="' + esc(d.entrada) + '" title="Tira más palabras" >Tirar más: ' + esc(i.texto) + "</button>";
-    h += '<button type="button" data-pistas-copiar="' + esc(d.entrada) + '" title="Copia todo esto como texto plano (para pegarlo donde quieras)">Copiar como texto</button></div>';
+    for (const i of d.inspiracion) h += '<button type="button" data-pistas-mas="' + i.atajo + '" data-entrada="' + esc(d.entrada) + '" title="' + T("app.tira_mas_palabras") + '" >' + T("app.tirar_mas", { texto: esc(i.texto) }) + "</button>";
+    h += '<button type="button" data-pistas-copiar="' + esc(d.entrada) + '" title="' + T("app.copia_todo_esto_como_texto_plano") + '">' + T("app.copiar_como_texto") + "</button></div>";
     return '<div class="pistas-cuerpo">' + h + "</div>";
   }
 
@@ -1260,10 +1261,10 @@ window.Narrador = Narrador;
       const abierta = !!e.pistas;
       if (abierta) {
         try { cuerpo = pintarCuerpoPistas(armarPistas(e)); }
-        catch (err) { cuerpo = '<p class="vacio">No pude armar las pistas: ' + esc(err.message) + "</p>"; }
+        catch (err) { cuerpo = '<p class="vacio">' + T("app.no_pude_armar_las_pistas", { message: esc(err.message) }) + "</p>"; }
       }
-      boton = '<button type="button" class="pistas-boton" data-pistas="' + esc(e.id) + '" aria-expanded="' + abierta + '" title="Material para interpretar esto: involucrados, cruces por palabras, escena, Contexto y preguntas guía">' +
-        (abierta ? "▾" : "▸") + " Pistas</button>";
+      boton = '<button type="button" class="pistas-boton" data-pistas="' + esc(e.id) + '" aria-expanded="' + abierta + '" title="' + T("app.material_para_interpretar_esto") + '">' +
+        (abierta ? "▾" : "▸") + " " + T("app.pistas") + "</button>";
     }
     boton = botonInterpretar(e) + boton;
     if (!boton && !pl.botones) return "";
@@ -1365,10 +1366,10 @@ window.Narrador = Narrador;
     if (!mapa) return "";
     const ultima = [...App.partida.datos.diario].reverse().find((x) => !x.descartada && x.mazmorra && x.mazmorra.despues && id in x.mazmorra.despues);
     if (ultima && ultima.id === e.id) {
-      return '<div class="mz-en-linea"><div class="mz-foto" data-mz-abrir="' + esc(id) + '" role="button" tabindex="0" title="Abrir el plano">' + svgMazmorra(mapa, null, { compacto: true, desde: (e.mazmorra.desde || {})[id], grupo: e.mazmorra.grupo }) + "</div>" +
-        '<p class="mz-pie">Tocá la imagen para abrir el mapa. Plano de «' + esc(mapa.nombre) + '»: lo nuevo, resaltado.</p></div>';
+      return '<div class="mz-en-linea"><div class="mz-foto" data-mz-abrir="' + esc(id) + '" role="button" tabindex="0" title="' + T("app.abrir_el_plano") + '">' + svgMazmorra(mapa, null, { compacto: true, desde: (e.mazmorra.desde || {})[id], grupo: e.mazmorra.grupo }) + "</div>" +
+        '<p class="mz-pie">' + T("app.toca_la_imagen_para_abrir_el", { nombre: esc(mapa.nombre) }) + "</p></div>";
     }
-    return '<p class="mz-pie"><button type="button" data-mz="plano" data-id="' + esc(id) + '">🧭 Ver el plano de «' + esc(mapa.nombre) + '»</button></p>';
+    return '<p class="mz-pie"><button type="button" data-mz="plano" data-id="' + esc(id) + '">' + T("app.ver_el_plano_de", { nombre: esc(mapa.nombre) }) + "</button></p>";
   }
 
   // Vuelve a pintar el diario sin saltar al final (para cuando cambia un plano desde su ventana).
@@ -1386,7 +1387,7 @@ window.Narrador = Narrador;
     d.innerHTML = entradas.length ? entradas.map(htmlEntradaDiario).join("") : N.ayuda.htmlBienvenida(App.contenido.paquetes.length > 0);
     $(".principal").classList.toggle("con-bienvenida", !entradas.length);   // en celular, más alto mientras se ve (ver estilo.css)
     if (!App.contenido.paquetes.length) {
-      d.innerHTML += '<div class="d-sistema aviso">No hay paquetes de contenido activos. Abrí <b>Paquetes</b> para importar uno.</div>';
+      d.innerHTML += '<div class="d-sistema aviso">' + T("app.no_hay_paquetes_de_contenido_activos") + "</div>";
     }
     devolverEscrito(d, escrito);
     refrescarBusqueda();
@@ -1491,15 +1492,15 @@ window.Narrador = Narrador;
   // La pregunta antes de borrar del diario: si de esa entrada salieron notas en fichas o en Contexto, avisa que se van con ella.
   function preguntaBorrarDiario(id) {
     const ent = App.partida.entradaDiario(id);
-    if (ent && ent.tipo === "escena") return "¿Borrar esta escena y todo lo que se anotó en ella? (También las notas que se sumaron a las fichas durante la escena.)";
-    const donde = Array.from(new Set(App.partida.notasDeDiario(new Set([id])).map((x) => x.el ? "la ficha de " + nombreVisible(x.lista, x.el) : "la nota «" + (x.nota.titulo || "sin título") + "»")));
-    return "¿Borrar esta entrada del diario?" + (donde.length ? "\nTambién se borra la nota que salió de ella en " + donde.join(", ") + "." : "");
+    if (ent && ent.tipo === "escena") return T("app.borrar_esta_escena_y_todo_lo");
+    const donde = Array.from(new Set(App.partida.notasDeDiario(new Set([id])).map((x) => x.el ? T("app.la_ficha_de", { nombreVisible: nombreVisible(x.lista, x.el) }) : T("app.la_nota", { titulo: (x.nota.titulo || T("app.sin_titulo")) }))));
+    return T("app.borrar_esta_entrada_del_diario") + (donde.length ? "\n" + T("app.tambien_se_borra_la_nota_que", { donde: donde.join(", ") }) : "");
   }
 
   // Enlace a la parte del diario donde pasó algo. Si ya no está esa entrada, lleva a la escena (o avisa).
   function enlaceDiario(diarioId, escena, texto) {
     if (!diarioId && !escena) return "";
-    return '<a href="#" class="ver-diario" data-ir-diario="' + esc(diarioId || "") + '" data-escena="' + esc(escena || "") + '" title="Volver a ese momento del diario">' + (texto || "↩ ver en el diario") + "</a>";
+    return '<a href="#" class="ver-diario" data-ir-diario="' + esc(diarioId || "") + '" data-escena="' + esc(escena || "") + '" title="' + T("app.volver_a_ese_momento_del_diario") + '">' + (texto || T("app.ver_en_el_diario")) + "</a>";
   }
 
   function irAlDiario(diarioId, escena) {
@@ -1508,9 +1509,9 @@ window.Narrador = Narrador;
     let aviso = "";
     if (!ent && escena) {
       ent = diario.find((e) => e.tipo === "escena" && String(e.escena) === String(escena));
-      aviso = ent ? "Esa entrada ya no está en el diario; te llevo al comienzo de la escena " + escena + "." : "";
+      aviso = ent ? T("app.esa_entrada_ya_no_esta_en", { escena }) : "";
     }
-    if (!ent) { alert("Esa parte del diario ya no existe."); return; }
+    if (!ent) { alert(T("app.esa_parte_del_diario_ya_no")); return; }
     cerrarDialogo();
     const nodo = $("#diario").querySelector('[data-eid="' + CSS.escape(ent.id) + '"]');
     if (!nodo) return;
@@ -1593,19 +1594,19 @@ window.Narrador = Narrador;
     // Cada sección se puede abrir al lado del registro (⤢), más cómodo con listas largas.
     (App.secciones = App.secciones || {})[clave] = { titulo, contenido };
     const color = App.coloresPanel && App.coloresPanel[clave];
-    return '<details class="seccion ' + (op.clase || "") + '" data-seccion="' + esc(clave) + '" data-plegada="' + !!op.plegada + '"' + (color ? ' style="--sec:' + color + '"' : "") + (op.forzada ? ' data-forzada="1"' : "") + (plegada ? "" : " open") + ">" +
+    return '<details class="seccion ' + (op.clase || "") + '" data-seccion="' + esc(clave) + '" data-plegada="' +  !!op.plegada + '"' + (color ? ' style="--sec:' + color + '"' : "") + (op.forzada ? ' data-forzada="1"' : "") + (plegada ? "" : " open") + ">" +
       "<summary" + atributoTitulo(op.titulo) + "><h2>" + titulo + "</h2>" + (op.resumen ? '<span class="resumen">' + op.resumen + "</span>" : "") +
-      (op.mapa ? '<button type="button" class="mapa-cab" data-mapa="' + esc(op.mapa.lista) + '" data-mapa-cab="1" title="' + esc(op.mapa.texto) + ': ver las casillas en un mapa de hexágonos" aria-label="' + esc(op.mapa.texto) + '">🗺</button>' : "") +
+      (op.mapa ? '<button type="button" class="mapa-cab" data-mapa="' + esc(op.mapa.lista) + '" data-mapa-cab="1" title="' + T("app.ver_las_casillas_en_un_mapa", { texto: esc(op.mapa.texto) }) + '" aria-label="' + esc(op.mapa.texto) + '">🗺</button>' : "") +
       (op.tachados ? (() => {
-        const t = op.tachados, cuantos = t.n === 1 ? "el tachado" : "los " + t.n + " tachados";
-        const txt = (t.ocultos ? "Mostrar " : "Ocultar ") + cuantos;
+        const t = op.tachados, cuantos = t.n === 1 ? T("app.el_tachado") : T("app.los_tachados", { n: t.n });
+        const txt = (t.ocultos ? T("app.mostrar") + " " : T("app.ocultar") + " ") + cuantos;
         // Un ojo (abierto: se ven; tachado: están ocultos), dibujado con el color del texto como el + y el ⤢.
         const ojo = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
           '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (t.ocultos ? '<line x1="3" y1="3" x2="21" y2="21"/>' : "") + "</svg>";
         return '<button type="button" class="tachados-btn' + (t.ocultos ? " ocultos" : "") + '" data-tachados-lista="' + esc(t.lista) + '" title="' + esc(txt) + '" aria-label="' + esc(txt) + '" aria-pressed="' + t.ocultos + '">' + ojo + "</button>";
       })() : "") +
-      (op.agregar ? '<button type="button" class="agregar-btn" data-agregar-lista="' + esc(op.agregar) + '" title="Agregar un elemento" aria-label="Agregar un elemento a ' + esc(clave) + '">+</button>' : "") +
-      '<button type="button" class="expandir" data-expandir="' + esc(clave) + '" title="Abrir al lado del registro" aria-label="Abrir ' + esc(clave) + ' al lado del registro">⤢</button></summary>' +
+      (op.agregar ? '<button type="button" class="agregar-btn" data-agregar-lista="' + esc(op.agregar) + '" title="' + T("app.agregar_un_elemento") + '" aria-label="' + T("app.agregar_un_elemento_a", { clave: esc(clave) }) + '">+</button>' : "") +
+      '<button type="button" class="expandir" data-expandir="' + esc(clave) + '" title="' + T("app.abrir_al_lado_del_registro") + '" aria-label="' + T("app.abrir_al_lado_del_registro_2", { clave: esc(clave) }) + '">⤢</button></summary>' +
       contenido + "</details>";
   }
 
@@ -1635,8 +1636,8 @@ window.Narrador = Narrador;
       h += esc(texto.slice(ult, m.desde));
       const t = esc(texto.slice(m.desde, m.hasta));
       h += m.existe
-        ? '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.lista) + '" data-id="' + esc(m.existe.id) + '" title="Abrir la ficha">' + t + "</a>"
-        : '<span class="mencion sin-anotar" title="Todavía no está anotado en su lista">' + t + "</span>";
+        ? '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.lista) + '" data-id="' + esc(m.existe.id) + '" title="' + T("app.abrir_la_ficha") + '">' + t + "</a>"
+        : '<span class="mencion sin-anotar" title="' + T("app.todavia_no_esta_anotado_en_su") + '">' + t + "</span>";
       ult = m.hasta;
     }
     return (h + esc(texto.slice(ult))).replace(/\n/g, "<br>");
@@ -1648,7 +1649,7 @@ window.Narrador = Narrador;
   }
 
   function nombreNota(n) {
-    return n.titulo || extractoNota(n).slice(0, 40) || "(sin título)";
+    return n.titulo || extractoNota(n).slice(0, 40) || T("app.sin_titulo_2");
   }
 
   function notaCoincide(n, palabras) {
@@ -1662,12 +1663,12 @@ window.Narrador = Narrador;
     if (palabras.length && !notas.length) return "";
     if (palabras.length) App.coincidenciasPanel = (App.coincidenciasPanel || 0) + notas.length;
     let cont = notas.length
-      ? "<ul>" + notas.map((n) => '<li><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '" title="Abrir en Contexto, al lado del registro">' + esc(nombreNota(n)) + "</button>" +
+      ? "<ul>" + notas.map((n) => '<li><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '" title="' + T("app.abrir_en_contexto_al_lado_del") + '">' + esc(nombreNota(n)) + "</button>" +
         etiquetaEscena(n) +
         ((extractoNota(n) || premisaDe(n)) && n.titulo ? '<span class="notas">' + esc(extractoNota(n) || premisaDe(n)) + "</span>" : "") + "</li>").join("") + "</ul>"
-      : '<p class="vacio">Sin notas. Anotá acá la situación inicial y cómo va todo (podés etiquetar con @PNJ, #lugar, !hilo y %PJ).</p>';
-    if (!palabras.length) cont += '<form class="ctx-nueva" autocomplete="off"><div class="fila"><input name="titulo" placeholder="Nueva nota (título)…" aria-label="Título de la nota nueva"><button title="Crear la nota y abrirla para escribir">+</button></div></form>';
-    return seccionPanel("contexto", "Contexto", cont, { clase: "contexto", forzada: !!palabras.length, titulo: "Notas de la partida: situación inicial, trama, cómo va todo y una nota por escena (premisa y notas «>»).",
+      : '<p class="vacio">' + T("app.sin_notas_anota_aca_la_situacion") + "</p>";
+    if (!palabras.length) cont += '<form class="ctx-nueva" autocomplete="off"><div class="fila"><input name="titulo" placeholder="' + T("app.nueva_nota_titulo") + '" aria-label="' + T("app.titulo_de_la_nota_nueva") + '"><button title="' + T("app.crear_la_nota_y_abrirla_para") + '">+</button></div></form>';
+    return seccionPanel("contexto", T("app.contexto"), cont, { clase: "contexto", forzada: !!palabras.length, titulo: T("app.notas_de_la_partida_situacion_inicial"),
       resumen: palabras.length ? notas.length + "/" + todas.length : notas.length ? String(notas.length) : "" });
   }
 
@@ -1676,9 +1677,9 @@ window.Narrador = Narrador;
     if (!nota.texto || (st.ignoradas || {})[nota.id] === nota.texto) return "";
     const r = N.interprete.sugerirMarcas(nota.texto, App.contenido, App.partida);
     if (!r) return "";
-    return '<div class="sugerencia ctx-marcar">¿Marcar <b>' + esc(r.marcas.map((m) => m.marca + m.nombre).join(", ")) + "</b> en el texto? " +
-      '<button type="button" class="primario" data-ctx-marcar="' + esc(nota.id) + '">Marcar</button>' +
-      '<button type="button" data-ctx-marcar-no="' + esc(nota.id) + '" title="No marcar">×</button></div>';
+    return '<div class="sugerencia ctx-marcar">' + T("app.marcar_en_el_texto", { marcas: esc(r.marcas.map((m) => m.marca + m.nombre).join(", ")) }) + " " +
+      '<button type="button" class="primario" data-ctx-marcar="' + esc(nota.id) + '">' + T("app.marcar") + "</button>" +
+      '<button type="button" data-ctx-marcar-no="' + esc(nota.id) + '" title="' + T("app.no_marcar") + '">×</button></div>';
   }
 
   // Contexto (al lado del registro): la nota elegida, para escribir. Sin índice: las notas se eligen en la sección
@@ -1689,41 +1690,41 @@ window.Narrador = Narrador;
     const sel = notas.find((n) => n.id === st.sel) || notas[0] || null;
     st.sel = sel ? sel.id : null;
     const i = sel ? notas.indexOf(sel) : -1;
-    let h = '<div class="dlg-contexto"><h2>Contexto</h2>' +
-      '<p class="ctx-barra"><button type="button" class="primario" data-ctx-nueva>+ Nueva nota</button>' +
-      (sel && notas.length > 1 ? '<span class="ctx-mover"><small class="suave">Lugar en la lista:</small> <button type="button" data-ctx-mover="' + esc(sel.id) + '" data-delta="-1" title="Subir esta nota en la lista de Contexto"' + (i === 0 ? " disabled" : "") + ' aria-label="Subir">↑</button>' +
-        '<button type="button" data-ctx-mover="' + esc(sel.id) + '" data-delta="1" title="Bajar esta nota en la lista de Contexto"' + (i === notas.length - 1 ? " disabled" : "") + ' aria-label="Bajar">↓</button></span>' : "") +
+    let h = '<div class="dlg-contexto"><h2>' + T("app.contexto") + "</h2>" +
+      '<p class="ctx-barra"><button type="button" class="primario" data-ctx-nueva>' + T("app.nueva_nota") + "</button>" +
+      (sel && notas.length > 1 ? '<span class="ctx-mover"><small class="suave">' + T("app.lugar_en_la_lista") + '</small> <button type="button" data-ctx-mover="' + esc(sel.id) + '" data-delta="-1" title="' + T("app.subir_esta_nota_en_la_lista") + '"' + (i === 0 ? " disabled" : "") + ' aria-label="' + T("app.subir_2") + '">↑</button>' +
+        '<button type="button" data-ctx-mover="' + esc(sel.id) + '" data-delta="1" title="' + T("app.bajar_esta_nota_en_la_lista") + '"' + (i === notas.length - 1 ? " disabled" : "") + ' aria-label="' + T("app.bajar_2") + '">↓</button></span>' : "") +
       '</p><div class="ctx-cuerpo"><div class="ctx-editor">';
     if (sel) {
       const ets = Array.from(etiquetasNota(sel).values());
       const escSel = escenaDeNota(sel);
       const conCuadros = (sel.anotaciones || []).length || (escSel && App.partida.notasDeEscena(escSel.numero).length);
       h += '<form id="form-contexto" data-id="' + esc(sel.id) + '"' + (escSel ? ' data-escena="' + escSel.numero + '"' : "") + ">" + (escSel ? pintarCabeceraEscena(escSel) : "") +
-        '<label>Título<input name="titulo" value="' + esc(sel.titulo) + '" placeholder="Ej.: Situación inicial"></label>' +
-        (escSel ? '<label>Premisa <small class="suave">(lo que se esperaba al empezar la escena)</small><textarea name="premisa" rows="3" placeholder="Qué esperabas o qué se plantea en esta escena.">' + esc(escSel.expectativa || "") + "</textarea></label>" : "") +
+        "<label>" + T("app.titulo") + '<input name="titulo" value="' + esc(sel.titulo) + '" placeholder="' + T("app.ej_situacion_inicial") + '"></label>' +
+        (escSel ? "<label>" + T("app.premisa") + ' <small class="suave">' + T("app.lo_que_se_esperaba_al_empezar") + '</small><textarea name="premisa" rows="3" placeholder="' + T("app.que_esperabas_o_que_se_plantea") + '">' + esc(escSel.expectativa || "") + "</textarea></label>" : "") +
         // La nota de una escena no tiene Texto (se escribe con «> texto», que suma cuadros). El que tenía de antes (el
         // resumen que se hacía al cerrarla) queda guardado en la partida, pero no se muestra ni se usa.
-        (!escSel ? '<label>Texto<textarea name="texto" rows="' + (conCuadros ? 6 : 14) + '" placeholder="Escribí con libertad. Usá @PNJ, #lugar, !hilo y %PJ para etiquetar.">' + esc(sel.texto) + "</textarea></label>" : "") +
+        (!escSel ? "<label>" + T("app.texto") + '<textarea name="texto" rows="' + (conCuadros ? 6 : 14) + '" placeholder="' + T("app.escribi_con_libertad_usa_pnj_lugar") + '">' + esc(sel.texto) + "</textarea></label>" : "") +
         // Solo cambia lo que se le manda a la IA: apagada, no se muestra.
-        (iaPrendida() ? '<label class="varios-op" title="Si no marcás ninguna, se manda la primera nota que escribiste (sin contar las de escena)"><input type="checkbox" name="siempre"' + (sel.siempre ? " checked" : "") +
-          '><span>Siempre presente <small class="suave">(se le manda entera a la IA en cada interpretación)</small></span></label>' : "") +
+        (iaPrendida() ? '<label class="varios-op" title="' + T("app.si_no_marcas_ninguna_se_manda") + '"><input type="checkbox" name="siempre"' + (sel.siempre ? " checked" : "") +
+          "><span>" + T("app.siempre_presente") + ' <small class="suave">' + T("app.se_le_manda_entera_a_la") + "</small></span></label>" : "") +
         pintarCuadrosContexto(sel, escSel) +
-        '<div class="fila"><button class="primario">Guardar</button>' +
-        (escSel ? ' <small class="suave">La nota de una escena se borra con la escena (desde su comienzo en el diario).</small>' : st.borrando === sel.id
-          ? ' <b>¿Borrar esta nota?</b> <button type="button" class="peligro" data-ctx-borrar-ok="' + esc(sel.id) + '">Sí, borrar</button> <button type="button" data-ctx-borrar-no>Cancelar</button>'
-          : ' <button type="button" data-ctx-borrar="' + esc(sel.id) + '">Borrar</button>') +
+        '<div class="fila"><button class="primario">' + T("app.guardar") + "</button>" +
+        (escSel ? ' <small class="suave">' + T("app.la_nota_de_una_escena_se") + "</small>" : st.borrando === sel.id
+          ? " <b>" + T("app.borrar_esta_nota") + '</b> <button type="button" class="peligro" data-ctx-borrar-ok="' + esc(sel.id) + '">' + T("app.si_borrar") + '</button> <button type="button" data-ctx-borrar-no>' + T("app.cancelar") + "</button>"
+          : ' <button type="button" data-ctx-borrar="' + esc(sel.id) + '">' + T("app.borrar") + "</button>") +
         (st.msg ? ' <span class="aprendido">' + esc(st.msg) + "</span>" : "") + "</div></form>" + marcasContexto(sel, st) +
-        '<p class="ctx-etiquetas"><small class="suave">Etiquetas (se leen al guardar):</small> ' +
+        '<p class="ctx-etiquetas"><small class="suave">' + T("app.etiquetas_se_leen_al_guardar") + "</small> " +
         (ets.length ? ets.map((m) => m.existe
-          ? '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.lista) + '" data-id="' + esc(m.existe.id) + '" title="Abrir la ficha">' + esc(m.marca + m.nombre) + "</a>"
-          : '<span class="mencion sin-anotar">' + esc(m.marca + m.nombre) + '</span> <button type="button" data-ctx-anotar="' + esc(m.lista) + '" data-nombre="' + esc(m.nombre) + '" title="Agregarlo a la lista">anotar</button>').join(" · ")
-          : "<small class=\"suave\">ninguna</small>") + "</p>";
+          ? '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.lista) + '" data-id="' + esc(m.existe.id) + '" title="' + T("app.abrir_la_ficha") + '">' + esc(m.marca + m.nombre) + "</a>"
+          : '<span class="mencion sin-anotar">' + esc(m.marca + m.nombre) + '</span> <button type="button" data-ctx-anotar="' + esc(m.lista) + '" data-nombre="' + esc(m.nombre) + '" title="' + T("app.agregarlo_a_la_lista") + '">' + T("app.anotar_2") + "</button>").join(" · ")
+          : "<small class=\"suave\">" + T("app.ninguna") + "</small>") + "</p>";
     } else {
-      h += '<p class="vacio">' + "Creá una nota con «+ Nueva nota»: por ejemplo, la situación inicial de tu partida." + "</p>";
+      h += '<p class="vacio">' + T("app.crea_una_nota_con_nueva_nota") + "</p>";
     }
     st.msg = "";
     const selId = st.sel;
-    abrirLateral("contexto:" + (selId || ""), sel ? "Contexto · " + nombreNota(sel) : "Contexto", h + "</div></div></div>", () => dialogoContexto({ sel: selId }), () => {
+    abrirLateral("contexto:" + (selId || ""), sel ? T("app.contexto_2", { nombreNota: nombreNota(sel) }) : T("app.contexto"), h + "</div></div></div>", () => dialogoContexto({ sel: selId }), () => {
       const t = $("#form-contexto input[name=titulo]");
       if (t && st.enfocar) { t.focus(); st.enfocar = false; }
     });
@@ -1734,39 +1735,42 @@ window.Narrador = Narrador;
   // también sus notas «> texto» (son entradas del diario: se corrigen acá, y se borran desde el diario). Se guarda con «Guardar».
   function pintarCuadrosContexto(nota, escena) {
     const pos = new Map(App.partida.datos.diario.map((e, i) => [e.id, i]));
-    const items = (nota.anotaciones || []).map((a) => ({ html: cuadroDiario(a, "actx-", "data-quitar-anot-ctx", "sumada a esta nota"), orden: pos.has(a.diario) ? pos.get(a.diario) : Infinity }));
+    const items = (nota.anotaciones || []).map((a) => ({ html: cuadroDiario(a, "actx-", "data-quitar-anot-ctx", T("app.sumada_a_esta_nota")), orden: pos.has(a.diario) ? pos.get(a.diario) : Infinity }));
     if (escena) {
-      const avisoNesc = "Es una nota del diario: al guardar, cambia también en el diario y en las fichas que la muestran.";
+      const avisoNesc = T("app.es_una_nota_del_diario_al");
       for (const e of App.partida.notasDeEscena(escena.numero)) {
-        items.push({ orden: pos.get(e.id), html: '<div class="nota-escena"><textarea name="nesc-' + esc(e.id) + '" rows="3" aria-label="Nota de escena" data-aviso="' + esc(avisoNesc) + '">' + esc(e.texto) + "</textarea>" +
-          '<small class="nota-escena-pie">nota de escena («&gt; texto») · ' + enlaceDiario(e.id, e.escena) + "</small></div>" });
+        items.push({ orden: pos.get(e.id), html: '<div class="nota-escena"><textarea name="nesc-' + esc(e.id) + '" rows="3" aria-label="' + T("app.nota_de_escena") + '" data-aviso="' + esc(avisoNesc) + '">' + esc(e.texto) + "</textarea>" +
+          '<small class="nota-escena-pie">' + T("app.nota_de_escena_texto", { enlaceDiario: enlaceDiario(e.id, e.escena) }) + "</small></div>" });
       }
       // Lo sumado a una ficha durante la escena (ej. «Nota de Dorvan») y las líneas del Registro (ej. de un lugar): es la
       // misma nota que en la ficha (se corrige en los dos lugares). Sin ×: se borra desde la ficha.
       for (const { lista, el, a, registro } of App.partida.anotacionesDeEscena(escena.numero)) {
-        const nombre = nombreVisible(lista, el), que = registro ? "registro de " : (a.de || "nota") + " de ";
+        const nombre = nombreVisible(lista, el), que = registro ? T("app.registro_de") + " " : T("app.de_2", { de: textoDe(a.de) }) + " ";
         items.push({ orden: pos.has(a.diario) ? pos.get(a.diario) : Infinity, html: '<div class="nota-escena"><textarea name="' + (registro ? "freg-" : "fanot-") + esc(a.id) + '" data-lista="' + esc(lista) + '" data-el="' + esc(el.id) +
-          '" rows="3" aria-label="' + esc(que + nombre) + '" data-aviso="' + esc("También está en la ficha de " + nombre + ": al guardar, cambia en los dos lugares.") + '">' + esc(a.texto) + "</textarea>" +
-          '<small class="nota-escena-pie">' + esc(que + nombre) + " (en su ficha) · " + tablasDeMensaje(a.diario) + enlaceDiario(a.diario, a.escena) + "</small></div>" });
+          '" rows="3" aria-label="' + esc(que + nombre) + '" data-aviso="' + esc(T("app.tambien_esta_en_la_ficha_de", { nombre })) + '">' + esc(a.texto) + "</textarea>" +
+          '<small class="nota-escena-pie">' + T("app.en_su_ficha", { x: esc(que + nombre), tablasDeMensaje: tablasDeMensaje(a.diario), enlaceDiario: enlaceDiario(a.diario, a.escena) }) + "</small></div>" });
       }
       // Las tiradas que salen en «En el diario» de una ficha cuya lista lo pide (`diario_en_escena`, ej. los intercambios
       // de un conflicto). Se corrigen como en la ficha: el diario no cambia y la ficha se queda con el texto corregido
       // (desde ahí sale como lo sumado, de arriba).
       for (const { lista, el, m } of N.pistas.diarioEnEscena(App.partida, App.contenido, escena.numero, conCamposEfectivos)) {
-        const nombre = nombreVisible(lista, el), que = "tirada de " + nombre;
+        const nombre = nombreVisible(lista, el), que = T("app.tirada_de", { nombre });
         items.push({ orden: pos.get(m.id), html: '<div class="nota-escena"><textarea name="ecopia-' + esc(m.id) + '" data-lista="' + esc(lista) + '" data-el="' + esc(el.id) +
-          '" rows="3" aria-label="' + esc(que) + '" data-aviso="' + esc("También está en la ficha de " + nombre + ": al guardar, la ficha se queda con este texto (el diario no cambia).") + '">' +
+          '" rows="3" aria-label="' + esc(que) + '" data-aviso="' + esc(T("app.tambien_esta_en_la_ficha_de_2", { nombre })) + '">' +
           esc([m.texto, m.respuesta].filter(Boolean).join(" → ")) + "</textarea>" +
-          '<small class="nota-escena-pie">' + esc(que) + " (en su ficha) · " + tablasDeMensaje(m.id) + enlaceDiario(m.id, m.escena) + "</small></div>" });
+          '<small class="nota-escena-pie">' + T("app.en_su_ficha_2", { que: esc(que), tablasDeMensaje: tablasDeMensaje(m.id), enlaceDiario: enlaceDiario(m.id, m.escena) }) + "</small></div>" });
       }
     }
     if (!items.length) return "";
     items.sort((x, y) => x.orden - y.orden);
-    return '<h3 class="anot-titulo">En el diario</h3>' +
+    return '<h3 class="anot-titulo">' + T("app.en_el_diario") + "</h3>" +
       '<ul class="registro en-diario">' + items.map((x) => '<li class="con-cuadro">' + x.html + "</li>").join("") + "</ul>";
   }
 
   // Si la nota es la de una escena, esa escena (si no, null).
+  // De dónde salió un texto anotado en una ficha: `de` es "tirada" o no está (una nota).
+  const textoDe = (de) => (de === "tirada" ? T("app.tirada") : de || T("app.nota_minuscula"));
+
   function escenaDeNota(n) {
     if (!n || !n.escena || App.partida.notaDeEscena(n.escena) !== n) return null;
     return App.partida.datos.escenas.find((s) => s.numero === n.escena) || null;
@@ -1781,18 +1785,18 @@ window.Narrador = Narrador;
   // «Escena 2»); «escena 2» si solo es de esa escena.
   function etiquetaEscena(n, corta) {
     if (!n.escena) return "";
-    const s = escenaDeNota(n), estado = s ? (s.abierta ? "abierta" : "cerrada") : "";
-    const yaDice = U.normalizar(n.titulo || "") === U.normalizar("Escena " + n.escena);
-    return ' <small class="suave">' + (yaDice && estado ? estado : (corta ? "esc. " : "escena ") + esc(n.escena) + (estado ? " · " + estado : "")) + "</small>";
+    const s = escenaDeNota(n), estado = s ? (s.abierta ? T("app.abierta") : T("app.cerrada")) : "";
+    const yaDice = N.idioma.todos("app.escena", { escena: n.escena }).some((t) => U.normalizar(n.titulo || "") === U.normalizar(t));
+    return ' <small class="suave">' + (yaDice && estado ? estado : (corta ? T("app.escena_corta", { escena: esc(n.escena) }) : T("app.escena_minuscula", { escena: esc(n.escena) })) + (estado ? " · " + estado : "")) + "</small>";
   }
 
   // Arriba de la nota de una escena: cómo empezó, si está abierta, cuándo y «↩ ver en el diario» al comienzo.
   function pintarCabeceraEscena(s) {
-    const fecha = (iso) => { try { return new Date(iso).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }); } catch (_) { return ""; } };
+    const fecha = (iso) => { try { return new Date(iso).toLocaleString(N.idioma.region(), { dateStyle: "short", timeStyle: "short" }); } catch (_) { return ""; } };
     const apertura = App.partida.datos.diario.find((x) => x.tipo === "escena" && x.escena === s.numero);
-    return '<p class="ctx-escena"><small class="suave">Escena ' + esc(s.numero) + (s.tipo ? " · " + esc(s.tipo) : "") + " · " + (s.abierta ? "abierta" : "cerrada") +
-      (s.inicio ? " · empezó " + esc(fecha(s.inicio)) : "") + (s.fin ? " · terminó " + esc(fecha(s.fin)) : "") + "</small>" +
-      (apertura ? " " + enlaceDiario(apertura.id, s.numero, "↩ ver en el diario") : "") + "</p>";
+    return '<p class="ctx-escena"><small class="suave">' + T("app.escena_2", { numero: esc(s.numero) }) + (s.tipo ? " · " + esc(s.tipo) : "") + " · " + (s.abierta ? T("app.abierta") : T("app.cerrada")) +
+      (s.inicio ? " · " + T("app.empezo", { fecha: esc(fecha(s.inicio)) }) : "") + (s.fin ? " · " + T("app.termino", { fecha: esc(fecha(s.fin)) }) : "") + "</small>" +
+      (apertura ? " " + enlaceDiario(apertura.id, s.numero, T("app.ver_en_el_diario")) : "") + "</p>";
   }
 
   // Corrige una nota del diario («> texto») con lo escrito en su cuadro (en Contexto o en una ficha). Vacía o sin
@@ -1811,9 +1815,9 @@ window.Narrador = Narrador;
   // cambiar el texto, si la nota también está en otro lado; `significado`: la interpretación de la tirada de la que salió,
   // si hay que mostrarla (debajo del cuadro, solo para leer).
   function cuadroDiario(a, prefijo, quitar, marca, aviso, significado) {
-    return '<div class="nota-escena"><textarea name="' + prefijo + esc(a.id) + '" rows="3" aria-label="Nota ' + esc(marca) + '"' + (aviso ? ' data-aviso="' + esc(aviso) + '"' : "") + ">" + esc(a.texto) + "</textarea>" + htmlSignificado(significado) +
-      '<small class="nota-escena-pie">' + (a.escena ? "Escena " + esc(a.escena) + " · " : "") + esc(marca) + " · " + tablasDeMensaje(a.diario) + enlaceDiario(a.diario, a.escena) +
-      ' <button type="button" class="borrar" ' + quitar + '="' + esc(a.id) + '" title="Borrar esta nota (el mensaje del diario queda)">×</button></small></div>';
+    return '<div class="nota-escena"><textarea name="' + prefijo + esc(a.id) + '" rows="3" aria-label="' + T("app.nota_3", { marca: esc(marca) }) + '"' + (aviso ? ' data-aviso="' + esc(aviso) + '"' : "") + ">" + esc(a.texto) + "</textarea>" + htmlSignificado(significado) +
+      '<small class="nota-escena-pie">' + (a.escena ? T("app.escena", { escena: esc(a.escena) }) + " · " : "") + esc(marca) + " · " + tablasDeMensaje(a.diario) + enlaceDiario(a.diario, a.escena) +
+      ' <button type="button" class="borrar" ' + quitar + '="' + esc(a.id) + '" title="' + T("app.borrar_esta_nota_el_mensaje_del") + '">×</button></small></div>';
   }
 
   // «En el diario» de una ficha: todo lo del diario que tiene que ver con el elemento, del más viejo al más nuevo (como
@@ -1855,30 +1859,30 @@ window.Narrador = Narrador;
     // Las notas del jugador que lo nombran se corrigen acá (cambia el mensaje del diario, como las notas de escena en
     // Contexto); lo demás (tiradas, avisos, lo de Contexto, lo sumado antes de los cuadros) es de solo lectura. Sin ×:
     // salen porque el mensaje lo nombra.
-    const pie = (escena, marca, id) => '<small class="nota-escena-pie">' + (escena ? "Escena " + esc(escena) + " · " : "") + esc(marca) + " · " + tablasDeMensaje(id) + enlaceDiario(id, escena) + "</small>";
+    const pie = (escena, marca, id) => '<small class="nota-escena-pie">' + (escena ? T("app.escena", { escena: esc(escena) }) + " · " : "") + esc(marca) + " · " + tablasDeMensaje(id) + enlaceDiario(id, escena) + "</small>";
     // Lo que no es una nota del jugador (una tirada, un comienzo, lo de Contexto) también se corrige acá, pero el diario
     // no cambia: al guardar, la ficha se queda con una copia corregida (un cuadro «sumado», con su ×; ver «copia-»).
-    const avisoCopia = "El diario no cambia: al guardar, la ficha se queda con este texto. Con × volvés a ver el original.";
+    const avisoCopia = T("app.el_diario_no_cambia_al_guardar");
     const lectura = (texto, escena, marca, id, significado) => '<div class="nota-escena"><textarea name="copia-' + esc(id) + '" data-escena="' + esc(escena || "") + '" data-de="' + esc(marca) +
       '" rows="3" aria-label="' + esc(marca) + '" data-aviso="' + esc(avisoCopia) + '">' + esc(texto) + "</textarea>" + htmlSignificado(significado) + pie(escena, marca, id) + "</div>";
-    const tipoTexto = (m) => (m.tipo === "nota" ? "nota que lo nombra" : m.tipo === "jugada" ? "tirada" : m.tipo === "escena" ? "comienzo" : "Contexto «" + m.titulo + "»");
+    const tipoTexto = (m) => (m.tipo === "nota" ? T("app.nota_que_lo_nombra") : m.tipo === "jugada" ? T("app.tirada") : m.tipo === "escena" ? T("app.comienzo") : T("app.contexto_3", { titulo: m.titulo }));
     // El cartel de los cuadros que también están en otro lado (sale al cambiar el texto).
-    const enEscena = (n) => (n && p.notaDeEscena(n) ? "la nota de la Escena " + n + " (Contexto)" : "");
-    const avisoAnot = (a) => (enEscena(a.escena) ? "También está en " + enEscena(a.escena) + ": al guardar, cambia en los dos lugares." : "");
-    const avisoNota = (e) => (e.deEscena && enEscena(e.escena) ? "También está en el diario y en " + enEscena(e.escena) + ": al guardar, cambia en todos lados." : "Es una nota del diario: al guardar, cambia también ahí.");
+    const enEscena = (n) => (n && p.notaDeEscena(n) ? T("app.la_nota_de_la_escena_contexto", { n }) : "");
+    const avisoAnot = (a) => (enEscena(a.escena) ? T("app.tambien_esta_en_al_guardar_cambia", { enEscena: enEscena(a.escena) }) : "");
+    const avisoNota = (e) => (e.deEscena && enEscena(e.escena) ? T("app.tambien_esta_en_el_diario_y", { enEscena: enEscena(e.escena) }) : T("app.es_una_nota_del_diario_al_2"));
     const li = (x) => {
-      if (x.cuadro) return '<li class="con-cuadro">' + cuadroDiario(x.cuadro, "anot-", "data-quitar-anotacion", x.cuadro.de ? x.cuadro.de + " · texto corregido en la ficha" : "sumada a la ficha", avisoAnot(x.cuadro), x.significado) + "</li>";
-      if (x.viejo) return '<li class="con-cuadro">' + lectura(x.viejo.agregado, x.viejo.escena, "nota sumada", x.viejo.id) + "</li>";
+      if (x.cuadro) return '<li class="con-cuadro">' + cuadroDiario(x.cuadro, "anot-", "data-quitar-anotacion", x.cuadro.de ? T("app.texto_corregido_en_la_ficha", { de: textoDe(x.cuadro.de) }) : T("app.sumada_a_la_ficha"), avisoAnot(x.cuadro), x.significado) + "</li>";
+      if (x.viejo) return '<li class="con-cuadro">' + lectura(x.viejo.agregado, x.viejo.escena, T("app.nota_sumada"), x.viejo.id) + "</li>";
       if (x.otra) {
         // Es la misma nota que en la otra ficha (y en la nota de su escena): se corrige acá y cambia en todos lados.
-        const { lista: lo, el: eo, a, registro } = x.otra, nombre = nombreVisible(lo, eo), que = (registro ? "registro de " : "nota de ") + nombre;
-        const aviso = "También está en la ficha de " + nombre + (enEscena(a.escena) ? " y en " + enEscena(a.escena) : "") + ": al guardar, cambia en todos lados.";
+        const { lista: lo, el: eo, a, registro } = x.otra, nombre = nombreVisible(lo, eo), que = (registro ? T("app.registro_de") + " " : T("app.nota_de_2") + " ") + nombre;
+        const aviso = T("app.tambien_esta_en_la_ficha_de_3", { nombre, x: (enEscena(a.escena) ? " " + T("app.y_en", { enEscena: enEscena(a.escena) }) : "") });
         return '<li class="con-cuadro"><div class="nota-escena"><textarea name="' + (registro ? "freg-" : "fanot-") + esc(a.id) + '" data-lista="' + esc(lo) + '" data-el="' + esc(eo.id) +
-          '" rows="3" aria-label="' + esc(que) + '" data-aviso="' + esc(aviso) + '">' + esc(a.texto) + "</textarea>" + pie(a.escena, que + " (en su ficha)", a.diario) + "</div></li>";
+          '" rows="3" aria-label="' + esc(que) + '" data-aviso="' + esc(aviso) + '">' + esc(a.texto) + "</textarea>" + pie(a.escena, T("app.en_su_ficha_3", { que }), a.diario) + "</div></li>";
       }
       const m = x.m, e = porId.get(m.id);
       if (m.tipo === "nota" && e && e.tipo === "nota" && !e.aviso) {
-        return '<li class="con-cuadro"><div class="nota-escena"><textarea name="ndia-' + esc(m.id) + '" rows="3" aria-label="Nota del diario que lo nombra" data-aviso="' + esc(avisoNota(e)) + '">' + esc(e.texto) + "</textarea>" +
+        return '<li class="con-cuadro"><div class="nota-escena"><textarea name="ndia-' + esc(m.id) + '" rows="3" aria-label="' + T("app.nota_del_diario_que_lo_nombra") + '" data-aviso="' + esc(avisoNota(e)) + '">' + esc(e.texto) + "</textarea>" +
           pie(m.escena, tipoTexto(m), m.id) + "</div></li>";
       }
       return '<li class="con-cuadro">' + lectura(m.tipo === "jugada" ? [m.texto, m.respuesta].filter(Boolean).join(" → ") : m.texto, m.escena, tipoTexto(m), m.id, m.significado) + "</li>";
@@ -1896,12 +1900,12 @@ window.Narrador = Narrador;
     const VISIBLES = 8;
     const corte = Math.max(0, sobre.length - VISIBLES);
     const resto = sobre.slice(0, corte), cuadrosResto = resto.filter((x) => x.cuadro).length;
-    return '<h3 class="anot-titulo">Sobre ' + esc(nombreVisible(lista, el)) + "</h3>" +
-      (sobre.length ? "" : '<p class="anot-vacio suave"><small>Nada todavía: acá va lo que lo nombra con su símbolo y lo que se le suma.</small></p>') +
-      (resto.length ? "<details><summary>Ver " + resto.length + (resto.length === 1 ? " anterior" : " anteriores") + (cuadrosResto ? " (" + cuadrosResto + (cuadrosResto === 1 ? " nota sumada" : " notas sumadas") + ")" : "") +
+    return '<h3 class="anot-titulo">' + T("app.sobre", { nombreVisible: esc(nombreVisible(lista, el)) }) + "</h3>" +
+      (sobre.length ? "" : '<p class="anot-vacio suave"><small>' + T("app.nada_todavia_aca_va_lo_que") + "</small></p>") +
+      (resto.length ? "<details><summary>" + T("app.ver_anterior", { nResto: resto.length }) + (cuadrosResto ? " (" + cuadrosResto + (cuadrosResto === 1 ? " " + T("app.nota_sumada") : " " + T("app.notas_sumadas")) + ")" : "") +
         '</summary><ul class="registro en-diario">' + resto.map(li).join("") + "</ul></details>" : "") +
       (sobre.length ? '<ul class="registro en-diario">' + sobre.slice(corte).map(li).join("") + "</ul>" : "") +
-      (nombran.length ? '<details class="lo-nombran"><summary title="Mensajes que dicen el nombre sin su símbolo">Lo nombran (' + nombran.length + ")</summary>" +
+      (nombran.length ? '<details class="lo-nombran"><summary title="' + T("app.mensajes_que_dicen_el_nombre_sin") + '">' + T("app.lo_nombran", { nNombran: nombran.length }) + "</summary>" +
         '<ul class="registro en-diario">' + nombran.map(li).join("") + "</ul></details>" : "");
   }
 
@@ -1909,7 +1913,7 @@ window.Narrador = Narrador;
   function pintarNotasQueNombran(lista, el) {
     const notas = App.partida.notasContexto().filter((n) => Array.from(etiquetasNota(n).values()).some((m) => m.lista === lista && m.existe && m.existe.id === el.id));
     if (!notas.length) return "";
-    return '<h3>En el Contexto</h3><ul class="ctx-nombran">' + notas.map((n) => '<li><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '">' + esc(nombreNota(n)) + "</button></li>").join("") + "</ul>";
+    return "<h3>" + T("app.en_el_contexto") + '</h3><ul class="ctx-nombran">' + notas.map((n) => '<li><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '">' + esc(nombreNota(n)) + "</button></li>").join("") + "</ul>";
   }
 
   // El paso `contexto` de un procedimiento: ventana con un borrador para corregir y guardar (o omitir).
@@ -1919,11 +1923,11 @@ window.Narrador = Narrador;
       let hecho = false;
       const fin = (r) => { if (hecho) return; hecho = true; d.removeEventListener("close", alCerrar); App.pedirCtx = null; resolver(r); };
       const alCerrar = () => fin(null);
-      const ayuda = "Este borrador junta lo anotado, sin interpretar nada. Corregilo o escribilo a tu manera (podés etiquetar con @, # y !); si no querés guardar nada, «Omitir».";
-      abrirDialogo('<div class="dlg-ctx-pedir"><h2>Guardar en Contexto</h2><p class="ayuda">' + ayuda + "</p>" +
-        '<form id="form-ctx-pedir"><label>Título<input name="titulo" value="' + esc(titulo) + '"></label>' +
-        '<label>Texto<textarea name="texto" rows="12">' + esc(texto) + '</textarea></label>' +
-        '<div class="fila"><button class="primario">Guardar en Contexto</button> <button type="button" data-ctx-omitir>Omitir</button></div></form></div>',
+      const ayuda = T("app.este_borrador_junta_lo_anotado_sin");
+      abrirDialogo('<div class="dlg-ctx-pedir"><h2>' + T("app.guardar_en_contexto") + '</h2><p class="ayuda">' + ayuda + "</p>" +
+        '<form id="form-ctx-pedir"><label>' + T("app.titulo") + '<input name="titulo" value="' + esc(titulo) + '"></label>' +
+        "<label>" + T("app.texto") + '<textarea name="texto" rows="12">' + esc(texto) + '</textarea></label>' +
+        '<div class="fila"><button class="primario">' + T("app.guardar_en_contexto") + '</button> <button type="button" data-ctx-omitir>' + T("app.omitir") + "</button></div></form></div>",
       () => { const t = $("#form-ctx-pedir textarea"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } });
       d.addEventListener("close", alCerrar);
       App.pedirCtx = { fin };
@@ -1969,7 +1973,7 @@ window.Narrador = Narrador;
     for (const x of orden) {
       if (x.g !== ant) {
         const v = vals[x.g];
-        h += '<li class="separador-grupo" aria-hidden="true"><span>' + esc(v ? v.grupo || v.texto || v.id : "Otros") + "</span></li>";
+        h += '<li class="separador-grupo" aria-hidden="true"><span>' + esc(v ? v.grupo || v.texto || v.id : T("app.otros")) + "</span></li>";
         ant = x.g;
       }
       h += pintar(x.it);
@@ -2000,9 +2004,9 @@ window.Narrador = Narrador;
         // Un valor de la mazmorra donde estás, si no hay ninguna o todavía no se tiró: no hay nada que subir o bajar.
         const sin = p.sinValor(k), no = sin ? " disabled" : "";
         cont += '<div class="valor"><span class="nombre-valor"' + atributoTitulo(def.descripcion) + ">" + esc(nombre) + '</span><div class="contador">' +
-          '<button data-valor="' + esc(k) + '" data-delta="-1" title="Bajar" aria-label="Bajar ' + esc(nombre) + '"' + no + '>−</button>' +
+          '<button data-valor="' + esc(k) + '" data-delta="-1" title="' + T("app.bajar_2") + '" aria-label="' + T("app.bajar", { nombre: esc(nombre) }) + '"' + no + '>−</button>' +
           '<span class="numero">' + esc(sin ? "—" : p.valor(k, def)) + "</span>" +
-          '<button data-valor="' + esc(k) + '" data-delta="1" title="Subir" aria-label="Subir ' + esc(nombre) + '"' + no + '>+</button></div></div>';
+          '<button data-valor="' + esc(k) + '" data-delta="1" title="' + T("app.subir_2") + '" aria-label="' + T("app.subir", { nombre: esc(nombre) }) + '"' + no + '>+</button></div></div>';
       }
       const d = paqueteDe(pid);
       h += seccionPanel("valores:" + pid, esc(nombreCorto(pid)), cont, { clase: "valores", titulo: d && d.nombre, plegada: defs.every((x) => x.plegado) });
@@ -2046,7 +2050,7 @@ window.Narrador = Narrador;
       // (Los campos de texto libre —ej. «Cómo es»— no se ven en el panel: se editan en la ficha.)
       const pintarItem = (it, visitados) => {
         const relPanel = campos.filter(([, cd]) => cd.tipo === "relaciones" && cd.panel_con && cd.panel !== false && !it.cerrado).map(([ck, cd]) => relacionPanel(k, it, ck, cd));
-        let li = '<li class="' + (it.cerrado ? "cerrado" : "") + '"><span class="nombre" data-editar="' + esc(k) + '" data-id="' + esc(it.id) + '" title="Editar">' + esc(nombreVisible(k, it)) + "</span>" +
+        let li = '<li class="' + (it.cerrado ? "cerrado" : "") + '"><span class="nombre" data-editar="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + T("app.editar") + '">' + esc(nombreVisible(k, it)) + "</span>" +
           campos.filter(([ck, cd]) => cd.tipo === "barra" && cd.panel !== false && !it.cerrado && campoVisible(k, ck, it.campos)).map(([ck, cd]) => barraHtml(k, it, ck, cd)).join("") +
           relPanel.map((r) => r.sel).join("") +
           campos.filter(([ck, cd]) => cd.tipo !== "varios" && cd.tipo !== "relaciones" && cd.tipo !== "texto" && cd.tipo !== "barra" && cd.panel !== false && !cd.antes_del_nombre && campoVisible(k, ck, it.campos)).map(([ck, cd]) => {
@@ -2054,8 +2058,8 @@ window.Narrador = Narrador;
             const sinDato = (v === undefined || v === null || v === "") && !cd.defecto;
             return selectCampo(ck, cd, valorEfectivo(k, it.campos, ck),'class="campo' + (sinDato ? " sin-dato" : "") + '" data-campo-lista="' + esc(k) + '" data-id="' + esc(it.id) + '" data-campo="' + esc(ck) + '"', true, { lista: k, id: it.id }, items.length > 40);
           }).join("") +
-          (def.registro && def.registro.texto ? '<button class="reg' + ((it.registro || []).length ? "" : " sin-dato") + '" data-editar="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + esc(def.registro.texto || "Registro") + '">' + ((it.registro || []).length || "+") + " 📖</button>" : "") +
-          '<span class="acciones"><button data-cerrar="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + (it.cerrado ? "Reabrir" : "Tachar (sale de la lista)") + '">' + (it.cerrado ? "↺" : "✓") + "</button></span>";
+          (def.registro && def.registro.texto ? '<button class="reg' + ((it.registro || []).length ? "" : " sin-dato") + '" data-editar="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + esc(def.registro.texto || T("app.registro")) + '">' + ((it.registro || []).length || "+") + " 📖</button>" : "") +
+          '<span class="acciones"><button data-cerrar="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + (it.cerrado ? T("app.reabrir") : T("app.tachar_sale_de_la_lista")) + '">' + (it.cerrado ? "↺" : "✓") + "</button></span>";
         // Las notas y las conexiones (amigos, enemigos, etc.) de cada elemento no se muestran en el panel: se ven y editan en su ficha.
         // Solo quedan las líneas de «quién está acá» (ej. los PNJs de un lugar) y la relación con varios PJs.
         for (const r of relPanel) li += r.linea;
@@ -2065,7 +2069,7 @@ window.Narrador = Narrador;
         }
         // Capacidad declarada por el paquete (ej. «Puntos de interés: 3/12» en un asentamiento con tamaño).
         const cap = def.capacidad && !it.cerrado ? App.partida.capacidad(k, it, def) : null;
-        if (cap) li += '<span class="notas rel' + (cap.llena ? " llena" : "") + '" title="' + esc((def.capacidad.texto || "Capacidad") + (cap.llena ? ": llena. Tachá (✓) un lugar de adentro para liberar un espacio." : ": quedan " + cap.libres)) + '">' + esc(def.capacidad.texto || "Capacidad") + ": " + cap.usados + "/" + cap.max + (cap.llena ? " · llena" : "") + "</span>";
+        if (cap) li += '<span class="notas rel' + (cap.llena ? " llena" : "") + '" title="' + esc((def.capacidad.texto || T("app.capacidad")) + (cap.llena ? T("app.llena_tacha_un_lugar_de_adentro") : T("app.quedan", { libres: cap.libres }))) + '">' + esc(def.capacidad.texto || T("app.capacidad")) + ": " + cap.usados + "/" + cap.max + (cap.llena ? " · llena" : "") + "</span>";
         const hijos =ckPadre ? items.filter((x) => (x.campos || {})[ckPadre] === it.id && !visitados.has(x.id) && (!visibles || visibles.has(x.id))) : [];
         if (hijos.length) {
           const v2 = new Set(visitados).add(it.id);
@@ -2077,21 +2081,21 @@ window.Narrador = Narrador;
       const enLista = visibles ? items.filter((x) => visibles.has(x.id)) : items;
       const raices = ckPadre ? enLista.filter((x) => !enLista.some((y) => y.id !== x.id && y.id === (x.campos || {})[ckPadre])) : enLista;
       // El botón del mapa va arriba: con la lista larga, abajo habría que desplazarse mucho.
-      let cont = (def.mapa && def.mapa.texto && def.mapa.campo ? '<button type="button" class="mapa-btn" data-mapa="' + esc(k) + '" title="Ver las casillas con código en un mapa de hexágonos">🗺 ' + esc(def.mapa.texto || "Mapa") + "</button>" : "") +
+      let cont = (def.mapa && def.mapa.texto && def.mapa.campo ? '<button type="button" class="mapa-btn" data-mapa="' + esc(k) + '" title="' + T("app.ver_las_casillas_con_codigo_en") + '">🗺 ' + esc(def.mapa.texto || T("app.mapa")) + "</button>" : "") +
         "<ul>" + (def.agrupar && !ckPadre ? pintarAgrupados(k, def, raices, (it) => pintarItem(it, new Set([it.id]))) : raices.map((it) => pintarItem(it, new Set([it.id]))).join(""));
       // Con los tachados ocultos no se agrega un aviso: ya lo dice el ojo tachado de la cabecera (pedido del jugador).
-      if (!todos.length) cont += '<li class="vacio">Vacía</li>';
+      if (!todos.length) cont += '<li class="vacio">' + T("app.vacia") + "</li>";
       cont += "</ul>";
       const abiertos = items.filter((it) => !it.cerrado).length;
       h += seccionPanel("lista:" + k, esc(def.texto || k) + (def.mencion ? ' <span class="marca">' + esc(def.mencion) + "</span>" : "") + N.ayuda.boton("lista:" + k), cont,
-        { clase: "lista", forzada: !!visibles, mapa: def.mapa && def.mapa.texto && def.mapa.campo ? { lista: k, texto: def.mapa.texto || "Mapa" } : null, agregar: visibles ? "" : k, titulo: def.descripcion || (def.mencion ? "Escribí " + def.mencion + "nombre en un mensaje para nombrar uno." : ""),
+        { clase: "lista", forzada: !!visibles, mapa: def.mapa && def.mapa.texto && def.mapa.campo ? { lista: k, texto: def.mapa.texto || T("app.mapa") } : null, agregar: visibles ? "" : k, titulo: def.descripcion || (def.mencion ? T("app.escribi_nombre_en_un_mensaje_para", { mencion: def.mencion }) : ""),
           resumen: visibles ? enLista.length + "/" + items.length : abiertos ? String(abiertos) : "",
           tachados: nTachados && !visibles ? { lista: k, n: nTachados, ocultos } : null });
     }
-    if (palabras.length && !App.coincidenciasPanel) h += '<p class="vacio">Nada coincide con «' + esc(App.busqueda.trim()) + "».</p>";
+    if (palabras.length && !App.coincidenciasPanel) h += '<p class="vacio">' + T("app.nada_coincide_con", { busqueda: esc(App.busqueda.trim()) }) + "</p>";
 
     if (c.avisos.length && !palabras.length) {
-      h += '<section class="avisos"><h2>Avisos de paquetes</h2><p>' + c.avisos.length + ' aviso(s). <button data-accion="paquetes">Ver</button></p></section>';
+      h += '<section class="avisos"><h2>' + T("app.avisos_de_paquetes") + "</h2><p>" + T("app.aviso_s", { nAvisos: c.avisos.length }) + ' <button data-accion="paquetes">' + T("app.ver") + "</button></p></section>";
     }
     $("#panel-cuerpo").innerHTML = h;
     // Una sección abierta al lado del registro (⤢) se mantiene al día con los cambios (también con la búsqueda del panel).
@@ -2122,14 +2126,14 @@ window.Narrador = Narrador;
   function tiradasHtml(a) {
     const l = tiradasAtajo(a);
     if (!l.length) return "";
-    return '<details class="tira"><summary>Qué tira (' + l.length + ")</summary><div>" + l.map(fichaTira).join(" ") + "</div></details>";
+    return '<details class="tira"><summary>' + T("app.que_tira", { nL: l.length }) + "</summary><div>" + l.map(fichaTira).join(" ") + "</div></details>";
   }
   // Una ficha de «Qué tira»: las tablas se abren en la ventana Tablas; los procedimientos (borde punteado) despliegan
   // debajo qué hacen y qué tiran ellos (ver alternarTiraProc).
   function fichaTira(x) {
     return '<span class="ref-ficha' + (x.tipo === "procedimiento" ? " ref-proc" : " ref-tabla") + '"' +
-      (x.tipo === "procedimiento" ? ' data-ver-proc="' + esc(x.id) + '" title="Otro procedimiento: tocá para ver qué tira"' : ' data-abrir-tabla="' + esc(x.id) + '" title="Ver la tabla"') + ">" + esc(x.nombre) +
-      (x.siempre ? "" : ' <em>a veces</em>') + "</span>";
+      (x.tipo === "procedimiento" ? ' data-ver-proc="' + esc(x.id) + '" title="' + T("app.otro_procedimiento_toca_para_ver_que") + '"' : ' data-abrir-tabla="' + esc(x.id) + '" title="' + T("app.ver_la_tabla_2") + '"') + ">" + esc(x.nombre) +
+      (x.siempre ? "" : " <em>" + T("app.a_veces") + "</em>") + "</span>";
   }
   function alternarTiraProc(ficha) {
     const id = ficha.dataset.verProc, caja = ficha.parentElement;
@@ -2143,7 +2147,7 @@ window.Narrador = Narrador;
     div.className = "tira-sub";
     div.dataset.de = id;
     div.innerHTML = "<b>" + esc(p.nombre || id) + "</b>" + (p.descripcion ? ": " + descHtml(p.descripcion) : "") +
-      "<div>" + (l.length ? l.map(fichaTira).join(" ") : '<span class="suave">No tira tablas.</span>') + "</div>";
+      "<div>" + (l.length ? l.map(fichaTira).join(" ") : '<span class="suave">' + T("app.no_tira_tablas") + "</span>") + "</div>";
     // Debajo de la fila de fichas (o del último desplegado), así se pueden abrir varios niveles.
     caja.appendChild(div);
     ficha.classList.add("abierta");
@@ -2151,7 +2155,7 @@ window.Narrador = Narrador;
 
   function tiradasTexto(a) {
     const l = tiradasAtajo(a);
-    return l.length ? "Tira: " + l.map((x) => x.nombre + (x.siempre ? "" : " (a veces)")).join(" · ") : "";
+    return l.length ? T("app.tira") + " " + l.map((x) => x.nombre + (x.siempre ? "" : " " + T("app.a_veces_2"))).join(" · ") : "";
   }
 
   // Cartel al pasar el mouse por un botón de la barra: la descripción y lo que tira.
@@ -2171,7 +2175,7 @@ window.Narrador = Narrador;
 
   // Grupo de un atajo en la «Vista por grupos»: el que eligió el jugador (preferencia de este navegador; "" = Otros)
   // o, si no eligió, el `grupo` que declara el paquete. Sin ninguno: "" (se muestra como «Otros»).
-  const NOMBRE_OTROS = "Otros";
+  const NOMBRE_OTROS = T("app.otros");
 
   function grupoDeAtajo(a) {
     const m = App.prefs.gruposAtajos;
@@ -2190,8 +2194,8 @@ window.Narrador = Narrador;
     return '<div class="item"><button type="button" data-atajo="' + i + '"><span>' + esc(a.texto) +
       (origen ? ' <em class="origen">' + esc(nombreCorto(a.paquete)) + "</em>" : "") + "</span><small>" + descHtml(descripcionAtajo(a)) + "</small></button>" +
       '<button type="button" class="fijar' + (fijo ? " activa" : "") + '" data-fijar="' + i + '" aria-pressed="' + fijo + '" title="' +
-      (fijo ? "Sacar de la barra" : "Fijar en la barra (a un clic)") + '">' + (fijo ? "★" : "☆") + "</button>" +
-      '<button type="button" class="fijar' + (mover ? " activa" : "") + '" data-mover="' + i + '" aria-pressed="' + mover + '" title="Cambiar de grupo">⇄</button></div>' + tiradasHtml(a) +
+      (fijo ? T("app.sacar_de_la_barra") : T("app.fijar_en_la_barra_a_un")) + '">' + (fijo ? "★" : "☆") + "</button>" +
+      '<button type="button" class="fijar' + (mover ? " activa" : "") + '" data-mover="' + i + '" aria-pressed="' + mover + '" title="' + T("app.cambiar_de_grupo") + '">⇄</button></div>' + tiradasHtml(a) +
       (mover ? selectorGrupo(a, i) : "");
   }
 
@@ -2205,9 +2209,9 @@ window.Narrador = Narrador;
     const m = App.prefs.gruposAtajos;
     const cambiado = !!m && Object.prototype.hasOwnProperty.call(m, claveAtajo(a));
     const op = (v, t, sel) => '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc(t) + "</option>";
-    let h = nombres.map((g) => op("g:" + g, g, g === actual)).join("") + op("otros", NOMBRE_OTROS + " (sin grupo)", !actual) + op("nuevo", "＋ Grupo nuevo…", false);
-    if (cambiado) h += op("orig", "↺ Volver al original (" + (a.grupo || NOMBRE_OTROS) + ")", false);
-    return '<div class="mover"><label>Grupo <select data-mover-sel="' + i + '" aria-label="Grupo de ' + esc(a.texto) + '">' + h + "</select></label></div>";
+    let h = nombres.map((g) => op("g:" + g, g, g === actual)).join("") + op("otros", T("app.sin_grupo", { NOMBRE_OTROS }), !actual) + op("nuevo", T("app.grupo_nuevo"), false);
+    if (cambiado) h += op("orig", T("app.volver_al_original", { grupo: (a.grupo || NOMBRE_OTROS) }), false);
+    return '<div class="mover"><label>' + T("app.grupo") + ' <select data-mover-sel="' + i + '" aria-label="' + T("app.grupo_de", { texto: esc(a.texto) }) + '">' + h + "</select></label></div>";
   }
 
   function pintarAtajos(abierto) {
@@ -2223,7 +2227,7 @@ window.Narrador = Narrador;
       menus.get(clave).indices.push(i);
     };
     atajos.forEach((a, i) => {
-      if (vista === "grupos") { const g = grupoDeAtajo(a); meter("g:" + g, g || NOMBRE_OTROS, g ? "Grupo «" + g + "»" : "Atajos sin grupo", i); }
+      if (vista === "grupos") { const g = grupoDeAtajo(a); meter("g:" + g, g || NOMBRE_OTROS, g ? T("app.grupo_2", { g }) : T("app.atajos_sin_grupo"), i); }
       else { const d = paqueteDe(a.paquete); meter("f:" + a.paquete, nombreCorto(a.paquete), (d && d.nombre) || a.paquete, i); }
     });
     // Por grupos, «Otros» va al final.
@@ -2234,11 +2238,11 @@ window.Narrador = Narrador;
       const m = menus.get(clave);
       h += '<details class="menu-atajos" data-menu="' + esc(clave) + '"' + (clave === abierto ? " open" : "") + '><summary title="' + esc(m.tip) + '">' + esc(m.titulo) + '</summary><div class="menu">';
       // Filtro del menú: deja solo las opciones con esas palabras (en el nombre, el grupo, la descripción o lo que tira).
-      h += '<input type="search" class="filtro-menu" data-filtro-menu placeholder="Filtrar ' + esc(m.titulo) + '… (ej. lugar)" aria-label="Filtrar las opciones de ' + esc(m.titulo) +
+      h += '<input type="search" class="filtro-menu" data-filtro-menu placeholder="' + T("app.filtrar_ej_lugar", { titulo: esc(m.titulo) }) + '" aria-label="' + T("app.filtrar_las_opciones_de", { titulo: esc(m.titulo) }) +
         '" autocomplete="off" value="' + esc((App.filtrosMenu || {})[clave] || "") + '">';
       // En la vista por fuente, la guía y los tutoriales del paquete están a un clic, arriba de sus opciones.
       if (vista === "fuente" && clave.indexOf("f:") === 0 && N.ayuda.hayAyuda(clave.slice(2))) {
-        h += '<div class="item-guia"><button type="button" data-ayuda-op="guia" data-ayuda-v="' + esc(clave.slice(2)) + '" title="Cómo se usa esta herramienta, ejemplos para escribir y tutoriales">? Guía y tutoriales de ' + esc(m.titulo) + "</button></div>";
+        h += '<div class="item-guia"><button type="button" data-ayuda-op="guia" data-ayuda-v="' + esc(clave.slice(2)) + '" title="' + T("app.como_se_usa_esta_herramienta_ejemplos") + '">' + T("app.guia_y_tutoriales_de", { titulo: esc(m.titulo) }) + "</button></div>";
       }
       let grupo = null;
       // Por fuente, las opciones de un mismo grupo van juntas aunque el paquete las declare separadas
@@ -2257,18 +2261,18 @@ window.Narrador = Narrador;
         }
         h += '<div class="op" data-filtro="' + esc(textoFiltroAtajo(atajos[i])) + '">' + itemAtajo(atajos[i], i, fijos.includes(i), vista === "grupos") + "</div>";
       }
-      h += '<p class="vacio filtro-vacio" data-filtro-vacio hidden>Ninguna opción de este menú coincide. Probá con la 🔍 para buscar en todos.</p>';
+      h += '<p class="vacio filtro-vacio" data-filtro-vacio hidden>' + T("app.ninguna_opcion_de_este_menu_coincide") + "</p>";
       h += "</div></details>";
     }
     if (atajos.length) {
-      h += '<span class="vista-atajos" role="group" aria-label="Cómo se ordenan los menús"><span>Ver por</span>' +
-        [["fuente", "Fuente", "Un menú por paquete"], ["grupos", "Grupos", "Un menú por grupo, juntando las opciones de varios paquetes"]].map(([v, t, tip]) =>
+      h += '<span class="vista-atajos" role="group" aria-label="' + T("app.como_se_ordenan_los_menus") + '"><span>' + T("app.ver_por") + "</span>" +
+        [["fuente", T("app.fuente"), T("app.un_menu_por_paquete")], ["grupos", T("app.grupos"), T("app.un_menu_por_grupo_juntando_las")]].map(([v, t, tip]) =>
           '<button type="button" data-vista-atajos="' + v + '" class="' + (v === vista ? "activa" : "") + '" aria-pressed="' + (v === vista) + '" title="' + tip + '">' + t + "</button>").join("") + "</span>";
       // Lupa: abre un cuadro para buscar una opción de los menús o una tabla por nombre.
       const bm = App.buscaMenu || {};
-      h += '<span class="buscar-menu"><button type="button" data-buscar-menu class="lupa' + (bm.abierto ? " activa" : "") + '" aria-pressed="' + !!bm.abierto +
-        '" title="Buscar una opción de los menús o una tabla" aria-label="Buscar una opción o tabla">🔍</button>' +
-        (bm.abierto ? '<input type="search" data-buscar-menu-campo placeholder="Buscar opción o tabla…" aria-label="Buscar opción o tabla" autocomplete="off" value="' + esc(bm.q || "") + '">' +
+      h += '<span class="buscar-menu"><button type="button" data-buscar-menu class="lupa' + (bm.abierto ? " activa" : "") + '" aria-pressed="' +  !!bm.abierto +
+        '" title="' + T("app.buscar_una_opcion_de_los_menus") + '" aria-label="' + T("app.buscar_una_opcion_o_tabla") + '">🔍</button>' +
+        (bm.abierto ? '<input type="search" data-buscar-menu-campo placeholder="' + T("app.buscar_opcion_o_tabla") + '" aria-label="' + T("app.buscar_opcion_o_tabla_2") + '" autocomplete="off" value="' + esc(bm.q || "") + '">' +
           '<div class="menu-halladas" data-menu-halladas' + (bm.q && bm.q.trim() ? "" : " hidden") + ">" + htmlHalladasMenu(bm.q || "") + "</div>" : "") + "</span>";
     }
     $("#atajos").innerHTML = h;
@@ -2322,12 +2326,12 @@ window.Narrador = Narrador;
     const coincide = (texto) => { const ws = U.normalizar(texto).split(/[^a-z0-9ñ]+/).filter(Boolean); return palabras.every((p) => ws.some((w) => w.startsWith(p))); };
     const atajos = App.contenido.interprete.atajos;
     const ops = [];
-    atajos.forEach((a, i) => { if (coincide([a.texto, grupoDeAtajo(a) || ""].join(" "))) ops.push('<li><button type="button" data-atajo="' + i + '">' + esc(a.texto) + ' <small class="suave">menú · ' + esc(nombreCorto(a.paquete)) + "</small></button></li>"); });
+    atajos.forEach((a, i) => { if (coincide([a.texto, grupoDeAtajo(a) || ""].join(" "))) ops.push('<li><button type="button" data-atajo="' + i + '">' + esc(a.texto) + ' <small class="suave">' + T("app.menu", { nombreCorto: esc(nombreCorto(a.paquete)) }) + "</small></button></li>"); });
     const tabs = Object.values(App.contenido.tablas).filter((t) => coincide([t.nombre, t.grupo || "", ...(t.sinonimos || [])].join(" ")))
-      .map((t) => '<li><button type="button" data-tirar-tabla-menu="' + esc(t.id) + '">' + esc(t.nombre) + (t.grupo ? ' <small class="suave">tabla · ' + esc(t.grupo) + "</small>" : ' <small class="suave">tabla</small>') + "</button></li>");
+      .map((t) => '<li><button type="button" data-tirar-tabla-menu="' + esc(t.id) + '">' + esc(t.nombre) + (t.grupo ? ' <small class="suave">' + T("app.tabla", { grupo: esc(t.grupo) }) + "</small>" : ' <small class="suave">' + T("app.tabla_2") + "</small>") + "</button></li>");
     const todos = ops.concat(tabs);
-    if (!todos.length) return '<p class="vacio">Nada coincide.</p>';
-    return "<ul>" + todos.slice(0, 30).join("") + "</ul>" + (todos.length > 30 ? '<p class="suave"><small>Y ' + (todos.length - 30) + " más: escribí algo más preciso.</small></p>" : "");
+    if (!todos.length) return '<p class="vacio">' + T("app.nada_coincide") + "</p>";
+    return "<ul>" + todos.slice(0, 30).join("") + "</ul>" + (todos.length > 30 ? '<p class="suave"><small>' + T("app.y_mas_escribi_algo_mas_preciso", { x: (todos.length - 30) }) + "</small></p>" : "");
   }
 
   function alternarBuscaMenu() {
@@ -2377,7 +2381,7 @@ window.Narrador = Narrador;
       const selectores = selectoresDe(intencion);
       if ((a.elegir_antes && selectores.length) || selectores.some(([k, def]) => def.defecto === undefined && !params[k])) {
         it.pendiente = true;
-        const lineas = [{ tipo: "ayuda", texto: tiraAlElegir(selectores) ? "Elegí una opción de la lista y se tira." : "Elegí lo que quieras y apretá «Tirar»." }];
+        const lineas = [{ tipo: "ayuda", texto: tiraAlElegir(selectores) ? T("app.elegi_una_opcion_de_la_lista") : T("app.elegi_lo_que_quieras_y_apreta") }];
         // `aviso`: texto del paquete que acompaña la elección (ej. qué puede cambiar la probabilidad sugerida). Se va con el cartel al tirar.
         if (a.aviso) lineas.push({ tipo: "ayuda", texto: String(a.aviso) });
         registrar({ tipo: "jugada", texto: "", interpretacion: "", interp: guardable(it), lineas, sugerencias: [] });
@@ -2417,7 +2421,7 @@ window.Narrador = Narrador;
     if (v === "orig") delete m[k];
     else if (v === "otros") m[k] = "";
     else if (v === "nuevo") {
-      const n = (prompt("Nombre del grupo nuevo:") || "").trim();
+      const n = (prompt(T("app.nombre_del_grupo_nuevo")) || "").trim();
       if (!n) { pintarAtajos(); return; }
       m[k] = n;
     } else if (v.startsWith("g:")) m[k] = v.slice(2);
@@ -2441,7 +2445,7 @@ window.Narrador = Narrador;
   function pintarFichas() {
     const caja = $("#fichas");
     if (!ejeFichas()) { caja.hidden = true; caja.innerHTML = ""; return; }
-    caja.innerHTML = '<button type="button" data-accion="ayuda" title="Atajos y convenciones">?</button>';
+    caja.innerHTML = '<button type="button" data-accion="ayuda" title="' + T("app.atajos_y_convenciones") + '">?</button>';
     caja.hidden = false;
   }
 
@@ -2454,7 +2458,7 @@ window.Narrador = Narrador;
   }
 
   function pintarAyudaEntrada() {
-    $("#texto-entrada").placeholder = "Pregunta o acción · Tocá «?» para ver los atajos y convenciones · Usá 🔍︎ para buscar opciones o tablas";
+    $("#texto-entrada").placeholder = T("app.pregunta_o_accion_toca_para_ver");
   }
 
   // ---------- Interpretación ----------
@@ -2502,7 +2506,7 @@ window.Narrador = Narrador;
       // sin él, todas las tablas y procedimientos nombrables.
       const grupos = [].concat(def.grupo || []);
       const l = Object.values(c.tablas).filter((t) => !grupos.length || grupos.some((g) => String(t.grupo || "").startsWith(g)))
-        .map((t) => ({ id: t.id, texto: "Tabla: " + t.nombre, grupo: t.grupo, paquete: t.paquete }));
+        .map((t) => ({ id: t.id, texto: T("app.tabla_3", { nombre: t.nombre }), grupo: t.grupo, paquete: t.paquete }));
       if (!def.grupo) for (const p of Object.values(c.procedimientos)) if (p.sinonimos) l.push({ id: p.id, texto: p.nombre || p.id, paquete: p.paquete });
       return l;
     }
@@ -2632,7 +2636,7 @@ window.Narrador = Narrador;
       if (v === null || v === undefined || v === "" || def.resto) continue;
       const ops = opcionesParametro(def);
       const o = ops ? ops.find((x) => x.id === v) : null;
-      partes.push(o ? o.texto.replace(/^Tabla: /, "") : String(v));
+      partes.push(o ? sinTabla(o.texto) : String(v));
     }
     return partes.join(" · ");
   }
@@ -2664,8 +2668,8 @@ window.Narrador = Narrador;
     const a = e.aprendizaje;
     if (!a || e.descartada) return "";
     return a.activo
-      ? '<span class="aprendido" title="La próxima vez que escribas algo parecido se va a interpretar así">se recordará esta corrección</span><button type="button" data-aprender="' + esc(e.id) + '" data-valor="0">No aprender</button>'
-      : '<span class="aprendido">no se recordará</span><button type="button" data-aprender="' + esc(e.id) + '" data-valor="1">Aprender</button>';
+      ? '<span class="aprendido" title="' + T("app.la_proxima_vez_que_escribas_algo") + '">' + T("app.se_recordara_esta_correccion") + '</span><button type="button" data-aprender="' + esc(e.id) + '" data-valor="0">' + T("app.no_aprender") + "</button>"
+      : '<span class="aprendido">' + T("app.no_se_recordara") + '</span><button type="button" data-aprender="' + esc(e.id) + '" data-valor="1">' + T("app.aprender") + "</button>";
   }
 
   function cambiarAprendizaje(id, activar) {
@@ -2691,8 +2695,8 @@ window.Narrador = Narrador;
     if (!it) { caja.hidden = true; caja.innerHTML = ""; return; }
     const actual = intencionDe(it.intencion);
     let h = "";
-    if (it.contexto) h += '<div class="fila">Primero se anota como nota: <i>' + esc(it.contexto) + "</i></div>";
-    h += '<div class="fila"><span class="etiqueta">Entendí:</span><select data-campo="intencion">' + opcionesIntencion(it.intencion, grupoActual(it)) + "</select>";
+    if (it.contexto) h += '<div class="fila">' + T("app.primero_se_anota_como_nota", { contexto: esc(it.contexto) }) + "</div>";
+    h += '<div class="fila"><span class="etiqueta">' + T("app.entendi") + '</span><select data-campo="intencion">' + opcionesIntencion(it.intencion, grupoActual(it)) + "</select>";
     for (const [k, def] of Object.entries((actual && actual.parametros) || {})) {
       const v = it.parametros[k];
       const ops0 = opcionesParametro(def, v);
@@ -2703,13 +2707,13 @@ window.Narrador = Narrador;
         h += '<input data-param="' + esc(k) + '" value="' + esc(v || "") + '" placeholder="' + esc(def.texto || k) + '">';
       }
     }
-    if (it.aprendido) h += '<span class="aprendido">aprendido</span>';
+    if (it.aprendido) h += '<span class="aprendido">' + T("app.aprendido") + "</span>";
     h += "</div>";
     const previa = actual && actual.recordar ? App.partida.preguntaPrevia(it.base) : null;
     if (previa) {
-      h += '<div class="fila previa">Ya se respondió (escena ' + esc(previa.escena) + "): <b>" + esc(previa.resultado) + '</b> <button type="button" data-usar-previa>Usar esa respuesta</button></div>';
+      h += '<div class="fila previa">' + T("app.ya_se_respondio_escena", { escena: esc(previa.escena), resultado: esc(previa.resultado) }) + ' <button type="button" data-usar-previa>' + T("app.usar_esa_respuesta") + "</button></div>";
     }
-    h += '<div class="fila"><button type="button" class="primario" data-confirmar>' + (previa ? "Tirar de nuevo" : "Confirmar") + ' (Enter)</button><button type="button" data-cancelar>Cancelar (Esc)</button></div>';
+    h += '<div class="fila"><button type="button" class="primario" data-confirmar>' + (previa ? T("app.tirar_de_nuevo") : T("app.confirmar")) + " " + T("app.enter") + '</button><button type="button" data-cancelar>' + T("app.cancelar_esc") + "</button></div>";
     caja.innerHTML = h;
     caja.hidden = false;
   }
@@ -2771,10 +2775,10 @@ window.Narrador = Narrador;
     // «$Nombre» → tira en esa tabla o corre esa opción de los menús (ej. «$Buscar lugar»). Ver `buscarComando`.
     if (!comoNota && crudo.startsWith("$")) {
       const r = buscarComando(crudo.slice(1));
-      if (!r) { alert("No hay ninguna tabla ni opción de los menús que se llame «" + crudo.slice(1).trim() + "». Escribí $ y elegí de la lista."); return; }
+      if (!r) { alert(T("app.no_hay_ninguna_tabla_ni_opcion", { crudo: crudo.slice(1).trim() })); return; }
       limpiarEntrada();
       if (r.atajo) lanzarAccion(r.atajo);
-      else correr(r.id, { texto: "" }, { texto: crudo, interpretacion: "Tabla: " + r.texto });
+      else correr(r.id, { texto: "" }, { texto: crudo, interpretacion: T("app.tabla_3", { nombre: r.texto }) });
       return;
     }
     // «> Título: texto» → suma el texto a la nota de Contexto con ese título (si no existe, la crea). «> texto» (sin título)
@@ -2787,7 +2791,8 @@ window.Narrador = Narrador;
       const mEsc = /^([^:\n]{1,60}):\s*(\S[\s\S]*)$/.exec(cuerpo);
       const escNum = App.partida.escenaActual();
       const tituloEsc = mEsc ? U.normalizar(mEsc[1].trim()) : "";
-      const esEscena = mEsc && ((escNum && tituloEsc === U.normalizar("Escena " + escNum.numero)) || tituloEsc === "escena actual" || tituloEsc === "escena");
+      const comoEscena = [].concat(escNum ? N.idioma.todos("app.escena_2", { numero: escNum.numero }) : [], N.idioma.todos("app.escena_actual"), N.idioma.todos("app.escena_sola"));
+      const esEscena = mEsc && comoEscena.some((t) => tituloEsc === U.normalizar(t));
       if (esEscena) cuerpo = mEsc[2].trim();
       if (!esEscena && /^[^:\n]{1,60}:\s*\S/.test(cuerpo)) {
         const r = App.partida.anotarContexto(cuerpo);
@@ -2822,13 +2827,13 @@ window.Narrador = Narrador;
       if (existe) {
         // `notaDe` y `agregado`: de quién es la nota (así «En el diario», en la ficha, no la repite).
         // `aviso`: la línea la escribe el sistema; para «En el diario» de la ficha solo cuentan las palabras del jugador (`agregado`).
-        const ent = App.partida.anotar(Object.assign({ tipo: "nota", texto: "Ya existe en " + rotulo + ": " + dbl[1] + existe.nombre + (notas ? " (nota sumada)." : "."), sobre: null, sugerencias: [], aviso: true },
+        const ent = App.partida.anotar(Object.assign({ tipo: "nota", texto: T("app.ya_existe_en", { rotulo, x: dbl[1], nombre: existe.nombre }) + (notas ? " " + T("app.nota_sumada_2") : "."), sobre: null, sugerencias: [], aviso: true },
           notas ? { notaDe: { lista: listaDbl, id: existe.id }, agregado: notas } : {}));
         // La nota va en un cuadro aparte de la ficha, con «↩ ver en el diario» a este mensaje.
         if (notas) App.partida.anotarEn(listaDbl, existe.id, { texto: notas, diario: ent.id });
       } else {
         const antes = App.partida.ultimo(listaDbl), nuevo = App.partida.agregar(listaDbl, { nombre, notas }), en = ligarSiEnMazmorra(listaDbl, nuevo, antes);
-        App.partida.anotar(Object.assign({ tipo: "nota", texto: "Anotado en " + rotulo + ": " + dbl[1] + nombre + (en ? ", en " + en : "") + (notas ? " — " + notas : "") + ". Desde su ficha, «↩ ver en el diario» vuelve a este momento.", sobre: null, sugerencias: [], aviso: true }, notas ? { agregado: notas } : {}));
+        App.partida.anotar(Object.assign({ tipo: "nota", texto: T("app.anotado_en_desde_su_ficha_ver", { rotulo, x: dbl[1], nombre, x2: (en ? T("app.en_2", { en }) : ""), x3: (notas ? " — " + notas : "") }), sobre: null, sugerencias: [], aviso: true }, notas ? { agregado: notas } : {}));
       }
       pintarDiario();
       return;
@@ -2963,12 +2968,12 @@ window.Narrador = Narrador;
   // «> texto» sin una escena abierta: cartel con las tres salidas. El texto sigue en el cuadro hasta que se elige.
   function dialogoSinEscena(cuerpo) {
     App.sinEscena = cuerpo;
-    abrirDialogo('<h2>No hay una escena abierta</h2><p>«&gt; texto» es una nota de la escena, pero ahora no hay ninguna abierta. ¿Qué querés hacer con esto?</p>' +
+    abrirDialogo("<h2>" + T("app.no_hay_una_escena_abierta") + "</h2><p>" + T("app.texto_es_una_nota_de_la") + "</p>" +
       '<blockquote>' + esc(cuerpo) + '</blockquote>' +
-      '<div class="fila"><button class="primario" data-sin-escena="escena">Iniciar una escena</button> ' +
-      '<button data-sin-escena="contexto">Convertirlo en un Contexto nuevo</button> ' +
-      '<button data-sin-escena="nota">Anotarlo como nota</button> ' +
-      '<button data-cerrar-dialogo>Cancelar</button></div>');
+      '<div class="fila"><button class="primario" data-sin-escena="escena">' + T("app.iniciar_una_escena") + "</button> " +
+      '<button data-sin-escena="contexto">' + T("app.convertirlo_en_un_contexto_nuevo") + "</button> " +
+      '<button data-sin-escena="nota">' + T("app.anotarlo_como_nota") + "</button> " +
+      "<button data-cerrar-dialogo>" + T("app.cancelar") + "</button></div>");
   }
 
   async function resolverSinEscena(modo, titulo) {
@@ -2979,7 +2984,7 @@ window.Narrador = Narrador;
     limpiarEntrada();
     if (modo === "escena") {
       // Se inicia igual que con el botón «Nueva escena» del menú (pregunta qué esperás y corre su procedimiento); la nota entra después.
-      const ns = buscarComando("Nueva escena"), antes = App.partida.numeroEscena();
+      const ns = buscarComando(T("app.nueva_escena")), antes = App.partida.numeroEscena();
       if (ns && ns.atajo) await lanzarAccion(ns.atajo); else App.partida.abrirEscena({});
       const e = App.partida.escenaActual();
       if (e && e.abierta && e.numero !== antes) notaDeEscena(cuerpo);
@@ -3010,7 +3015,7 @@ window.Narrador = Narrador;
       for (const [k, def] of Object.entries(intencion.parametros || {})) {
         if (!def.catalogo || it.parametros[k] || !String(intencion.procedimiento).includes("{" + k + "}")) continue;
         App.ocupado = true;
-        const elegida = await preguntarAlJugador({ texto: "¿En qué tabla tiro?", opciones: [], otra: { ayuda: "Elegí la tabla:", intencion: intencion.id, parametro: k }, directo: true });
+        const elegida = await preguntarAlJugador({ texto: T("app.en_que_tabla_tiro"), opciones: [], otra: { ayuda: T("app.elegi_la_tabla"), intencion: intencion.id, parametro: k }, directo: true });
         App.ocupado = false;
         it.parametros[k] = elegida;
       }
@@ -3047,7 +3052,7 @@ window.Narrador = Narrador;
       aprendizaje: opciones.aprendio ? { ejemplo: opciones.aprendio.ejemplo, anterior: opciones.aprendio.anterior, activo: true } : null };
     if (previa) {
       App.textoEnviado = null;
-      registrar({ tipo: "jugada", texto: it.texto, interp: info.interp, previa: true, interpretacion: previa.escena ? "Ya respondida en la escena " + previa.escena : "Ya respondida antes",
+      registrar({ tipo: "jugada", texto: it.texto, interp: info.interp, previa: true, interpretacion: previa.escena ? T("app.ya_respondida_en_la_escena", { escena: previa.escena }) : T("app.ya_respondida_antes"),
         lineas: [{ tipo: "narrado", texto: previa.resultado }], sugerencias: sugerencias.slice(), aprendizaje: info.aprendizaje || undefined }, opciones.reemplaza);
       return;
     }
@@ -3115,7 +3120,7 @@ window.Narrador = Narrador;
       }
     } catch (e) {
       error = e;
-      lineas = [{ tipo: "aviso", texto: "Error: " + e.message }];
+      lineas = [{ tipo: "aviso", texto: T("app.error", { message: e.message }) }];
     }
     App.ocupado = false;
     App.pregunta = null;
@@ -3195,7 +3200,7 @@ window.Narrador = Narrador;
     const previa = App.partida.preguntaPrevia(it.base);
     if (it.contexto) anotarNota(it.contexto, [], null, true);
     limpiarEntrada(it);
-    registrar({ tipo: "jugada", texto: it.texto, interp: guardable(it), previa: true, interpretacion: previa.escena ? "Ya respondida en la escena " + previa.escena : "Ya respondida antes",
+    registrar({ tipo: "jugada", texto: it.texto, interp: guardable(it), previa: true, interpretacion: previa.escena ? T("app.ya_respondida_en_la_escena", { escena: previa.escena }) : T("app.ya_respondida_antes"),
       lineas: [{ tipo: "narrado", texto: previa.resultado }], sugerencias: it.sugerencias || [] });
   }
 
@@ -3226,7 +3231,7 @@ window.Narrador = Narrador;
     const poner = (o) => { if (o && !vistas.has(o.id) && salida.length < n) { vistas.add(o.id); salida.push(o); } };
     const deTabla = (id) => {
       const t = c.tablas[id];
-      return t ? { id, texto: "Tabla: " + t.nombre, aprender: { intencion: tablas.intencion, parametros: { [tablas.parametro]: id } } } : null;
+      return t ? { id, texto: T("app.tabla_3", { nombre: t.nombre }), aprender: { intencion: tablas.intencion, parametros: { [tablas.parametro]: id } } } : null;
     };
     for (const e of N.aprendizaje.parecidas(N.interprete.clave(proponer.texto, c, App.partida), c)) {
       const co = e.corregida;
@@ -3248,17 +3253,17 @@ window.Narrador = Narrador;
     // Con `intenciones`, la lista es la misma que la de corregir la etiqueta (sin la intención que se está tirando).
     const enCurso = q.otra && q.otra.intenciones && App.corriendo && App.corriendo.interp;
     if (modoOtra) {
-      h += '<span class="etiqueta">' + esc(q.otra.ayuda || "Elegí de la lista la tabla que esperabas:") + '</span>' +
+      h += '<span class="etiqueta">' + esc(q.otra.ayuda || T("app.elegi_de_la_lista_la_tabla")) + '</span>' +
         (enCurso
-          ? '<select data-otra-intencion><option value="">Elegí cómo resolverlo…</option>' + opcionesIntencion(null, null, enCurso.intencion) + "</select>"
-          : '<select data-otra><option value="">Elegí una tabla…</option>' + opcionesHtml(opcionesParametro({ catalogo: true }, ""), "", (t) => t.replace(/^Tabla: /, "")) + "</select>") +
-        (q.directo ? "" : '<button type="button" data-volver-opciones>Volver</button>');
+          ? '<select data-otra-intencion><option value="">' + T("app.elegi_como_resolverlo") + "</option>" + opcionesIntencion(null, null, enCurso.intencion) + "</select>"
+          : '<select data-otra><option value="">' + T("app.elegi_una_tabla") + "</option>" + opcionesHtml(opcionesParametro({ catalogo: true }, ""), "", sinTabla) + "</select>") +
+        (q.directo ? "" : '<button type="button" data-volver-opciones>' + T("app.volver") + "</button>");
     } else {
-      if (q.libre) h += '<input id="respuesta-libre" class="ancho" placeholder="Escribí acá…" value="' + esc(q.valor || "") + '"><button type="button" class="primario" data-responder-libre>Aceptar</button><button type="button" data-responder="">' + esc(q.omitir || "Omitir") + "</button>";
+      if (q.libre) h += '<input id="respuesta-libre" class="ancho" placeholder="' + T("app.escribi_aca") + '" value="' + esc(q.valor || "") + '"><button type="button" class="primario" data-responder-libre>' + T("app.aceptar") + '</button><button type="button" data-responder="">' + esc(q.omitir || T("app.omitir")) + "</button>";
       for (const o of q.opciones) h += '<button type="button" data-responder="' + esc(o.id) + '">' + esc(o.texto) + "</button>";
-      if (q.otra) h += '<button type="button" data-otra-tabla title="' + (q.otra.intenciones ? "Elegir de la lista de corrección" : "Elegir entre todas las tablas") + '">' + esc(q.otra.texto || "Otra…") + "</button>";
+      if (q.otra) h += '<button type="button" data-otra-tabla title="' + (q.otra.intenciones ? T("app.elegir_de_la_lista_de_correccion") : T("app.elegir_entre_todas_las_tablas")) + '">' + esc(q.otra.texto || T("app.otra_2")) + "</button>";
     }
-    h += '<button type="button" class="cancelar" data-cancelar-pregunta title="Dejar sin hacer; no se anota nada">Cancelar</button>';
+    h += '<button type="button" class="cancelar" data-cancelar-pregunta title="' + T("app.dejar_sin_hacer_no_se_anota") + '">' + T("app.cancelar") + "</button>";
     caja.innerHTML = h + "</div>";
     caja.hidden = false;
     const campo = modoOtra ? caja.querySelector("select[data-otra], select[data-otra-intencion]") : $("#respuesta-libre");
@@ -3447,7 +3452,7 @@ window.Narrador = Narrador;
   // ---------- Diálogos ----------
 
   function abrirDialogo(html, alPintar) {
-    $("#dialogo-contenido").innerHTML = '<button class="cerrar-dialogo" data-cerrar-dialogo aria-label="Cerrar">×</button>' + html;
+    $("#dialogo-contenido").innerHTML = '<button class="cerrar-dialogo" data-cerrar-dialogo aria-label="' + T("app.cerrar") + '">×</button>' + html;
     const d = $("#dialogo");
     if (!d.open) d.showModal();
     if (alPintar) alPintar($("#dialogo-contenido"));
@@ -3462,7 +3467,7 @@ window.Narrador = Narrador;
     const ini = e.selectionStart == null ? e.value.length : e.selectionStart, fin = e.selectionEnd == null ? ini : e.selectionEnd;
     const sep = ini > 0 && !/\s/.test(e.value[ini - 1]) ? " " : "";
     e.value = e.value.slice(0, ini) + sep + texto + e.value.slice(fin);
-    const m = /Nombre|Título|texto|pregunta/.exec(texto);
+    const m = new RegExp(T("app.para_completar")).exec(texto);
     const base = ini + sep.length;
     e.focus();
     if (m) e.setSelectionRange(base + m.index, base + m.index + m[0].length);
@@ -3484,7 +3489,7 @@ window.Narrador = Narrador;
     return !!$("#lateral-contenido").querySelector("form[data-sucio]:is(#form-editar, #form-contexto, .agregar-ficha)");
   }
   function puedeDejarLateral() {
-    return !lateralSucio() || confirm("La ficha tiene cambios sin guardar. ¿Dejarla igual? (Los cambios se pierden.)");
+    return !lateralSucio() || confirm(T("app.la_ficha_tiene_cambios_sin_guardar"));
   }
 
   function abrirLateral(clave, titulo, html, reabrir, alPintar) {
@@ -3516,7 +3521,7 @@ window.Narrador = Narrador;
     mostrarLateral(true);
     const atras = $("[data-lateral-atras]"), prev = pila[pila.length - 2];
     atras.disabled = !prev;
-    atras.title = prev ? "Volver a: " + prev.titulo : "No hay una ficha anterior";
+    atras.title = prev ? T("app.volver_a", { titulo: prev.titulo }) : T("app.no_hay_una_ficha_anterior");
     $("#lateral-extra").innerHTML = "";   // botones propios de una vista (ej. el mapa): los vuelve a poner `alPintar`
     if (alPintar) alPintar(c);
     if (focoClave && !c.contains(document.activeElement)) {
@@ -3643,27 +3648,27 @@ window.Narrador = Narrador;
     const def = App.contenido.estado.listas[lista];
     if (!def) return false;
     // Misma ficha que «Editar», pero vacía: nombre, campos, aliados/enemigos y notas en un solo paso.
-    abrirLateral("agregar:" + lista, "Agregar a " + (def.texto || lista), "<h2>Agregar a " + esc(def.texto || lista) + '</h2><form class="agregar agregar-ficha" data-lista="' + esc(lista) + '" data-cerrar="1" autocomplete="off">' +
-      '<label>Nombre<input name="nombre" required></label>' +
+    abrirLateral("agregar:" + lista, T("app.agregar_a", { texto: (def.texto || lista) }), "<h2>" + T("app.agregar_a", { texto: esc(def.texto || lista) }) + '</h2><form class="agregar agregar-ficha" data-lista="' + esc(lista) + '" data-cerrar="1" autocomplete="off">' +
+      "<label>" + T("app.nombre") + '<input name="nombre" required></label>' +
       camposElegibles(lista).map(([k, d]) => d.tipo === "varios" || d.tipo === "relaciones" ? selectCampo(k, d, undefined, "", false) : "<label" + (campoVisible(lista, k, {}) ? "" : " hidden") + ">" + esc(d.texto || k) + selectCampo(k, d, valorEfectivo(lista, {}, k), mostrarAttr(lista, k, {}), false) + "</label>" + queHaceValores(d)).join("") +
-      '<label>Notas<textarea name="notas" rows="3"></textarea></label><button class="primario">Agregar</button></form>',
+      "<label>" + T("app.notas") + '<textarea name="notas" rows="3"></textarea></label><button class="primario">' + T("app.agregar") + "</button></form>",
       () => dialogoAgregar(lista),
       (c) => { const i = c.querySelector("input[name=nombre]"); if (i && !App.lat.refrescando) i.focus(); });
   }
 
   function dialogoAyuda() {
-    let h = "<h2>Atajos y convenciones</h2><table class=\"tabla\"><tbody>";
+    let h = "<h2>" + T("app.atajos_y_convenciones") + "</h2><table class=\"tabla\"><tbody>";
     // Con `ins`, tocar la fila cierra la ventana y deja ese texto en el cuadro de entrada.
-    const fila = (a, b, ins = true) => { h += "<tr" + (ins ? ' class="insertable" data-insertar="' + esc(typeof ins === "string" ? ins : a) + '" title="Tocá para ponerlo en el cuadro de texto"' : "") + "><td><code>" + esc(a) + "</code></td><td>" + b + "</td></tr>"; };
-    fila("Enter", "Envía: The Adventure Table entiende el mensaje y tira directo. La interpretación queda como etiqueta en el diario; si la cambiás, vuelve a tirar y la tirada anterior queda tachada.", false);
-    fila("Shift+Enter", "Salto de línea.", false);
-    fila(">> Título: texto", "Nota de Contexto: no se tira nada. Si ya hay una nota con ese título, se suma al final; sin «Título:», el título es el comienzo del texto.");
-    fila("> Título: texto", "Suma el texto al final de una nota de Contexto con ese título; si no existe, la crea.");
-    fila("> texto", "Nota de la escena (también vale <code>> Escena N: texto</code>): queda en el diario y se ve como un cuadro en la nota de la escena, en Contexto. Si no hay una escena abierta, te pregunta si iniciar una, hacerlo un Contexto nuevo o dejarlo como nota.");
-    if (App.prefs.marcaNota) fila(App.prefs.marcaNota + " texto", "Nota personal: no se tira nada. Queda en el diario colgada de la tirada anterior; NO va a la nota de la escena (sirve para anotar por qué elegiste una tabla, etc.).");
-    fila("Ctrl+Enter", "Igual que el botón <b>Nota</b>: guarda el mensaje como nota.", false);
-    fila("Afirmación, ¿pregunta?", "Si el mensaje tiene algo antes de la pregunta (\"Ok, estoy en un coliseo, ¿soy un peleador?\"), lo de antes se guarda como nota y se tira solo la pregunta.");
-    fila("$NombreTabla", "Tira en una tabla o usa una opción de los menús por su nombre (ej. <code>$Buscar lugar</code>, <code>$Clima del día</code>). Al escribir <code>$</code> se abre la lista para elegir.");
+    const fila = (a, b, ins = true) => { h += "<tr" + (ins ? ' class="insertable" data-insertar="' + esc(typeof ins === "string" ? ins : a) + '" title="' + T("app.toca_para_ponerlo_en_el_cuadro") + '"' : "") + "><td><code>" + esc(a) + "</code></td><td>" + b + "</td></tr>"; };
+    fila(T("app.enter_2"), T("app.envia_the_adventure_table_entiende_el"), false);
+    fila(T("app.shift_enter"), T("app.salto_de_linea"), false);
+    fila(T("app.titulo_texto"), T("app.nota_de_contexto_no_se_tira"));
+    fila(T("app.titulo_texto_2"), T("app.suma_el_texto_al_final_de"));
+    fila(T("app.texto_2"), T("app.nota_de_la_escena_tambien_vale"));
+    if (App.prefs.marcaNota) fila(T("app.texto_3", { marcaNota: App.prefs.marcaNota }), T("app.nota_personal_no_se_tira_nada"));
+    fila(T("app.ctrl_enter"), T("app.igual_que_el_boton_nota_guarda"), false);
+    fila(T("app.afirmacion_pregunta"), T("app.si_el_mensaje_tiene_algo_antes"));
+    fila(T("app.nombretabla"), T("app.tira_en_una_tabla_o_usa"));
     // Convenciones que declaran las intenciones de los paquetes (`convencion: { escribir, descripcion, ejemplo }`), ej. las tiradas de dados.
     for (const it of N.interprete.intenciones(App.contenido)) {
       if (it.sombra || !it.convencion || !it.convencion.escribir) continue;
@@ -3672,18 +3677,18 @@ window.Narrador = Narrador;
     // Por cada lista con marca: nombrar, sumar notas a uno que existe y anotar uno nuevo (ver `enviar`).
     for (const [k, def] of Object.entries(App.contenido.estado.listas)) {
       if (!def.mencion) continue;
-      const m = def.mencion, r = esc(def.texto || k), ej = def.ejemplo || "Nombre";
-      fila(m + ej + "", "<b>Nombra</b> algo de " + r + " dentro de una pregunta o nota (ej. «¿Me ayuda " + esc(m + ej) + "?»). No anota nada en su ficha. Si no está en la lista, se sugiere anotarlo. Para nombres con espacios: <code>" + esc(m) + "Capitana_Roja</code>.");
-      fila(m + ej + ": notas", "<b>Suma notas</b> a algo que ya existe en " + r + " (quedan abajo de las que tenga). No tira nada. Si no existe, no crea nada: para crear, usá <code>" + esc(m + m) + "</code>.");
-      fila(m + m + ej + ": notas", "<b>Anota uno nuevo</b> en " + r + " (lo de después de «:» son sus notas, opcional). No tira nada. Queda enlazado a este momento del diario (su ficha trae «↩ ver en el diario»). Si ya existe, le suma las notas.");
+      const m = def.mencion, r = esc(def.texto || k), ej = def.ejemplo || T("app.nombre");
+      fila(m + ej + "", T("app.nombra_algo_de_dentro_de_una", { r, x: esc(m + ej), m: esc(m) }));
+      fila(T("app.notas_2", { x: m + ej }), T("app.suma_notas_a_algo_que_ya", { r, x: esc(m + m) }));
+      fila(T("app.notas_2", { x: m + m + ej }), T("app.anota_uno_nuevo_en_lo_de", { r }));
     }
     h += "</tbody></table>";
-    h += "<h3>Botones de herramientas</h3><p>Cada paquete tiene su menú arriba del cuadro de texto; pasá el cursor por cualquier opción para ver qué hace. Con ☆ fijás una opción como botón suelto en la barra, y con ★ la sacás. «Ver por» al final de la barra cambia entre un menú por paquete (Fuente) y un menú por tema (Grupos), que junta opciones de varios paquetes; con ⇄ pasás una opción a otro grupo (o a uno nuevo), y las que no tienen grupo quedan en «Otros». Las secciones del panel de la derecha se pliegan con un clic en su título.</p>";
+    h += "<h3>" + T("app.botones_de_herramientas") + "</h3><p>" + T("app.cada_paquete_tiene_su_menu_arriba") + "</p>";
     const atajos = N.interprete.atajosDisponibles(App.contenido);
     const claves = Object.keys(atajos);
     if (claves.length) {
-      h += "<h3>Probabilidad y otros ejes</h3><p>Escribilos como palabra suelta en cualquier parte del mensaje (\"¿Hay guardias? ++\"). Si no escribís ninguno, se usa lo que diga el texto (\"probablemente\"…). Si el texto tampoco lo dice, antes de tirar te pregunta cuál elegir.</p><table class=\"tabla\"><tbody>";
-      for (const a of claves) h += "<tr class=\"insertable\" data-insertar=\"" + esc(a) + "\" title=\"Tocá para ponerlo en el cuadro de texto\"><td><code>" + esc(a) + "</code></td><td>" + esc(atajos[a].texto) + "</td></tr>";
+      h += "<h3>" + T("app.probabilidad_y_otros_ejes") + "</h3><p>" + T("app.escribilos_como_palabra_suelta_en") + "</p><table class=\"tabla\"><tbody>";
+      for (const a of claves) h += "<tr class=\"insertable\" data-insertar=\"" + esc(a) + "\" title=\"" + T("app.toca_para_ponerlo_en_el_cuadro") + "\"><td><code>" + esc(a) + "</code></td><td>" + esc(atajos[a].texto) + "</td></tr>";
       h += "</tbody></table>";
     }
     abrirDialogo(h);
@@ -3691,12 +3696,12 @@ window.Narrador = Narrador;
 
   function dialogoPartidas() {
     const lista = N.Partida.listarGuardadas();
-    let h = '<div class="dlg-partidas"><h2>Partidas</h2>';
+    let h = '<div class="dlg-partidas"><h2>' + T("app.partidas") + "</h2>";
     const c = N.almacen.carpeta(), conCarpeta = !!(c && c.lista);
     const lugarAbierta = N.almacen.lugarDe(App.partida.datos.id);
-    h += '<form id="form-nueva" class="nueva-partida"><input name="nombre" placeholder="Nombre de la partida nueva" required>' +
-      (conCarpeta ? '<select name="lugar" aria-label="Dónde se guarda la partida nueva" title="Dónde se guarda la partida nueva"><option value="chrome"' + (lugarAbierta === "chrome" ? " selected" : "") + '>En Chrome</option><option value="carpeta"' + (lugarAbierta === "carpeta" ? " selected" : "") + ">En la carpeta</option></select>" : "") +
-      '<button class="primario">+ Nueva partida</button></form>';
+    h += '<form id="form-nueva" class="nueva-partida"><input name="nombre" placeholder="' + T("app.nombre_de_la_partida_nueva") + '" required>' +
+      (conCarpeta ? '<select name="lugar" aria-label="' + T("app.donde_se_guarda_la_partida_nueva") + '" title="' + T("app.donde_se_guarda_la_partida_nueva") + '"><option value="chrome"' + (lugarAbierta === "chrome" ? " selected" : "") + ">" + T("app.en_chrome") + '</option><option value="carpeta"' + (lugarAbierta === "carpeta" ? " selected" : "") + ">" + T("app.en_la_carpeta") + "</option></select>" : "") +
+      '<button class="primario">' + T("app.nueva_partida") + "</button></form>";
     h += pintarCarpeta(c);
     h += '<ul class="partidas">';
     for (const p of lista) {
@@ -3708,20 +3713,20 @@ window.Narrador = Narrador;
       // La copia de antes del cambio no va acá: se baja o se borra en «Espacio usado» (decidido por el jugador).
       h += '<li class="partida' + (actual ? " abierta" : "") + '"><div class="partida-cabeza">';
       if (actual) {
-        h += '<form id="form-renombrar" class="renombrar"><input name="nombre" value="' + esc(p.nombre) + '" aria-label="Nombre de la partida abierta" required><button title="Guardar el nombre nuevo">Renombrar</button></form>';
+        h += '<form id="form-renombrar" class="renombrar"><input name="nombre" value="' + esc(p.nombre) + '" aria-label="' + T("app.nombre_de_la_partida_abierta") + '" required><button title="' + T("app.guardar_el_nombre_nuevo") + '">' + T("app.renombrar") + "</button></form>";
       } else {
         h += '<b class="partida-nombre" title="' + esc(p.nombre) + '">' + esc(p.nombre) + "</b>";
       }
       const enCarpeta = p.lugar === "carpeta", archivo = enCarpeta ? N.almacen.archivoDe(p.id) : null;
-      const mover = conCarpeta ? ' <button type="button" class="enlace" data-mover-partida="' + esc(p.id) + '" data-a="' + (enCarpeta ? "chrome" : "carpeta") + '" title="' + (enCarpeta ? "Guardarla en Chrome y sacarla de la carpeta" : "Guardarla como archivo en la carpeta «" + esc(c.nombre) + "» y sacarla de Chrome") + '">' + (enCarpeta ? "mover a Chrome" : "mover a la carpeta") + "</button>" : "";
-      const copias = enCarpeta && conCarpeta ? ' · <button type="button" class="enlace" data-copias-partida="' + esc(p.id) + '" title="Ver las copias automáticas de esta partida, restaurar una o apagarlas">copias' + (p.copiasAutomaticas ? "" : " (apagadas)") + "</button>" : "";
-      const donde = c ? '<span class="partida-lugar" title="' + (enCarpeta ? esc("Archivo «" + (archivo || "") + "» en la carpeta «" + c.nombre + "»") : "Guardada en Chrome") + '">' + (enCarpeta ? "📁 en la carpeta" : "en Chrome") + "</span>" + (mover ? " ·" + mover : "") + copias : "";
-      h += '</div><small class="partida-datos">' + esc(p.escenas) + " escena(s)" + esc(cuando) + (donde ? " · " + donde : "") + "</small>";
-      h += '<div class="partida-acciones">' + (actual ? '<span class="insignia">Abierta</span>'
-        : '<button class="primario" data-abrir-partida="' + esc(p.id) + '">Abrir</button><button class="peligro" data-borrar-partida="' + esc(p.id) + '" title="Borrar esta partida">Borrar</button>') + "</div>";
+      const mover = conCarpeta ? ' <button type="button" class="enlace" data-mover-partida="' + esc(p.id) + '" data-a="' + (enCarpeta ? "chrome" : "carpeta") + '" title="' + (enCarpeta ? T("app.guardarla_en_chrome_y_sacarla_de") : T("app.guardarla_como_archivo_en_la_carpeta", { nombre: esc(c.nombre) })) + '">' + (enCarpeta ? T("app.mover_a_chrome") : T("app.mover_a_la_carpeta")) + "</button>" : "";
+      const copias = enCarpeta && conCarpeta ? ' · <button type="button" class="enlace" data-copias-partida="' + esc(p.id) + '" title="' + T("app.ver_las_copias_automaticas_de_esta") + '">' + T("app.copias") + (p.copiasAutomaticas ? "" : " " + T("app.apagadas")) + "</button>" : "";
+      const donde = c ? '<span class="partida-lugar" title="' + (enCarpeta ? esc(T("app.archivo_en_la_carpeta", { archivo: (archivo || ""), nombre: c.nombre })) : T("app.guardada_en_chrome")) + '">' + (enCarpeta ? T("app.en_la_carpeta_2") : T("app.en_chrome_2")) + "</span>" + (mover ? " ·" + mover : "") + copias : "";
+      h += '</div><small class="partida-datos">' + T("app.escena_s", { escenas: esc(p.escenas), cuando: esc(cuando) }) + (donde ? " · " + donde : "") + "</small>";
+      h += '<div class="partida-acciones">' + (actual ? '<span class="insignia">' + T("app.abierta_2") + "</span>"
+        : '<button class="primario" data-abrir-partida="' + esc(p.id) + '">' + T("app.abrir") + '</button><button class="peligro" data-borrar-partida="' + esc(p.id) + '" title="' + T("app.borrar_esta_partida") + '">' + T("app.borrar") + "</button>") + "</div>";
       h += "</li>";
     }
-    if (!lista.length) h += '<li class="vacia"><small>Todavía no hay partidas guardadas.</small></li>';
+    if (!lista.length) h += '<li class="vacia"><small>' + T("app.todavia_no_hay_partidas_guardadas") + "</small></li>";
     h += "</ul>" + pintarPapelera(c) + pintarEspacio(lista) + "</div>";
     abrirDialogo(h);
     rellenarCuota();
@@ -3732,14 +3737,14 @@ window.Narrador = Narrador;
   function pintarPapelera(c) {
     const lista = N.Partida.listarPapelera();
     if (!lista.length) return "";
-    let h = '<details id="papelera" class="papelera"><summary>🗑 Papelera (' + lista.length + ')</summary><p class="suave">Las partidas que borraste quedan acá hasta que las borres para siempre.</p><ul class="partidas">';
+    let h = '<details id="papelera" class="papelera"><summary>' + T("app.papelera", { nLista: lista.length }) + '</summary><p class="suave">' + T("app.las_partidas_que_borraste_quedan_aca") + '</p><ul class="partidas">';
     for (const p of lista) {
-      const f = new Date(p.enPapelera), cuando = isNaN(f) ? "" : " · borrada el " + f.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
-      const donde = c ? " · " + (p.lugar === "carpeta" ? "📁 en la carpeta" : "en Chrome") : "";
-      h += '<li class="partida"><div class="partida-cabeza"><b class="partida-nombre" title="' + esc(p.nombre) + '">' + esc(p.nombre) + '</b></div><small class="partida-datos">' + esc(p.escenas) + " escena(s)" + esc(cuando + donde) + "</small>" +
-        '<div class="partida-acciones"><button type="button" class="primario" data-restaurar-papelera="' + esc(p.id) + '" title="Volver a ponerla en la lista de partidas">Restaurar</button><button type="button" class="peligro" data-borrar-papelera="' + esc(p.id) + '">Borrar para siempre</button></div></li>';
+      const f = new Date(p.enPapelera), cuando = isNaN(f) ? "" : " · " + T("app.borrada_el") + " " + f.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+      const donde = c ? " · " + (p.lugar === "carpeta" ? T("app.en_la_carpeta_2") : T("app.en_chrome_2")) : "";
+      h += '<li class="partida"><div class="partida-cabeza"><b class="partida-nombre" title="' + esc(p.nombre) + '">' + esc(p.nombre) + '</b></div><small class="partida-datos">' + T("app.escena_s_2", { escenas: esc(p.escenas), x: esc(cuando + donde) }) + "</small>" +
+        '<div class="partida-acciones"><button type="button" class="primario" data-restaurar-papelera="' + esc(p.id) + '" title="' + T("app.volver_a_ponerla_en_la_lista") + '">' + T("app.restaurar") + '</button><button type="button" class="peligro" data-borrar-papelera="' + esc(p.id) + '">' + T("app.borrar_para_siempre") + "</button></div></li>";
     }
-    return h + '</ul><button type="button" class="peligro" data-vaciar-papelera>Vaciar papelera</button></details>';
+    return h + '</ul><button type="button" class="peligro" data-vaciar-papelera>' + T("app.vaciar_papelera") + "</button></details>";
   }
 
   // Borra para siempre (con sus copias automáticas, si estaba en la carpeta).
@@ -3759,21 +3764,21 @@ window.Narrador = Narrador;
     if (!p) { dialogoPartidas(); return; }
     let copias = [], error = "";
     try { copias = await N.almacen.copiasAuto(id); } catch (e) { error = (e && e.message) || String(e); }
-    let h = '<div class="dlg-partidas"><h2>Copias automáticas de «' + esc(p.nombre) + "»</h2>";
-    h += "<p>Mientras estén prendidas, se guarda una copia de la partida <b>al abrirla</b> y otra <b>cada " + MINUTOS_COPIA_AUTO + " minutos</b> mientras jugás (si cambió algo), en la subcarpeta «_copias automáticas» de la carpeta. Quedan las últimas 3 de cada tipo.</p>";
-    h += '<div class="carpeta-guardado"><span>' + (p.copiasAutomaticas ? "✔ Prendidas en esta partida." : "Apagadas en esta partida.") + '</span><button type="button" data-copias-auto="' + esc(id) + '" data-si="' + (p.copiasAutomaticas ? "no" : "si") + '">' + (p.copiasAutomaticas ? "Apagar" : "Prender") + "</button></div>";
-    if (error) h += '<p class="espacio-aviso">⚠ No se pudieron leer las copias: ' + esc(error) + "</p>";
-    else if (!copias.length) h += '<p class="suave">Todavía no hay copias de esta partida.</p>';
+    let h = '<div class="dlg-partidas"><h2>' + T("app.copias_automaticas_de", { nombre: esc(p.nombre) }) + "</h2>";
+    h += "<p>" + T("app.mientras_esten_prendidas_se_guarda_una", { MINUTOS_COPIA_AUTO }) + "</p>";
+    h += '<div class="carpeta-guardado"><span>' + (p.copiasAutomaticas ? T("app.prendidas_en_esta_partida") : T("app.apagadas_en_esta_partida")) + '</span><button type="button" data-copias-auto="' + esc(id) + '" data-si="' + (p.copiasAutomaticas ? "no" : "si") + '">' + (p.copiasAutomaticas ? T("app.apagar") : T("app.prender")) + "</button></div>";
+    if (error) h += '<p class="espacio-aviso">' + T("app.no_se_pudieron_leer_las_copias", { error: esc(error) }) + "</p>";
+    else if (!copias.length) h += '<p class="suave">' + T("app.todavia_no_hay_copias_de_esta") + "</p>";
     else {
-      h += '<p class="suave">Restaurar una copia la suma como otra partida (la de ahora no se toca); después borrás la que no quieras.</p><ul class="partidas">';
+      h += '<p class="suave">' + T("app.restaurar_una_copia_la_suma_como") + '</p><ul class="partidas">';
       for (const k of copias) {
-        h += '<li class="partida"><div class="partida-cabeza"><b class="partida-nombre">' + (k.tipo === "abrir" ? "Al abrir" : "Durante la sesión") + '</b></div><small class="partida-datos">último cambio: ' + esc(fechaCopia(k.fecha)) + '</small><div class="partida-acciones">' +
-          '<button type="button" class="enlace" data-descargar-copia="' + esc(k.archivo) + '" title="Bajarla como archivo (se importa con Importar partida)">↓ descargar</button>' +
-          '<button type="button" class="primario" data-restaurar-copia="' + esc(id) + '" data-archivo="' + esc(k.archivo) + '" data-fecha="' + esc(k.fecha) + '">Restaurar como partida nueva</button></div></li>';
+        h += '<li class="partida"><div class="partida-cabeza"><b class="partida-nombre">' + (k.tipo === "abrir" ? T("app.al_abrir") : T("app.durante_la_sesion")) + '</b></div><small class="partida-datos">' + T("app.ultimo_cambio", { fechaCopia: esc(fechaCopia(k.fecha)) }) + '</small><div class="partida-acciones">' +
+          '<button type="button" class="enlace" data-descargar-copia="' + esc(k.archivo) + '" title="' + T("app.bajarla_como_archivo_se_importa_con") + '">' + T("app.descargar") + "</button>" +
+          '<button type="button" class="primario" data-restaurar-copia="' + esc(id) + '" data-archivo="' + esc(k.archivo) + '" data-fecha="' + esc(k.fecha) + '">' + T("app.restaurar_como_partida_nueva") + "</button></div></li>";
       }
       h += "</ul>";
     }
-    h += '<p><button type="button" data-volver-partidas>← Volver a Partidas</button></p></div>';
+    h += '<p><button type="button" data-volver-partidas>' + T("app.volver_a_partidas") + "</button></p></div>";
     abrirDialogo(h);
   }
 
@@ -3788,25 +3793,25 @@ window.Narrador = Narrador;
   async function restaurarCopiaAuto(archivo, fecha) {
     let t = null;
     try { t = await N.almacen.leerCopiaAuto(archivo); } catch (e) { /* abajo */ }
-    if (!t) { alert("No se pudo leer esa copia."); return; }
+    if (!t) { alert(T("app.no_se_pudo_leer_esa_copia")); return; }
     let nombre = "";
     try { nombre = JSON.parse(t).nombre; } catch (e) { /* sin nombre */ }
     // Con «-» y «.» (no «/» ni «:», que no van en los nombres de archivo: la partida va a la carpeta).
-    nombre = (nombre || "Partida") + " (copia del " + fecha.slice(8, 10) + "-" + fecha.slice(5, 7) + "-" + fecha.slice(0, 4) + " " + fecha.slice(11) + ")";
+    nombre = T("app.copia_del", { nombre: (nombre || T("app.partida")), fecha: fecha.slice(8, 10), fecha2: fecha.slice(5, 7), fecha3: fecha.slice(0, 4), fecha4: fecha.slice(11) });
     const id = U.nuevoId();
     try {
       await N.almacen.ponerLugar(id, "carpeta");
       N.Partida.guardarComoNueva(t, nombre, id);
       await N.almacen.listo();
-    } catch (e) { alert("No se pudo restaurar la copia: " + (e && e.message)); return; }
+    } catch (e) { alert(T("app.no_se_pudo_restaurar_la_copia", { x: (e && e.message) })); return; }
     dialogoPartidas();
-    alert("Listo: la copia quedó como otra partida, «" + nombre + "», en la carpeta.");
+    alert(T("app.listo_la_copia_quedo_como_otra", { nombre }));
   }
 
   async function descargarCopiaAuto(archivo) {
     let t = null;
     try { t = await N.almacen.leerCopiaAuto(archivo); } catch (e) { /* abajo */ }
-    if (t) descargar(archivo, JSON.stringify(JSON.parse(t), null, 2)); else alert("No se pudo leer esa copia.");
+    if (t) descargar(archivo, JSON.stringify(JSON.parse(t), null, 2)); else alert(T("app.no_se_pudo_leer_esa_copia"));
   }
 
   // ---- Carpeta para guardar partidas (ventana Partidas) ----
@@ -3815,12 +3820,12 @@ window.Narrador = Narrador;
   function pintarCarpeta(c) {
     if (!N.almacen.hayCarpetaPosible()) return "";
     let h = '<div class="carpeta-guardado">';
-    if (!c) h += '<span>Las partidas se guardan en Chrome. Si querés, podés guardar algunas en una carpeta de tu compu, como archivos.</span><button type="button" data-elegir-carpeta>Elegir carpeta…</button>';
-    else if (!c.lista) h += '<span>📁 Carpeta «' + esc(c.nombre) + '»: Chrome necesita tu permiso para usarla; hasta entonces no se ven sus partidas.</span><button type="button" class="primario" data-permiso-carpeta>Dar permiso</button><button type="button" data-elegir-carpeta>Elegir otra…</button>';
+    if (!c) h += "<span>" + T("app.las_partidas_se_guardan_en_chrome") + '</span><button type="button" data-elegir-carpeta>' + T("app.elegir_carpeta") + "</button>";
+    else if (!c.lista) h += "<span>" + T("app.carpeta_chrome_necesita_tu_permiso_para", { nombre: esc(c.nombre) }) + '</span><button type="button" class="primario" data-permiso-carpeta>' + T("app.dar_permiso") + '</button><button type="button" data-elegir-carpeta>' + T("app.elegir_otra") + "</button>";
     else {
       const enCarpeta = (p) => p.lugar === "carpeta", vacia = !N.Partida.listarGuardadas().some(enCarpeta) && !N.Partida.listarPapelera().some(enCarpeta);
-      h += '<span>📁 Carpeta: «' + esc(c.nombre) + '». Cada partida puede estar en Chrome o en la carpeta («mover», en cada una).</span><button type="button" data-elegir-carpeta>Cambiar…</button>' +
-        (vacia ? '<button type="button" data-olvidar-carpeta title="Las partidas siguen en Chrome; los archivos que haya en la carpeta quedan ahí">Dejar de usarla</button>' : "");
+      h += "<span>" + T("app.carpeta_cada_partida_puede_estar_en", { nombre: esc(c.nombre) }) + '</span><button type="button" data-elegir-carpeta>' + T("app.cambiar") + "</button>" +
+        (vacia ? '<button type="button" data-olvidar-carpeta title="' + T("app.las_partidas_siguen_en_chrome_los") + '">' + T("app.dejar_de_usarla") + "</button>" : "");
     }
     return h + "</div>";
   }
@@ -3828,10 +3833,10 @@ window.Narrador = Narrador;
   async function elegirCarpeta() {
     const c = N.almacen.carpeta();
     if (c && c.lista && N.Partida.listarGuardadas().some((p) => p.lugar === "carpeta") &&
-      !confirm("Las partidas que están en la carpeta «" + c.nombre + "» dejan de verse acá (sus archivos quedan en esa carpeta: si la volvés a elegir, vuelven). ¿Elegir otra carpeta?")) return;
+      !confirm(T("app.las_partidas_que_estan_en_la", { nombre: c.nombre }))) return;
     App.partida.guardar();
     try { await N.almacen.elegirCarpeta(); }
-    catch (e) { if (!e || e.name !== "AbortError") alert("No se pudo usar esa carpeta: " + (e && e.message)); return; }
+    catch (e) { if (!e || e.name !== "AbortError") alert(T("app.no_se_pudo_usar_esa_carpeta", { x: (e && e.message) })); return; }
     // Con la carpeta nueva pueden cambiar las partidas y los datos compartidos: se vuelve a abrir todo.
     await N.almacen.listo();
     location.reload();
@@ -3839,7 +3844,7 @@ window.Narrador = Narrador;
 
   async function darPermisoCarpeta() {
     let r;
-    try { r = await N.almacen.darPermiso(); } catch (e) { alert("No se pudo abrir la carpeta: " + (e && e.message)); return; }
+    try { r = await N.almacen.darPermiso(); } catch (e) { alert(T("app.no_se_pudo_abrir_la_carpeta", { x: (e && e.message) })); return; }
     if (r === "conectada") { App.partida.guardar(); await N.almacen.listo(); location.reload(); }
     else avisoGuardado();
   }
@@ -3848,11 +3853,11 @@ window.Narrador = Narrador;
     const c = N.almacen.carpeta();
     if (!c) return;
     if (!confirm(a === "carpeta"
-      ? "¿Mover esta partida a la carpeta «" + c.nombre + "»? Queda ahí como archivo y se saca de Chrome."
-      : "¿Mover esta partida a Chrome? Se guarda en Chrome y se borra su archivo de la carpeta «" + c.nombre + "».")) return;
+      ? T("app.mover_esta_partida_a_la_carpeta", { nombre: c.nombre })
+      : T("app.mover_esta_partida_a_chrome_se", { nombre: c.nombre }))) return;
     if (id === App.partida.datos.id) App.partida.guardar();
     try { await N.almacen.mover(id, a); }
-    catch (e) { alert("No se pudo mover: " + (e && e.message) + "\nLa partida sigue donde estaba."); }
+    catch (e) { alert(T("app.no_se_pudo_mover_la_partida", { x: (e && e.message) })); }
     liberado();
   }
 
@@ -3873,9 +3878,9 @@ window.Narrador = Narrador;
       // Primer cartel: pedir el permiso. Cerrarlo sin darlo (×, Esc o «Seguir sin la carpeta») pide confirmación.
       const preguntar = () => {
         alEscape = confirmarSalida;
-        abrirDialogo('<h2>Tu partida está en una carpeta</h2><p>La última partida que usaste está guardada en la carpeta «' + esc(c.nombre) +
-          '». Chrome pide permiso para usarla (si te ofrece recordarlo, aceptá y no te lo vuelve a preguntar).</p>' +
-          '<div class="carpeta-guardado"><button type="button" class="primario" data-x="si">Abrir la carpeta</button><button type="button" data-x="no">Seguir sin la carpeta</button></div>', (cont) => {
+        abrirDialogo("<h2>" + T("app.tu_partida_esta_en_una_carpeta") + "</h2><p>" + T("app.la_ultima_partida_que_usaste_esta", { nombre: esc(c.nombre) }) +
+          "</p>" +
+          '<div class="carpeta-guardado"><button type="button" class="primario" data-x="si">' + T("app.abrir_la_carpeta") + '</button><button type="button" data-x="no">' + T("app.seguir_sin_la_carpeta") + "</button></div>", (cont) => {
           cont.querySelector('[data-x="si"]').addEventListener("click", async () => { try { await N.almacen.darPermiso(); } catch (e) { /* sigue sin carpeta */ } salir(); });
           cont.querySelector('[data-x="no"]').addEventListener("click", confirmarSalida);
           cont.querySelector("[data-cerrar-dialogo]").addEventListener("click", confirmarSalida);
@@ -3885,10 +3890,10 @@ window.Narrador = Narrador;
       // Segundo cartel: qué pasa si sigue sin la carpeta y cómo volver atrás. Cancelar (o × o Esc) vuelve al primero.
       const confirmarSalida = () => {
         alEscape = preguntar;
-        abrirDialogo('<h2>¿Seguir sin la carpeta?</h2><p>Si seguís sin la carpeta, <b>no vas a ver las partidas guardadas en «' + esc(c.nombre) +
-          '»</b>, entre ellas la última que usaste. No se borran: siguen ahí, en la carpeta.</p>' +
-          '<p>Para verlas más tarde: tocá <b>Partidas</b> (arriba) y, en el aviso de la carpeta, <b>Dar permiso</b>.</p>' +
-          '<div class="carpeta-guardado"><button type="button" class="primario" data-x="aceptar">Aceptar</button><button type="button" data-x="cancelar">Cancelar</button></div>', (cont) => {
+        abrirDialogo("<h2>" + T("app.seguir_sin_la_carpeta_2") + "</h2><p>" + T("app.si_seguis_sin_la_carpeta_no", { nombre: esc(c.nombre) }) +
+          "</p>" +
+          "<p>" + T("app.para_verlas_mas_tarde_toca_partidas") + "</p>" +
+          '<div class="carpeta-guardado"><button type="button" class="primario" data-x="aceptar">' + T("app.aceptar") + '</button><button type="button" data-x="cancelar">' + T("app.cancelar") + "</button></div>", (cont) => {
           cont.querySelector('[data-x="aceptar"]').addEventListener("click", salir);
           cont.querySelector('[data-x="cancelar"]').addEventListener("click", preguntar);
           cont.querySelector("[data-cerrar-dialogo]").addEventListener("click", preguntar);
@@ -3904,7 +3909,7 @@ window.Narrador = Narrador;
   // ---- Espacio usado (ventana Partidas) ----
   // El navegador da unos 5 MB para todo lo guardado (se cuenta en caracteres). Si se llena, la partida no se puede guardar.
   const LIMITE_ESPACIO = 5 * 1024 * 1024;
-  const tamTexto = (n) => n >= 1024 * 1024 * 1024 ? (n / 1024 / 1024 / 1024).toFixed(1).replace(".", ",") + " GB" : n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  const tamTexto = (n) => n >= 1024 * 1024 * 1024 ? N.idioma.decimal((n / 1024 / 1024 / 1024).toFixed(1)) + " GB" : n >= 1024 * 1024 ? N.idioma.decimal((n / 1024 / 1024).toFixed(1)) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
   // Lo guardado en el navegador agrupado por qué es, de lo más grande a lo más chico, con botones para liberar lugar.
   function filasEspacio(lista) {
@@ -3916,38 +3921,38 @@ window.Narrador = Narrador;
       const k = it.clave;
       if (k.startsWith("narrador.partida.")) {
         const id = k.slice("narrador.partida.".length), abierta = id === App.partida.datos.id;
-        filas.push({ tam: it.tam, texto: "Partida «" + (nombres.get(id) || id) + "»" + (abierta ? " (la abierta)" : ""), nota: abierta ? "" : "Se borra arriba, con su botón «Borrar»." });
+        filas.push({ tam: it.tam, texto: T("app.partida_2", { x: (nombres.get(id) || id) }) + (abierta ? " " + T("app.la_abierta") : ""), nota: abierta ? "" : T("app.se_borra_arriba_con_su_boton") });
       } else if (k.startsWith("narrador.papelera.")) {
         const id = k.slice("narrador.papelera.".length);
-        filas.push({ tam: it.tam, texto: "En la papelera: «" + (enPapelera.get(id) || id) + "»", nota: "Se restaura o se borra para siempre en «Papelera», más arriba." });
+        filas.push({ tam: it.tam, texto: T("app.en_la_papelera", { x: (enPapelera.get(id) || id) }), nota: T("app.se_restaura_o_se_borra_para") });
       } else if (k.startsWith("narrador.respaldo.")) {
         const id = k.slice("narrador.respaldo.".length);
-        filas.push({ tam: it.tam, texto: nombres.has(id) ? "Copia de «" + nombres.get(id) + "» de antes del cambio" : "Copia de antes del cambio de una partida que ya no está",
-          botones: '<button type="button" class="enlace" data-respaldo-partida="' + esc(id) + '" title="Bajarla como archivo (sirve para importarla en la versión anterior de la app)">↓ descargar</button> · <button type="button" class="enlace peligro" data-borrar-respaldo="' + esc(id) + '">borrar</button>' });
+        filas.push({ tam: it.tam, texto: nombres.has(id) ? T("app.copia_de_de_antes_del_cambio", { get: nombres.get(id) }) : T("app.copia_de_antes_del_cambio_de"),
+          botones: '<button type="button" class="enlace" data-respaldo-partida="' + esc(id) + '" title="' + T("app.bajarla_como_archivo_sirve_para") + '">' + T("app.descargar") + '</button> · <button type="button" class="enlace peligro" data-borrar-respaldo="' + esc(id) + '">' + T("app.borrar_2") + "</button>" });
       } else if (k === "narrador.paquetes.importados" || k === "narrador.paquetes.editados") {
         let d = {};
         try { d = JSON.parse(N.almacen.leer(k)) || {}; } catch (e) { /* dañado: cuenta entero abajo */ }
         let suma = 0;
         for (const [id, v] of Object.entries(d)) {
           const t = JSON.stringify(v).length; suma += t;
-          filas.push({ tam: t, texto: (k.endsWith("importados") ? "Paquete importado o creado" : "Tu versión del paquete") + " «" + ((v && v.nombre) || id) + "»", nota: "Se maneja en la ventana Paquetes." });
+          filas.push({ tam: t, texto: (k.endsWith("importados") ? T("app.paquete_importado_o_creado") : T("app.tu_version_del_paquete")) + " «" + ((v && v.nombre) || id) + "»", nota: T("app.se_maneja_en_la_ventana_paquetes") });
         }
         propios += Math.max(0, it.tam - suma);
       } else if (k === "narrador.aprendizaje") {
-        filas.push({ tam: it.tam, texto: "Lo aprendido de tus correcciones", nota: "Sirve en todas las partidas; si lo borrás, vuelve a aprender de cero.",
-          botones: '<button type="button" class="enlace peligro" data-borrar-aprendizaje>borrar</button>' });
+        filas.push({ tam: it.tam, texto: T("app.lo_aprendido_de_tus_correcciones"), nota: T("app.sirve_en_todas_las_partidas_si"),
+          botones: '<button type="button" class="enlace peligro" data-borrar-aprendizaje>' + T("app.borrar_2") + "</button>" });
       } else if (k.startsWith("narrador.")) propios += it.tam;
       else { otros += it.tam; otrasClaves.push(it); }
     }
-    if (propios) filas.push({ tam: propios, texto: "Preferencias y otros datos de The Adventure Table" });
+    if (propios) filas.push({ tam: propios, texto: T("app.preferencias_y_otros_datos_de_the") });
     if (otros) {
       // Los nombres con que las otras páginas guardaron sus datos, de lo más grande a lo más chico: suelen decir de qué página son.
       const claves = otrasClaves.sort((a, b) => b.tam - a.tam), max = 15;
-      const detalle = '<details class="espacio-otras"><summary>Ver qué es (' + claves.length + (claves.length === 1 ? " dato" : " datos") + ")</summary>" +
-        '<p class="suave">Las páginas que abrís con doble clic desde archivos de esta compu comparten este lugar con The Adventure Table; desde acá no se pueden borrar.</p><ul>' +
+      const detalle = '<details class="espacio-otras"><summary>' + T("app.ver_que_es_dato", { nClaves: claves.length }) + "</summary>" +
+        '<p class="suave">' + T("app.las_paginas_que_abris_con_doble") + "</p><ul>" +
         claves.slice(0, max).map((c) => "<li><span>" + esc(c.clave.length > 60 ? c.clave.slice(0, 57) + "…" : c.clave) + "</span><b>" + tamTexto(c.tam) + "</b></li>").join("") +
-        (claves.length > max ? '<li class="suave">y ' + (claves.length - max) + " más, más chicos</li>" : "") + "</ul></details>";
-      filas.push({ tam: otros, texto: "De otras páginas", nota: "Datos de otras páginas abiertas desde archivos de esta compu; desde acá no se pueden borrar.", detalle });
+        (claves.length > max ? '<li class="suave">' + T("app.y_mas_mas_chicos", { x: (claves.length - max) }) + "</li>" : "") + "</ul></details>";
+      filas.push({ tam: otros, texto: T("app.de_otras_paginas"), nota: T("app.datos_de_otras_paginas_abiertas_desde"), detalle });
     }
     return filas.sort((a, b) => b.tam - a.tam);
   }
@@ -3963,17 +3968,17 @@ window.Narrador = Narrador;
     // En la base de datos de Chrome el lugar sobra: se muestra lo que ocupa, sin barra.
     if (N.almacen.modo === "chrome") {
       const e = N.almacen.error(), mal = !!(e && e.lugar === "chrome");
-      let h = '<details id="espacio-usado" class="espacio-usado' + (mal ? " lleno" : "") + '"' + (mal ? " open" : "") + "><summary>Espacio usado en Chrome: " + tamTexto(total) + "</summary>";
+      let h = '<details id="espacio-usado" class="espacio-usado' + (mal ? " lleno" : "") + '"' + (mal ? " open" : "") + "><summary>" + T("app.espacio_usado_en_chrome", { tamTexto: tamTexto(total) }) + "</summary>";
       h += '<p class="suave" id="espacio-cuota"></p>';
-      if (mal) h += '<p class="espacio-aviso">⚠ Chrome no pudo guardar lo último que hiciste. Exportá la partida (botón Exportar).</p>';
+      if (mal) h += '<p class="espacio-aviso">' + T("app.chrome_no_pudo_guardar_lo_ultimo") + "</p>";
       h += '<ul class="espacio-lista">';
       for (const f of filas) h += filaEspacio(f);
       return h + "</ul></details>";
     }
     const pct = Math.min(100, Math.round(100 * total / LIMITE_ESPACIO)), lleno = App.partida.sinLugar || pct >= 90;
-    let h = '<details id="espacio-usado" class="espacio-usado' + (lleno ? " lleno" : "") + '"' + (lleno ? " open" : "") + "><summary>Espacio usado: " + tamTexto(total) + " de unos 5 MB (" + pct + " %)</summary>";
+    let h = '<details id="espacio-usado" class="espacio-usado' + (lleno ? " lleno" : "") + '"' + (lleno ? " open" : "") + "><summary>" + T("app.espacio_usado_de_unos_5_mb", { tamTexto: tamTexto(total), pct }) + "</summary>";
     h += '<div class="espacio-barra"><span style="width:' + pct + '%"></span></div>';
-    if (App.partida.sinLugar) h += '<p class="espacio-aviso">⚠ El navegador se quedó sin lugar: lo último que hiciste <b>no se guardó</b>. Exportá la partida (botón Exportar) y liberá lugar acá abajo; con la próxima tirada se vuelve a guardar.</p>';
+    if (App.partida.sinLugar) h += '<p class="espacio-aviso">' + T("app.el_navegador_se_quedo_sin_lugar") + "</p>";
     h += '<ul class="espacio-lista">';
     for (const f of filas) h += filaEspacio(f);
     return h + "</ul></details>";
@@ -3983,7 +3988,7 @@ window.Narrador = Narrador;
   function rellenarCuota() {
     const p = $("#espacio-cuota");
     if (!p || !navigator.storage || !navigator.storage.estimate) return;
-    navigator.storage.estimate().then((e) => { if (e && e.quota) p.textContent = "Chrome deja guardar hasta unos " + tamTexto(e.quota) + "; las partidas que están en la carpeta no cuentan."; }).catch(() => {});
+    navigator.storage.estimate().then((e) => { if (e && e.quota) p.textContent = T("app.chrome_deja_guardar_hasta_unos_las", { tamTexto: tamTexto(e.quota) }); }).catch(() => {});
   }
 
   // Después de borrar algo en la ventana Partidas: si la partida no se había podido guardar, lo intenta de nuevo, y
@@ -4003,13 +4008,13 @@ window.Narrador = Narrador;
     let a = $("#aviso-sin-lugar");
     if (!e && !sinLugar) { if (a) a.remove(); return; }
     let h;
-    if (sinLugar) h = '⚠ <b>No se está guardando:</b> el navegador se quedó sin lugar, y lo que hagas se pierde al recargar o cerrar. Exportá la partida y <button type="button" data-ver-espacio>liberá lugar</button>.';
+    if (sinLugar) h = T("app.no_se_esta_guardando_el_navegador") + ' <button type="button" data-ver-espacio>' + T("app.libera_lugar") + "</button>.";
     else if (e.lugar === "carpeta") {
       const c = N.almacen.carpeta();
-      h = '⚠ <b>No se está guardando en la carpeta' + (c ? " «" + esc(c.nombre) + "»" : "") + ":</b> " + (e.nombre === "NotAllowedError" ? "falta el permiso para usarla" : "no se pudo escribir (¿la moviste, la borraste o está abierta en otro programa?)") +
-        ', y lo que hagas se pierde al recargar o cerrar. <button type="button" data-permiso-carpeta>Volver a intentar</button> · Por las dudas, exportá la partida.';
-    } else h = '⚠ <b>No se está guardando:</b> ' + (e.nombre === "QuotaExceededError" ? "Chrome se quedó sin lugar" : "Chrome no pudo guardar (" + esc(e.mensaje) + ")") +
-      ', y lo que hagas se pierde al recargar o cerrar. <button type="button" data-reintentar-guardado>Volver a intentar</button> · Por las dudas, exportá la partida.';
+      h = T("app.no_se_esta_guardando_en_la", { x: (c ? " «" + esc(c.nombre) + "»" : ""), x2: (e.nombre === "NotAllowedError" ? T("app.falta_el_permiso_para_usarla") : T("app.no_se_pudo_escribir_la_moviste")) }) +
+        ' <button type="button" data-permiso-carpeta>' + T("app.volver_a_intentar") + "</button> · " + T("app.por_las_dudas_exporta_la_partida");
+    } else h = T("app.no_se_esta_guardando_y_lo", { x: (e.nombre === "QuotaExceededError" ? T("app.chrome_se_quedo_sin_lugar") : T("app.chrome_no_pudo_guardar", { mensaje: esc(e.mensaje) })) }) +
+      ' <button type="button" data-reintentar-guardado>' + T("app.volver_a_intentar") + "</button> · " + T("app.por_las_dudas_exporta_la_partida");
     if (!a) {
       a = document.createElement("div");
       a.id = "aviso-sin-lugar";
@@ -4023,7 +4028,7 @@ window.Narrador = Narrador;
   function dialogoPaquetes() {
     const activos = App.partida.datos.paquetes;
     const todos = Array.from(N.paquetes.disponibles.values());
-    let h = "<h2>Paquetes de contenido</h2><p>Se combinan según este orden; si dos definen lo mismo, gana el de más arriba (los que vienen de otros van debajo).</p><ul class=\"paquetes\">";
+    let h = "<h2>" + T("app.paquetes_de_contenido") + "</h2><p>" + T("app.se_combinan_segun_este_orden_si") + "</p><ul class=\"paquetes\">";
     const nombreDe = (id) => { const x = N.paquetes.disponibles.get(id); return x ? x.datos.nombre_corto || x.datos.nombre || id : id; };
     // Avisos de dependencias, a la vista junto a cada paquete: qué le falta, y a quiénes rompería si se lo apaga.
     const notaDependencias = (id, on) => {
@@ -4032,32 +4037,32 @@ window.Narrador = Narrador;
       const faltan = (d.requiere || []).filter((q) => !activos.includes(q) && !activos.some((x) => (N.paquetes.disponibles.get(x) || { datos: {} }).datos.reemplaza === q));
       const lo_usan = activos.filter((x) => x !== id && ((N.paquetes.disponibles.get(x) || { datos: {} }).datos.requiere || []).includes(id));
       let n = "";
-      if (faltan.length) n += '<div class="paq-dep paq-dep-falta">⚠ Necesita ' + faltan.map((q) => esc(nombreDe(q))).join(", ") + ", que no está activo: puede no funcionar bien.</div>";
-      if (lo_usan.length) n += '<div class="paq-dep">Lo necesitan: ' + lo_usan.map((q) => esc(nombreDe(q))).join(", ") + ". Si lo desactivás, esos pueden fallar.</div>";
+      if (faltan.length) n += '<div class="paq-dep paq-dep-falta">' + T("app.necesita_que_no_esta_activo_puede", { faltan: faltan.map((q) => esc(nombreDe(q))).join(", ") }) + "</div>";
+      if (lo_usan.length) n += '<div class="paq-dep">' + T("app.lo_necesitan_si_lo_desactivas_esos", { lo_usan: lo_usan.map((q) => esc(nombreDe(q))).join(", ") }) + "</div>";
       return n;
     };
     // Se muestra al revés de como se guarda: arriba el que gana (el último de la lista).
     const ordenados = activos.filter((id) => N.paquetes.disponibles.has(id)).reverse().concat(todos.map((r) => r.datos.id).filter((id) => !activos.includes(id)));
     for (const id of ordenados) {
       const r = N.paquetes.disponibles.get(id), d = r.datos, on = activos.includes(id);
-      const origen = r.editado ? "de la app · modificado por vos" : r.origen === "importado" ? "propio / importado" : "de la app";
+      const origen = r.editado ? T("app.de_la_app_modificado_por_vos") : r.origen === "importado" ? T("app.propio_importado") : T("app.de_la_app");
       h += '<li><label><input type="checkbox" data-paquete="' + esc(id) + '"' + (on ? " checked" : "") + "> <b>" + esc(d.nombre || id) + "</b></label> <small>" + esc(id) + " v" + esc(d.version || "?") + " · " + origen + (d.licencia ? " · " + esc(d.licencia) : "") + "</small>" +
-        (on ? ' <button data-subir="' + esc(id) + '" title="Subir">↑</button><button data-bajar="' + esc(id) + '" title="Bajar">↓</button>' : "") +
-        ' <button data-editar-paquete="' + esc(id) + '" title="Cambiar tablas, procedimientos, opciones, textos y atajos de este paquete">Editar</button>' +
-        '<button data-exportar-paquete="' + esc(id) + '" title="Bajar el paquete como archivo .js">Exportar</button>' +
-        (r.editado ? '<button data-restaurar-paquete="' + esc(id) + '" title="Descartar tu versión y volver al original">Restaurar original</button>' : "") +
-        (r.origen === "importado" ? ' <button data-borrar-paquete="' + esc(id) + '">Quitar</button>' : "") + notaDependencias(id, on) + "</li>";
+        (on ? ' <button data-subir="' + esc(id) + '" title="' + T("app.subir_2") + '">↑</button><button data-bajar="' + esc(id) + '" title="' + T("app.bajar_2") + '">↓</button>' : "") +
+        ' <button data-editar-paquete="' + esc(id) + '" title="' + T("app.cambiar_tablas_procedimientos_opciones") + '">' + T("app.editar") + "</button>" +
+        '<button data-exportar-paquete="' + esc(id) + '" title="' + T("app.bajar_el_paquete_como_archivo_js") + '">' + T("app.exportar") + "</button>" +
+        (r.editado ? '<button data-restaurar-paquete="' + esc(id) + '" title="' + T("app.descartar_tu_version_y_volver_al") + '">' + T("app.restaurar_original") + "</button>" : "") +
+        (r.origen === "importado" ? ' <button data-borrar-paquete="' + esc(id) + '">' + T("app.quitar") + "</button>" : "") + notaDependencias(id, on) + "</li>";
     }
-    if (!ordenados.length) h += '<li class="vacio">No hay paquetes cargados.</li>';
-    h += '</ul><p><button data-accion="importar-paquete">Importar paquete (.json o .js)</button></p>';
+    if (!ordenados.length) h += '<li class="vacio">' + T("app.no_hay_paquetes_cargados") + "</li>";
+    h += '</ul><p><button data-accion="importar-paquete">' + T("app.importar_paquete_json_o_js") + "</button></p>";
     // Crear uno vacío, o una copia propia de cualquiera (para modificarlo sin tocar el original).
-    h += '<h3>Crear un paquete</h3><form id="form-paquete-nuevo"><label>Partir de<select name="desde"><option value="">Un paquete vacío</option>' +
-      todos.map((x) => '<option value="' + esc(x.datos.id) + '">Copia de ' + esc(x.datos.nombre || x.datos.id) + "</option>").join("") + "</select></label>" +
-      '<label>Id (minúsculas, sin tildes ni espacios)<input name="idpaquete" required pattern="[a-z0-9][a-z0-9_\\-]*" placeholder="mis-tablas"></label>' +
-      '<label>Nombre<input name="nombre" placeholder="Mis tablas"></label><button class="primario">Crear y editar</button></form>' +
-      '<p><small>Una copia reemplaza en esta partida al paquete del que sale (queda en el mismo lugar del orden); el original sigue disponible y se puede volver a tildar.</small></p>';
+    h += "<h3>" + T("app.crear_un_paquete") + '</h3><form id="form-paquete-nuevo"><label>' + T("app.partir_de") + '<select name="desde"><option value="">' + T("app.un_paquete_vacio") + "</option>" +
+      todos.map((x) => '<option value="' + esc(x.datos.id) + '">' + T("app.copia_de", { nombre: esc(x.datos.nombre || x.datos.id) }) + "</option>").join("") + "</select></label>" +
+      "<label>" + T("app.id_minusculas_sin_tildes_ni_espacios") + '<input name="idpaquete" required pattern="[a-z0-9][a-z0-9_\\-]*" placeholder="mis-tablas"></label>' +
+      "<label>" + T("app.nombre") + '<input name="nombre" placeholder="' + T("app.mis_tablas") + '"></label><button class="primario">' + T("app.crear_y_editar") + "</button></form>" +
+      "<p><small>" + T("app.una_copia_reemplaza_en_esta_partida") + "</small></p>";
     const avisos = App.contenido.avisos.concat(N.paquetes.errores);
-    if (avisos.length) h += '<h3>Avisos</h3><ul class="avisos-lista">' + avisos.map((a) => "<li>" + esc(a) + "</li>").join("") + "</ul>";
+    if (avisos.length) h += "<h3>" + T("app.avisos") + '</h3><ul class="avisos-lista">' + avisos.map((a) => "<li>" + esc(a) + "</li>").join("") + "</ul>";
     abrirDialogo(h);
   }
 
@@ -4069,8 +4074,8 @@ window.Narrador = Narrador;
   function dialogoOpciones() {
     const ops = Object.values(App.contenido.opciones);
     const valores = App.motor.opciones();
-    let h = "<h2>Opciones de la partida</h2>";
-    if (!ops.length) h += '<p class="vacio">Los paquetes activos no tienen opciones.</p>';
+    let h = "<h2>" + T("app.opciones_de_la_partida") + "</h2>";
+    if (!ops.length) h += '<p class="vacio">' + T("app.los_paquetes_activos_no_tienen_opciones") + "</p>";
     h += '<form id="form-opciones">';
     for (const o of ops) {
       const v = valores[o.id];
@@ -4094,25 +4099,25 @@ window.Narrador = Narrador;
       if (o.nota) h += "<small>" + esc(o.nota) + "</small>";
       h += "</div>";
     }
-    if (ops.length) h += '<button class="primario">Guardar</button> <button type="button" data-restablecer>Volver a los valores del paquete</button>';
+    if (ops.length) h += '<button class="primario">' + T("app.guardar") + '</button> <button type="button" data-restablecer>' + T("app.volver_a_los_valores_del_paquete") + "</button>";
     h += "</form>";
 
-    h += '<h2>Preferencias de este navegador</h2><p><small>Se guardan solas al cambiarlas.</small></p><form id="form-preferencias">' +
-      filaPreferencia("Confirmar la interpretación antes de tirar", '<input type="checkbox" name="confirmar"' + (App.prefs.confirmar ? " checked" : "") + ">") +
-      filaPreferencia("Marca de nota (al principio del mensaje; si es @, seguida de un espacio)", '<input name="marcaNota" maxlength="3" size="4" value="' + esc(App.prefs.marcaNota) + '">') +
+    h += "<h2>" + T("app.preferencias_de_este_navegador") + "</h2><p><small>" + T("app.se_guardan_solas_al_cambiarlas") + '</small></p><form id="form-preferencias">' +
+      filaPreferencia(T("app.confirmar_la_interpretacion_antes_de"), '<input type="checkbox" name="confirmar"' + (App.prefs.confirmar ? " checked" : "") + ">") +
+      filaPreferencia(T("app.marca_de_nota_al_principio_del"), '<input name="marcaNota" maxlength="3" size="4" value="' + esc(App.prefs.marcaNota) + '">') +
       htmlOpcionesIA() +
-      '<h3>Pistas para interpretar: qué pesa más</h3><p><small>Cada dato suma puntos según estas señales y arriba se muestran los de más puntaje. Dejá un campo vacío para usar el valor de siempre.</small></p>' +
+      "<h3>" + T("app.pistas_para_interpretar_que_pesa_mas") + "</h3><p><small>" + T("app.cada_dato_suma_puntos_segun_estas") + "</small></p>" +
       Object.keys(N.pistas.PESOS).map((k) => filaPreferencia(N.pistas.TEXTOS_PESOS[k], '<input type="number" min="0" step="' + (k === "decaimiento" ? "0.05" : "1") + '" name="pp-' + k + '" placeholder="' + N.pistas.PESOS[k] + '" value="' + esc(((App.prefs.pistas || {})[k] === undefined) ? "" : App.prefs.pistas[k]) + '">')).join("") + "</form>";
 
     const ejemplos = N.aprendizaje.datos().ejemplos;
-    h += "<h2>Correcciones aprendidas (" + ejemplos.length + ")</h2><p><small>Cuando corregís qué tipo de pregunta era o qué tabla usar, se recuerda y se aplica a frases parecidas. Se pueden exportar como datos de entrenamiento.</small></p>";
+    h += "<h2>" + T("app.correcciones_aprendidas", { nEjemplos: ejemplos.length }) + "</h2><p><small>" + T("app.cuando_corregis_que_tipo_de_pregunta") + "</small></p>";
     if (ejemplos.length) {
       h += '<ul class="paquetes">' + ejemplos.slice().reverse().slice(0, 50).map((e) => {
         const it = intencionDe(e.corregida.intencion);
         const tabla = Object.values(e.corregida.parametros || {}).map((v) => { const t = App.contenido.tablas[v]; return t ? t.nombre : v; }).join(", ");
-        return "<li><span>«" + esc(e.texto) + "» → <b>" + esc(it ? it.texto : e.corregida.intencion) + "</b>" + (tabla ? " · " + esc(tabla) : "") + '</span><button data-olvidar="' + esc(e.clave) + '" title="Olvidar">×</button></li>';
+        return "<li><span>«" + esc(e.texto) + "» → <b>" + esc(it ? it.texto : e.corregida.intencion) + "</b>" + (tabla ? " · " + esc(tabla) : "") + '</span><button data-olvidar="' + esc(e.clave) + '" title="' + T("app.olvidar") + '">×</button></li>';
       }).join("") + "</ul>";
-      h += '<p><button data-accion="exportar-aprendizaje">Exportar (.json)</button> <button data-accion="olvidar-todo">Olvidar todas</button></p>';
+      h += '<p><button data-accion="exportar-aprendizaje">' + T("app.exportar_json") + '</button> <button data-accion="olvidar-todo">' + T("app.olvidar_todas") + "</button></p>";
     }
     abrirDialogo(h);
   }
@@ -4126,17 +4131,17 @@ window.Narrador = Narrador;
   function htmlOpcionesIA() {
     if (!N.consulta.hay()) return "";
     const o = opcionesIA(), D = N.consulta.DEFECTO;
-    return '<h3>Interpretar con IA</h3><p><small>Suma un botón al cuadro de «Interpretación»: un modelo de lenguaje que corre en tu compu propone qué puede significar lo que salió. ' +
-      "No se guarda nada hasta que tocás «Usar». A la dirección de abajo se le mandan la pregunta, lo que salió, lo que pasó en la escena, las notas de Contexto «Siempre presente» (si no marcás ninguna, la primera que escribiste) y lo más importante de las Pistas.</small></p>" +
-      filaPreferencia("Interpretar con IA (experimental)", '<input type="checkbox" name="iaActiva"' + (o.activa ? " checked" : "") + ">") +
-      filaPreferencia("Dirección", '<input name="iaDireccion" size="26" spellcheck="false" placeholder="' + esc(D.direccion) + '" value="' + esc(o.direccion) + '">') +
-      filaPreferencia("Modelo", '<input name="iaModelo" size="26" spellcheck="false" placeholder="' + esc(D.modelo) + '" value="' + esc(o.modelo) + '">') +
-      '<details class="ayuda-guia"><summary>Cómo preparar LM Studio</summary><ol>' +
-      "<li><b>Cargá el modelo.</b> En LM Studio, descargalo y cargalo. El nombre con el que figura va en «Modelo», igual, letra por letra.</li>" +
-      "<li><b>Encendé el servidor.</b> En la parte para desarrolladores (Developer), prendé el servidor (Start server). La dirección que muestra va en «Dirección».</li>" +
-      "<li><b>Activá CORS</b> (Enable CORS), en los ajustes del servidor. Sin eso, el navegador no deja que la app le hable.</li>" +
-      "<li><b>Al terminar, desactivá CORS</b> y apagá el servidor. Mientras está activado, cualquier página que tengas abierta puede usar el modelo.</li>" +
-      "</ol><p>La primera respuesta puede tardar más. Si el navegador pide permiso para conectarse a tu red local, aceptalo.</p></details>";
+    return "<h3>" + T("app.interpretar_con_ia") + "</h3><p><small>" + T("app.suma_un_boton_al_cuadro_de") +
+      "</small></p>" +
+      filaPreferencia(T("app.interpretar_con_ia_experimental"), '<input type="checkbox" name="iaActiva"' + (o.activa ? " checked" : "") + ">") +
+      filaPreferencia(T("app.direccion"), '<input name="iaDireccion" size="26" spellcheck="false" placeholder="' + esc(D.direccion) + '" value="' + esc(o.direccion) + '">') +
+      filaPreferencia(T("app.modelo"), '<input name="iaModelo" size="26" spellcheck="false" placeholder="' + esc(D.modelo) + '" value="' + esc(o.modelo) + '">') +
+      '<details class="ayuda-guia"><summary>' + T("app.como_preparar_lm_studio") + "</summary><ol>" +
+      "<li>" + T("app.carga_el_modelo_en_lm_studio") + "</li>" +
+      "<li>" + T("app.encende_el_servidor_en_la_parte") + "</li>" +
+      "<li>" + T("app.activa_cors_enable_cors_en_los") + "</li>" +
+      "<li>" + T("app.al_terminar_desactiva_cors_y_apaga") + "</li>" +
+      "</ol><p>" + T("app.la_primera_respuesta_puede_tardar_mas") + "</p></details>";
   }
 
   // Entradas de la tabla que pesa una opción de tipo `pesos`.
@@ -4148,7 +4153,7 @@ window.Narrador = Narrador;
   function pintarTabla(t) {
     let h = "<h3>" + esc(t.nombre) + " <small>(" + esc(t.id) + " · " + esc(t.dado) + " · " + esc(t.paquete) + ")</small></h3>";
     if (t.nota) h += "<p>" + esc(t.nota) + "</p>";
-    const filaEntradas = (es) => es.map((e) => "<tr><td>" + (e.rango ? (e.rango[0] === e.rango[1] ? e.rango[0] : e.rango[0] + "–" + e.rango[1]) : e.peso !== undefined ? "peso " + esc(e.peso) : "") + "</td><td>" + esc(e.texto) + (e.nota ? '<br><small>' + esc(e.nota) + "</small>" : "") + "</td></tr>").join("");
+    const filaEntradas = (es) => es.map((e) => "<tr><td>" + (e.rango ? (e.rango[0] === e.rango[1] ? e.rango[0] : e.rango[0] + "–" + e.rango[1]) : e.peso !== undefined ? T("app.peso", { peso: esc(e.peso) }) : "") + "</td><td>" + esc(e.texto) + (e.nota ? '<br><small>' + esc(e.nota) + "</small>" : "") + "</td></tr>").join("");
     // Listas largas de un número por entrada: en columnas, como suelen estar impresas.
     if (t.tipo === "simple" && t.entradas.length > 24 && t.entradas.every((e) => e.rango && e.rango[0] === e.rango[1])) {
       return h + '<ol class="columnas">' + t.entradas.map((e) => "<li><b>" + e.rango[0] + ":</b> " + esc(e.texto) + "</li>").join("") + "</ol>";
@@ -4189,12 +4194,12 @@ window.Narrador = Narrador;
           // Al pasar el mouse, los rangos de cada resultado (la celda muestra los números como en el libro).
           const rs = rangosDe(c);
           const tit = rs ? rs.filter((r) => r.rangos.length).map((r) => r.texto + ": " + rangosTexto(r.rangos)).join(" · ") : "";
-          h += "<td" + (tit ? ' title="' + esc(tit) + '"' : "") + ">" + (!c ? "?" : c.modo === "condicion" ? c.valores.map(esc).join(" / ") : c.entradas.length + " entradas") + "</td>";
+          h += "<td" + (tit ? ' title="' + esc(tit) + '"' : "") + ">" + (!c ? "?" : c.modo === "condicion" ? c.valores.map(esc).join(" / ") : T("app.entradas", { nEntradas: c.entradas.length })) + "</td>";
         }
         h += "</tr>";
       }
       h += "</tbody></table>";
-      if (t.resultados.length) h += "<p><small>Resultados: " + t.resultados.map((r) => esc(r.texto) + (r.si ? " si <code>" + esc(r.si) + "</code>" : " (si no)")).join(" · ") + "</small></p>";
+      if (t.resultados.length) h += "<p><small>" + T("app.resultados") + " " + t.resultados.map((r) => esc(r.texto) + (r.si ? " " + T("app.si", { si: esc(r.si) }) : " " + T("app.si_no"))).join(" · ") + "</small></p>";
       return h;
     }
     for (const v of t.ejes[0].valores) {
@@ -4207,11 +4212,11 @@ window.Narrador = Narrador;
 
   function dialogoTablas(idElegida) {
     const tablas = Object.values(App.contenido.tablas);
-    if (!tablas.length) return abrirDialogo('<h2>Tablas</h2><p class="vacio">No hay tablas en los paquetes activos.</p>');
+    if (!tablas.length) return abrirDialogo("<h2>" + T("app.tablas") + '</h2><p class="vacio">' + T("app.no_hay_tablas_en_los_paquetes") + "</p>");
     const t = App.contenido.tablas[idElegida] || tablas[0];
-    let h = '<h2>Tablas</h2><p class="buscar-tabla"><input type="search" data-buscar-tabla placeholder="Buscar tabla por nombre o tema…" aria-label="Buscar tabla" autocomplete="off"></p><div class="tablas-halladas" hidden></div>' +
+    let h = "<h2>" + T("app.tablas") + '</h2><p class="buscar-tabla"><input type="search" data-buscar-tabla placeholder="' + T("app.buscar_tabla_por_nombre_o_tema") + '" aria-label="' + T("app.buscar_tabla") + '" autocomplete="off"></p><div class="tablas-halladas" hidden></div>' +
       '<p><select data-ver-tabla>' + opcionesHtml(tablas.map((x) => ({ id: x.id, texto: x.nombre, grupo: x.grupo, paquete: x.paquete })), t.id) + "</select> ";
-    h += (t.tipo === "simple" ? '<button data-tirar-tabla="' + esc(t.id) + '">Tirar en esta tabla</button>' : "") + "</p>";
+    h += (t.tipo === "simple" ? '<button data-tirar-tabla="' + esc(t.id) + '">' + T("app.tirar_en_esta_tabla") + "</button>" : "") + "</p>";
     abrirDialogo(h + pintarTabla(t));
   }
 
@@ -4252,9 +4257,9 @@ window.Narrador = Narrador;
     const conNota = l.map(([a]) => a.con_nota).find(Boolean);
     // El título lo pone la lista (`acciones_titulo`, ej. «Tiradas sugeridas»); si no, «Acciones» (no todos los botones tiran algo).
     const def = App.contenido.estado.listas[lista];
-    return '<h3>' + esc((def && def.acciones_titulo) || "Acciones") + '</h3><div class="acciones-ficha-caja"><p class="acciones-ficha">' + l.map(([a, i, pr]) =>
+    return '<h3>' + esc((def && def.acciones_titulo) || T("app.acciones")) + '</h3><div class="acciones-ficha-caja"><p class="acciones-ficha">' + l.map(([a, i, pr]) =>
       '<button type="button"' + (pr ? ' class="primario"' : "") + ' data-accion-ficha="' + i + '" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '" title="' + esc(descPlana(a.descripcion)) + '">' + esc(a.texto) + "</button>").join(" ") + "</p>" +
-      (conNota ? '<textarea class="nota-accion" rows="2" data-nota-accion placeholder="' + esc(typeof conNota === "string" ? conNota : "Nota (opcional)") + '" aria-label="Nota para el botón"></textarea>' : "") + "</div>" +
+      (conNota ? '<textarea class="nota-accion" rows="2" data-nota-accion placeholder="' + esc(typeof conNota === "string" ? conNota : T("app.nota_opcional")) + '" aria-label="' + T("app.nota_para_el_boton") + '"></textarea>' : "") + "</div>" +
       queHaceCadaUno(l.map(([a]) => a));
   }
   // Debajo de los botones de una ficha, un «? Qué hace cada uno» que despliega el `texto` y la `descripcion` de cada uno
@@ -4263,7 +4268,7 @@ window.Narrador = Narrador;
   function queHaceCadaUno(botones) {
     const l = botones.filter((b) => b && b.descripcion);
     if (!l.length) return "";
-    return '<details class="que-hace"' + (App.queHaceAbierto ? " open" : "") + '><summary>? Qué hace cada uno</summary><ul>' +
+    return '<details class="que-hace"' + (App.queHaceAbierto ? " open" : "") + "><summary>" + T("app.que_hace_cada_uno") + "</summary><ul>" +
       l.map((b) => "<li><b>" + esc(b.texto || b.procedimiento || "") + "</b>: " + descHtml(b.descripcion) + "</li>").join("") + "</ul></details>";
   }
   document.addEventListener("toggle", (e) => {
@@ -4317,9 +4322,9 @@ window.Narrador = Narrador;
     if (!caja) return;
     const l = buscarTablas(campo.value);
     caja.hidden = !campo.value.trim();
-    caja.innerHTML = !l.length ? '<p class="vacio">Ninguna tabla coincide.</p>' :
+    caja.innerHTML = !l.length ? '<p class="vacio">' + T("app.ninguna_tabla_coincide") + "</p>" :
       "<ul>" + l.slice(0, 30).map((t) => '<li><a href="#" data-abrir-tabla="' + esc(t.id) + '">' + esc(t.nombre) + "</a>" + (t.grupo ? ' <small class="suave">' + esc(t.grupo) + "</small>" : "") + "</li>").join("") + "</ul>" +
-      (l.length > 30 ? '<p class="suave"><small>Y ' + (l.length - 30) + " más: escribí algo más preciso.</small></p>" : "");
+      (l.length > 30 ? '<p class="suave"><small>' + T("app.y_mas_escribi_algo_mas_preciso", { x: (l.length - 30) }) + "</small></p>" : "");
   }
 
   // En la ficha de una mazmorra (según `mapa.mazmorra` del paquete): su plano de salas y pasillos.
@@ -4384,8 +4389,7 @@ window.Narrador = Narrador;
     const nEsp = N.asentamiento.numerosDeEspacios(plano).length;
     const otroTam = plano.tamano && plano.tamano !== inf.tamano, otraCant = cap && cap.max !== nEsp;
     if (!otroTam && !otraCant) return "";
-    return "El plano se hizo cuando era " + textoValorCampo(inf.def, inf.cfg.campo || "tamano", plano.tamano || inf.tamano).toLowerCase() + " (" + nEsp + (nEsp === 1 ? " espacio" : " espacios") + ")" +
-      (cap ? " y ahora admite " + cap.max + " puntos de interés" : "") + ". «Otro plano» lo rehace con el tamaño de ahora y vuelve a ubicar los puntos de interés.";
+    return T("app.el_plano_se_hizo_cuando_era", { textoValorCampo: textoValorCampo(inf.def, inf.cfg.campo || "tamano", plano.tamano || inf.tamano).toLowerCase(), nEsp, x: (cap ? " " + T("app.y_ahora_admite_puntos_de_interes", { max: cap.max }) : "") });
   }
 
   // En la ficha de un punto de interés (un lugar «dentro» de un asentamiento con plano): en qué espacio del plano está, y para cambiarlo.
@@ -4395,35 +4399,35 @@ window.Narrador = Narrador;
     const padreId = String((el.campos || {})[cap.dentro || "dentro"] || ""), padre = padreId && App.partida.lista(lista).find((x) => x.id === padreId);
     const es = padre && espaciosDeAsentamiento(lista, padre);
     if (!es) return "";
-    const AS = N.asentamiento, titulo = "<h3>Espacio en el plano de «" + esc(nombreVisible(lista, padre)) + "»</h3>";
-    if (el.cerrado) return titulo + '<p class="suave"><small>Está tachado: no ocupa ningún espacio del plano. Si lo destachás y su espacio sigue libre, vuelve ahí; si no, se le da otro.</small></p>';
+    const AS = N.asentamiento, titulo = "<h3>" + T("app.espacio_en_el_plano_de", { nombreVisible: esc(nombreVisible(lista, padre)) }) + "</h3>";
+    if (el.cerrado) return titulo + '<p class="suave"><small>' + T("app.esta_tachado_no_ocupa_ningun_espacio") + "</small></p>";
     const mio = AS.espacioDe(es.plano, el.id), ocupa = {};
     for (const x of es.pt.vivos) { const n = AS.espacioDe(es.plano, x.id); if (n) ocupa[n] = x; }
-    const opciones = (mio ? "" : '<option value="" selected>(sin espacio: el plano está lleno)</option>') + AS.numerosDeEspacios(es.plano).map((n) => {
+    const opciones = (mio ? "" : '<option value="" selected>' + T("app.sin_espacio_el_plano_esta_lleno") + "</option>") + AS.numerosDeEspacios(es.plano).map((n) => {
       const o = ocupa[n];
-      const txt = "Espacio " + n + (!o ? " — libre" : o.id === el.id ? " — acá" : " — " + nombreVisible(lista, o) + " (se intercambian)");
+      const txt = T("app.espacio", { n }) + (!o ? " " + T("app.libre") : o.id === el.id ? " " + T("app.aca") : " " + T("app.se_intercambian", { nombreVisible: nombreVisible(lista, o) }));
       return '<option value="' + n + '"' + (n === mio ? " selected" : "") + ">" + esc(txt) + "</option>";
     }).join("");
-    return titulo + '<p class="suave"><small>Ocupa un espacio del plano del asentamiento; elegí otro para moverlo (si está ocupado, se intercambian).</small></p><p><select data-as-espacio-de="' + esc(el.id) + '" data-lista="' + esc(lista) + '" data-padre="' + esc(padre.id) + '" aria-label="Espacio en el plano">' + opciones + "</select> " +
-      '<button type="button" data-as="abrir" data-lista="' + esc(lista) + '" data-id="' + esc(padre.id) + '" data-espacio="' + mio + '">🏘 Ver en el plano</button></p>';
+    return titulo + '<p class="suave"><small>' + T("app.ocupa_un_espacio_del_plano_del") + '</small></p><p><select data-as-espacio-de="' + esc(el.id) + '" data-lista="' + esc(lista) + '" data-padre="' + esc(padre.id) + '" aria-label="' + T("app.espacio_en_el_plano") + '">' + opciones + "</select> " +
+      '<button type="button" data-as="abrir" data-lista="' + esc(lista) + '" data-id="' + esc(padre.id) + '" data-espacio="' + mio + '">' + T("app.ver_en_el_plano") + "</button></p>";
   }
 
   function pintarPlanoAsentamientoFicha(lista, el) {
     const inf = infoAsentamiento(lista, el);
     if (!inf) return pintarEspacioFicha(lista, el);
     const es = espaciosDeAsentamiento(lista, el), plano = es && es.plano;
-    const titulo = inf.cfg.texto || "Plano del asentamiento";
-    let estado = "Todavía no tiene plano (es opcional).";
+    const titulo = inf.cfg.texto || T("app.plano_del_asentamiento");
+    let estado = T("app.todavia_no_tiene_plano_es_opcional");
     if (plano) {
       const nEsp = N.asentamiento.numerosDeEspacios(plano).length, nOcup = es.pt.vivos.length - es.sinLugar.length, aviso = avisoPlanoAsentamiento(lista, el, inf, plano);
-      estado = "Ya tiene plano: " + nOcup + " de " + nEsp + (nEsp === 1 ? " espacio ocupado" : " espacios ocupados") + " por puntos de interés." +
-        (es.sinLugar.length ? " Sin espacio por falta de lugar: " + es.sinLugar.map((id) => { const x = es.pt.vivos.find((v) => v.id === id); return esc(x ? nombreVisible(lista, x) : id); }).join(", ") + "." : "") +
+      estado = T("app.ya_tiene_plano_de_espacio_ocupado", { nOcup, nEsp }) +
+        (es.sinLugar.length ? " " + T("app.sin_espacio_por_falta_de_lugar", { sinLugar: es.sinLugar.map((id) => { const x = es.pt.vivos.find((v) => v.id === id); return esc(x ? nombreVisible(lista, x) : id); }).join(", ") }) : "") +
         (aviso ? '</p><p class="aviso">' + esc(aviso) : "");
     }
     return pintarEspacioFicha(lista, el) + "<h3>" + esc(titulo) + "</h3><p>" + estado + "</p>" +
       '<p><button type="button" data-as="' + (plano ? "abrir" : "generar") + '" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '"' +
-      atributoTitulo(plano ? "Abre el dibujo del asentamiento." : "Dibuja el asentamiento según su tamaño y su terreno: calles, plaza, casas, cultivos y los espacios para los puntos de interés.") + ">" +
-      (plano ? "🏘 Abrir el plano" : "🏘 Generar plano") + "</button></p>";
+      atributoTitulo(plano ? T("app.abre_el_dibujo_del_asentamiento") : T("app.dibuja_el_asentamiento_segun_su_tamano")) + ">" +
+      (plano ? T("app.abrir_el_plano_2") : T("app.generar_plano")) + "</button></p>";
   }
 
   function generarPlanoAsentamiento(lista, el) {
@@ -4482,10 +4486,10 @@ window.Narrador = Narrador;
   function pintarInteriorFicha(lista, el) {
     if (!puedeTenerInterior(lista, el)) return "";
     const r = N.interior.deLugar(App.partida.datos, el.id);
-    if (!r) return '<h3>Plano interior</h3><p>Todavía no tiene (es opcional).</p><p><button type="button" data-int="generar" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '"' +
-      atributoTitulo("Divide el edificio en habitaciones según su tipo y el tamaño del asentamiento, ocultas hasta que entres en cada una.") + ">🚪 Generar plano interior</button></p>";
-    return '<h3>Plano interior</h3><p>' + esc(r.resumen || "") + '</p><p><button type="button" data-int="abrir" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">🚪 Abrir el plano interior</button> ' +
-      '<button type="button" data-int="otro" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '"' + atributoTitulo("Tira otro interior: el de ahora se pierde (lo que ya está en el diario queda).") + ">🎲 Otro interior</button></p>";
+    if (!r) return "<h3>" + T("app.plano_interior") + "</h3><p>" + T("app.todavia_no_tiene_es_opcional") + '</p><p><button type="button" data-int="generar" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '"' +
+      atributoTitulo(T("app.divide_el_edificio_en_habitaciones")) + ">" + T("app.generar_plano_interior") + "</button></p>";
+    return "<h3>" + T("app.plano_interior") + "</h3><p>" + esc(r.resumen || "") + '</p><p><button type="button" data-int="abrir" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">' + T("app.abrir_el_plano_interior") + "</button> " +
+      '<button type="button" data-int="otro" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '"' + atributoTitulo(T("app.tira_otro_interior_el_de_ahora")) + ">" + T("app.otro_interior") + "</button></p>";
   }
 
   // Genera el interior (oculto, salvo la habitación de entrada) y anota en el diario lo de la entrada. Para cada habitación se corre
@@ -4501,7 +4505,7 @@ window.Narrador = Narrador;
     if (!res) return null;
     const raiz = res.raiz, gen = raiz.gen, ui = App.motor.ui;
     const nHab = res.habitaciones.length;
-    raiz.resumen = (tipo ? textoValorCampo(ci.def, ci.cfg.campo, tipo) + " · " : "") + nHab + (nHab === 1 ? " habitación" : " habitaciones") + (res.pisos > 1 ? " en " + res.pisos + " pisos" : "");
+    raiz.resumen = (tipo ? textoValorCampo(ci.def, ci.cfg.campo, tipo) + " · " : "") + nHab + (nHab === 1 ? " " + T("app.habitacion") : " " + T("app.habitaciones")) + (res.pisos > 1 ? " " + T("app.en_pisos", { pisos: res.pisos }) : "");
     let entrada = null;
     App.ocupado = true;
     App.motor.ui = Object.assign({}, ui, { preguntar: async () => null, contexto: async () => null });
@@ -4513,9 +4517,9 @@ window.Narrador = Narrador;
         if (h.g) Object.assign(gen.grupos[h.g - 1], x); else entrada = x;
       }
     } finally { App.motor.ui = ui; App.ocupado = false; }
-    const lineas = [{ tipo: "mecanico", texto: "Plano interior de «" + nombreVisible(lista, el) + "»: " + raiz.resumen + ". Entrás por la puerta de la calle; las demás habitaciones se revelan al tocar su puerta en el plano." }]
+    const lineas = [{ tipo: "mecanico", texto: T("app.plano_interior_de_entras_por_la", { nombreVisible: nombreVisible(lista, el), resumen: raiz.resumen }) }]
       .concat(entrada ? entrada.lineas : []);
-    registrar({ tipo: "jugada", texto: "", interpretacion: "Entrar en «" + nombreVisible(lista, el) + "»", lineas, sugerencias: entrada ? entrada.sugerencias : [], rastro: entrada ? entrada.rastro : undefined, revelado: true,
+    registrar({ tipo: "jugada", texto: "", interpretacion: T("app.entrar_en", { nombreVisible: nombreVisible(lista, el) }), lineas, sugerencias: entrada ? entrada.sugerencias : [], rastro: entrada ? entrada.rastro : undefined, revelado: true,
       mazmorra: { actualAntes: raiz.id, creados: [], pasos: {}, despues: { [raiz.id]: raiz.cambios || 0 }, desde: {} } });
     App.partida.guardar();
     return raiz;
@@ -4536,7 +4540,7 @@ window.Narrador = Narrador;
     if (!puedeTenerInterior(lista, el)) { dialogoEditar(lista, el.id); return; }
     if (abrirInterior(lista, el)) return;
     const np = planoAs.noPreguntar = planoAs.noPreguntar || {};
-    if (np[el.id] || !confirm("¿Generar el plano interior de «" + nombreVisible(lista, el) + "»?\n\nAceptar: se genera y entrás.\nCancelar: se abre su ficha (ahí está el botón para generarlo) y no se vuelve a preguntar.")) {
+    if (np[el.id] || !confirm(T("app.generar_el_plano_interior_de_aceptar", { nombreVisible: nombreVisible(lista, el) }))) {
       if (!np[el.id]) { np[el.id] = true; App.partida.guardar(); }
       dialogoEditar(lista, el.id);
       return;
@@ -4544,43 +4548,43 @@ window.Narrador = Narrador;
     if (await generarInterior(lista, el)) abrirInterior(lista, el);
   }
 
-  const AYUDA_FICHAS = "Las fichas se arrastran siempre; para borrarlas, llevalas al tacho o elegilas y apretá Supr. Con una ficha elegida, las flechas del teclado la mueven (con Mayús, de a medio cuadrado). Atajos del teclado: Ctrl+Z deshace; con algo elegido (una sala, un pasillo, una puerta o una construcción), Supr lo quita del mapa y las flechas lo mueven, igual que sus botones (en la mazmorra, con el candado abierto).";
+  const AYUDA_FICHAS = T("app.las_fichas_se_arrastran_siempre_para");
 
   function dialogoAsentamiento(lista, id, op) {
     const el = App.partida.lista(lista).find((x) => x.id === id), inf = infoAsentamiento(lista, el);
     const st = App.as = Object.assign({ zoom: null }, App.as && App.as.id === id ? App.as : {}, { id, lista, msg: "" }, op || {});
     const plano = inf && N.asentamiento.deLugar(App.partida.datos, id);
     const reabrir = () => { if (App.partida.lista(lista).some((x) => x.id === id)) dialogoAsentamiento(lista, id); else return false; };
-    if (!inf || !plano) { abrirLateral("asentamiento:" + id, "Plano", '<div class="dlg-asentamiento"><h2>Plano del asentamiento</h2><p class="vacio">Este lugar no tiene plano.</p></div>', reabrir); return; }
+    if (!inf || !plano) { abrirLateral("asentamiento:" + id, T("app.plano"), '<div class="dlg-asentamiento"><h2>' + T("app.plano_del_asentamiento") + '</h2><p class="vacio">' + T("app.este_lugar_no_tiene_plano") + "</p></div>", reabrir); return; }
     const nombre = nombreVisible(lista, el);
     const tamTxt = textoValorCampo(inf.def, inf.cfg.campo || "tamano", inf.tamano);
     const es = espaciosDeAsentamiento(lista, el), AS = N.asentamiento;
     const ocupan = {};
     for (const x of es.pt.vivos) { const n = AS.espacioDe(plano, x.id); if (n) ocupan[n] = nombreVisible(lista, x); }
     const nEsp = AS.numerosDeEspacios(plano).length, nOcup = Object.keys(ocupan).length;
-    const sub = tamTxt + " · " + nOcup + " de " + nEsp + (nEsp === 1 ? " espacio ocupado" : " espacios ocupados") + " por puntos de interés";
+    const sub = T("app.de_espacio_ocupado_por_puntos_de", { tamTxt, nOcup, nEsp });
     const aviso = avisoPlanoAsentamiento(lista, el, inf, plano);
     const colores = Object.assign({}, inf.cfg.colores || {}, ((inf.cfg.terrenos || {})[plano.terreno] || {}).colores || {});
     const W = plano.lado * N.asentamiento.C, z = st.zoom || 1;
     const P = st.paneles = st.paneles || {};
     const h = '<div class="dlg-asentamiento con-lienzo"><div class="mapa-cab"><h2>' + esc(nombre) + '</h2><span class="suave">' + esc(sub) + "</span>" +
-      '<span class="mz-grupo"><button type="button" data-as="otro" data-lista="' + esc(lista) + '" data-id="' + esc(id) + '" title="Tira un plano nuevo para este asentamiento (el de ahora se pierde)">🎲 Otro plano</button></span>' +
-      '<span class="mz-grupo mapa-zoom"><button type="button" data-as="zoom" data-paso="menos" title="Alejar" aria-label="Alejar">−</button> <span class="mz-zoom-txt">' + Math.round(z * 100) + '%</span> <button type="button" data-as="zoom" data-paso="mas" title="Acercar" aria-label="Acercar">+</button> <button type="button" data-as="zoom" data-paso="ajustar" title="Que se vea todo el plano">Ajustar</button></span></div>' +
-      '<div class="mapa-panel" data-as-caja="fichas"' + (P.fichas ? "" : " hidden") + ">" + panelFichasHtml('data-as="ficha-nueva"', "en la plaza") + "</div>" +
+      '<span class="mz-grupo"><button type="button" data-as="otro" data-lista="' + esc(lista) + '" data-id="' + esc(id) + '" title="' + T("app.tira_un_plano_nuevo_para_este") + '">' + T("app.otro_plano") + "</button></span>" +
+      '<span class="mz-grupo mapa-zoom"><button type="button" data-as="zoom" data-paso="menos" title="' + T("app.alejar") + '" aria-label="' + T("app.alejar") + '">−</button> <span class="mz-zoom-txt">' + Math.round(z * 100) + '%</span> <button type="button" data-as="zoom" data-paso="mas" title="' + T("app.acercar") + '" aria-label="' + T("app.acercar") + '">+</button> <button type="button" data-as="zoom" data-paso="ajustar" title="' + T("app.que_se_vea_todo_el_plano") + '">' + T("app.ajustar") + "</button></span></div>" +
+      '<div class="mapa-panel" data-as-caja="fichas"' + (P.fichas ? "" : " hidden") + ">" + panelFichasHtml('data-as="ficha-nueva"', T("app.en_la_plaza")) + "</div>" +
       '<div class="mapa-panel" data-as-caja="piezas"' + (P.piezas ? "" : " hidden") + ">" + panelPiezasAsHtml() + "</div>" +
       '<div class="mapa-panel" data-as-caja="ayuda"' + (P.ayuda ? "" : " hidden") + '><p class="ayuda">' + esc(((inf.cfg.ayuda || "") + " " + AYUDA_FICHAS).trim()) + "</p></div>" +
       '<div class="mapa-panel" data-as-caja="notas"' + (P.notas ? "" : " hidden") + ">" + (es.pt.vivos.length
-        ? es.pt.vivos.map((x) => '<p class="as-nota-pt"><b>' + esc(nombreVisible(lista, x)) + '</b><textarea class="mz-nota-jug" rows="2" data-as-nota="' + esc(x.id) + '" data-lista="' + esc(lista) + '" aria-label="Notas de ' + esc(nombreVisible(lista, x)) + '" placeholder="Notas de ' + esc(nombreVisible(lista, x)) + '…">' + esc(x.notas || "") + "</textarea></p>").join("")
-        : '<p class="vacio">Todavía no hay puntos de interés: anotá lugares dentro de este asentamiento.</p>') + "</div>" +
+        ? es.pt.vivos.map((x) => '<p class="as-nota-pt"><b>' + esc(nombreVisible(lista, x)) + '</b><textarea class="mz-nota-jug" rows="2" data-as-nota="' + esc(x.id) + '" data-lista="' + esc(lista) + '" aria-label="' + T("app.notas_de", { nombreVisible: esc(nombreVisible(lista, x)) }) + '" placeholder="' + T("app.notas_de_2", { nombreVisible: esc(nombreVisible(lista, x)) }) + '">' + esc(x.notas || "") + "</textarea></p>").join("")
+        : '<p class="vacio">' + T("app.todavia_no_hay_puntos_de_interes") + "</p>") + "</div>" +
       (aviso ? '<p class="aviso">' + esc(aviso) + "</p>" : "") +
-      (st.pieza ? '<p class="mz-msg mz-colocar" role="status">' + (st.pieza.p.tipo === "terreno" ? "Tocá o arrastrá sobre el plano para pintar: " : st.pieza.p.tipo === "elegir" ? "Tocá una construcción para elegirla: " : st.pieza.p.tipo === "quitar" ? "Tocá la construcción que querés sacar: " : "Tocá el plano donde va: ") + "<b>" + esc(st.pieza.nombre) + '</b>. <button type="button" data-as="pieza-no">' + (st.pieza.p.tipo === "terreno" || st.pieza.p.tipo === "quitar" || st.pieza.p.tipo === "elegir" ? "Listo" : "Cancelar") + "</button></p>" : "") +
+      (st.pieza ? '<p class="mz-msg mz-colocar" role="status">' + (st.pieza.p.tipo === "terreno" ? T("app.toca_o_arrastra_sobre_el_plano") + " " : st.pieza.p.tipo === "elegir" ? T("app.toca_una_construccion_para_elegirla") + " " : st.pieza.p.tipo === "quitar" ? T("app.toca_la_construccion_que_queres_sacar") + " " : T("app.toca_el_plano_donde_va") + " ") + "<b>" + esc(st.pieza.nombre) + '</b>. <button type="button" data-as="pieza-no">' + (st.pieza.p.tipo === "terreno" || st.pieza.p.tipo === "quitar" || st.pieza.p.tipo === "elegir" ? T("app.listo") : T("app.cancelar")) + "</button></p>" : "") +
       (st.msg ? '<p class="mz-msg" role="status">' + esc(st.msg) + "</p>" : "") +
       controlesObjetoAs(plano, st) +
       // Las fichas del jugador van encima del dibujo (dentro del mismo svg, para que se muevan y escalen con él).
       '<div class="as-lienzo' + (st.pieza ? " as-colocando" + (st.pieza.p.tipo === "terreno" ? " as-pintando" : "") : "") + '">' + AS.svg(plano, { colores, titulo: nombre, subtitulo: tamTxt, ancho: W * z, espacios: ocupan, resaltar: st.resaltar || 0 }).replace(/<\/svg>$/, marcoObjetoAs(plano, st.osel) + svgFichas(plano.fichas, AS.C, st.fsel) + "</svg>") + "</div></div>";
     const previo = $(".as-lienzo"), pos = previo ? [previo.scrollLeft, previo.scrollTop] : null;
-    abrirLateral("asentamiento:" + id, "Plano · " + nombre, h, reabrir, () => {
-      $("#lateral-extra").innerHTML = [["fichas", "Fichas", "Agregar y borrar fichas de jugador"], ["piezas", "＋ Piezas", "Pintar el terreno y poner casas, carpas, espacios para puntos de interés, cultivos y muelles"], ["notas", "Notas", "Notas de cada punto de interés"], ["ayuda", "? Ayuda", "Cómo se usa el plano"]]
+    abrirLateral("asentamiento:" + id, T("app.plano_2", { nombre }), h, reabrir, () => {
+      $("#lateral-extra").innerHTML = [["fichas", T("app.fichas"), T("app.agregar_y_borrar_fichas_de_jugador")], ["piezas", T("app.piezas"), T("app.pintar_el_terreno_y_poner_casas")], ["notas", T("app.notas"), T("app.notas_de_cada_punto_de_interes")], ["ayuda", T("app.ayuda"), T("app.como_se_usa_el_plano")]]
         .map(([c, t, tt]) => '<button type="button" data-as-panel="' + c + '" aria-pressed="' + (P[c] ? "true" : "false") + '" title="' + tt + '">' + t + "</button>").join("");
     });
     const nuevo = $(".as-lienzo");
@@ -4592,19 +4596,19 @@ window.Narrador = Narrador;
   // después se eligen para moverlas o cambiarles el tamaño. Los nombres del terreno son los tipos de cuadrado que sabe dibujar el plano.
   function piezasAsentamiento() {
     return [
-      ["Terreno", [[".", "Pasto"], ["=", "Calle"], ["o", "Plaza"], ["~", "Agua"], ["T", "Bosque"], ["t", "Árbol"], ["r", "Roca"], ["c", "Charco"]].map(([letra, n]) => ({ nombre: n, boton: n, p: { tipo: "terreno", letra } }))],
-      ["Construcciones", [["casa", "Casa"], ["carpa", "Carpa"], ["espacio", "Punto de interés"], ["cultivo", "Cultivo"], ["muelle", "Muelle"]].map(([tipo, n]) => ({ nombre: n, boton: n, p: { tipo } }))],
-      ["Herramientas", [{ nombre: "Elegir", boton: "Elegir (mover o cambiar el tamaño)", p: { tipo: "elegir" } }, { nombre: "Quitar", boton: "Quitar", p: { tipo: "quitar" } }]],
+      [T("app.terreno"), [[".", T("app.pasto")], ["=", T("app.calle")], ["o", T("app.plaza")], ["~", T("app.agua")], ["T", T("app.bosque")], ["t", T("app.arbol")], ["r", T("app.roca")], ["c", T("app.charco")]].map(([letra, n]) => ({ nombre: n, boton: n, p: { tipo: "terreno", letra } }))],
+      [T("app.construcciones"), [["casa", T("app.casa")], ["carpa", T("app.carpa")], ["espacio", T("app.punto_de_interes")], ["cultivo", T("app.cultivo")], ["muelle", T("app.muelle")]].map(([tipo, n]) => ({ nombre: n, boton: n, p: { tipo } }))],
+      [T("app.herramientas"), [{ nombre: T("app.elegir"), boton: T("app.elegir_mover_o_cambiar_el_tamano"), p: { tipo: "elegir" } }, { nombre: T("app.quitar"), boton: T("app.quitar"), p: { tipo: "quitar" } }]],
     ];
   }
   function panelPiezasAsHtml() {
     const arm = App.as && App.as.pieza, hist = App.asHist && App.as && App.asHist[App.as.id];
     return '<div class="mz-piezas">' + piezasAsentamiento().map(([grupo, ps], g) => '<p class="mz-barra"><b>' + esc(grupo) + "</b> " +
       ps.map((pz, i) => '<button type="button" data-as="pieza" data-g="' + g + '" data-i="' + i + '" aria-pressed="' + (arm && arm.nombre === pz.nombre ? "true" : "false") + '">' + esc(pz.boton) + "</button>").join(" ") + "</p>").join("") +
-      '<p class="mz-barra"><button type="button" data-as="deshacer" title="Vuelve atrás lo último que pusiste, pintaste o cambiaste a mano"' + (hist && hist.length ? "" : " disabled") + ">↶ Deshacer</button></p>" +
-      '<details class="que-hace"><summary>? Cómo se usa</summary><p class="ayuda">El terreno se pinta: elegilo y tocá o arrastrá sobre los cuadrados. Las construcciones se ponen en el cuadrado que toques y quedan elegidas: arriba del plano aparecen botones para moverlas, cambiarles el tamaño (+x −x +y −y) o quitarlas. «Punto de interés» suma un espacio libre para un lugar de adentro del asentamiento (los que no tenían espacio lo toman solos). Con «Elegir», tocá una casa, carpa, cultivo o muelle para moverlo; mientras está elegida esa herramienta, tocar un punto de interés no abre su interior. «Deshacer» vuelve atrás lo que hiciste a mano (hasta que cierres la app).</p></details></div>';
+      '<p class="mz-barra"><button type="button" data-as="deshacer" title="' + T("app.vuelve_atras_lo_ultimo_que_pusiste") + '"' + (hist && hist.length ? "" : " disabled") + ">" + T("app.deshacer") + "</button></p>" +
+      '<details class="que-hace"><summary>' + T("app.como_se_usa") + '</summary><p class="ayuda">' + T("app.el_terreno_se_pinta_elegilo_y") + "</p></details></div>";
   }
-  const nombreObjetoAs = (ref, o) => ref.tipo === "cultivos" ? "Cultivo" : ref.tipo === "muelles" ? "Muelle" : o.destacado ? "Espacio " + o.espacio + " (punto de interés)" : o.forma === "carpa" ? "Carpa" : "Casa";
+  const nombreObjetoAs = (ref, o) => ref.tipo === "cultivos" ? T("app.cultivo") : ref.tipo === "muelles" ? T("app.muelle") : o.destacado ? T("app.espacio_punto_de_interes", { espacio: o.espacio }) : o.forma === "carpa" ? T("app.carpa") : T("app.casa");
   // La construcción elegida: un marco en el dibujo y, arriba, los botones para moverla, cambiarle el tamaño o quitarla.
   function marcoObjetoAs(plano, ref) {
     const AS = N.asentamiento, o = ref && AS.objeto(plano, ref), C = AS.C;
@@ -4617,11 +4621,11 @@ window.Narrador = Narrador;
     const AS = N.asentamiento, ref = st.osel, o = ref && AS.objeto(plano, ref);
     if (!o) return "";
     const ejeX = ref.tipo === "muelles" ? AS.DIR[o.d][0] !== 0 : null;
-    return '<p class="mz-mover as-elegido"><b>' + esc(nombreObjetoAs(ref, o)) + "</b> · Mover: " + [["◀", -1, 0, "a la izquierda"], ["▲", 0, -1, "hacia arriba"], ["▼", 0, 1, "hacia abajo"], ["▶", 1, 0, "a la derecha"]].map(([t, dx, dy, tt]) => '<button type="button" data-as="omover" data-dx="' + dx + '" data-dy="' + dy + '" title="Un cuadrado ' + tt + '" aria-label="Mover ' + tt + '">' + t + "</button>").join("") +
-      ' <span class="mz-tamano">Tamaño: ' + [["+x", "x", 1], ["−x", "x", -1], ["+y", "y", 1], ["−y", "y", -1]].map(([t, eje, k]) => {
+    return '<p class="mz-mover as-elegido">' + T("app.mover_2", { nombreObjetoAs: esc(nombreObjetoAs(ref, o)) }) + " " + [["◀", -1, 0, T("app.a_la_izquierda")], ["▲", 0, -1, T("app.hacia_arriba")], ["▼", 0, 1, T("app.hacia_abajo")], ["▶", 1, 0, T("app.a_la_derecha")]].map(([t, dx, dy, tt]) => '<button type="button" data-as="omover" data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.un_cuadrado", { tt }) + '" aria-label="' + T("app.mover_3", { tt }) + '">' + t + "</button>").join("") +
+      ' <span class="mz-tamano">' + T("app.tamano") + " " + [["+x", "x", 1], ["−x", "x", -1], ["+y", "y", 1], ["−y", "y", -1]].map(([t, eje, k]) => {
         const no = ejeX !== null && (eje === "x") !== ejeX;
-        return '<button type="button" data-as="otamano" data-eje="' + eje + '" data-cambio="' + k + '"' + (no ? ' disabled title="Este muelle va a lo ' + (ejeX ? "ancho" : "alto") + '"' : ' title="' + (ref.tipo === "muelles" ? (k > 0 ? "Un cuadrado más largo" : "Un cuadrado más corto") : k > 0 ? "Un cuadrado más " + (eje === "x" ? "ancho (crece hacia la derecha)" : "alto (crece hacia abajo)") : "Un cuadrado menos de " + (eje === "x" ? "ancho" : "alto")) + '"') + ">" + t + "</button>";
-      }).join("") + '</span> <button type="button" data-as="oquitar">Quitar</button> <button type="button" data-as="olisto" title="Deja de tenerla elegida">Listo</button></p>';
+        return '<button type="button" data-as="otamano" data-eje="' + eje + '" data-cambio="' + k + '"' + (no ? ' disabled title="' + T("app.este_muelle_va_a_lo", { x: (ejeX ? T("app.a_lo_ancho") : T("app.a_lo_alto")) }) + '"' : ' title="' + (ref.tipo === "muelles" ? (k > 0 ? T("app.un_cuadrado_mas_largo") : T("app.un_cuadrado_mas_corto")) : k > 0 ? (eje === "x" ? T("app.un_cuadrado_mas_ancho_crece_hacia") : T("app.un_cuadrado_mas_alto_crece_hacia")) : (eje === "x" ? T("app.un_cuadrado_menos_ancho") : T("app.un_cuadrado_menos_alto"))) + '"') + ">" + t + "</button>";
+      }).join("") + '</span> <button type="button" data-as="oquitar">' + T("app.quitar") + '</button> <button type="button" data-as="olisto" title="' + T("app.deja_de_tenerla_elegida") + '">' + T("app.listo") + "</button></p>";
   }
   // Un toque en el plano del asentamiento con una pieza elegida. El terreno se pinta en pintarAsentamiento (también arrastrando).
   function celdaAsentamiento(ev) {
@@ -4641,20 +4645,20 @@ window.Narrador = Narrador;
     const AS = N.asentamiento, st = App.as, pl = st && AS.deLugar(App.partida.datos, st.id), pz = st && st.pieza, c = celdaAsentamiento(ev);
     if (!pl || !pz || !c) return;
     const [x, y] = c, repintar = (op) => dialogoAsentamiento(st.lista, st.id, op);
-    if (pz.p.tipo === "elegir") { const ref = AS.objetoEn(pl, x, y); repintar({ osel: ref, msg: ref ? "" : "Ahí no hay ninguna construcción." }); return; }
+    if (pz.p.tipo === "elegir") { const ref = AS.objetoEn(pl, x, y); repintar({ osel: ref, msg: ref ? "" : T("app.ahi_no_hay_ninguna_construccion") }); return; }
     if (pz.p.tipo === "quitar") {
       const ref = AS.objetoEn(pl, x, y);
-      if (!ref) { repintar({ msg: "Ahí no hay ninguna construcción." }); return; }
+      if (!ref) { repintar({ msg: T("app.ahi_no_hay_ninguna_construccion") }); return; }
       const nom = nombreObjetoAs(ref, AS.objeto(pl, ref));
       pasoAsentamiento(pl); AS.quitarObjeto(pl, ref); App.partida.guardar();
-      repintar({ osel: null, msg: "Se quitó: " + nom.toLowerCase() + "." });
+      repintar({ osel: null, msg: T("app.se_quito", { nom: nom.toLowerCase() }) });
       return;
     }
     pasoAsentamiento(pl);
     const r = AS.colocar(pl, pz.p, x, y);
     if (r.error) { App.asHist[st.id].pop(); repintar({ msg: r.error }); return; }
     App.partida.guardar();
-    repintar({ pieza: null, osel: r.ref, msg: "Listo: " + pz.nombre.toLowerCase() + ". Con los botones de arriba del plano se mueve, cambia de tamaño o se quita." });
+    repintar({ pieza: null, osel: r.ref, msg: T("app.listo_con_los_botones_de_arriba", { nombre: pz.nombre.toLowerCase() }) });
   }
 
   // El texto de un valor de un campo con opciones (ej. «pueblo» → «Pueblo»); si no está entre las opciones, el valor tal cual.
@@ -4677,8 +4681,8 @@ window.Narrador = Narrador;
     if (!cond || !N.mazmorra || !(cond.valores || []).includes(String((el.campos || {})[cond.campo] || ""))) return "";
     const m = N.mazmorra.deLugar(App.partida.datos, el, false);
     const n = m ? m.elementos.length : 0;
-    return "<h3>Plano de la mazmorra</h3><p>" + (n ? n + " sala(s), pasillo(s) o escalera(s) dibujados." : "Todavía no hay nada dibujado.") + " Las tiradas de sala y pasillo se dibujan acá cuando esta mazmorra es la última mencionada.</p>" +
-      '<p><button type="button" data-mz="ficha" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">🧭 Abrir el plano</button></p>';
+    return "<h3>" + T("app.plano_de_la_mazmorra") + "</h3><p>" + (n ? T("app.sala_s_pasillo_s_o_escalera", { n }) : T("app.todavia_no_hay_nada_dibujado")) + " " + T("app.las_tiradas_de_sala_y_pasillo") + "</p>" +
+      '<p><button type="button" data-mz="ficha" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">' + T("app.abrir_el_plano_3") + "</button></p>";
   }
 
   // ---- Puntos de interés en una mazmorra (pedido del jugador, 2026-12-16): un lugar «dentro» de una mazmorra (o de un punto de
@@ -4718,7 +4722,7 @@ window.Narrador = Narrador;
     App.partida.editar(lista, el.id, { campos: Object.assign({}, campos, cfg.campos, { [cfg.dentro]: raiz.lugar }) });
     MZ.ligarPunto(datos, el.id, mapa.id, aquiId);
     const e = mapa.elementos.find((x) => x.id === aquiId);
-    return (e ? e.etiqueta : "") + " de «" + raiz.nombre.replace(/ · .*$/, "") + "»";
+    return (e ? e.etiqueta : "") + " " + T("app.de_3", { nombre: raiz.nombre.replace(/ · .*$/, "") });
   }
   // Los lugares (vivos) ligados a un elemento del plano: [{ lista, el }].
   function puntosDelElemento(e) {
@@ -4732,12 +4736,12 @@ window.Narrador = Narrador;
     const pp = padreConPlano(lista, el);
     if (!pp) return "";
     const MZ = N.mazmorra, datos = App.partida.datos, raiz = MZ.raiz(datos, pp.plano), interior = !!raiz.interior;
-    const titulo = "<h3>" + (interior ? "Habitación" : "Sala") + " en el plano de «" + esc(nombreVisible(lista, pp.padre)) + "»</h3>";
+    const titulo = "<h3>" + (interior ? T("app.habitacion_2") : T("app.sala")) + " " + T("app.en_el_plano_de", { nombreVisible: esc(nombreVisible(lista, pp.padre)) }) + "</h3>";
     const p = MZ.puntoDe(datos, el.id), mio = p && MZ.raiz(datos, p.mapa) === raiz ? p.mapa.id + "|" + p.el.id : "";
     const niveles = MZ.niveles(datos, raiz), varios = niveles.length > 1;
     const nombreNivel = (n) => interior ? N.interior.nombrePiso(n) : MZ.nombreNivel(n);
-    const tipo = { sala: interior ? "habitación" : "sala", pasillo: "pasillo", escalera: "escaleras" };
-    let opciones = '<option value=""' + (mio ? "" : " selected") + ">(ninguna)</option>";
+    const tipo = { sala: interior ? T("app.habitacion") : T("app.sala_2"), pasillo: T("app.pasillo"), escalera: T("app.escaleras") };
+    let opciones = '<option value=""' + (mio ? "" : " selected") + ">" + T("app.ninguna_2") + "</option>";
     for (const m of niveles) {
       const vis = MZ.vista(datos, m), els = vis.elementos.filter((e) => !e.apagado && !e.sigue);
       if (mio && mio.startsWith(m.id + "|") && !els.some((e) => m.id + "|" + e.id === mio)) els.push(p.el);
@@ -4745,9 +4749,9 @@ window.Narrador = Narrador;
       const ops = els.map((e) => '<option value="' + esc(m.id + "|" + e.id) + '"' + (m.id + "|" + e.id === mio ? " selected" : "") + ">" + esc(e.etiqueta + " (" + tipo[e.tipo] + ")") + "</option>").join("");
       opciones += varios ? '<optgroup label="' + esc(nombreNivel(m.nivel || 0).replace(/^./, (c) => c.toUpperCase())) + '">' + ops + "</optgroup>" : ops;
     }
-    return titulo + '<p class="suave"><small>' + (el.cerrado ? "Está tachado: en el plano ya no se ve dorado. " : "") + "Se ve en dorado en el plano; elegí otra para moverlo (una sala puede tener varios). Solo están las que ya viste.</small></p>" +
-      '<p><select data-mz-punto-de="' + esc(el.id) + '" aria-label="Sala en el plano">' + opciones + "</select> " +
-      (mio ? '<button type="button" data-mz="ver-punto" data-id="' + esc(el.id) + '">🧭 Ver en el plano</button>' : "") + "</p>";
+    return titulo + '<p class="suave"><small>' + (el.cerrado ? T("app.esta_tachado_en_el_plano_ya") + " " : "") + T("app.se_ve_en_dorado_en_el") + "</small></p>" +
+      '<p><select data-mz-punto-de="' + esc(el.id) + '" aria-label="' + T("app.sala_en_el_plano") + '">' + opciones + "</select> " +
+      (mio ? '<button type="button" data-mz="ver-punto" data-id="' + esc(el.id) + '">' + T("app.ver_en_el_plano_2") + "</button>" : "") + "</p>";
   }
 
   // En la ficha de un elemento: lo que está «dentro» de él, o sea todo elemento de cualquier lista cuyo campo
@@ -4755,8 +4759,8 @@ window.Narrador = Narrador;
   function pintarContenidoFicha(lista, el) {
     const defLista = App.contenido.estado.listas[lista];
     const cap = defLista && defLista.capacidad ? App.partida.capacidad(lista, el, defLista) : null;
-    const capHtml = cap ? "<h3>" + esc(defLista.capacidad.texto || "Capacidad") + ": " + cap.usados + " de " + cap.max + "</h3><p class=\"suave\"><small>" +
-      (cap.llena ? "Está llena: para sumar otro, primero tachá (✓ en el panel) uno de los de adentro; queda en tu lista como historia pero ya no ocupa lugar." : "Quedan " + cap.libres + " libres. Los que tachás (✓) dejan de ocupar lugar.") + "</small></p>" : "";
+    const capHtml = cap ? "<h3>" + T("app.de_4", { texto: esc(defLista.capacidad.texto || T("app.capacidad")), usados: cap.usados, max: cap.max }) + "</h3><p class=\"suave\"><small>" +
+      (cap.llena ? T("app.esta_llena_para_sumar_otro_primero") : T("app.quedan_libres_los_que_tachas_dejan", { libres: cap.libres })) + "</small></p>" : "";
     const grupos = [];
     for (const [lk, def] of Object.entries(App.contenido.estado.listas)) {
       for (const [campo, d] of Object.entries(def.campos || {})) {
@@ -4770,9 +4774,9 @@ window.Narrador = Narrador;
       }
     }
     if (!grupos.length) return capHtml;
-    return capHtml + "<h3>Dentro de «" + esc(nombreVisible(lista, el)) + "»</h3>" + grupos.map((g) =>
+    return capHtml + "<h3>" + T("app.dentro_de", { nombreVisible: esc(nombreVisible(lista, el)) }) + "</h3>" + grupos.map((g) =>
       '<p class="suave"><small>' + esc(textoLista(g.lk)) + " · " + esc(g.texto) + "</small></p><ul>" +
-      g.items.map((x) => '<li><a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(g.lk) + '" data-id="' + esc(x.id) + '" title="Abrir la ficha">' + esc(nombreVisible(g.lk, x)) + "</a></li>").join("") + "</ul>").join("");
+      g.items.map((x) => '<li><a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(g.lk) + '" data-id="' + esc(x.id) + '" title="' + T("app.abrir_la_ficha") + '">' + esc(nombreVisible(g.lk, x)) + "</a></li>").join("") + "</ul>").join("");
   }
 
   function dialogoEditar(lista, id) {
@@ -4783,14 +4787,14 @@ window.Narrador = Narrador;
     const reg0 = def.registro;
     const reg = reg0 && reg0.texto ? reg0 : null;
     const nombre = nombreVisible(lista, el);
-    const msg = App.lat.msgFicha === lista + ":" + id ? '<p class="ficha-msg" role="status">Guardado ✓</p>' : "";
+    const msg = App.lat.msgFicha === lista + ":" + id ? '<p class="ficha-msg" role="status">' + T("app.guardado") + "</p>" : "";
     App.lat.msgFicha = null;
-    abrirLateral("ficha:" + lista + ":" + id, nombre, '<h2 class="ficha-titulo' + (el.cerrado ? " cerrado" : "") + '"><span class="nombre">' + esc(nombre) + '</span> <small class="suave">' + esc(def.texto || lista) + (el.cerrado ? " · tachado" : "") + "</small></h2>" + msg + (el.escena || el.diario ? '<p class="suave"><small>Apareció en la escena ' + esc(el.escena || "?") + " · " + enlaceDiario(el.diario, el.escena) + "</small></p>" : "") + '<form id="form-editar" data-lista="' + esc(lista) + '" data-id="' + esc(id) + '">' +
-      '<label>Nombre<input name="nombre" value="' + esc(el.nombre) + '" required></label>' +
+    abrirLateral("ficha:" + lista + ":" + id, nombre, '<h2 class="ficha-titulo' + (el.cerrado ? " cerrado" : "") + '"><span class="nombre">' + esc(nombre) + '</span> <small class="suave">' + esc(def.texto || lista) + (el.cerrado ? " · " + T("app.tachado_3") : "") + "</small></h2>" + msg + (el.escena || el.diario ? '<p class="suave"><small>' + T("app.aparecio_en_la_escena", { escena: esc(el.escena || "?"), enlaceDiario: enlaceDiario(el.diario, el.escena) }) + "</small></p>" : "") + '<form id="form-editar" data-lista="' + esc(lista) + '" data-id="' + esc(id) + '">' +
+      "<label>" + T("app.nombre") + '<input name="nombre" value="' + esc(el.nombre) + '" required></label>' +
       camposElegibles(lista).map(([k, d]) => d.tipo === "varios" || d.tipo === "relaciones" ? selectCampo(k, d, (el.campos || {})[k], "", false, { lista, id }) : "<label" + (campoVisible(lista, k, el.campos) ? "" : " hidden") + ">" + esc(d.texto || k) + selectCampo(k, d, valorEfectivo(lista, el.campos, k), mostrarAttr(lista, k, el.campos), false, { lista, id }) + "</label>" + queHaceValores(d)).join("") +
-      '<label>Notas<textarea name="notas" rows="3">' + esc(el.notas) + "</textarea></label>" +
+      "<label>" + T("app.notas") + '<textarea name="notas" rows="3">' + esc(el.notas) + "</textarea></label>" +
       pintarEnDiario(lista, el) +
-      '<button class="primario">Guardar</button> <button type="button" data-quitar-elemento>Borrar del todo</button></form>' +
+      '<button class="primario">' + T("app.guardar") + '</button> <button type="button" data-quitar-elemento>' + T("app.borrar_del_todo") + "</button></form>" +
       pintarAccionesFicha(lista, el) + (reg ? pintarRegistro(lista, el, reg) : "") + pintarContenidoFicha(lista, el) + pintarPlanoFicha(lista, el) + pintarConexionesFicha(lista, el) + pintarNotasQueNombran(lista, el),
       () => dialogoEditar(lista, id));
   }
@@ -4867,23 +4871,23 @@ window.Narrador = Narrador;
 
   function dialogoRevisarEmparejados() {
     const recip = desparejados();
-    if (!recip.length) { abrirDialogo('<h2>Revisar emparejamientos</h2><p class="ayuda">Todo coincide: no hay relaciones que estén de un solo lado.</p><button type="button" data-cerrar-dialogo>Cerrar</button>'); return; }
-    abrirDialogo('<h2>Revisar emparejamientos</h2><form id="form-reciprocos" data-lista="" data-id="">' +
-      '<p class="ayuda">Estas relaciones están cargadas de un solo lado. Dejá tildado lo que quieras completar en la otra ficha.</p>' +
+    if (!recip.length) { abrirDialogo("<h2>" + T("app.revisar_emparejamientos") + '</h2><p class="ayuda">' + T("app.todo_coincide_no_hay_relaciones_que") + '</p><button type="button" data-cerrar-dialogo>' + T("app.cerrar") + "</button>"); return; }
+    abrirDialogo("<h2>" + T("app.revisar_emparejamientos") + '</h2><form id="form-reciprocos" data-lista="" data-id="">' +
+      '<p class="ayuda">' + T("app.estas_relaciones_estan_cargadas_de_un") + "</p>" +
       recip.map((r) => '<label class="varios-op"><input type="checkbox" name="recip" checked value="' + esc(JSON.stringify([r.lista, r.id, r.campo, r.accion, r.origen, r.valor])) + '"> ' +
-        "En la ficha de <b>" + esc(r.nombre) + "</b>: " + (r.accion === "fijar" ? "marcar a «" + esc(r.nombreOrigen) + "» como " + esc(r.nivel) + " en «" + esc(r.texto) + "»"
-          : "agregar a «" + esc(r.nombreOrigen) + "» en «" + esc(r.texto) + "»") + "</label>").join("") +
-      '<div class="fila"><button class="primario">Actualizar</button> <button type="button" data-cerrar-dialogo>Dejar como está</button></div></form>');
+        T("app.en_la_ficha_de", { nombre: esc(r.nombre) }) + " " + (r.accion === "fijar" ? T("app.marcar_a_como_en", { nombreOrigen: esc(r.nombreOrigen), nivel: esc(r.nivel), texto: esc(r.texto) })
+          : T("app.agregar_a_en", { nombreOrigen: esc(r.nombreOrigen), texto: esc(r.texto) })) + "</label>").join("") +
+      '<div class="fila"><button class="primario">' + T("app.actualizar") + '</button> <button type="button" data-cerrar-dialogo>' + T("app.dejar_como_esta") + "</button></div></form>");
   }
 
   function dialogoReciprocos(lista, id, recip) {
     const el = App.partida.lista(lista).find((x) => x.id === id);
-    const yo = el ? nombreVisible(lista, el) : "este elemento";
-    abrirDialogo('<h2>¿Reflejar el cambio en la otra ficha?</h2><form id="form-reciprocos" data-lista="' + esc(lista) + '" data-id="' + esc(id) + '">' +
-      '<p class="ayuda">Cambiaste las relaciones o conexiones de «' + esc(yo) + '», pero las fichas de abajo no coinciden. Dejá tildado lo que quieras actualizar en esas fichas.</p>' +
+    const yo = el ? nombreVisible(lista, el) : T("app.este_elemento");
+    abrirDialogo("<h2>" + T("app.reflejar_el_cambio_en_la_otra") + '</h2><form id="form-reciprocos" data-lista="' + esc(lista) + '" data-id="' + esc(id) + '">' +
+      '<p class="ayuda">' + T("app.cambiaste_las_relaciones_o_conexiones", { yo: esc(yo) }) + "</p>" +
       recip.map((r) => '<label class="varios-op"><input type="checkbox" name="recip" checked value="' + esc(JSON.stringify([r.lista, r.id, r.campo, r.accion, null, r.valor])) + '"> ' +
-        "En la ficha de <b>" + esc(r.nombre) + "</b>: " + (r.accion === "fijar" ? "marcar a «" + esc(yo) + "» como " + esc(r.nivel) + " en «" + esc(r.texto) + "»" : r.accion === "agregar" ? "agregar a «" + esc(yo) + "» en «" + esc(r.texto) + "»" : "quitar a «" + esc(yo) + "» de «" + esc(r.texto) + "»") + "</label>").join("") +
-      '<div class="fila"><button class="primario">Actualizar</button> <button type="button" data-cerrar-dialogo>Dejar como está</button></div></form>');
+        T("app.en_la_ficha_de", { nombre: esc(r.nombre) }) + " " + (r.accion === "fijar" ? T("app.marcar_a_como_en_2", { yo: esc(yo), nivel: esc(r.nivel), texto: esc(r.texto) }) : r.accion === "agregar" ? T("app.agregar_a_en_2", { yo: esc(yo), texto: esc(r.texto) }) : T("app.quitar_a_de", { yo: esc(yo), texto: esc(r.texto) })) + "</label>").join("") +
+      '<div class="fila"><button class="primario">' + T("app.actualizar") + '</button> <button type="button" data-cerrar-dialogo>' + T("app.dejar_como_esta") + "</button></div></form>");
   }
 
   // ---------- Conexiones: el mapa mental de la partida ----------
@@ -4898,7 +4902,7 @@ window.Narrador = Narrador;
   function leerRef(t) { const i = String(t || "").indexOf(":"); return i < 0 ? null : { lista: t.slice(0, i), id: t.slice(i + 1) }; }
   function nombreRef(r) {
     const el = CX.elemento(App.partida, r);
-    return el ? nombreVisible(r.lista, el) : "(borrado)";
+    return el ? nombreVisible(r.lista, el) : T("app.borrado");
   }
   function textoLista(l) { const d = App.contenido.estado.listas[l]; return (d && d.texto) || l; }
   function colorLista(l) { return COLORES_LISTA[Math.max(0, Object.keys(App.contenido.estado.listas).indexOf(l)) % COLORES_LISTA.length]; }
@@ -4920,22 +4924,22 @@ window.Narrador = Narrador;
   function pintarSeccionConexiones() {
     if (palabrasBusqueda().length) return "";
     const todas = todasConexiones();
-    const cont = '<p class="ayuda">' + (todas.length ? todas.length + " conexión(es) entre elementos." : "Todavía no hay conexiones.") + " Se arman desde el mapa o salen de lo que cargás en las fichas (aliados, enemigos, lugar).</p>" +
-      '<button type="button" data-cx="abrir" title="Ver el mapa mental, conectar elementos y elegir el más lógico por intensidad">Abrir el mapa de relaciones</button> ' +
-      '<button type="button" data-cx="emparejar" title="Busca relaciones (aliados, enemigos, hilos…) cargadas de un solo lado y propone completarlas">Revisar emparejamientos</button>';
-    return seccionPanel("conexiones", "Conexiones", cont, { clase: "conexiones", plegada: true, resumen: todas.length ? String(todas.length) : "",
-      titulo: "Mapa mental: qué elementos están relacionados y con qué intensidad." });
+    const cont = '<p class="ayuda">' + (todas.length ? T("app.conexion_es_entre_elementos", { nTodas: todas.length }) : T("app.todavia_no_hay_conexiones")) + " " + T("app.se_arman_desde_el_mapa_o") + "</p>" +
+      '<button type="button" data-cx="abrir" title="' + T("app.ver_el_mapa_mental_conectar_elementos") + '">' + T("app.abrir_el_mapa_de_relaciones") + "</button> " +
+      '<button type="button" data-cx="emparejar" title="' + T("app.busca_relaciones_aliados_enemigos_hilos") + '">' + T("app.revisar_emparejamientos") + "</button>";
+    return seccionPanel("conexiones", T("app.conexiones"), cont, { clase: "conexiones", plegada: true, resumen: todas.length ? String(todas.length) : "",
+      titulo: T("app.mapa_mental_que_elementos_estan") });
   }
 
   // En la ficha de un elemento: sus conexiones más fuertes y un acceso al mapa.
   function pintarConexionesFicha(lista, el) {
     const nodo = { lista, id: el.id };
     const vec = CX.vecinos(todasConexiones(), nodo, nombreRef);
-    return "<h3>Conexiones</h3>" + (vec.length
+    return "<h3>" + T("app.conexiones") + "</h3>" + (vec.length
       ? '<ul class="cx-ficha">' + vec.slice(0, 8).map((v) => '<li><span class="cx-puntos" title="' + esc(CX.NOMBRES_FUERZA[v.conexion.fuerza]) + '">' + puntos(v.conexion.fuerza) + "</span> " + esc(nombreRef(v.con)) +
-        (v.conexion.tipo ? ' <small class="suave">' + esc(v.conexion.tipo) + "</small>" : "") + "</li>").join("") + (vec.length > 8 ? '<li class="suave">…y ' + (vec.length - 8) + " más</li>" : "") + "</ul>"
-      : '<p class="vacio">Sin conexiones todavía.</p>') +
-      '<p><button type="button" data-cx="abrir" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">Abrir el mapa de relaciones</button></p>';
+        (v.conexion.tipo ? ' <small class="suave">' + esc(v.conexion.tipo) + "</small>" : "") + "</li>").join("") + (vec.length > 8 ? '<li class="suave">' + T("app.y_mas", { x: (vec.length - 8) }) + "</li>" : "") + "</ul>"
+      : '<p class="vacio">' + T("app.sin_conexiones_todavia") + "</p>") +
+      '<p><button type="button" data-cx="abrir" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">' + T("app.abrir_el_mapa_de_relaciones") + "</button></p>";
   }
 
   // Posiciones del mapa centrado: el elemento al medio, sus vecinos en un óvalo y, con dos saltos, los vecinos de los vecinos.
@@ -5004,20 +5008,20 @@ window.Narrador = Narrador;
     const x0 = Math.min(...ps.map((p) => p.x)) - 90, x1 = Math.max(...ps.map((p) => p.x)) + 90;
     const y0 = Math.min(...ps.map((p) => p.y)) - 40, y1 = Math.max(...ps.map((p) => p.y)) + 40;
     const vw = Math.max(420, x1 - x0), vh = Math.max(300, y1 - y0);
-    let s = '<svg class="cx-mapa" viewBox="' + ((x0 + x1) / 2 - vw / 2).toFixed(0) + " " + ((y0 + y1) / 2 - vh / 2).toFixed(0) + " " + vw.toFixed(0) + " " + vh.toFixed(0) + '" role="img" aria-label="Mapa de relaciones">';
+    let s = '<svg class="cx-mapa" viewBox="' + ((x0 + x1) / 2 - vw / 2).toFixed(0) + " " + ((y0 + y1) / 2 - vh / 2).toFixed(0) + " " + vw.toFixed(0) + " " + vh.toFixed(0) + '" role="img" aria-label="' + T("app.mapa_de_relaciones") + '">';
     for (const c of todas) {
       const a = dis.pos.get(claveRef(c.a)), b = dis.pos.get(claveRef(c.b));
       if (!a || !b) continue;
       const color = CX.colorDeTipo(c.tipo), grosor = 1 + c.fuerza * 1.6;
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      s += '<g class="cx-linea"><title>' + esc(nombreRef(c.a) + " — " + nombreRef(c.b) + " · " + (c.tipo || "sin tipo") + " · intensidad " + c.fuerza + " (" + CX.NOMBRES_FUERZA[c.fuerza] + ")") + "</title>" +
+      s += '<g class="cx-linea"><title>' + esc(T("app.intensidad", { nombreRef: nombreRef(c.a), nombreRef2: nombreRef(c.b), tipo: (c.tipo || T("app.sin_tipo")), fuerza: c.fuerza, x: CX.NOMBRES_FUERZA[c.fuerza] })) + "</title>" +
         '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + color + '" stroke-width="' + grosor.toFixed(1) + '" stroke-linecap="round" opacity=".8"/>' +
         '<text x="' + mx.toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" class="cx-fuerza" text-anchor="middle">' + c.fuerza + "</text></g>";
     }
     for (const p of dis.pos.values()) {
       const t = recorte(nombreRef(p.ref), 20), w = Math.max(60, t.length * 7.4 + 18);
       const es = centro && claveRef(centro) === claveRef(p.ref);
-      s += '<g class="cx-nodo' + (es ? " centro" : "") + '" data-cx-nodo="' + esc(claveRef(p.ref)) + '" tabindex="0"><title>' + esc(textoLista(p.ref.lista) + ": " + nombreRef(p.ref) + " (clic para centrar)") + "</title>" +
+      s += '<g class="cx-nodo' + (es ? " centro" : "") + '" data-cx-nodo="' + esc(claveRef(p.ref)) + '" tabindex="0"><title>' + esc(T("app.clic_para_centrar", { textoLista: textoLista(p.ref.lista), nombreRef: nombreRef(p.ref) })) + "</title>" +
         '<rect x="' + (p.x - w / 2).toFixed(1) + '" y="' + (p.y - 13).toFixed(1) + '" width="' + w.toFixed(1) + '" height="26" rx="13" stroke="' + colorLista(p.ref.lista) + '" stroke-width="' + (es ? 3 : 1.8) + '"/>' +
         '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 4.5).toFixed(1) + '" text-anchor="middle">' + esc(t) + "</text></g>";
     }
@@ -5054,7 +5058,7 @@ window.Narrador = Narrador;
     const r = mapa && N.mazmorra.raiz(App.partida.datos, mapa);
     return (r && r.interior && Number(r.interior.escala)) || 3;
   }
-  const metrosMz = (n, esc) => String(Math.round(n * esc * 10) / 10).replace(".", ",");
+  const metrosMz = (n, esc) => N.idioma.decimal(Math.round(n * esc * 10) / 10);
 
   // `op.compacto`: versión chica para el diario (sin clics ni zoom); `op.desde`: los elementos con id desde ahí se resaltan (lo que puso la tirada).
   let mzSeq = 0;
@@ -5068,7 +5072,7 @@ window.Narrador = Narrador;
       const col = MZ.COLORES.find((c) => c.id === fi.color) || MZ.COLORES[0], tam = MZ.TAMANOS.find((t) => t.id === fi.tam) || MZ.TAMANOS[1], r = tam.r * k;
       const varias = fichas.filter((q) => q.color === fi.color).length > 1, nom = col.nombre + (varias ? " " + (fi.n || 1) : "");
       const claro = col.id === "blanco" || col.id === "amarillo";
-      s += '<g class="mz-ficha-g' + (fsel === fi.id && !compacto ? " mz-ficha-sel" : "") + '"' + (compacto ? "" : ' data-mz-ficha="' + fi.id + '" tabindex="0"') + '><title>' + esc("Ficha " + nom.toLowerCase() + " (" + tam.nombre.toLowerCase() + ")") + '</title>' +
+      s += '<g class="mz-ficha-g' + (fsel === fi.id && !compacto ? " mz-ficha-sel" : "") + '"' + (compacto ? "" : ' data-mz-ficha="' + fi.id + '" tabindex="0"') + '><title>' + esc(T("app.ficha", { nom: nom.toLowerCase(), nombre: tam.nombre.toLowerCase() })) + '</title>' +
         '<circle cx="' + f(fi.x * C) + '" cy="' + f(fi.y * C) + '" r="' + f(r) + '" fill="' + col.hex + '"/>' +
         (varias ? '<text class="mz-ficha-n' + (claro ? " mz-ficha-oscuro" : "") + '" x="' + f(fi.x * C) + '" y="' + f(fi.y * C) + '" text-anchor="middle" dominant-baseline="central" style="font-size:' + f(Math.max(8 * k, r * 1.1)) + 'px">' + (fi.n || 1) + "</text>" : "") + "</g>";
     }
@@ -5091,20 +5095,20 @@ window.Narrador = Narrador;
   // Piezas que el jugador coloca a mano en el plano de la mazmorra (pedido del jugador, 2026-12-13): lo mismo que puede salir en las
   // tiradas. Las formas de sala son las que sabe dibujar el plano (N.mazmorra.silueta); en un plano interior, solo habitaciones.
   function piezasMazmorra(interior) {
-    const salas = interior ? [["rectangular", "Habitación"]]
-      : [["rectangular", "Rectangular"], ["circular", "Circular"], ["triangular", "Triangular"], ["trapezoidal", "Trapezoidal"], ["pentagonal", "Pentagonal"], ["hexagonal", "Hexagonal"], ["octogonal", "Octogonal"], ["irregular", "Irregular (cueva)"]];
+    const salas = interior ? [["rectangular", T("app.habitacion_2")]]
+      : [["rectangular", T("app.rectangular")], ["circular", T("app.circular")], ["triangular", T("app.triangular")], ["trapezoidal", T("app.trapezoidal")], ["pentagonal", T("app.pentagonal")], ["hexagonal", T("app.hexagonal")], ["octogonal", T("app.octogonal")], ["irregular", T("app.irregular_cueva")]];
     return [
-      ["Salas", salas.map(([forma, nombre]) => ({ nombre: interior ? nombre : "Sala " + nombre.toLowerCase(), boton: nombre, p: { tipo: "sala", forma } }))],
-      ["Pasillos", [["recto", "Recto"], ["izq", "Dobla a la izquierda"], ["der", "Dobla a la derecha"], ["T", "Cruce en T"], ["4", "Cruce de 4"], ["ciego", "Sin salida"]].map(([forma, nombre]) => ({ nombre: "Pasillo " + nombre.toLowerCase(), boton: nombre, p: { tipo: "pasillo", forma } }))],
-      ["Escaleras", [["", "Escaleras", "Escaleras"], ["baja", "Que bajan", "Escaleras que bajan"], ["sube", "Que suben", "Escaleras que suben"]].map(([sentido, boton, nombre]) => ({ nombre, boton, p: { tipo: "escalera", sentido, suelta: !!interior } }))],
-      ["Puertas y salidas", [{ nombre: "Puerta", boton: "Puerta", p: { tipo: "puerta" } }, { nombre: "Salida sin explorar", boton: "Salida sin explorar", p: { tipo: "salida" } }, { nombre: "Pasaje secreto", boton: "Pasaje secreto", p: { tipo: "salida", secreta: true } }]],
+      [T("app.salas"), salas.map(([forma, nombre]) => ({ nombre: interior ? nombre : T("app.sala_3", { nombre: nombre.toLowerCase() }), boton: nombre, p: { tipo: "sala", forma } }))],
+      [T("app.pasillos"), [["recto", T("app.recto")], ["izq", T("app.dobla_a_la_izquierda")], ["der", T("app.dobla_a_la_derecha")], ["T", T("app.cruce_en_t")], ["4", T("app.cruce_de_4")], ["ciego", T("app.sin_salida")]].map(([forma, nombre]) => ({ nombre: T("app.pasillo_2", { nombre: nombre.toLowerCase() }), boton: nombre, p: { tipo: "pasillo", forma } }))],
+      [T("app.escaleras_2"), [["", T("app.escaleras_2"), T("app.escaleras_2")], ["baja", T("app.que_bajan"), T("app.escaleras_que_bajan")], ["sube", T("app.que_suben"), T("app.escaleras_que_suben")]].map(([sentido, boton, nombre]) => ({ nombre, boton, p: { tipo: "escalera", sentido, suelta: !!interior } }))],
+      [T("app.puertas_y_salidas"), [{ nombre: T("app.puerta"), boton: T("app.puerta"), p: { tipo: "puerta" } }, { nombre: T("app.salida_sin_explorar"), boton: T("app.salida_sin_explorar"), p: { tipo: "salida" } }, { nombre: T("app.pasaje_secreto"), boton: T("app.pasaje_secreto"), p: { tipo: "salida", secreta: true } }]],
     ];
   }
   function panelPiezasMzHtml(interior) {
     const arm = App.mz && App.mz.pieza;
     return '<div class="mz-piezas">' + piezasMazmorra(interior).map(([grupo, ps], g) => '<p class="mz-barra"><b>' + esc(grupo) + "</b> " +
       ps.map((pz, i) => '<button type="button" data-mz="pieza" data-g="' + g + '" data-i="' + i + '" aria-pressed="' + (arm && arm.nombre === pz.nombre ? "true" : "false") + '">' + esc(pz.boton) + "</button>").join(" ") + "</p>").join("") +
-      '<details class="que-hace"><summary>? Cómo se usa</summary><p class="ayuda">Elegí una pieza y tocá el plano. Si tocás una salida sin explorar (un círculo con flecha), la sala, el pasillo o las escaleras salen de ahí, unidos, y la próxima tirada sigue desde lo nuevo; en un lugar libre quedan sueltos (después los movés, girás o les cambiás el tamaño). Las puertas, las salidas y los pasajes secretos van en el borde que toques de una sala o un pasillo. Las escaleras que suben o bajan abren el plano del otro nivel. Todo se puede deshacer.</p></details></div>';
+      '<details class="que-hace"><summary>' + T("app.como_se_usa") + '</summary><p class="ayuda">' + T("app.elegi_una_pieza_y_toca_el") + "</p></details></div>";
   }
 
   // Tocar el plano con una pieza elegida: la pone en el cuadrado tocado; `lado` es el borde de ese cuadrado más cerca del toque.
@@ -5123,18 +5127,18 @@ window.Narrador = Narrador;
     if (r.error) { dialogoMazmorra({ msg: r.error }); return; }
     App.partida.guardar();
     App.mz.ajusteMapa = mp.id; App.mz.ajusteCant = MZ.vista(datos, mp).elementos.length;   // sin reajustar el zoom: la vista queda donde estaba
-    if (r.el) dialogoMazmorra({ pieza: null, sel: r.el.id, libre: true, msg: "Listo: " + pz.nombre.toLowerCase() + " (" + r.el.etiqueta + "). Con los botones de abajo se mueve, se gira o cambia de tamaño; todo se puede deshacer." + (r.el.aviso ? " (Se " + r.el.aviso.replace(/^se /, "") + ".)" : "") });
-    else dialogoMazmorra({ pieza: null, msg: "Listo: " + pz.nombre.toLowerCase() + (r.salida ? "; la próxima tirada sale de ahí" : "") + ". Se puede deshacer." });
+    if (r.el) dialogoMazmorra({ pieza: null, sel: r.el.id, libre: true, msg: T("app.listo_con_los_botones_de_abajo", { nombre: pz.nombre.toLowerCase(), etiqueta: r.el.etiqueta }) + (r.el.aviso ? " " + T("app.se", { aviso: r.el.aviso.replace(/^se /, "") }) : "") });
+    else dialogoMazmorra({ pieza: null, msg: T("app.listo_se_puede_deshacer", { nombre: pz.nombre.toLowerCase(), x: (r.salida ? T("app.la_proxima_tirada_sale_de_ahi") : "") }) });
     repintarDiarioQuieto();
   }
 
   // El panel «Fichas» de un plano: color y tamaño de la ficha nueva, el botón para agregarla (`boton`: sus atributos data-) y el tacho.
   function panelFichasHtml(boton, donde) {
     const MZ = N.mazmorra, z = App.mz || {};
-    return '<p class="mz-barra mz-fichas"><label>Color <select data-mz-fcolor aria-label="Color de la ficha nueva">' + MZ.COLORES.map((c) => '<option value="' + c.id + '"' + (c.id === (z.fcolor || "rojo") ? " selected" : "") + ">" + c.nombre + "</option>").join("") + "</select></label> " +
-      '<label>Tamaño <select data-mz-ftam aria-label="Tamaño de la ficha nueva">' + MZ.TAMANOS.map((t) => '<option value="' + t.id + '"' + (t.id === (Number(z.ftam) || 2) ? " selected" : "") + ">" + t.nombre + "</option>").join("") + "</select></label> " +
-      '<button type="button" ' + boton + ' title="Pone una ficha ' + donde + '; después se arrastra adonde quieras">＋ Agregar ficha</button> ' +
-      '<span class="mz-tacho" title="Arrastrá una ficha hasta acá para borrarla (o elegila y apretá Supr)">🗑 Tacho</span></p>';
+    return '<p class="mz-barra mz-fichas"><label>' + T("app.color") + ' <select data-mz-fcolor aria-label="' + T("app.color_de_la_ficha_nueva") + '">' + MZ.COLORES.map((c) => '<option value="' + c.id + '"' + (c.id === (z.fcolor || "rojo") ? " selected" : "") + ">" + c.nombre + "</option>").join("") + "</select></label> " +
+      "<label>" + T("app.tamano_2") + ' <select data-mz-ftam aria-label="' + T("app.tamano_de_la_ficha_nueva") + '">' + MZ.TAMANOS.map((t) => '<option value="' + t.id + '"' + (t.id === (Number(z.ftam) || 2) ? " selected" : "") + ">" + t.nombre + "</option>").join("") + "</select></label> " +
+      '<button type="button" ' + boton + ' title="' + T("app.pone_una_ficha_despues_se_arrastra", { donde }) + '">' + T("app.agregar_ficha") + "</button> " +
+      '<span class="mz-tacho" title="' + T("app.arrastra_una_ficha_hasta_aca_para") + '">' + T("app.tacho") + "</span></p>";
   }
 
   function svgMazmorra(mapa, sel, op) {
@@ -5196,7 +5200,7 @@ window.Narrador = Narrador;
       if (!cerrada) out.push(ps[ps.length - 1]);
       return out;
     };
-    let s = '<svg class="mz-mapa mz-' + estilo + (op.compacto ? " mz-chico" : "") + '" viewBox="' + [x0, y0, w, h].map(f).join(" ") + '"' + (op.compacto ? "" : ' width="' + Math.round(w * zoom) + '" height="' + Math.round(h * zoom) + '"') + ' role="img" aria-label="Plano de la mazmorra ' + esc(mapa.nombre) + '">';
+    let s = '<svg class="mz-mapa mz-' + estilo + (op.compacto ? " mz-chico" : "") + '" viewBox="' + [x0, y0, w, h].map(f).join(" ") + '"' + (op.compacto ? "" : ' width="' + Math.round(w * zoom) + '" height="' + Math.round(h * zoom) + '"') + ' role="img" aria-label="' + T("app.plano_de_la_mazmorra_2", { nombre: esc(mapa.nombre) }) + '">';
     s += '<defs><pattern id="' + idGrilla + '" width="' + C + '" height="' + C + '" patternUnits="userSpaceOnUse"><rect width="' + C + '" height="' + C + '" class="mz-baldosa"/><path d="M ' + C + " 0 L 0 0 0 " + C + '" class="mz-linea"/></pattern>' +
       (cueva ? '<pattern id="' + idRayado + '" width="24" height="24" patternUnits="userSpaceOnUse"><path class="mz-raya" d="M1 8 L8 2 M3 11 L11 4 M6 13 L12 8 M15 1 L17 10 M18 1 L20 9 M21 2 L23 10 M2 17 L11 15 M3 20 L12 18 M4 23 L13 21 M15 14 L22 21 M14 18 L19 23 M18 13 L23 18"/></pattern>' : "") + "</defs>";
     s += '<rect class="mz-fondo" x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(w) + '" height="' + f(h) + '"/>';
@@ -5214,7 +5218,7 @@ window.Narrador = Narrador;
       if (!puntosCache.has(r.id)) puntosCache.set(r.id, puntosDelElemento(r).map((p) => nombreVisible(p.lista, p.el)));
       return puntosCache.get(r.id);
     };
-    const tituloPuntos = (el) => { const n = puntos(el); return n.length ? " · Punto" + (n.length > 1 ? "s" : "") + " de interés: " + n.join(", ") : ""; };
+    const tituloPuntos = (el) => { const n = puntos(el); return n.length ? " · " + T("app.punto_de_interes_2", { x: (n.length > 1 ? "s" : ""), n: n.join(", ") }) : ""; };
     const estados = (el) => (el.superpone ? " mz-choque" : "") + (sel === el.id ? " mz-sel" : "") + nuevo(el) + apagado(el) + (aqui === el.id ? " mz-aqui" : "") + (puntos(el).length ? " mz-punto" : "");
     // Capas: con piedra, cada elemento entero (pared y piso) en orden, así la pared del que se dibuja después separa los que se tocan;
     // con cueva, todo el rayado, después toda la roca y después todo el piso, así lo que se toca se une en una sola cueva. Lo no
@@ -5223,7 +5227,7 @@ window.Narrador = Narrador;
     // Los nombres van arriba de todo (si no, el piso de lo que se dibuja después los tapa); `data-mz-txt`: para moverlos al arrastrar.
     // `sinNombre`: un tramo de un pasillo que lleva el nombre en otro tramo (solo va «Estás acá», si es ahí).
     const rotulo = (el, x, y, chico, flecha, sinNombre) => { piso(el).t += (sinNombre ? "" : '<text class="mz-txt' + (chico ? " mz-txt-chico" : "") + apagado(el) + '" data-mz-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" dominant-baseline="middle">' + esc(el.etiqueta) + (flecha || "") + "</text>") +
-      (aqui === el.id ? '<text class="mz-aqui-txt" data-mz-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y + (chico ? 12 : 16)) + '" text-anchor="middle" dominant-baseline="middle">Estás acá</text>' : ""); return ""; };
+      (aqui === el.id ? '<text class="mz-aqui-txt" data-mz-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y + (chico ? 12 : 16)) + '" text-anchor="middle" dominant-baseline="middle">' + T("app.estas_aca") + "</text>" : ""); return ""; };
     const piso = (el) => capas[apagado(el)];   // dónde va el piso (y el grupo que se toca) de un elemento
     // Una forma cerrada (sala): `sh(clase, extra)` la dibuja.
     const area = (sh, ap) => {
@@ -5312,7 +5316,7 @@ window.Narrador = Narrador;
       } else if (sil.elipse) sh = (cls, extra) => '<ellipse class="' + cls + '" cx="' + f(ecx) + '" cy="' + f(ecy) + '" rx="' + f(bw / 2) + '" ry="' + f(bh / 2) + '"' + extra + "/>";
       else { const pts = P(poly); sh = (cls, extra) => '<polygon class="' + cls + '" points="' + pts + '"' + extra + "/>"; }
       const medida = (el.ancho === el.alto ? metrosMz(el.ancho, escM) + " m" : metrosMz(el.ancho, escM) + "×" + metrosMz(el.alto, escM) + " m");
-      piso(el).p += '<g class="mz-el mz-sala' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(el.etiqueta + ": " + el.forma + ", " + medida + (el.superpone ? " (se superpone)" : "") + tituloPuntos(el)) + "</title>" +
+      piso(el).p += '<g class="mz-el mz-sala' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(el.etiqueta + ": " + el.forma + ", " + medida + (el.superpone ? " " + T("app.se_superpone") : "") + tituloPuntos(el)) + "</title>" +
         area(sh, apagado(el)) + sh("mz-marca mz-marca-area", "") + rotulo(el, ecx, ecy) + "</g>";
     }
     // Si la silueta de una sala (triángulo, pentágono, cueva…) no llega hasta donde está la puerta, se dibuja un tramo corto de pasillo
@@ -5366,8 +5370,8 @@ window.Narrador = Narrador;
       const cs = el.celdas.map(([x, y]) => [(x + 0.5) * C, (y + 0.5) * C]), a = DIR[el.d0], z = DIR[el.d1];
       const m = nombreEn.get(el.id) || el.celdas[Math.floor((el.celdas.length - 1) / 2)];
       const pts = [ext(cs[0], a, -C / 2), ...cs, ext(cs[cs.length - 1], z, C / 2)];   // con los centros, así un pasillo de un cuadrado que dobla no sale en diagonal
-      const cierra = [false, !unidos(el, el.celdas[el.celdas.length - 1], el.d1, el.choca || /acort/.test(el.aviso || ""))];
-      piso(el).p += '<g class="mz-el mz-pasillo' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(el.etiqueta + ": pasillo de " + (largoDe.get(el.id) || el.celdas.length) * 3 + " m" + (el.superpone ? " (se superpone)" : "") + tituloPuntos(el)) + "</title>" +
+      const cierra = [false, !unidos(el, el.celdas[el.celdas.length - 1], el.d1, el.choca || /acort|shorten/.test(el.aviso || ""))];
+      piso(el).p += '<g class="mz-el mz-pasillo' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(T("app.pasillo_de_m", { etiqueta: el.etiqueta, x: (largoDe.get(el.id) || el.celdas.length) * 3, x2: (el.superpone ? " " + T("app.se_superpone") : ""), tituloPuntos: tituloPuntos(el) })) + "</title>" +
         tramo(pts, [-a[0], -a[1]], z, C * (cueva ? 0.78 : 1), apagado(el), true, cierra) + rotulo(el, (m[0] + 0.5) * C, (m[1] + 0.5) * C, true, "", !nombreEn.has(el.id)) + "</g>";
     }
     // Escaleras: un tramo derecho con peldaños de lado a lado
@@ -5380,7 +5384,7 @@ window.Narrador = Narrador;
       const [x, y] = el.celdas[0], cx = (x + 0.5) * C, cy = (y + 0.5) * C, v = DIR[el.d], p = DIR[(el.d + 1) % 4], an = C * (cueva ? 0.78 : 1);
       let peldanos = "";
       for (let k = -3; k <= 3; k++) { const ox = cx + (v[0] * k * C) / 7, oy = cy + (v[1] * k * C) / 7; peldanos += '<line class="mz-peldano" x1="' + f(ox - p[0] * an * 0.46) + '" y1="' + f(oy - p[1] * an * 0.46) + '" x2="' + f(ox + p[0] * an * 0.46) + '" y2="' + f(oy + p[1] * an * 0.46) + '"/>'; }
-      piso(el).p += '<g class="mz-el mz-escalera' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(el.etiqueta + ": escaleras" + tituloPuntos(el)) + "</title>" +
+      piso(el).p += '<g class="mz-el mz-escalera' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(T("app.escaleras_3", { etiqueta: el.etiqueta, tituloPuntos: tituloPuntos(el) })) + "</title>" +
         // `suelta` (en un plano interior): en el rincón de una habitación, sin paredes; solo el fondo y los peldaños.
         (el.suelta ? '<rect class="mz-escalon-fondo" x="' + f(x * C + 2) + '" y="' + f(y * C + 2) + '" width="' + f(C - 4) + '" height="' + f(C - 4) + '" rx="2"/><rect class="mz-marca" x="' + f(x * C) + '" y="' + f(y * C) + '" width="' + f(C) + '" height="' + f(C) + '"/>'
           : tramo([ext([cx, cy], v, -C / 2), ext([cx, cy], v, C / 2)], [-v[0], -v[1]], v, an, apagado(el), true, [!!el.llegada && !unidos(el, el.celdas[0], (el.d + 2) % 4), !unidos(el, el.celdas[0], el.d)])) + peldanos + rotulo(el, cx, cy, true, flechaEscalera(el)) + "</g>";
@@ -5400,14 +5404,14 @@ window.Narrador = Narrador;
       const hoja = marca(q.x, q.y, (q.d + 2) % 4, "mz-puerta" + (q.secreta ? " mz-secreta" : "") + apagado(q));
       if (op.compacto) { s += hoja; continue; }
       const k = q.x + "," + q.y + "," + q.d, [bx, by] = borde(q.x, q.y, (q.d + 2) % 4), horiz = DIR[q.d][1] !== 0, tw = horiz ? C * 0.8 : C * 0.5, th = horiz ? C * 0.5 : C * 0.8;
-      s += '<g data-mz-puerta="' + k + '" tabindex="0" class="mz-puerta-g' + (psel === k ? " mz-sel" : "") + '"><title>' + (q.secreta ? "Puerta secreta" : "Puerta") + " (tocá para elegirla)</title>" + hoja +
+      s += '<g data-mz-puerta="' + k + '" tabindex="0" class="mz-puerta-g' + (psel === k ? " mz-sel" : "") + '"><title>' + (q.secreta ? T("app.puerta_secreta") : T("app.puerta")) + " " + T("app.toca_para_elegirla") + "</title>" + hoja +
         '<rect class="mz-puerta-toque" x="' + f(bx - tw / 2) + '" y="' + f(by - th / 2) + '" width="' + f(tw) + '" height="' + f(th) + '"/></g>';
     }
     // Salidas sin usar (clic = la próxima tirada sale de ahí); la elegida lleva un círculo más grande
     for (const q of mapa.salidas) {
       const actual = q.x === mapa.cursor.x && q.y === mapa.cursor.y;
       const v = DIR[q.d], cx = (q.x + 0.5) * C - v[0] * C / 2, cy = (q.y + 0.5) * C - v[1] * C / 2;
-      const tt = (q.secreta ? "Pasaje secreto. " : "") + (q.grupo ? "Sin explorar: tocá para ver qué hay" + (actual ? " (es la que sigue con los botones)" : "") : actual ? "Por acá sigue la próxima tirada" : "Salida sin explorar (clic para que la próxima tirada salga de acá)");
+      const tt = (q.secreta ? T("app.pasaje_secreto_2") + " " : "") + (q.grupo ? T("app.sin_explorar_toca_para_ver_que") + (actual ? " " + T("app.es_la_que_sigue_con_los") : "") : actual ? T("app.por_aca_sigue_la_proxima_tirada") : T("app.salida_sin_explorar_clic_para_que"));
       s += '<g' + (op.compacto ? "" : ' data-mz-salida="' + q.id + '" tabindex="0"') + ' class="mz-salida' + (actual ? " mz-actual" : "") + (q.secreta ? " mz-secreta" : "") + '"><title>' + esc(tt) + "</title>" +
         '<circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + (actual ? 10 : 8) + '"/>' +
         '<text x="' + f(cx) + '" y="' + f(cy) + '" text-anchor="middle" dominant-baseline="central">' + ["▲", "▶", "▼", "◀"][q.d] + "</text></g>";
@@ -5415,8 +5419,8 @@ window.Narrador = Narrador;
     // Fichas del jugador (encima de todo).
     s += svgFichas(mapa.fichas, C, App.mz && App.mz.fsel, op.compacto);
     const calle = estilo === "interior" && mapa.puertas.find((q) => q.calle);   // en un plano interior, la entrada es la puerta de la calle
-    if (calle) { const v = DIR[calle.d], [ex, ey] = borde(calle.x, calle.y, (calle.d + 2) % 4); s += '<text class="mz-entrada" x="' + f(ex + v[0] * C * 0.9) + '" y="' + f(ey + v[1] * C * 0.7 + 4) + '" text-anchor="middle">entrada</text>'; }
-    else if (!mapa.base && estilo !== "interior") s += '<text class="mz-entrada" x="' + f(0.5 * C) + '" y="' + f(-0.12 * C - WV - (cueva ? HV : 0) - 3) + '" text-anchor="middle">entrada</text>';
+    if (calle) { const v = DIR[calle.d], [ex, ey] = borde(calle.x, calle.y, (calle.d + 2) % 4); s += '<text class="mz-entrada" x="' + f(ex + v[0] * C * 0.9) + '" y="' + f(ey + v[1] * C * 0.7 + 4) + '" text-anchor="middle">' + T("app.entrada") + "</text>"; }
+    else if (!mapa.base && estilo !== "interior") s += '<text class="mz-entrada" x="' + f(0.5 * C) + '" y="' + f(-0.12 * C - WV - (cueva ? HV : 0) - 3) + '" text-anchor="middle">' + T("app.entrada") + "</text>";
     return s + "</svg>";
   }
 
@@ -5453,9 +5457,9 @@ window.Narrador = Narrador;
     const cd = def && def.campos && def.campos.mz_tipo, id = String(campos.mz_tipo || "");
     const v = cd && (cd.valores || []).find((x) => x.id === id);
     const tipo = id && v ? v.texto : "";
-    const m = /^Mazmorra: [^.]*\.\s*(.+)$/s.exec(String(el.notas || ""));
+    const m = /^(?:Mazmorra|Dungeon): [^.]*\.\s*(.+)$/s.exec(String(el.notas || ""));
     const tam = m ? m[1].trim().split("\n")[0] : "";
-    const partes = [tipo && "Tipo: " + tipo, tam && "Tamaño: " + tam].filter(Boolean);
+    const partes = [tipo && T("app.tipo_2", { tipo }), tam && T("app.tamano_3", { tam })].filter(Boolean);
     return partes.length ? '<p class="mz-resumen suave">' + esc(partes.join(" · ")) + "</p>" : "";
   }
   // ---- Mazmorra generada entera (ver N.mazmorra.generar) ----
@@ -5477,7 +5481,7 @@ window.Narrador = Narrador;
     App.motor.planoActual = true;
     // Mientras se genera no se le pregunta nada al jugador (las tiradas de mazmorra no preguntan; si alguna lo hiciera, no sale).
     App.motor.ui = Object.assign({}, ui, { preguntar: async () => null, contexto: async () => null });
-    dialogoMazmorra({ msg: "Generando la mazmorra…" });
+    dialogoMazmorra({ msg: T("app.generando_la_mazmorra") });
     let ini = null, res = null, error = null;
     try {
       st.actual = raiz.id;
@@ -5498,11 +5502,11 @@ window.Narrador = Narrador;
     finally { App.motor.planoActual = false; App.motor.ui = ui; App.ocupado = false; }
     if (MZ.buscar(datos, estabaEn) && MZ.raiz(datos, MZ.buscar(datos, estabaEn)) === MZ.raiz(datos, MZ.buscar(datos, raiz.id))) st.actual = estabaEn;
     const lineas = (ini ? ini.lineas : []).slice();
-    if (error) lineas.push({ tipo: "aviso", texto: "Error: " + error.message });
-    else if (res) lineas.push({ tipo: "mecanico", texto: "Mazmorra generada: " + (res.grupos ? res.salas + (res.salas === 1 ? " sala nueva" : " salas nuevas") + (res.niveles > 1 ? " en " + res.niveles + " niveles" : "") + ", ocultas hasta que las explores. Tocá una salida del plano (o «Tras una puerta», «Pasillo», «Sala») para avanzar; «Revelar» muestra todo." : "no quedaba ninguna salida sin explorar.") });
-    registrar({ tipo: "jugada", texto: "", interpretacion: "Generar «" + raiz.nombre + "»", lineas, revelado: true });
+    if (error) lineas.push({ tipo: "aviso", texto: T("app.error", { message: error.message }) });
+    else if (res) lineas.push({ tipo: "mecanico", texto: T("app.mazmorra_generada") + " " + (res.grupos ? res.salas + (res.salas === 1 ? " " + T("app.sala_nueva") : " " + T("app.salas_nuevas")) + (res.niveles > 1 ? " " + T("app.en_niveles", { niveles: res.niveles }) : "") + T("app.ocultas_hasta_que_las_explores_toca") : T("app.no_quedaba_ninguna_salida_sin_explorar")) });
+    registrar({ tipo: "jugada", texto: "", interpretacion: T("app.generar", { nombre: raiz.nombre }), lineas, revelado: true });
     App.partida.guardar();
-    dialogoMazmorra({ sel: null, msg: error ? "No se pudo generar: " + error.message : "" });
+    dialogoMazmorra({ sel: null, msg: error ? T("app.no_se_pudo_generar", { message: error.message }) : "" });
     ajustarMazmorra();
   }
 
@@ -5515,12 +5519,12 @@ window.Narrador = Narrador;
     const despues = {};
     for (const m of MZ.niveles(datos, mapa)) if (m.elementos.some((e) => e.g === gid)) despues[m.id] = m.cambios || 0;
     const els = MZ.niveles(datos, mapa).flatMap((m) => m.elementos.filter((e) => e.g === gid && !e.auto));
-    const nombres = els.some((e) => e.tipo !== "escalera") ? els.filter((e) => e.tipo !== "escalera").map((e) => e.etiqueta) : ["escaleras"];
+    const nombres = els.some((e) => e.tipo !== "escalera") ? els.filter((e) => e.tipo !== "escalera").map((e) => e.etiqueta) : [T("app.escaleras")];
     // Lo que la tirada hubiera dejado para elegir (ej. «¿Pasa algo?» al entrar): se elige ahora, al llegar, y recién ahí se ve todo.
     const ofertas = r.grupo.ofertas && r.grupo.ofertas.length ? r.grupo.ofertas : null;
     if (ofertas) soltarRetenidasAnteriores();
     registrar({ tipo: "jugada", revelado: true, retenida: ofertas ? { ofertas } : undefined, texto: (info && info.texto) || "", interp: (info && info.interp) || null,
-      interpretacion: (info && info.interpretacion) || "Explorar: " + (nombres.join(", ") || "lo que sigue"),
+      interpretacion: (info && info.interpretacion) || T("app.explorar", { x: (nombres.join(", ") || T("app.lo_que_sigue")) }),
       lineas: (r.grupo.lineas || []).slice(), sugerencias: (r.grupo.sugerencias || []).slice(), rastro: r.grupo.rastro || undefined,
       mazmorra: { actualAntes, creados: [], pasos: {}, despues, desde: {}, grupo: gid } });
     App.partida.guardar();
@@ -5555,7 +5559,7 @@ window.Narrador = Narrador;
     App.mz = Object.assign({ sel: null, msg: "", zoom: 1 }, App.mz, { msg: "" }, op || {});
     const mapa = MZ.actual(datos);
     if (!mapa) {
-      abrirLateral("mazmorra:", "Mapa de mazmorra", '<div class="dlg-mazmorra"><h2>Mapa de mazmorra</h2><p class="vacio">Todavía no hay ninguna mazmorra dibujada. Tirá en «Mazmorra nueva» (en Exploración): cada sala, pasillo y escalera que salgan van apareciendo acá.</p></div>', () => dialogoMazmorra({}));
+      abrirLateral("mazmorra:", T("app.mapa_de_mazmorra"), '<div class="dlg-mazmorra"><h2>' + T("app.mapa_de_mazmorra") + '</h2><p class="vacio">' + T("app.todavia_no_hay_ninguna_mazmorra") + "</p></div>", () => dialogoMazmorra({}));
       return;
     }
     // Al lado del registro. Al repintarse muestra el plano actual (una tirada puede dibujar en otro); con «Atrás», vuelve a este.
@@ -5572,24 +5576,24 @@ window.Narrador = Narrador;
     const pq = !el && App.mz.psel ? (() => { const [x, y, d] = App.mz.psel.split(",").map(Number); return vis.puertas.find((q) => !q.abertura && q.x === x && q.y === y && q.d === d) || null; })() : null;
     const fichaPuerta = () => {
       const lados = MZ.ladosPuerta(vis, pq).filter(Boolean), k = 'data-pos="' + App.mz.psel + '"';
-      const une = lados.length === 2 ? " entre " + lados[0].etiqueta + " y " + lados[1].etiqueta : lados.length ? " de " + lados[0].etiqueta + (pq.calle ? ", a la calle" : ", da afuera") : "";
-      const flechas = MZ.DIR[pq.d][0] !== 0 ? [["▲", 0, -1, "hacia arriba"], ["▼", 0, 1, "hacia abajo"]] : [["◀", -1, 0, "a la izquierda"], ["▶", 1, 0, "a la derecha"]];
-      return '<div class="mz-ficha"><b>' + (pq.secreta ? "Puerta secreta" : "Puerta") + "</b>" + esc(une) + "." +
-        (!App.mz.libre ? ' <small class="suave">Abrí el candado para correrla, cambiarla o quitarla.</small>'
-          : '<p class="mz-mover">Correr: ' + flechas.map(([t, dx, dy, tt]) => '<button type="button" data-mz="puerta-mover" ' + k + ' data-dx="' + dx + '" data-dy="' + dy + '" title="Un cuadrado ' + tt + ', sobre la misma pared" aria-label="Correr la puerta ' + tt + '">' + t + "</button>").join("") +
-            ' <button type="button" data-mz="puerta-secreta" ' + k + ' data-si="' + (pq.secreta ? "" : "1") + '">' + (pq.secreta ? "Que no sea secreta" : "Hacerla secreta") + "</button>" +
-            (lados.length === 2 ? ' <button type="button" data-mz="puerta-quitar" ' + k + ' data-abierta="1" title="Queda un paso abierto, sin puerta">Sin puerta (paso abierto)</button>' : "") +
-            (pq.calle ? "" : ' <button type="button" data-mz="puerta-quitar" ' + k + ' title="Donde estaba queda pared">Quitar del mapa</button>') + "</p>") + "</div>";
+      const une = lados.length === 2 ? " " + T("app.entre_y", { x: lados[0].etiqueta, x2: lados[1].etiqueta }) : lados.length ? " " + T("app.de_5", { x: lados[0].etiqueta }) + (pq.calle ? T("app.a_la_calle") : T("app.da_afuera")) : "";
+      const flechas = MZ.DIR[pq.d][0] !== 0 ? [["▲", 0, -1, T("app.hacia_arriba")], ["▼", 0, 1, T("app.hacia_abajo")]] : [["◀", -1, 0, T("app.a_la_izquierda")], ["▶", 1, 0, T("app.a_la_derecha")]];
+      return '<div class="mz-ficha"><b>' + (pq.secreta ? T("app.puerta_secreta") : T("app.puerta")) + "</b>" + esc(une) + "." +
+        (!App.mz.libre ? ' <small class="suave">' + T("app.abri_el_candado_para_correrla_cambiarla") + "</small>"
+          : '<p class="mz-mover">' + T("app.correr") + " " + flechas.map(([t, dx, dy, tt]) => '<button type="button" data-mz="puerta-mover" ' + k + ' data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.un_cuadrado_sobre_la_misma_pared", { tt }) + '" aria-label="' + T("app.correr_la_puerta", { tt }) + '">' + t + "</button>").join("") +
+            ' <button type="button" data-mz="puerta-secreta" ' + k + ' data-si="' + (pq.secreta ? "" : "1") + '">' + (pq.secreta ? T("app.que_no_sea_secreta") : T("app.hacerla_secreta")) + "</button>" +
+            (lados.length === 2 ? ' <button type="button" data-mz="puerta-quitar" ' + k + ' data-abierta="1" title="' + T("app.queda_un_paso_abierto_sin_puerta") + '">' + T("app.sin_puerta_paso_abierto") + "</button>" : "") +
+            (pq.calle ? "" : ' <button type="button" data-mz="puerta-quitar" ' + k + ' title="' + T("app.donde_estaba_queda_pared") + '">' + T("app.quitar_del_mapa") + "</button>") + "</p>") + "</div>";
     };
-    const nombreTipo ={ sala: "Sala", pasillo: "Pasillo", escalera: "Escaleras" };
+    const nombreTipo ={ sala: T("app.sala"), pasillo: T("app.pasillo_3"), escalera: T("app.escaleras_2") };
     // Un pasillo hecho de varios tramos (ver N.mazmorra.primerTramo) sale una vez en la lista, con el largo de lo que se ve de todo él.
     const primero = (e) => e.tipo === "pasillo" ? MZ.primerTramo(vis, e) : e;
     const aquiRaiz = (() => { const a = vis.elementos.find((x) => x.id === aquiId); return a ? primero(a) : null; })();
     const largoPasillo = (e) => { const r = primero(e); return vis.elementos.filter((x) => x.tipo === "pasillo" && primero(x) === r).reduce((n, x) => n + x.celdas.length, 0); };
     const escM = escalaMazmorra(mapa), mt = (n) => metrosMz(n, escM), interior = N.interior && N.interior.es(datos, mapa);
-    const detalle = (e) => e.tipo === "sala" ? (interior ? "" : e.forma + ", ") + (e.ancho === e.alto ? mt(e.ancho) + " m" : mt(e.ancho) + " × " + mt(e.alto) + " m") + (e.salidas ? ", " + e.salidas + " salida(s)" : "")
+    const detalle = (e) => e.tipo === "sala" ? (interior ? "" : e.forma + ", ") + (e.ancho === e.alto ? mt(e.ancho) + " m" : mt(e.ancho) + " × " + mt(e.alto) + " m") + (e.salidas ? T("app.salida_s", { salidas: e.salidas }) : "")
       : e.tipo === "pasillo" ? mt(largoPasillo(e)) + " m"
-      : e.tipo === "escalera" && e.conecta ? (() => { const o = MZ.buscar(datos, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? "vienen de «" : "llevan a «") + o.nombre + "»" + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
+      : e.tipo === "escalera" && e.conecta ? (() => { const o = MZ.buscar(datos, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? T("app.vienen_de") : T("app.llevan_a")) + o.nombre + "»" + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
     // Lo que salió al dibujarlo (contenido de la sala, detalles…); un pasillo de varios tramos lo guarda en alguno de ellos.
     const notasDe = (e) => {
       const grupo = e.tipo === "pasillo" ? vis.elementos.filter((x) => x.tipo === "pasillo" && primero(x) === primero(e)) : [e];
@@ -5597,66 +5601,66 @@ window.Narrador = Narrador;
       const propias = g ? g.notas : [];
       // Lo de «Entrada de la mazmorra» va con lo primero que se dibujó (lo que está en la entrada), en el plano de entrada.
       const primeroMapa = !mapa.base && mapa.elementos[0], enEntrada = primeroMapa && (e === primeroMapa || (e.tipo === "pasillo" && primero(e) === primero(primeroMapa)));
-      const ent = enEntrada && mapa.notas && mapa.notas.length ? ["Entrada: " + mapa.notas.join(" ")] : [];
+      const ent = enEntrada && mapa.notas && mapa.notas.length ? [T("app.entrada_2", { notas: mapa.notas.join(" ") })] : [];
       return ent.concat(propias).map((t) => " · " + esc(t)).join("");
     };
     // Los puntos de interés de esa sala, pasillo o escalera, con su ficha.
     const puntosHtml = (e) => {
       const ps = puntosDelElemento(mapa.elementos.find((x) => x.id === primero(e).id) || primero(e));
-      return ps.length ? '<p class="mz-puntos">' + (ps.length > 1 ? "Puntos de interés: " : "Punto de interés: ") + ps.map((p) => "<b>" + esc(nombreVisible(p.lista, p.el)) + '</b> <button type="button" data-editar="' + esc(p.lista) + '" data-id="' + esc(p.el.id) + '">Abrir ficha</button>').join(" · ") + "</p>" : "";
+      return ps.length ? '<p class="mz-puntos">' + (ps.length > 1 ? T("app.puntos_de_interes") + " " : T("app.punto_de_interes_3") + " ") + ps.map((p) => "<b>" + esc(nombreVisible(p.lista, p.el)) + '</b> <button type="button" data-editar="' + esc(p.lista) + '" data-id="' + esc(p.el.id) + '">' + T("app.abrir_ficha") + "</button>").join(" · ") + "</p>" : "";
     };
     // Un espacio para las notas del jugador en cada sala, pasillo o escalera (un pasillo de varios tramos tiene una sola).
     const cajaNota = (e) => {
       const r = primero(e), real = mapa.elementos.find((x) => x.id === r.id) || r;
-      return '<textarea class="mz-nota-jug" rows="2" data-mz-nota="' + esc(real.id) + '" data-mapa="' + esc(mapa.id) + '" aria-label="Tus notas de ' + esc(e.etiqueta) + '" placeholder="Tus notas de ' + esc(e.etiqueta) + '…">' + esc(real.nota || "") + "</textarea>";
+      return '<textarea class="mz-nota-jug" rows="2" data-mz-nota="' + esc(real.id) + '" data-mapa="' + esc(mapa.id) + '" aria-label="' + T("app.tus_notas_de", { etiqueta: esc(e.etiqueta) }) + '" placeholder="' + T("app.tus_notas_de_2", { etiqueta: esc(e.etiqueta) }) + '">' + esc(real.nota || "") + "</textarea>";
     };
     // Con el candado abierto: agrandar o achicar lo elegido de a un cuadrado (pedido del jugador, 2026-12-13). Una sala crece por la
     // derecha (x) o por abajo (y); un pasillo, por su punta, solo en el eje en el que va. Las escaleras no cambian de tamaño.
     const botonesTamano = (e) => {
       if (e.tipo === "escalera") return "";
       const ejeX = e.tipo === "pasillo" ? N.mazmorra.DIR[e.d0][0] !== 0 : null;
-      return ' <span class="mz-tamano">Tamaño: ' + [["+x", "x", 1, "Un cuadrado más ancho (crece hacia la derecha)"], ["−x", "x", -1, "Un cuadrado menos de ancho (se achica desde la derecha)"], ["+y", "y", 1, "Un cuadrado más alto (crece hacia abajo)"], ["−y", "y", -1, "Un cuadrado menos de alto (se achica desde abajo)"]]
+      return ' <span class="mz-tamano">' + T("app.tamano") + " " + [["+x", "x", 1, T("app.un_cuadrado_mas_ancho_crece_hacia")], ["−x", "x", -1, T("app.un_cuadrado_menos_de_ancho_se")], ["+y", "y", 1, T("app.un_cuadrado_mas_alto_crece_hacia")], ["−y", "y", -1, T("app.un_cuadrado_menos_de_alto_se")]]
         .map(([t, eje, k, tt]) => {
           const no = ejeX !== null && (eje === "x") !== ejeX;
-          return '<button type="button" data-mz="tamano" data-id="' + e.id + '" data-eje="' + eje + '" data-cambio="' + k + '"' + (no ? ' disabled title="Este pasillo va a lo ' + (ejeX ? "ancho" : "alto") + ': se alarga o acorta con ' + (ejeX ? "+x / −x" : "+y / −y") + '"' : ' title="' + (e.tipo === "pasillo" ? (k > 0 ? "Un cuadrado más largo (por la punta)" : "Un cuadrado más corto (por la punta)") : tt) + '"') + ">" + t + "</button>";
+          return '<button type="button" data-mz="tamano" data-id="' + e.id + '" data-eje="' + eje + '" data-cambio="' + k + '"' + (no ? ' disabled title="' + T("app.este_pasillo_va_a_lo_se", { x: (ejeX ? T("app.a_lo_ancho") : T("app.a_lo_alto")) }) + " " + (ejeX ? "+x / −x" : "+y / −y") + '"' : ' title="' + (e.tipo === "pasillo" ? (k > 0 ? T("app.un_cuadrado_mas_largo_por_la") : T("app.un_cuadrado_mas_corto_por_la")) : tt) + '"') + ">" + t + "</button>";
         }).join("") + "</span>";
     };
     const lista = vis.elementos.length
-      ? '<ul class="mz-lista">' + vis.elementos.filter((e) => primero(e) === e || e.id === sel).map((e) => '<li><button type="button" class="enlace' + (e.id === sel ? " activo" : "") + '" data-mz-el="' + e.id + '">' + esc(e.etiqueta) + "</button> " + esc(nombreTipo[e.tipo] + (detalle(e) ? ": " + detalle(e) : "")) + (e.id === aquiId || e === aquiRaiz ? ' <span class="mz-aqui-lista">· estás acá</span>' : "") + (e.superpone ? ' <span class="mz-aviso">se superpone</span>' : "") + "</li>").join("") + "</ul>"
-      : '<p class="vacio">Todavía no hay nada dibujado: tirá una Sala o un Pasillo.</p>';
+      ? '<ul class="mz-lista">' + vis.elementos.filter((e) => primero(e) === e || e.id === sel).map((e) => '<li><button type="button" class="enlace' + (e.id === sel ? " activo" : "") + '" data-mz-el="' + e.id + '">' + esc(e.etiqueta) + "</button> " + esc(nombreTipo[e.tipo] + (detalle(e) ? ": " + detalle(e) : "")) + (e.id === aquiId || e === aquiRaiz ? ' <span class="mz-aqui-lista">· ' + T("app.estas_aca_2") + "</span>" : "") + (e.superpone ? ' <span class="mz-aviso">' + T("app.se_superpone_2") + "</span>" : "") + "</li>").join("") + "</ul>"
+      : '<p class="vacio">' + T("app.todavia_no_hay_nada_dibujado_tira") + "</p>";
     const niveles = MZ.niveles(datos, mapa).filter((x) => x === mapa || MZ.vista(datos, x).elementos.length), hayNivel = (dir) => niveles.some((x) => (x.nivel || 0) === (mapa.nivel || 0) + dir);
     const P = App.mz.paneles = App.mz.paneles || {};
     const panel = (cual, html) => '<div class="mapa-panel" data-mz-caja="' + cual + '"' + (P[cual] ? "" : " hidden") + ">" + html + "</div>";
     const nombreNivel = (n) => interior ? N.interior.nombrePiso(n) : MZ.nombreNivel(n);
     const cfgInt = interior ? configInteriores() : null;
-    const h = '<div class="dlg-mazmorra con-lienzo"><div class="mapa-cab"><h2>' + (interior ? "Plano interior" : "Mapa de mazmorra") + '</h2>' +
-      '<label class="mz-sel-mapa">Mazmorra <select data-mz-mapa aria-label="Qué mazmorra ver">' + st.mapas.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === mapa.id ? " selected" : "") + ">" + esc(x.nombre) + "</option>").join("") + "</select></label>" +
-      (niveles.length > 1 ? '<span class="mz-grupo mz-nivel" title="Niveles ya explorados de esta mazmorra"><button type="button" data-mz="nivel" data-dir="1" title="Subir al nivel de arriba" aria-label="Subir de nivel"' + (hayNivel(1) ? "" : " disabled") + '>＋</button> <span class="mz-nivel-txt">' + esc(nombreNivel(mapa.nivel || 0).replace(/^./, (c) => c.toUpperCase())) + '</span> <button type="button" data-mz="nivel" data-dir="-1" title="Bajar al nivel de abajo" aria-label="Bajar de nivel"' + (hayNivel(-1) ? "" : " disabled") + '>－</button></span>' : "") +
-      (gen ? '<span class="mz-grupo"><button type="button" data-mz="ver" aria-pressed="' + (gen.ver ? "true" : "false") + '" title="' + (gen.ver ? "Vuelve a ocultar lo que no exploraste" : "Muestra toda la mazmorra, aunque no la hayas explorado (lo no explorado, más apagado)") + '">' + (gen.ver ? "Ocultar" : "Revelar") + "</button></span>"
-        : cfgGen ? '<span class="mz-grupo"><button type="button" data-mz="generar" title="Arma toda la mazmorra de una vez (según su tamaño, sin superponer nada), oculta: se va revelando a medida que explorás">Generar</button></span>' : "") +
-      '<span class="mz-grupo"><button type="button" data-mz="deshacer" title="Quita lo último que se colocó y vuelve el origen a donde estaba"' + (mapa.historial.length ? "" : " disabled") + '>↶ Deshacer</button> ' +
-      '<button type="button" data-mz="candado" aria-pressed="' + (App.mz.libre ? "true" : "false") + '" title="' + (App.mz.libre ? "Se pueden arrastrar salas y puertas. Tocá para bloquear." : "Salas y puertas bloqueadas: arrastrar mueve la vista. Tocá para poder arrastrarlas.") + '">' + (App.mz.libre ? "🔓 Mover" : "🔒 Bloqueado") + "</button></span>" +
-      '<span class="mz-grupo mapa-zoom"><button type="button" data-mz="zoom" data-paso="menos" title="Alejar" aria-label="Alejar">−</button> <button type="button" class="mz-zoom-txt" data-mz="zoom" data-paso="uno" title="Tamaño normal (100 %) y centrado donde estás" aria-label="Tamaño normal, centrado donde estás">' + Math.round(((App.mz.zoom) || 1) * 100) + '%</button> <button type="button" data-mz="zoom" data-paso="mas" title="Acercar" aria-label="Acercar">+</button> <button type="button" data-mz="zoom" data-paso="ajustar" title="Que se vea todo el plano">Ajustar</button></span></div>' +
-      panel("fichas", panelFichasHtml('data-mz="ficha-nueva"', "en el origen")) +
+    const h = '<div class="dlg-mazmorra con-lienzo"><div class="mapa-cab"><h2>' + (interior ? T("app.plano_interior") : T("app.mapa_de_mazmorra")) + '</h2>' +
+      '<label class="mz-sel-mapa">' + T("app.mazmorra") + ' <select data-mz-mapa aria-label="' + T("app.que_mazmorra_ver") + '">' + st.mapas.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === mapa.id ? " selected" : "") + ">" + esc(x.nombre) + "</option>").join("") + "</select></label>" +
+      (niveles.length > 1 ? '<span class="mz-grupo mz-nivel" title="' + T("app.niveles_ya_explorados_de_esta_mazmorra") + '"><button type="button" data-mz="nivel" data-dir="1" title="' + T("app.subir_al_nivel_de_arriba") + '" aria-label="' + T("app.subir_de_nivel") + '"' + (hayNivel(1) ? "" : " disabled") + '>＋</button> <span class="mz-nivel-txt">' + esc(nombreNivel(mapa.nivel || 0).replace(/^./, (c) => c.toUpperCase())) + '</span> <button type="button" data-mz="nivel" data-dir="-1" title="' + T("app.bajar_al_nivel_de_abajo") + '" aria-label="' + T("app.bajar_de_nivel") + '"' + (hayNivel(-1) ? "" : " disabled") + '>－</button></span>' : "") +
+      (gen ? '<span class="mz-grupo"><button type="button" data-mz="ver" aria-pressed="' + (gen.ver ? "true" : "false") + '" title="' + (gen.ver ? T("app.vuelve_a_ocultar_lo_que_no") : T("app.muestra_toda_la_mazmorra_aunque_no")) + '">' + (gen.ver ? T("app.ocultar") : T("app.revelar")) + "</button></span>"
+        : cfgGen ? '<span class="mz-grupo"><button type="button" data-mz="generar" title="' + T("app.arma_toda_la_mazmorra_de_una") + '">' + T("app.generar_2") + "</button></span>" : "") +
+      '<span class="mz-grupo"><button type="button" data-mz="deshacer" title="' + T("app.quita_lo_ultimo_que_se_coloco") + '"' + (mapa.historial.length ? "" : " disabled") + ">" + T("app.deshacer") + "</button> " +
+      '<button type="button" data-mz="candado" aria-pressed="' + (App.mz.libre ? "true" : "false") + '" title="' + (App.mz.libre ? T("app.se_pueden_arrastrar_salas_y_puertas") : T("app.salas_y_puertas_bloqueadas_arrastrar")) + '">' + (App.mz.libre ? T("app.mover_4") : T("app.bloqueado")) + "</button></span>" +
+      '<span class="mz-grupo mapa-zoom"><button type="button" data-mz="zoom" data-paso="menos" title="' + T("app.alejar") + '" aria-label="' + T("app.alejar") + '">−</button> <button type="button" class="mz-zoom-txt" data-mz="zoom" data-paso="uno" title="' + T("app.tamano_normal_100_y_centrado_donde") + '" aria-label="' + T("app.tamano_normal_centrado_donde_estas") + '">' + Math.round(((App.mz.zoom) || 1) * 100) + '%</button> <button type="button" data-mz="zoom" data-paso="mas" title="' + T("app.acercar") + '" aria-label="' + T("app.acercar") + '">+</button> <button type="button" data-mz="zoom" data-paso="ajustar" title="' + T("app.que_se_vea_todo_el_plano") + '">' + T("app.ajustar") + "</button></span></div>" +
+      panel("fichas", panelFichasHtml('data-mz="ficha-nueva"', T("app.en_el_origen"))) +
       panel("piezas", panelPiezasMzHtml(interior)) +
       panel("elementos", lista) +
-      panel("opciones", '<p><button type="button" data-mz="nuevo" title="Empieza un mapa vacío (por ejemplo para otra mazmorra que no salió de «Mazmorra nueva»)">Mapa nuevo</button> <small class="suave">Empieza un plano vacío, para otra mazmorra que no salió de «Mazmorra nueva».</small></p>') +
-      panel("ayuda", interior ? '<p class="ayuda">' + esc((cfgInt && cfgInt.cfg.ayuda) || "Cada cuadrado son " + mt(1) + " m.") + "</p>" : '<p class="ayuda">Cada cuadrado son 3 m. «Generar» arma toda la mazmorra de una vez, oculta: tocá una salida (o «Tras una puerta», «Pasillo», «Sala») para ver qué hay; «Revelar» la muestra entera y «Ocultar» vuelve a esconder lo que no exploraste. Las salidas sin explorar son los círculos con flecha; el círculo grande es de donde sale la próxima tirada. Tocá otro para cambiarlo. Las violetas son pasajes secretos (y sus puertas también van en violeta). Lo que tiene el borde amarillo y dice «Estás acá» es donde estás: se mueve solo con lo último que explorás; si volvés a una sala que ya viste, tocala. Para arrastrar las salas y las puertas, primero desbloqueá el candado; la rueda del mouse para acercar o alejar. ' + AYUDA_FICHAS + '</p>') +
-      (App.mz.pieza ? '<p class="mz-msg mz-colocar" role="status">Tocá el plano donde va: <b>' + esc(App.mz.pieza.nombre) + '</b>. <button type="button" data-mz="pieza-no">Cancelar</button></p>' : "") +
+      panel("opciones", '<p><button type="button" data-mz="nuevo" title="' + T("app.empieza_un_mapa_vacio_por_ejemplo") + '">' + T("app.mapa_nuevo") + '</button> <small class="suave">' + T("app.empieza_un_plano_vacio_para_otra") + "</small></p>") +
+      panel("ayuda", interior ? '<p class="ayuda">' + esc((cfgInt && cfgInt.cfg.ayuda) || T("app.cada_cuadrado_son_m", { mt: mt(1) })) + "</p>" : '<p class="ayuda">' + T("app.cada_cuadrado_son_3_m_generar", { AYUDA_FICHAS }) + '</p>') +
+      (App.mz.pieza ? '<p class="mz-msg mz-colocar" role="status">' + T("app.toca_el_plano_donde_va_2", { nombre: esc(App.mz.pieza.nombre) }) + ' <button type="button" data-mz="pieza-no">' + T("app.cancelar") + "</button></p>" : "") +
       (App.mz.msg ? '<p class="mz-msg" role="status">' + esc(App.mz.msg) + "</p>" : "") +
       '<div class="mz-lienzo' + (App.mz.libre ? " mz-libre" : "") + (App.mz.pieza ? " mz-colocando" : "") + '">' + svgMazmorra(mapa, sel) + '</div><div class="mz-lado mapa-info"><h3>' + esc(mapa.nombre) + "</h3>" + resumenMazmorra(mapa) + pintarAccionesMazmorra(mapa) +
       // Sin nada elegido se muestra lo de donde estás (así se ve el contenido apenas entrás a una sala o un pasillo).
       (pq ? fichaPuerta() : "") +
       (!el && !pq && aquiRaiz ? '<div class="mz-ficha"><b>' + esc(aquiRaiz.etiqueta) + "</b> " + esc(nombreTipo[aquiRaiz.tipo] + (detalle(aquiRaiz) ? ": " + detalle(aquiRaiz) : "")) + notasDe(aquiRaiz) + puntosHtml(aquiRaiz) + cajaNota(aquiRaiz) + "</div>" : "") +
-      (el ? '<div class="mz-ficha"><b>' + esc(el.etiqueta) + "</b> " + esc(nombreTipo[el.tipo] + (detalle(el) ? ": " + detalle(el) : "")) + notasDe(el) + puntosHtml(el) + cajaNota(el) + (!App.mz.libre ? "" : '<p class="mz-mover">Mover: ' + [["◀", -1, 0, "a la izquierda"], ["▲", 0, -1, "hacia arriba"], ["▼", 0, 1, "hacia abajo"], ["▶", 1, 0, "a la derecha"]].map(([t, dx, dy, tt]) => '<button type="button" data-mz="mover" data-id="' + el.id + '" data-dx="' + dx + '" data-dy="' + dy + '" title="Un cuadrado ' + tt + ' (con sus salidas)" aria-label="Mover ' + tt + '">' + t + "</button>").join("") + ' <button type="button" data-mz="girar" data-id="' + el.id + '" title="Girar 90° a la derecha">↻ Girar</button>' + botonesTamano(el) + ' <button type="button" data-mz="borrar" data-id="' + el.id + '">Quitar del mapa</button></p>') +
+      (el ? '<div class="mz-ficha"><b>' + esc(el.etiqueta) + "</b> " + esc(nombreTipo[el.tipo] + (detalle(el) ? ": " + detalle(el) : "")) + notasDe(el) + puntosHtml(el) + cajaNota(el) + (!App.mz.libre ? "" : '<p class="mz-mover">' + T("app.mover_5") + " " + [["◀", -1, 0, T("app.a_la_izquierda")], ["▲", 0, -1, T("app.hacia_arriba")], ["▼", 0, 1, T("app.hacia_abajo")], ["▶", 1, 0, T("app.a_la_derecha")]].map(([t, dx, dy, tt]) => '<button type="button" data-mz="mover" data-id="' + el.id + '" data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.un_cuadrado_con_sus_salidas", { tt }) + '" aria-label="' + T("app.mover_3", { tt }) + '">' + t + "</button>").join("") + ' <button type="button" data-mz="girar" data-id="' + el.id + '" title="' + T("app.girar_90_a_la_derecha") + '">' + T("app.girar") + "</button>" + botonesTamano(el) + ' <button type="button" data-mz="borrar" data-id="' + el.id + '">' + T("app.quitar_del_mapa") + "</button></p>") +
 "</div>" : "") +
       "</div></div>";
     // Al redibujar, lo que se veía queda en el mismo lugar aunque el dibujo crezca hacia arriba o a la izquierda (otro margen, algo nuevo).
     const previo = $(".mz-lienzo"), svA = previo && previo.querySelector("svg"), vbA = svA && svA.viewBox.baseVal;
     const pos = previo ? [previo.scrollLeft, previo.scrollTop, vbA ? vbA.x : null, vbA ? vbA.y : null, Number(previo.dataset.zoom) || null, previo.dataset.mapa] : null;
-    abrirLateral("mazmorra:" + mapa.id, "Plano · " + mapa.nombre, h, reabrir, () => {
+    abrirLateral("mazmorra:" + mapa.id, T("app.plano_2", { nombre: mapa.nombre }), h, reabrir, () => {
       // En la barra de «Atrás»: los botones que abren cada panel (como en el mapa de casillas).
-      $("#lateral-extra").innerHTML = [["fichas", "Fichas", "Agregar y borrar fichas de jugador"], ["piezas", "＋ Piezas", "Colocar a mano salas, pasillos, escaleras, puertas y salidas"], ["elementos", "Elementos (" + vis.elementos.length + ")", "Lista de salas, pasillos y escaleras"], ["opciones", "⚙ Opciones", "Mapa nuevo"], ["ayuda", "? Ayuda", "Cómo se usa el plano"]]
+      $("#lateral-extra").innerHTML = [["fichas", T("app.fichas"), T("app.agregar_y_borrar_fichas_de_jugador")], ["piezas", T("app.piezas"), T("app.colocar_a_mano_salas_pasillos_escaleras")], ["elementos", T("app.elementos", { nElementos: vis.elementos.length }), T("app.lista_de_salas_pasillos_y_escaleras")], ["opciones", T("app.opciones"), T("app.mapa_nuevo")], ["ayuda", T("app.ayuda"), T("app.como_se_usa_el_plano")]]
         .map(([c, t, tt]) => '<button type="button" data-mz-panel="' + c + '" aria-pressed="' + (P[c] ? "true" : "false") + '" title="' + tt + '">' + t + "</button>").join("");
     });
     const nuevo = $(".mz-lienzo"), svN = nuevo && nuevo.querySelector("svg"), vbN = svN && svN.viewBox.baseVal, zN = App.mz.zoom || 1;
@@ -5676,7 +5680,7 @@ window.Narrador = Narrador;
     const todas = todasConexiones();
     if (!st.centro || !CX.elemento(App.partida, st.centro)) st.centro = elementoPorDefecto(todas);
     if (!st.centro) {
-      abrirLateral("relaciones:", "Mapa de relaciones", '<div class="dlg-conexiones"><h2>Mapa de relaciones</h2><p class="vacio">Todavía no hay PNJs, lugares, hilos ni personajes para conectar. Anotá algunos y volvé.</p></div>', () => dialogoConexiones());
+      abrirLateral("relaciones:", T("app.mapa_de_relaciones"), '<div class="dlg-conexiones"><h2>' + T("app.mapa_de_relaciones") + '</h2><p class="vacio">' + T("app.todavia_no_hay_pnjs_lugares_hilos") + "</p></div>", () => dialogoConexiones());
       return;
     }
     const centro = st.centro;
@@ -5690,51 +5694,51 @@ window.Narrador = Narrador;
     const sel = (valor, actual) => (valor === actual ? " selected" : "");
     const opcionesFuerza = (f) => [1, 2, 3, 4, 5].map((x) => '<option value="' + x + '"' + (x === f ? " selected" : "") + ">" + x + " · " + CX.NOMBRES_FUERZA[x] + "</option>").join("");
 
-    let h = '<div class="dlg-conexiones"><h2>Mapa de relaciones</h2>' +
-      '<p class="cx-barra"><label>Elemento <select data-cx-centro aria-label="Elemento en el centro">' + opcionesElementos(claveRef(centro)) + "</select></label> " +
-      '<label>Ver <select data-cx-modo aria-label="Qué se ve"><option value="centro"' + sel("centro", st.modo) + '>Alrededor de este elemento</option><option value="todo"' + sel("todo", st.modo) + ">Todo el mapa</option></select></label> " +
-      (st.modo === "centro" ? '<label>Hasta <select data-cx-prof aria-label="Hasta cuántos saltos"><option value="1"' + (st.prof === 1 ? " selected" : "") + '>sus conexiones directas</option><option value="2"' + (st.prof === 2 ? " selected" : "") + ">dos saltos</option></select></label> " : "") +
-      '<button type="button" data-cx="ficha" title="Abrir la ficha del elemento">Abrir ficha</button></p>' +
-      '<div class="cx-cuerpo"><div class="cx-lienzo">' + (todas.length ? svgConexiones(dis, todas, centro) : '<p class="vacio">Todavía no hay conexiones. Usá «Conectar con…» (a la derecha) para crear la primera.</p>') +
-      '<p class="cx-leyenda"><small class="suave">Cuanto más gruesa la línea y más alto el número, más fuerte la conexión (1 a 5). Color de la línea = tipo: ' +
-      CX.TIPOS.map((t) => '<span class="cx-tipo" style="--c:' + t.color + '">' + esc(t.texto) + "</span>").join(" ") + ". Clic en un elemento para centrarlo.</small></p></div>" +
+    let h = '<div class="dlg-conexiones"><h2>' + T("app.mapa_de_relaciones") + "</h2>" +
+      '<p class="cx-barra"><label>' + T("app.elemento") + ' <select data-cx-centro aria-label="' + T("app.elemento_en_el_centro") + '">' + opcionesElementos(claveRef(centro)) + "</select></label> " +
+      "<label>" + T("app.ver") + ' <select data-cx-modo aria-label="' + T("app.que_se_ve") + '"><option value="centro"' + sel("centro", st.modo) + ">" + T("app.alrededor_de_este_elemento") + '</option><option value="todo"' + sel("todo", st.modo) + ">" + T("app.todo_el_mapa") + "</option></select></label> " +
+      (st.modo === "centro" ? "<label>" + T("app.hasta") + ' <select data-cx-prof aria-label="' + T("app.hasta_cuantos_saltos") + '"><option value="1"' + (st.prof === 1 ? " selected" : "") + ">" + T("app.sus_conexiones_directas") + '</option><option value="2"' + (st.prof === 2 ? " selected" : "") + ">" + T("app.dos_saltos") + "</option></select></label> " : "") +
+      '<button type="button" data-cx="ficha" title="' + T("app.abrir_la_ficha_del_elemento") + '">' + T("app.abrir_ficha") + "</button></p>" +
+      '<div class="cx-cuerpo"><div class="cx-lienzo">' + (todas.length ? svgConexiones(dis, todas, centro) : '<p class="vacio">' + T("app.todavia_no_hay_conexiones_usa_conectar") + "</p>") +
+      '<p class="cx-leyenda"><small class="suave">' + T("app.cuanto_mas_gruesa_la_linea_y", { TIPOS: CX.TIPOS.map((t) => '<span class="cx-tipo" style="--c:' + t.color + '">' + esc(t.texto) + "</span>").join(" ") }) +
+      "</small></p></div>" +
       '<div class="cx-lateral"><h3>' + esc(nombreRef(centro)) + ' <small class="suave">' + esc(textoLista(centro.lista)) + "</small></h3>";
 
     // Vecinos ordenados por intensidad.
     if (vec.length) {
-      h += '<p class="cx-filtros"><label>Lista <select data-cx-filtro-lista><option value="">todas</option>' + listasUsadas.map((l) => '<option value="' + esc(l) + '"' + sel(l, st.filtroLista) + ">" + esc(textoLista(l)) + "</option>").join("") + "</select></label> " +
-        '<label>Tipo <select data-cx-filtro-tipo><option value="">todos</option>' + tiposUsados.map((t) => '<option value="' + esc(t) + '"' + sel(t, st.filtroTipo) + ">" + esc(t) + "</option>").join("") + "</select></label></p>";
+      h += '<p class="cx-filtros"><label>' + T("app.lista") + ' <select data-cx-filtro-lista><option value="">' + T("app.todas") + "</option>" + listasUsadas.map((l) => '<option value="' + esc(l) + '"' + sel(l, st.filtroLista) + ">" + esc(textoLista(l)) + "</option>").join("") + "</select></label> " +
+        "<label>" + T("app.tipo") + ' <select data-cx-filtro-tipo><option value="">' + T("app.todos") + "</option>" + tiposUsados.map((t) => '<option value="' + esc(t) + '"' + sel(t, st.filtroTipo) + ">" + esc(t) + "</option>").join("") + "</select></label></p>";
       h += '<ul class="cx-vecinos">' + filtrados.map((v) => {
         const c = v.conexion;
         const par = ' data-a="' + esc(claveRef(c.a)) + '" data-b="' + esc(claveRef(c.b)) + '"';
-        return '<li><button type="button" class="enlace" data-cx="centrar" data-lista="' + esc(v.con.lista) + '" data-id="' + esc(v.con.id) + '" title="Centrar el mapa en este elemento">' + esc(nombreRef(v.con)) + "</button> " +
+        return '<li><button type="button" class="enlace" data-cx="centrar" data-lista="' + esc(v.con.lista) + '" data-id="' + esc(v.con.id) + '" title="' + T("app.centrar_el_mapa_en_este_elemento") + '">' + esc(nombreRef(v.con)) + "</button> " +
           '<small class="suave">' + esc(textoLista(v.con.lista)) + "</small><br>" +
-          '<select class="cx-fuerza-sel" data-cx-fuerza' + par + ' aria-label="Intensidad">' + opcionesFuerza(c.fuerza) + "</select> " +
-          '<input class="cx-tipo-in" list="cx-tipos" data-cx-tipo' + par + ' value="' + esc(c.tipo || "") + '" placeholder="tipo" aria-label="Tipo de conexión"> ' +
+          '<select class="cx-fuerza-sel" data-cx-fuerza' + par + ' aria-label="' + T("app.intensidad_2") + '">' + opcionesFuerza(c.fuerza) + "</select> " +
+          '<input class="cx-tipo-in" list="cx-tipos" data-cx-tipo' + par + ' value="' + esc(c.tipo || "") + '" placeholder="tipo" aria-label="' + T("app.tipo_de_conexion") + '"> ' +
           (c.derivada
-            ? '<small class="suave" title="Viene de un campo de la ficha. Cambiar la intensidad o el tipo acá la deja fijada a mano; para quitarla, sacala de la ficha.">de la ficha: ' + esc(c.de) + "</small>"
-            : '<button type="button" data-cx="borrar" data-id="' + esc(c.id) + '" title="Quitar esta conexión" aria-label="Quitar conexión">×</button>') + "</li>";
-      }).join("") + (filtrados.length ? "" : '<li class="vacio">Ninguna con ese filtro.</li>') + "</ul>";
-    } else h += '<p class="vacio">Este elemento no tiene conexiones todavía.</p>';
+            ? '<small class="suave" title="' + T("app.viene_de_un_campo_de_la") + '">' + T("app.de_la_ficha", { de: esc(c.de) }) + "</small>"
+            : '<button type="button" data-cx="borrar" data-id="' + esc(c.id) + '" title="' + T("app.quitar_esta_conexion") + '" aria-label="' + T("app.quitar_conexion") + '">×</button>') + "</li>";
+      }).join("") + (filtrados.length ? "" : '<li class="vacio">' + T("app.ninguna_con_ese_filtro") + "</li>") + "</ul>";
+    } else h += '<p class="vacio">' + T("app.este_elemento_no_tiene_conexiones") + "</p>";
 
     // Conectar con otro.
-    h += '<form id="form-conexion" class="cx-nueva"><h4>Conectar con…</h4><label>Con <select name="con" required><option value="">Elegir…</option>' + opcionesElementos("", centro) + "</select></label> " +
-      '<label>Intensidad <select name="fuerza">' + opcionesFuerza(CX.FUERZA_DEFECTO) + "</select></label> " +
-      '<label>Tipo <input name="tipo" list="cx-tipos" placeholder="aliado, enemigo, familia…"></label> <button class="primario">Conectar</button></form>' +
+    h += '<form id="form-conexion" class="cx-nueva"><h4>' + T("app.conectar_con") + "</h4><label>" + T("app.con_2") + ' <select name="con" required><option value="">' + T("app.elegir_2") + "</option>" + opcionesElementos("", centro) + "</select></label> " +
+      "<label>" + T("app.intensidad_2") + ' <select name="fuerza">' + opcionesFuerza(CX.FUERZA_DEFECTO) + "</select></label> " +
+      "<label>" + T("app.tipo") + ' <input name="tipo" list="cx-tipos" placeholder="' + T("app.aliado_enemigo_familia") + '"></label> <button class="primario">' + T("app.conectar") + "</button></form>" +
       '<datalist id="cx-tipos">' + CX.TIPOS.map((t) => '<option value="' + esc(t.id) + '">').join("") + "</datalist>";
 
     // Elegir uno con un dado ponderado por la intensidad.
-    h += '<div class="cx-elegir"><h4>Elegir uno</h4><p class="ayuda">Tira un dado entre los de arriba (con el filtro elegido): cuanto más fuerte la conexión, más chances tiene. Sirve para decidir «el más lógico»; la interpretación es tuya.</p>' +
-      '<button type="button" class="primario" data-cx="elegir"' + (filtrados.length ? "" : " disabled") + '>🎲 Elegir uno de ' + filtrados.length + "</button>";
+    h += '<div class="cx-elegir"><h4>' + T("app.elegir_uno") + '</h4><p class="ayuda">' + T("app.tira_un_dado_entre_los_de") + "</p>" +
+      '<button type="button" class="primario" data-cx="elegir"' + (filtrados.length ? "" : " disabled") + ">" + T("app.elegir_uno_de", { nFiltrados: filtrados.length }) + "</button>";
     if (st.resultado) {
       const r = st.resultado;
-      h += '<div class="cx-resultado"><p><b>' + esc(r.nombre) + '</b> <small class="suave">(tirada ' + r.tirada + " de " + r.total + ')</small></p><table class="tabla"><tbody>' +
+      h += '<div class="cx-resultado"><p><b>' + esc(r.nombre) + '</b> <small class="suave">' + T("app.tirada_de_2", { tirada: r.tirada, total: r.total }) + '</small></p><table class="tabla"><tbody>' +
         r.candidatos.map((c) => "<tr" + (c.elegido ? ' class="elegido"' : "") + "><td>" + esc(c.nombre) + "</td><td>" + (c.desde === c.hasta ? c.desde : c.desde + "-" + c.hasta) + "</td><td>" + Math.round(c.prob * 100) + " %</td></tr>").join("") + "</tbody></table></div>";
     }
     h += "</div>" + (st.msg ? '<p class="aprendido">' + esc(st.msg) + "</p>" : "") + "</div></div></div>";
     st.msg = "";
     const centroVista = Object.assign({}, centro);
-    abrirLateral("relaciones:" + claveRef(centro), "Relaciones · " + nombreRef(centro), h, () => dialogoConexiones({ centro: centroVista }));
+    abrirLateral("relaciones:" + claveRef(centro), T("app.relaciones", { nombreRef: nombreRef(centro) }), h, () => dialogoConexiones({ centro: centroVista }));
   }
 
   function elegirPorConexion() {
@@ -5744,7 +5748,7 @@ window.Narrador = Narrador;
     if (!r) return;
     const nombre = nombreRef(r.elegido.con);
     st.resultado = { nombre, tirada: r.tirada, total: r.total, candidatos: r.candidatos.map((c) => ({ nombre: nombreRef(c.vecino.con), desde: c.desde, hasta: c.hasta, prob: c.probabilidad, elegido: c === r.candidatos.find((x) => x.vecino === r.elegido) })) };
-    App.partida.anotar({ tipo: "sistema", texto: "Conexiones de " + nombreRef(st.centro) + ": elegido «" + nombre + "» (tirada " + r.tirada + " de " + r.total + ", según la intensidad)." });
+    App.partida.anotar({ tipo: "sistema", texto: T("app.conexiones_de_elegido_tirada_de_segun", { nombreRef: nombreRef(st.centro), nombre, tirada: r.tirada, total: r.total }) });
   }
 
   // Cambia la intensidad o el tipo de una conexión (la deriva de una ficha queda fijada a mano).
@@ -5909,7 +5913,7 @@ window.Narrador = Narrador;
     const def = App.contenido.estado.listas[lista];
     if (!def || !def.mapa || !def.mapa.campo) return false;
     // Al lado del registro: al repintarse (cambió la partida, o «Atrás») conserva la casilla elegida y el desplazamiento.
-    const claveVista = "mapa:" + lista, tituloVista = def.mapa.texto || "Mapa";
+    const claveVista = "mapa:" + lista, tituloVista = def.mapa.texto || T("app.mapa");
     // (Si se vuelve con «Atrás» desde otra vista, lo recuerda `App.lat.mapas`.)
     App.lat.mapas = App.lat.mapas || {};
     const recuerdo = App.lat.mapas[lista] = App.lat.mapas[lista] || {};
@@ -5922,22 +5926,22 @@ window.Narrador = Narrador;
     const { celdas, sinLeer } = celdasMapa(lista);
     const niebla = hayNieblaMapa(def, cfg), zoom = zoomDelMapa(lista);
     const guia = def.mapa.guia_rapida;
-    const titulo = '<h2>' + esc(def.mapa.texto || "Mapa") + N.ayuda.boton("mapa:" + lista) +
-      (guia && guia.texto ? ' <button type="button" class="mapa-guia" data-ayuda-op="nota" data-ayuda-v="mapa-guia:' + esc(lista) + '" title="Abre (o cierra) un resumen de cómo se usa">' + esc(guia.boton || "Cómo se usa") + "</button>" : "") + "</h2>";
+    const titulo = '<h2>' + esc(def.mapa.texto || T("app.mapa")) + N.ayuda.boton("mapa:" + lista) +
+      (guia && guia.texto ? ' <button type="button" class="mapa-guia" data-ayuda-op="nota" data-ayuda-v="mapa-guia:' + esc(lista) + '" title="' + T("app.abre_o_cierra_un_resumen_de") + '">' + esc(guia.boton || T("app.como_se_usa_2")) + "</button>" : "") + "</h2>";
     // Cómo se numera, generar y deshacer: con el mapa ya dibujado van en un panel que se abre desde la barra de arriba.
-    const opciones = '<p class="mapa-config">Hexágonos <select data-mapa-cfg="orientacion" aria-label="Orientación"><option value="plano"' + (punta ? "" : " selected") + '>con lado plano arriba</option><option value="punta"' + (punta ? " selected" : "") + ">con punta arriba</option></select> " +
-      "<select data-mapa-cfg=\"desplazadas\" aria-label=\"Cuáles bajan medio hexágono\"><option value=\"impares\"" + (cfg.desplazadas === "impares" ? " selected" : "") + ">" + (punta ? "filas impares" : "columnas impares") + " bajan</option><option value=\"pares\"" + (cfg.desplazadas === "pares" ? " selected" : "") + ">" + (punta ? "filas pares" : "columnas pares") + " bajan</option></select> " +
-      '<small>(como numera tu mapa; se recuerda en esta partida)</small> ' +
-      (def.mapa.generador ? '<button type="button" class="primario" data-generar-mapa="' + esc(lista) + '" title="Crear un mapa nuevo con terreno y rasgos al azar">Generar un mapa…</button>' : "") + "</p>" +
+    const opciones = '<p class="mapa-config">' + T("app.hexagonos") + ' <select data-mapa-cfg="orientacion" aria-label="' + T("app.orientacion") + '"><option value="plano"' + (punta ? "" : " selected") + ">" + T("app.con_lado_plano_arriba") + '</option><option value="punta"' + (punta ? " selected" : "") + ">" + T("app.con_punta_arriba") + "</option></select> " +
+      "<select data-mapa-cfg=\"desplazadas\" aria-label=\"" + T("app.cuales_bajan_medio_hexagono") + "\"><option value=\"impares\"" + (cfg.desplazadas === "impares" ? " selected" : "") + ">" + (punta ? T("app.filas_impares") : T("app.columnas_impares")) + " " + T("app.bajan") + "</option><option value=\"pares\"" + (cfg.desplazadas === "pares" ? " selected" : "") + ">" + (punta ? T("app.filas_pares") : T("app.columnas_pares")) + " " + T("app.bajan") + "</option></select> " +
+      "<small>" + T("app.como_numera_tu_mapa_se_recuerda") + "</small> " +
+      (def.mapa.generador ? '<button type="button" class="primario" data-generar-mapa="' + esc(lista) + '" title="' + T("app.crear_un_mapa_nuevo_con_terreno") + '">' + T("app.generar_un_mapa") + "</button>" : "") + "</p>" +
       pintarLote(lista, cfg);
-    const barraZoom = '<p class="mapa-config"><span class="mapa-zoom"><button type="button" data-zoom="-" title="Alejar (también con la rueda del mouse; para moverte, arrastrá el fondo)" aria-label="Alejar">−</button> <span id="zoom-txt">' + Math.round(zoom * 100) + '%</span> ' +
-      '<button type="button" data-zoom="+" title="Acercar (también con la rueda del mouse; para moverte, arrastrá el fondo)" aria-label="Acercar">+</button> <button type="button" data-zoom="ajustar" title="Que entre todo el mapa en la ventana">Ajustar</button> <button type="button" data-zoom="1" title="Tamaño normal">100 %</button> ' +
-      '<button type="button" data-ir-aqui title="Centrar el mapa en tu ubicación">📍 Mi ubicación</button></span> ' +
-      (def.mapa.color_por || def.mapa.descubrir ? '<label class="mapa-ver" title="' + (def.mapa.descubrir ? "Las casillas que todavía no recorriste se ven grises; las vecinas de las que pisaste muestran solo su terreno" : "Las casillas de las que todavía no sabés nada («Lo que sé» vacío) se ven grises y sin título") + ' (niebla: ocultar lo que no conozco)"><input type="checkbox" data-mapa-cfg="niebla"' + (cfg.niebla ? " checked" : "") + "> Niebla</label>" : "") + "</p>";
+    const barraZoom = '<p class="mapa-config"><span class="mapa-zoom"><button type="button" data-zoom="-" title="' + T("app.alejar_tambien_con_la_rueda_del") + '" aria-label="' + T("app.alejar") + '">−</button> <span id="zoom-txt">' + Math.round(zoom * 100) + '%</span> ' +
+      '<button type="button" data-zoom="+" title="' + T("app.acercar_tambien_con_la_rueda_del") + '" aria-label="' + T("app.acercar") + '">+</button> <button type="button" data-zoom="ajustar" title="' + T("app.que_entre_todo_el_mapa_en") + '">' + T("app.ajustar") + '</button> <button type="button" data-zoom="1" title="' + T("app.tamano_normal") + '">100 %</button> ' +
+      '<button type="button" data-ir-aqui title="' + T("app.centrar_el_mapa_en_tu_ubicacion") + '">' + T("app.mi_ubicacion") + "</button></span> " +
+      (def.mapa.color_por || def.mapa.descubrir ? '<label class="mapa-ver" title="' + (def.mapa.descubrir ? T("app.las_casillas_que_todavia_no_recorriste") : T("app.las_casillas_de_las_que_todavia")) + " " + T("app.niebla_ocultar_lo_que_no_conozco") + '"><input type="checkbox" data-mapa-cfg="niebla"' + (cfg.niebla ? " checked" : "") + "> " + T("app.niebla") + "</label>" : "") + "</p>";
     const tam = cfg.tam;
     if (!celdas.size && !tam) {
-      abrirLateral(claveVista, tituloVista, '<div class="dlg-mapa" data-lista="' + esc(lista) + '">' + titulo + opciones + '<p class="vacio">Todavía no hay lugares con un código que se pueda ubicar (cuatro cifras: dos de columna y dos de fila, ej. <code>1307</code>; con un «-» adelante de una mitad, negativa: <code>-01-05</code>). Poné el <b>Código de casilla</b> en un lugar o generá un mapa, y aparece acá.</p>' +
-        (sinLeer.length ? "<p><small>Sin entender: " + sinLeer.map((x) => esc(x.nombre)).join(", ") + "</small></p>" : "") + "</div>", reabrir);
+      abrirLateral(claveVista, tituloVista, '<div class="dlg-mapa" data-lista="' + esc(lista) + '">' + titulo + opciones + '<p class="vacio">' + T("app.todavia_no_hay_lugares_con_un") + "</p>" +
+        (sinLeer.length ? "<p><small>" + T("app.sin_entender", { sinLeer: sinLeer.map((x) => esc(x.nombre)).join(", ") }) + "</small></p>" : "") + "</div>", reabrir);
       return;
     }
     let c0 = Infinity, c1 = -Infinity, f0 = Infinity, f1 = -Infinity, ancho = 2;
@@ -6000,7 +6004,7 @@ window.Narrador = Narrador;
         const mc = sabe ? marcasDe(celda) : [];
         for (const { m } of mc) marcasVistas.set(m.icono, { t: m.texto || "", c: m.color || "", m });
         svg += '<g class="hx' + (celda ? " lleno" : "") + (celda && !sabe && !soloTerreno ? " niebla" : "") + (soloTerreno ? " solo-terreno" : "") + (esAqui ? " aqui" : "") + (k === sel ? " sel" : "") + '" data-hx="' + k + '"><title>' +
-          esc(codigo + (sabe ? " · " + celda.items.map((z) => z.nombre).join(" / ") : soloTerreno ? " · " + terr.texto + " (solo conocés el terreno)" : celda ? " · sin conocer" : " (sin anotar)") + (esAqui ? " · estás acá" : "") + mc.map(({ m, els }) => " · " + (m.texto || m.icono) + ": " + els.map((z) => z.nombre).join(", ")).join("")) + "</title>" +
+          esc(codigo + (sabe ? " · " + celda.items.map((z) => z.nombre).join(" / ") : soloTerreno ? " · " + T("app.solo_conoces_el_terreno", { texto: terr.texto }) : celda ? " · " + T("app.sin_conocer") : " " + T("app.sin_anotar")) + (esAqui ? " · " + T("app.estas_aca_2") : "") + mc.map(({ m, els }) => " · " + (m.texto || m.icono) + ": " + els.map((z) => z.nombre).join(", ")).join("")) + "</title>" +
           '<polygon points="' + puntosHex(x, y, punta) + '"' + (estilo ? ' style="' + estilo + '"' : "") + "/>" +
           (interior ? '<polygon class="hx-interior" points="' + puntosHex(x, y, punta, HEX - 6) + '" style="' + interior + '"/>' : "") +
           '<text x="' + x.toFixed(1) + '" y="' + (y + (mc.length ? 3 : 0) - (terreno2 ? 9 : nombre ? 5 : 0)).toFixed(1) + '" class="hx-cod">' + codigo + "</text>" +
@@ -6026,31 +6030,31 @@ window.Narrador = Narrador;
     svg += pin;
     // Leyenda: los colores que hay en pantalla y qué significa la intensidad.
     const campoColor = colores && def.campos[colores.campo];
-    const nombreTipo = (id) => { const v = campoColor && (campoColor.valores || []).find((x) => x.id === id); return v ? v.texto : id || "Sin rasgo"; };
+    const nombreTipo = (id) => { const v = campoColor && (campoColor.valores || []).find((x) => x.id === id); return v ? v.texto : id || T("app.sin_rasgo"); };
     const leyenda = '<p class="mapa-leyenda">' + Array.from(presentes).map(([id, color]) => '<span><i style="background:' + color + '"></i>' + esc(nombreTipo(id)) + "</span>").join("") +
-      (hayNiebla ? '<span><i style="background:var(--suave);opacity:.4"></i>Sin conocer</span>' : "") +
+      (hayNiebla ? '<span><i style="background:var(--suave);opacity:.4"></i>' + T("app.sin_conocer_2") + "</span>" : "") +
       Array.from(marcasVistas).map(([ic, v]) => (trazosMarca(v.m) ? '<span><svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:middle">' + trazosMarca(v.m) + "</svg> " + esc(v.t) + "</span>" : '<span><b class="hx-ley-marca"' + (v.c ? ' style="background:' + esc(v.c) + '"' : "") + ">" + esc(ic) + "</b> " + esc(v.t) + "</span>")).join("") +
-      (estados.length ? "<span><small>Más intenso = sabés más de la casilla</small></span>" : "") + "</p>";
+      (estados.length ? "<span><small>" + T("app.mas_intenso_sabes_mas_de_la") + "</small></span>" : "") + "</p>";
     const paneles = recuerdo.paneles = recuerdo.paneles || {};
     const panel = (cual, html) => '<div class="mapa-panel" data-panel="' + cual + '"' + (paneles[cual] ? "" : " hidden") + ">" + html + "</div>";
     // `con-lienzo`: el mapa se estira para ocupar el alto que dejan libre el título y la ficha de la casilla.
     abrirLateral(claveVista, tituloVista, '<div class="dlg-mapa con-lienzo" data-lista="' + esc(lista) + '" data-ancho="' + ancho + '" data-aqui="' + aquiK + '">' +
       '<div class="mapa-cab">' + titulo + barraZoom + "</div>" + panel("opciones", opciones) + panel("leyenda", leyenda) +
       '<div class="mapa-lienzo"><svg data-w="' + Math.ceil(anchoSvg) + '" data-h="' + Math.ceil(altoSvg) + '" data-ax="' + ax.toFixed(1) + '" data-ay="' + ay.toFixed(1) + '" width="' + Math.ceil(anchoSvg * zoom) + '" height="' + Math.ceil(altoSvg * zoom) +
-      '" viewBox="0 0 ' + Math.ceil(anchoSvg) + " " + Math.ceil(altoSvg) + '" role="img" aria-label="Mapa de hexágonos">' + svg + "</svg></div>" +
+      '" viewBox="0 0 ' + Math.ceil(anchoSvg) + " " + Math.ceil(altoSvg) + '" role="img" aria-label="' + T("app.mapa_de_hexagonos") + '">' + svg + "</svg></div>" +
       '<div id="mapa-info" class="mapa-info"></div>' +
-      (sinLeer.length ? "<p><small>Códigos que no se entienden: " + sinLeer.map((x) => esc(x.nombre)).join(", ") + "</small></p>" : "") + "</div>",
+      (sinLeer.length ? "<p><small>" + T("app.codigos_que_no_se_entienden", { sinLeer: sinLeer.map((x) => esc(x.nombre)).join(", ") }) + "</small></p>" : "") + "</div>",
     reabrir,
     (c) => {
       // En la barra de «Atrás»: los botones que abren las opciones y la leyenda (se vacía sola al cambiar de vista).
       $("#lateral-extra").innerHTML =
-        '<button type="button" data-mapa-panel="opciones" title="Cómo se numeran los hexágonos, generar un mapa nuevo o deshacer el último">⚙ Opciones del mapa</button>' +
-        '<button type="button" data-mapa-panel="leyenda" title="Qué significa cada color e ícono">Leyenda</button>';
+        '<button type="button" data-mapa-panel="opciones" title="' + T("app.como_se_numeran_los_hexagonos_generar") + '">' + T("app.opciones_del_mapa") + "</button>" +
+        '<button type="button" data-mapa-panel="leyenda" title="' + T("app.que_significa_cada_color_e_icono") + '">' + T("app.leyenda") + "</button>";
       pintarPanelesMapa(c.querySelector(".dlg-mapa"), paneles);
       if (sel) {
         pintarInfoHex(lista, sel, ancho);
         if (mensaje) $("#mapa-info").insertAdjacentHTML("afterbegin", '<p class="mapa-msg">' + esc(mensaje) + "</p>");
-      } else $("#mapa-info").innerHTML = (mensaje ? '<p class="mapa-msg">' + esc(mensaje) + "</p>" : "") + '<p class="vacio">Tocá un hexágono: si ya está anotado ves su ficha; si está vacío podés anotarlo. Estás en 📍 (por defecto, el centro).</p>';
+      } else $("#mapa-info").innerHTML = (mensaje ? '<p class="mapa-msg">' + esc(mensaje) + "</p>" : "") + '<p class="vacio">' + T("app.toca_un_hexagono_si_ya_esta") + "</p>";
       const lienzo = $(".mapa-lienzo");
       lienzo.addEventListener("wheel", (ev) => {
         ev.preventDefault();
@@ -6076,11 +6080,11 @@ window.Narrador = Narrador;
     const n = App.partida.lista(lista).filter((x) => x.generado === l.id).length;
     // La confirmación es propia (no un aviso del navegador, que se puede bloquear sin que se note).
     if (l.confirmando) {
-      return '<p class="mapa-lote mapa-confirmar"><b>¿Borrar ' + (n ? "las " + n + " casillas de la última generación" : "el mapa generado") + "?</b> " +
-        (n ? "Las que ya tienen registro se conservan. " : "") + '<button type="button" class="peligro" data-deshacer-ok="' + esc(l.id) + '">Sí, borrar</button> <button type="button" data-deshacer-no>Cancelar</button></p>';
+      return '<p class="mapa-lote mapa-confirmar"><b>' + T("app.borrar_3", { x: (n ? T("app.las_casillas_de_la_ultima_generacion", { n }) : T("app.el_mapa_generado")) }) + "</b> " +
+        (n ? T("app.las_que_ya_tienen_registro_se") + " " : "") + '<button type="button" class="peligro" data-deshacer-ok="' + esc(l.id) + '">' + T("app.si_borrar") + '</button> <button type="button" data-deshacer-no>' + T("app.cancelar") + "</button></p>";
     }
-    return '<p class="mapa-lote">Última generación: ' + (n ? "<b>" + n + "</b> casilla(s). " : "mapa vacío. ") +
-      '<button type="button" data-deshacer-lote="' + esc(l.id) + '" title="Borra lo que se generó y quita el mapa (las casillas que ya tienen registro se conservan)">Deshacer</button></p>';
+    return '<p class="mapa-lote">' + T("app.ultima_generacion") + " " + (n ? T("app.casilla_s", { n }) + " " : T("app.mapa_vacio") + " ") +
+      '<button type="button" data-deshacer-lote="' + esc(l.id) + '" title="' + T("app.borra_lo_que_se_genero_y") + '">' + T("app.deshacer_2") + "</button></p>";
   }
 
   function dialogoGenerarMapa(lista) {
@@ -6093,27 +6097,27 @@ window.Narrador = Narrador;
     const estados = ((cEstado && cEstado.valores) || []);
     const niveles = g.niveles || [];
     const num = (n, texto, valor, min, max) => '<label class="gen-num">' + texto + '<input type="number" name="' + n + '" value="' + valor + '" min="' + min + '" max="' + max + '" required></label>';
-    abrirDialogo('<div class="dlg-mapa" data-lista="' + esc(lista) + '"><h2>Generar un mapa' + N.ayuda.boton("generador:" + lista) + "</h2>" +
+    abrirDialogo('<div class="dlg-mapa" data-lista="' + esc(lista) + '"><h2>' + T("app.generar_un_mapa_2", { boton: N.ayuda.boton("generador:" + lista) }) + "</h2>" +
       '<form id="form-mapa-generar" data-lista="' + esc(lista) + '">' +
-      '<p class="gen-ayuda">Se crean casillas con código de columna + fila. Las casillas que ya tenés anotadas <b>no se tocan</b>. ' +
-      "El centro (donde empezás) es la casilla 0000: a la izquierda y arriba siguen las negativas (ej. <code>-01-02</code>), así el mapa puede crecer para todos lados. Si querés que coincida con un mapa tuyo, poné su centro.</p>" +
-      '<div class="gen-fila">' + num("cols", "Columnas", 15, 1, 60) + num("filas", "Filas", 15, 1, 60) + num("cc", "Columna del centro", 0, -99, 99) + num("fc", "Fila del centro", 0, -99, 99) + "</div>" +
-      '<fieldset><legend>Cuánto se completa de cada casilla</legend>' +
+      '<p class="gen-ayuda">' + T("app.se_crean_casillas_con_codigo_de") +
+      "</p>" +
+      '<div class="gen-fila">' + num("cols", T("app.columnas"), 15, 1, 60) + num("filas", T("app.filas"), 15, 1, 60) + num("cc", T("app.columna_del_centro"), 0, -99, 99) + num("fc", T("app.fila_del_centro"), 0, -99, 99) + "</div>" +
+      "<fieldset><legend>" + T("app.cuanto_se_completa_de_cada_casilla") + "</legend>" +
       niveles.map((n) => '<label class="gen-opcion"><input type="radio" name="nivel" value="' + esc(n.id) + '"' + (n.defecto ? " checked" : "") + "><span><b>" + esc(n.texto) + "</b>" + (n.descripcion ? "<br><small>" + esc(n.descripcion) + "</small>" : "") + "</span></label>").join("") + "</fieldset>" +
-      '<div class="gen-fila"><label class="gen-num">Regiones de terreno<select name="regiones"><option value="chicas">Chicas</option><option value="medianas" selected>Medianas</option><option value="grandes">Grandes</option><option value="mezcladas">Todo mezclado (cada casilla al azar)</option></select></label>' +
-      '<label class="gen-num">Rasgos notables<select name="frecuencia"><option value="1">Todos los que salgan en la tabla (casi la mitad de las casillas)</option><option value="0.5">La mitad (~1 de cada 4 casillas)</option><option value="0.25" selected>Pocos (~1 de cada 8 casillas)</option></select></label>' +
-      (g.asentamiento && (g.asentamiento.opciones || []).length ? '<label class="gen-num">' + esc(g.asentamiento.texto_opciones || "Asentamientos") + '<select name="asentamientos">' +
+      '<div class="gen-fila"><label class="gen-num">' + T("app.regiones_de_terreno") + '<select name="regiones"><option value="chicas">' + T("app.chicas") + '</option><option value="medianas" selected>' + T("app.medianas") + '</option><option value="grandes">' + T("app.grandes") + '</option><option value="mezcladas">' + T("app.todo_mezclado_cada_casilla_al_azar") + "</option></select></label>" +
+      '<label class="gen-num">' + T("app.rasgos_notables") + '<select name="frecuencia"><option value="1">' + T("app.todos_los_que_salgan_en_la") + '</option><option value="0.5">' + T("app.la_mitad_1_de_cada_4") + '</option><option value="0.25" selected>' + T("app.pocos_1_de_cada_8_casillas") + "</option></select></label>" +
+      (g.asentamiento && (g.asentamiento.opciones || []).length ? '<label class="gen-num">' + esc(g.asentamiento.texto_opciones || T("app.asentamientos")) + '<select name="asentamientos">' +
         g.asentamiento.opciones.map((x) => '<option value="' + esc(String(x.prob)) + '"' + (x.defecto ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") + "</select></label>" : "") +
-      (g.mazmorras && (g.mazmorras.opciones || []).length ? '<label class="gen-num">' + esc(g.mazmorras.texto || "Mazmorras") + '<select name="mazmorras">' +
+      (g.mazmorras && (g.mazmorras.opciones || []).length ? '<label class="gen-num">' + esc(g.mazmorras.texto || T("app.mazmorras")) + '<select name="mazmorras">' +
         g.mazmorras.opciones.map((x) => '<option value="' + esc(String(x.prob)) + '"' + (x.defecto ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") + "</select></label>" : "") +
-      (estados.length ? '<label class="gen-num">Lo que sé de lo generado<select name="estado">' + estados.map((v) => '<option value="' + esc(v.id) + '">' + esc(v.id === "" ? "Nada (sin dato)" : v.texto) + "</option>").join("") + "</select></label>" : "") + "</div>" +
+      (estados.length ? '<label class="gen-num">' + T("app.lo_que_se_de_lo_generado") + '<select name="estado">' + estados.map((v) => '<option value="' + esc(v.id) + '">' + esc(v.id === "" ? T("app.nada_sin_dato") : v.texto) + "</option>").join("") + "</select></label>" : "") + "</div>" +
       (g.mar || g.rio ? '<div class="gen-fila">' +
-        (g.mar ? '<label class="gen-num">' + esc(g.mar.texto || "Mar") + '<select name="mar"><option value="no" selected>Sin ' + esc((g.mar.texto || "mar").toLowerCase()) + '</option><option value="arriba">Arriba (norte)</option><option value="abajo">Abajo (sur)</option><option value="izquierda">A la izquierda (oeste)</option><option value="derecha">A la derecha (este)</option><option value="azar">Un lado al azar</option></select></label>' +
-          '<label class="gen-num">Tamaño del mar<select name="tamMar"><option value="0.12">Chico</option><option value="0.2" selected>Mediano</option><option value="0.35">Grande</option></select></label>' : "") +
-        (g.rio ? '<label class="gen-num">Ríos<select name="rios"><option value="0">Ninguno</option><option value="0.005" selected>Pocos (~1 cada 200 casillas)</option><option value="0.01">Varios (~1 cada 100)</option><option value="0.02">Muchos (~1 cada 50)</option></select></label>' : "") + "</div>" : "") +
-      (g.mar || g.rio ? '<p class="gen-ayuda">' + (g.mar ? "La tierra pegada al mar pasa a ser costa. " : "") + (g.rio ? "Los ríos nacen en terreno alto y bajan hacia el " + (g.mar ? "mar (o el borde del mapa si no hay)" : "borde del mapa") + "; si se cruzan, se unen. Se anotan en «solo lo notable», «lo principal» y «completo»." : "") + "</p>" : "") +
-      '<fieldset><legend>Terrenos que pueden salir</legend><div class="gen-terrenos">' + terr.map((v) => '<label class="gen-opcion"><input type="checkbox" name="terreno" value="' + esc(v.id) + '" checked> ' + esc(v.texto) + "</label>").join("") + "</div></fieldset>" +
-      '<div class="gen-botones"><button class="primario">Generar</button> <button type="button" data-mapa="' + esc(lista) + '">Volver al mapa</button></div></form></div>');
+        (g.mar ? '<label class="gen-num">' + esc(g.mar.texto || T("app.mar")) + '<select name="mar"><option value="no" selected>' + T("app.sin", { x: esc((g.mar.texto || T("app.mar")).toLowerCase()) }) + '</option><option value="arriba">' + T("app.arriba_norte") + '</option><option value="abajo">' + T("app.abajo_sur") + '</option><option value="izquierda">' + T("app.a_la_izquierda_oeste") + '</option><option value="derecha">' + T("app.a_la_derecha_este") + '</option><option value="azar">' + T("app.un_lado_al_azar") + "</option></select></label>" +
+          '<label class="gen-num">' + T("app.tamano_del_mar") + '<select name="tamMar"><option value="0.12">' + T("app.chico") + '</option><option value="0.2" selected>' + T("app.mediano") + '</option><option value="0.35">' + T("app.grande") + "</option></select></label>" : "") +
+        (g.rio ? '<label class="gen-num">' + T("app.rios") + '<select name="rios"><option value="0">' + T("app.ninguno") + '</option><option value="0.005" selected>' + T("app.pocos_1_cada_200_casillas") + '</option><option value="0.01">' + T("app.varios_1_cada_100") + '</option><option value="0.02">' + T("app.muchos_1_cada_50") + "</option></select></label>" : "") + "</div>" : "") +
+      (g.mar || g.rio ? '<p class="gen-ayuda">' + (g.mar ? T("app.la_tierra_pegada_al_mar_pasa") + " " : "") + (g.rio ? T("app.los_rios_nacen_en_terreno_alto", { x: (g.mar ? T("app.mar_o_el_borde_del_mapa") : T("app.borde_del_mapa")) }) : "") + "</p>" : "") +
+      "<fieldset><legend>" + T("app.terrenos_que_pueden_salir") + '</legend><div class="gen-terrenos">' + terr.map((v) => '<label class="gen-opcion"><input type="checkbox" name="terreno" value="' + esc(v.id) + '" checked> ' + esc(v.texto) + "</label>").join("") + "</div></fieldset>" +
+      '<div class="gen-botones"><button class="primario">' + T("app.generar_2") + '</button> <button type="button" data-mapa="' + esc(lista) + '">' + T("app.volver_al_mapa") + "</button></div></form></div>");
   }
 
   async function generarMapa(lista, o) {
@@ -6256,7 +6260,7 @@ window.Narrador = Narrador;
     if (h.mar) {
       if (g.campo_principal) campos[g.campo_principal] = g.mar.tipo || "";
       if (terrenoMar(def)) campos[g.campo_terreno] = terrenoMar(def);
-      return { item: o.nivel !== "notable" ? { nombre: g.mar.texto || "Mar", notas: "", campos, extra: { generado: lote } } : null, notable: false };
+      return { item: o.nivel !== "notable" ? { nombre: g.mar.texto || T("app.mar"), notas: "", campos, extra: { generado: lote } } : null, notable: false };
     }
     campos[g.campo_terreno] = h.terreno;
     let titulo = textoTerreno(h.terreno), notas = "", notable = false, principal = h.terreno;
@@ -6274,13 +6278,13 @@ window.Narrador = Narrador;
         if (o.nivel === "completo") notas = detalleDe(r);
       }
       if (propios && o.asentamientos > 0 && (o.asentamientos >= 1 || U.azar(1000) / 1000 <= o.asentamientos)) {
-        notable = true; titulo = ga.texto || "Asentamiento"; principal = ga.tipo; notas = "";
+        notable = true; titulo = ga.texto || T("app.asentamiento"); principal = ga.tipo; notas = "";
         if (o.nivel === "completo" && g.detalle) notas = detalleDe(await App.motor.ejecutar(g.detalle, { terreno: h.terreno, tipo: ga.tipo }));
       }
       const rio = h.rio ? (rios || []).find((x) => x.n === h.rio) : null;
       if (rio) {
-        const nombreRio = (g.rio.texto || "Río") + " " + rio.n;
-        if (notable) notas = (notas ? notas + " · " : "") + "Lo cruza: " + nombreRio + ".";
+        const nombreRio = (g.rio.texto || T("app.rio")) + " " + rio.n;
+        if (notable) notas = (notas ? notas + " · " : "") + T("app.lo_cruza", { nombreRio });
         else { titulo = nombreRio; notable = true; principal = g.rio.tipo || principal; notas = rio.camino[0] === h ? rio.detalle : ""; }
       }
     }
@@ -6303,9 +6307,9 @@ window.Narrador = Narrador;
         // Lo demás que devuelve el procedimiento, si es un campo de la lista (ej. el tipo de mazmorra), también se anota.
         const defL = App.contenido.estado.listas[lista], extra = {};
         for (const [k, v] of Object.entries(res)) if (k !== "nombre" && k !== "notas" && defL && defL.campos && defL.campos[k] && v !== null && v !== undefined && v !== "") extra[k] = v;
-        dentro = [{ nombre: res.nombre || "Mazmorra", notas: res.notas || "", campos: Object.assign({}, gm.campos || {}, extra, { [padre]: item.extra.id }), extra: { generado: lote, id: idMz } }];
+        dentro = [{ nombre: res.nombre || T("app.mazmorra"), notas: res.notas || "", campos: Object.assign({}, gm.campos || {}, extra, { [padre]: item.extra.id }), extra: { generado: lote, id: idMz } }];
         // Como en «Agregar mazmorra»: el plano ya tiene su primera zona (la entrada), atado a esta mazmorra.
-        if (gm.entrada && N.mazmorra) await dibujarEntradaMazmorra(gm.entrada, res.nombre || "Mazmorra", idMz, lote, h.terreno, extra);
+        if (gm.entrada && N.mazmorra) await dibujarEntradaMazmorra(gm.entrada, res.nombre || T("app.mazmorra"), idMz, lote, h.terreno, extra);
       }
     }
     return { item, notable, dentro };
@@ -6453,7 +6457,7 @@ window.Narrador = Narrador;
       const centro = { x: (e1.x + e2.x) / 2, y: (e1.y + e2.y) / 2 };
       let prox = gen.proximoRio;
       if (!prox) {   // mapas viejos: el siguiente número después de los ríos que ya tienen nombre
-        const re = new RegExp("^" + (g.rio.texto || "Río").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " (\\d+)$");
+        const re = new RegExp("^" + (g.rio.texto || T("app.rio")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " (\\d+)$");
         prox = 1 + App.partida.lista(lista).reduce((m, x) => { const r = re.exec(x.nombre || ""); return r ? Math.max(m, Number(r[1])) : m; }, 0);
       }
       for (const h of nuevas.values()) {
@@ -6580,7 +6584,7 @@ window.Narrador = Narrador;
     const it = celda ? celda.items.find((x) => x.id === itemId) || celda.items[0] : null;
     const campos = Object.assign({}, it ? it.campos : {});
     const terreno = terrenoElegido || campos[g.campo_terreno];
-    if (!terreno) return "Elegí primero el terreno de la casilla.";
+    if (!terreno) return T("app.elegi_primero_el_terreno_de_la");
     const valoresTerreno = (def.campos[g.campo_terreno] || {}).valores || [];
     const textoTerreno = (id) => (valoresTerreno.find((v) => v.id === id) || { texto: id }).texto;
     campos[g.campo_terreno] = terreno;
@@ -6589,7 +6593,7 @@ window.Narrador = Narrador;
     if (principal === terreno && terreno === terrenoMar(def)) {
       // Mar: como en el generador, no se tira rasgo (la tabla de rasgos es de tierra); queda anotada como mar.
       if (!it) titulo = g.mar.texto || titulo;
-      msg = "En el mar no se tira rasgo: queda como " + textoTerreno(terreno).toLowerCase() + ".";
+      msg = T("app.en_el_mar_no_se_tira", { textoTerreno: textoTerreno(terreno).toLowerCase() });
     } else if (principal === terreno) {
       const r = await App.motor.ejecutar(g.procedimiento, { terreno, nivel: "completo" });
       const res = r.resultado || {};
@@ -6597,12 +6601,12 @@ window.Narrador = Narrador;
         titulo = res.titulo || titulo;
         principal = rasgoPrincipal(g, titulo) || terreno;
         notas = [notas, detalleDe(r)].filter(Boolean).join(" · ");
-        msg = "Salió: " + titulo + ".";
-      } else msg = "No salió nada notable en esta casilla: queda como " + textoTerreno(terreno).toLowerCase() + ".";
+        msg = T("app.salio", { titulo });
+      } else msg = T("app.no_salio_nada_notable_en_esta", { textoTerreno: textoTerreno(terreno).toLowerCase() });
     } else if (g.detalle) {
       const d = detalleDe(await App.motor.ejecutar(g.detalle, { terreno, tipo: principal }));
-      if (d) { notas = [notas, d].filter(Boolean).join(" · "); msg = "Se tiró el detalle de «" + titulo + "»."; }
-      else msg = "«" + titulo + "» no tiene tablas de detalle.";
+      if (d) { notas = [notas, d].filter(Boolean).join(" · "); msg = T("app.se_tiro_el_detalle_de", { titulo }); }
+      else msg = T("app.no_tiene_tablas_de_detalle", { titulo });
     }
     if (g.campo_principal) campos[g.campo_principal] = principal;
     campos[g.campo_terreno] = terrenoDelRasgo(def, campos) || terreno;
@@ -6614,7 +6618,7 @@ window.Narrador = Narrador;
       campos[def.mapa.campo] = codigoCasilla(c, f, ancho);
       App.partida.agregar(lista, { nombre: titulo, notas, campos });
     }
-    if (a && principal === a.tipo && campos[a.campo_tamano]) msg += " Tamaño: " + (((def.campos[a.campo_tamano] || {}).valores || []).find((v) => v.id === campos[a.campo_tamano]) || { texto: campos[a.campo_tamano] }).texto.toLowerCase() + ".";
+    if (a && principal === a.tipo && campos[a.campo_tamano]) msg += " " + T("app.tamano_4", { x: (((def.campos[a.campo_tamano] || {}).valores || []).find((v) => v.id === campos[a.campo_tamano]) || { texto: campos[a.campo_tamano] }).texto.toLowerCase() });
     return msg;
   }
 
@@ -6796,7 +6800,7 @@ window.Narrador = Narrador;
     if (App.lat.mapas && App.lat.mapas[lista]) App.lat.mapas[lista].sel = k;   // para volver con «Atrás» a la misma casilla
     for (const g of document.querySelectorAll(".dlg-mapa .hx")) g.classList.toggle("sel", g.dataset.hx === k);
     const aqui = cont.dataset.aqui === k;
-    const botonAqui = aqui ? '<span class="mapa-aqui">📍 Estás acá</span>' : '<button type="button" data-moverme="' + k + '" title="Poner tu ubicación en esta casilla">📍 Moverme acá</button>';
+    const botonAqui = aqui ? '<span class="mapa-aqui">' + T("app.estas_aca_3") + "</span>" : '<button type="button" data-moverme="' + k + '" title="' + T("app.poner_tu_ubicacion_en_esta_casilla") + '">' + T("app.moverme_aca") + "</button>";
     const cc = def.campos && def.campos[def.mapa.color_por];
     // «Tirar esta casilla» (casilla vacía): se elige el terreno (por defecto el que más se repite entre sus vecinas).
     const gen = def.mapa.generador;
@@ -6812,8 +6816,8 @@ window.Narrador = Narrador;
     // Todos los botones de la casilla van en una sola fila: las acciones del paquete primero (las recomendadas, en naranja).
     const fila = (botones) => '<p class="mapa-acciones">' + botones.filter(Boolean).join(" ") + "</p>";
     if (!celda) {
-      h = '<h3>' + esc(cod) + ' · sin anotar</h3>';
-      const otros = [gen && valsTerreno.length ? '<button type="button" data-completar="' + k + '" data-terreno="' + esc(terrenoVecinas) + '" title="Tira el rasgo de esta casilla (con el terreno de las casillas de al lado) y la anota">🎲 Tirar esta casilla</button>' : "", botonAqui];
+      h = '<h3>' + T("app.sin_anotar_2", { cod: esc(cod) }) + "</h3>";
+      const otros = [gen && valsTerreno.length ? '<button type="button" data-completar="' + k + '" data-terreno="' + esc(terrenoVecinas) + '" title="' + T("app.tira_el_rasgo_de_esta_casilla") + '">' + T("app.tirar_esta_casilla") + "</button>" : "", botonAqui];
       // Acciones del paquete que valen en cualquier casilla (ej. «Entrar en la casilla»): se ven igual que en una casilla anotada,
       // pero antes se tira y anota la casilla (con el terreno elegido) y después se corre la acción.
       // Las condiciones se evalúan como si la casilla ya existiera (con su código y el terreno de las vecinas, y lo demás por defecto).
@@ -6824,39 +6828,39 @@ window.Narrador = Narrador;
       // Solo van las que el paquete marca con `sin_anotar: true`; si ninguna lo marca, solo la primera (la principal).
       if (accionesVacia.some(([a]) => a.sin_anotar)) accionesVacia = accionesVacia.filter(([a]) => a.sin_anotar);
       else accionesVacia = accionesVacia.slice(0, 1);
-      const nota = " En una casilla sin anotar, antes tira la casilla (con el terreno de las casillas de al lado) y la anota: si sale un asentamiento o una mazmorra, queda ahí.";
+      const nota = " " + T("app.en_una_casilla_sin_anotar_antes");
       const naranjaVacia = destacadasCasilla(accionesVacia.map(([a]) => a), ctxVacia);
       h += fila(accionesVacia.map(([a, i], n) => '<button type="button"' + (naranjaVacia[n] ? ' class="primario"' : "") + ' data-completar-accion="' + i + '" data-terreno="' + esc(terrenoVecinas) + '"' + atributoTitulo((a.descripcion || "") + nota) + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(otros));
-      if (accionesVacia.length) h += queHaceCadaUno([{ texto: "🎲 Tirar esta casilla", descripcion: "Tira lo que hay en la casilla (con el terreno de las casillas de al lado) y la anota, sin entrar." }]
+      if (accionesVacia.length) h += queHaceCadaUno([{ texto: T("app.tirar_esta_casilla"), descripcion: T("app.tira_lo_que_hay_en_la") }]
           .concat(accionesVacia.map(([a]) => Object.assign({}, a, { descripcion: (a.descripcion || "") + nota }))));
     } else {
       // Con `descubrir`, lo que se sabe es de la casilla (no de cada lugar) y se cambia acá mismo.
       const visto = niebla ? nivelVisto(def, cfg, k, celda.items[0]) : "todo";
-      const selVisto = def.mapa.descubrir && niebla && !aqui ? '<label class="mapa-saber">Lo que sabés <select data-mapa-visto="' + k + '">' +
-        [["", "Nada (sin conocer)"], ["terreno", "Solo el terreno"], ["todo", "Todo"]].map(([id, t]) => '<option value="' + id + '"' + (id === visto ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label> " : "";
+      const selVisto = def.mapa.descubrir && niebla && !aqui ? '<label class="mapa-saber">' + T("app.lo_que_sabes") + ' <select data-mapa-visto="' + k + '">' +
+        [["", T("app.nada_sin_conocer")], ["terreno", T("app.solo_el_terreno")], ["todo", T("app.todo")]].map(([id, t]) => '<option value="' + id + '"' + (id === visto ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label> " : "";
       // Lo que va al final de la fila de botones (después de las acciones del paquete).
       let extras = [];
       const varios = celda.items.length > 1;
       for (const it of celda.items) {
         const actual = String((it.campos || {})[def.mapa.color_por] || "");
-        const selector = def.mapa.descubrir ? selVisto : cc ? '<label class="mapa-saber">' + esc(cc.texto || "Lo que sé") + ' <select data-mapa-saber="' + esc(it.id) + '">' +
-          (cc.valores || []).map((v) => '<option value="' + esc(v.id) + '"' + (v.id === actual ? " selected" : "") + ">" + esc(v.id === "" ? "Nada (sin conocer)" : v.texto) + "</option>").join("") + "</select></label>" : "";
+        const selector = def.mapa.descubrir ? selVisto : cc ? '<label class="mapa-saber">' + esc(cc.texto || T("app.lo_que_se")) + ' <select data-mapa-saber="' + esc(it.id) + '">' +
+          (cc.valores || []).map((v) => '<option value="' + esc(v.id) + '"' + (v.id === actual ? " selected" : "") + ">" + esc(v.id === "" ? T("app.nada_sin_conocer") : v.texto) + "</option>").join("") + "</select></label>" : "";
         if (visto === "") {
-          h += "<h3>" + esc(cod) + " · sin conocer</h3><p class=\"vacio\">Todavía no sabés nada de esta casilla. Cuando la descubras, marcá qué sabés de ella.</p>";
+          h += "<h3>" + T("app.sin_conocer_3", { cod: esc(cod) }) + "</h3><p class=\"vacio\">" + T("app.todavia_no_sabes_nada_de_esta") + "</p>";
           extras = [selector, botonAqui];
           break;
         }
         if (visto === "terreno") {
-          h += "<h3>" + esc(cod) + " · " + esc(terrenoDe(def, it).texto) + "</h3><p class=\"vacio\">Solo conocés su terreno: lo que hay adentro lo descubrís al entrar.</p>";
+          h += "<h3>" + esc(cod) + " · " + esc(terrenoDe(def, it).texto) + "</h3><p class=\"vacio\">" + T("app.solo_conoces_su_terreno_lo_que") + "</p>";
           extras = [selector, botonAqui];
           break;
         }
         const estado = cc && (cc.valores || []).find((v) => v.id === actual);
         const dentro = Array.from(conDescendientes(lista, it.id)).filter((id) => id !== it.id).map((id) => App.partida.lista(lista).find((x) => x.id === id)).filter(Boolean);
-        const abrir = '<button type="button" data-editar="' + esc(lista) + '" data-id="' + esc(it.id) + '">Abrir ficha</button>';
+        const abrir = '<button type="button" data-editar="' + esc(lista) + '" data-id="' + esc(it.id) + '">' + T("app.abrir_ficha") + "</button>";
         // Título, «Dentro: …» y (si hay varios lugares en la casilla) su «Abrir ficha», en la misma línea.
         h += '<div class="mapa-info-cab"><h3>' + esc(nombreVisible(lista, it)) + (estado && estado.id ? " <small>· " + esc(estado.texto) + "</small>" : "") + "</h3>" +
-          (dentro.length ? '<small class="mapa-dentro">Dentro: ' + dentro.map((x) => esc(x.nombre)).join(", ") + "</small>" : "") +
+          (dentro.length ? '<small class="mapa-dentro">' + T("app.dentro", { dentro: dentro.map((x) => esc(x.nombre)).join(", ") }) + "</small>" : "") +
           (varios ? (def.mapa.descubrir ? "" : selector) + abrir : "") + "</div>" +
           (N.Partida.textoNotas(it) ? "<p>" + esc(N.Partida.textoNotas(it)) + "</p>" : "") +
           // Los campos de texto que se ven en la ficha (ej. «Cómo es»), salvo el código, que ya va en el título.
@@ -6875,14 +6879,14 @@ window.Narrador = Narrador;
       const pmz = def.mapa.mazmorra && def.mapa.mazmorra.principal !== undefined ? def.mapa.mazmorra.principal : "aqui";
       const mzNaranja = esPrincipal({ principal: pmz }, ctxA);
       const entrarMz = ctxA.conocida ? celda.items.flatMap((it) => mazmorrasEn(lista, it)).map((x, _i, todas) =>
-        '<button type="button"' + (mzNaranja ? ' class="primario"' : "") + ' data-entrar-mz="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="Abre la ficha de la mazmorra y su plano">🧭 Entrar en ' + (todas.length > 1 ? "«" + esc(nombreVisible(lista, x)) + "»" : "la mazmorra") + "</button>") : [];
+        '<button type="button"' + (mzNaranja ? ' class="primario"' : "") + ' data-entrar-mz="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.abre_la_ficha_de_la_mazmorra") + '">' + T("app.entrar_en_2") + " " + (todas.length > 1 ? "«" + esc(nombreVisible(lista, x)) + "»" : T("app.la_mazmorra")) + "</button>") : [];
       const acciones = (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i])
         .filter(([a]) => (aqui || a.donde === "todas") && (!a.si || (() => { try { return !!N.expresiones.evaluar(a.si, ctxA); } catch (e) { return false; } })()));
       const naranja = destacadasCasilla(acciones.map(([a]) => a), ctxA);
       h += fila(acciones.map(([a, i], n) => '<button type="button"' + (naranja[n] ? ' class="primario"' : "") + ' data-accion-mapa="' + i + '"' + atributoTitulo(a.descripcion || "") + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(entrarMz, extras));
       if (acciones.length) h +=
         // «Moverme acá» es del motor, pero se confunde con las acciones del paquete: va primero en la explicación.
-        queHaceCadaUno((aqui ? [] : [{ texto: "📍 Moverme acá", descripcion: "Pone tu 📍 en esta casilla sin tirar nada. Sirve para corregir dónde estás o para moverte sin que pase nada." }]).concat(acciones.map(([a]) => a)));
+        queHaceCadaUno((aqui ? [] : [{ texto: T("app.moverme_aca"), descripcion: T("app.pone_tu_en_esta_casilla_sin") }]).concat(acciones.map(([a]) => a)));
     }
     $("#mapa-info").innerHTML = h;
   }
@@ -6895,18 +6899,18 @@ window.Narrador = Narrador;
     // guarda con su «Guardar». Si es de una escena, también está en la nota de esa escena (cartel al cambiarla).
     const p = App.partida;
     const lineas = (el.registro || []).map((r) => {
-      const aviso = r.escena && p.notaDeEscena(r.escena) ? ' data-aviso="' + esc("También está en la nota de la Escena " + r.escena + " (Contexto): al guardar, cambia en los dos lugares.") + '"' : "";
-      return '<li class="con-cuadro"><div class="nota-escena"><textarea form="form-editar" name="reg-' + esc(r.id) + '" rows="2" aria-label="Línea del registro"' + aviso + ">" + esc(r.texto) + "</textarea>" +
-        '<small class="nota-escena-pie">' + [r.escena ? "Escena " + esc(r.escena) : "", esc(textoOrigen(r.origen))].filter(Boolean).join(" · ") + (r.escena || r.origen ? " · " : "") + enlaceDiario(r.diario, r.escena) +
-        ' <button type="button" class="borrar" data-quitar-registro="' + esc(r.id) + '" title="Borrar esta línea">×</button></small></div></li>';
+      const aviso = r.escena && p.notaDeEscena(r.escena) ? ' data-aviso="' + esc(T("app.tambien_esta_en_la_nota_de", { escena: r.escena })) + '"' : "";
+      return '<li class="con-cuadro"><div class="nota-escena"><textarea form="form-editar" name="reg-' + esc(r.id) + '" rows="2" aria-label="' + T("app.linea_del_registro") + '"' + aviso + ">" + esc(r.texto) + "</textarea>" +
+        '<small class="nota-escena-pie">' + [r.escena ? T("app.escena", { escena: esc(r.escena) }) : "", esc(textoOrigen(r.origen))].filter(Boolean).join(" · ") + (r.escena || r.origen ? " · " : "") + enlaceDiario(r.diario, r.escena) +
+        ' <button type="button" class="borrar" data-quitar-registro="' + esc(r.id) + '" title="' + T("app.borrar_esta_linea") + '">×</button></small></div></li>';
     }).join("");
-    return '<h3>' + esc(reg.texto || "Registro") + "</h3>" +
-      '<ul class="registro en-diario">' + (lineas || '<li class="vacio">Todavía no anotaste nada.</li>') + "</ul>" +
-      (lineas ? '<button form="form-editar" class="primario" title="Guarda las correcciones del registro (y el resto de la ficha)">Guardar</button>' : "") +
+    return '<h3>' + esc(reg.texto || T("app.registro")) + "</h3>" +
+      '<ul class="registro en-diario">' + (lineas || '<li class="vacio">' + T("app.todavia_no_anotaste_nada") + "</li>") + "</ul>" +
+      (lineas ? '<button form="form-editar" class="primario" title="' + T("app.guarda_las_correcciones_del_registro_y") + '">' + T("app.guardar") + "</button>" : "") +
       '<form id="form-registro" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">' +
-      '<input name="texto" class="con-menciones" placeholder="Algo que te enteraste…" aria-label="Nuevo dato" required>' +
-      (origenes.length ? '<select name="origen" aria-label="De dónde salió">' + origenes.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.texto) + "</option>").join("") + "</select>" : "") +
-      '<button class="primario">Anotar</button></form>';
+      '<input name="texto" class="con-menciones" placeholder="' + T("app.algo_que_te_enteraste") + '" aria-label="' + T("app.nuevo_dato") + '" required>' +
+      (origenes.length ? '<select name="origen" aria-label="' + T("app.de_donde_salio") + '">' + origenes.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.texto) + "</option>").join("") + "</select>" : "") +
+      '<button class="primario">' + T("app.anotar") + "</button></form>";
   }
 
   // ---------- Archivos ----------
@@ -6924,9 +6928,9 @@ window.Narrador = Narrador;
   function importarPartida(texto) {
     const p = N.Partida.desdeJson(texto);
     const existe = N.Partida.abrir(p.datos.id);
-    if (existe && !confirm("Ya tenés una partida con este mismo origen (\"" + existe.datos.nombre + "\"). ¿Reemplazarla con la del archivo?\n\nCancelar = importarla como copia.")) {
+    if (existe && !confirm(T("app.ya_tenes_una_partida_con_este", { nombre: existe.datos.nombre }))) {
       p.datos.id = U.nuevoId();
-      p.datos.nombre += " (copia)";
+      p.datos.nombre += " " + T("app.copia");
     }
     usarPartida(p);
   }
@@ -6942,7 +6946,7 @@ window.Narrador = Narrador;
       poner(t.nombre, { id: t.id, tipo: "tabla" });
       for (const s of t.sinonimos || []) if (!res.has(U.normalizar(s))) res.set(U.normalizar(s), { texto: t.nombre, id: t.id, tipo: "tabla", alias: s });
     }
-    for (const a of App.contenido.interprete.atajos) poner(a.texto, { atajo: a, tipo: "menú" });
+    for (const a of App.contenido.interprete.atajos) poner(a.texto, { atajo: a, tipo: T("app.menu_2") });
     return res;
   }
   // El comando escrito: igual (sin mayúsculas ni tildes) a una opción o tabla; si no, la única que empieza así.
@@ -7002,7 +7006,7 @@ window.Narrador = Narrador;
     }
     // «>» solo: además de los Contextos, la escena abierta («> Escena N: texto» = «> texto»).
     const esc0 = m[1] === ">" ? App.partida.escenaActual() : null;
-    const tEsc = esc0 && esc0.abierta ? "Escena " + esc0.numero : "";
+    const tEsc = esc0 && esc0.abierta ? T("app.escena_2", { numero: esc0.numero }) : "";
     if (tEsc) {
       const nt = U.normalizar(tEsc);
       const orden = nt.startsWith(q) ? 0 : nt.split(/\s+/).some((p) => p.startsWith(q)) ? 1 : -1;
@@ -7010,7 +7014,7 @@ window.Narrador = Narrador;
     }
     if (!hallados.length || (hallados.length === 1 && U.normalizar(hallados[0].t) === q)) return false;
     hallados.sort((a, b) => a.orden - b.orden);
-    AC.campo = campo; AC.desde = 0; AC.items = hallados.map((h) => h.t); AC.tipos = hallados.map((h) => h.escena ? "nota de la escena" : "contexto"); AC.idx = 0;
+    AC.campo = campo; AC.desde = 0; AC.items = hallados.map((h) => h.t); AC.tipos = hallados.map((h) => h.escena ? T("app.nota_de_la_escena") : "contexto"); AC.idx = 0;
     AC.valores = null;
     AC.ini = m[1].length + m[2].length; AC.suf = ": "; AC.marca = m[1]; AC.soloTab = m[1] === ">";
     acPintar();
@@ -7090,7 +7094,7 @@ window.Narrador = Narrador;
     const casa = AC.campo.closest("dialog[open]") || document.body;
     if (AC.el.parentNode !== casa) casa.appendChild(AC.el);
     const marca = AC.marca !== undefined ? AC.marca : AC.campo.value[AC.desde];
-    AC.el.innerHTML = AC.items.map((n, k) => '<div role="option" data-i="' + k + '" class="' + (k === AC.idx ? "activo" : "") + (AC.cerrados && AC.cerrados[k] ? ' cerrado" title="Tachado' : "") + '"><span class="marca">' + esc(marca) + "</span>" + esc(n) + (AC.tipos && AC.tipos[k] ? ' <small class="suave">' + esc(AC.tipos[k]) + "</small>" : "") + "</div>").join("");
+    AC.el.innerHTML = AC.items.map((n, k) => '<div role="option" data-i="' + k + '" class="' + (k === AC.idx ? "activo" : "") + (AC.cerrados && AC.cerrados[k] ? ' cerrado" title="' + T("app.tachado") : "") + '"><span class="marca">' + esc(marca) + "</span>" + esc(n) + (AC.tipos && AC.tipos[k] ? ' <small class="suave">' + esc(AC.tipos[k]) + "</small>" : "") + "</div>").join("");
     AC.el.hidden = false;
     const r = AC.campo.getBoundingClientRect();
     AC.el.style.left = Math.max(4, r.left) + "px";
@@ -7212,7 +7216,7 @@ window.Narrador = Narrador;
   }
   function contarBusqueda() {
     const n = BUSQ.marcas.length, q = BUSQ.texto.trim();
-    $("#buscar-diario-cuenta").textContent = !q ? "" : plegarTexto(q).replace(/ +/g, " ").length < 2 ? "Escribí 2 letras o más" : !n ? "No está en el diario" : BUSQ.actual + 1 + " de " + n;
+    $("#buscar-diario-cuenta").textContent = !q ? "" : plegarTexto(q).replace(/ +/g, " ").length < 2 ? T("app.escribi_2_letras_o_mas") : !n ? T("app.no_esta_en_el_diario") : T("app.de_6", { x: BUSQ.actual + 1, n });
     for (const b of document.querySelectorAll("[data-busq='ant'], [data-busq='sig']")) b.disabled = n < 2;
   }
   // Marca la coincidencia i como la actual y la muestra (desplegando las tiradas que la tengan adentro).
@@ -7349,7 +7353,7 @@ window.Narrador = Narrador;
       if (s.value !== "__otro__") { if (caja) caja.hidden = true; s.dataset.antes = s.value; return; }
       if (caja) { caja.hidden = false; caja.focus(); return; }
       const lista = s.dataset.campoLista, d = lista && (((App.contenido.estado.listas[lista] || {}).campos || {})[s.dataset.campo]);
-      const v = d ? valorLibre(d, prompt((d.texto || "Valor") + (d.libre === "numero" ? " (un número mayor que 0" + (Number(d.max) > 0 ? ", hasta " + Number(d.max) : "") + "):" : ":"), "")) : null;
+      const v = d ? valorLibre(d, prompt((d.texto || T("app.valor")) + (d.libre === "numero" ? " " + T("app.un_numero_mayor_que_0", { x: (Number(d.max) > 0 ? T("app.hasta_2", { Number: Number(d.max) }) : "") }) : ":"), "")) : null;
       if (v === null) { s.value = s.dataset.antes || ""; ev.stopImmediatePropagation(); return; }
       if (![...s.options].some((o) => o.value === v)) s.add(new Option(v, v), s.options[s.options.length - 1]);
       s.value = v;
@@ -7592,11 +7596,11 @@ window.Narrador = Narrador;
       const cx = Math.round(a.dx / MZ_C), cy = Math.round(a.dy / MZ_C);
       let msg = "", sel = null;
       if (mp && (cx || cy)) {
-        if (a.t.dataset.mzEl !== undefined) { sel = Number(a.t.dataset.mzEl); MZ.mover(mp, sel, cx, cy); msg = "Movido (se puede deshacer)."; }
+        if (a.t.dataset.mzEl !== undefined) { sel = Number(a.t.dataset.mzEl); MZ.mover(mp, sel, cx, cy); msg = T("app.movido_se_puede_deshacer"); }
         else if (a.t.dataset.mzPuerta !== undefined) {   // una puerta se corre solo a lo largo de su pared
           const [px, py, pd] = a.t.dataset.mzPuerta.split(",").map(Number), vert = MZ.DIR[pd][0] !== 0;
           const q = MZ.moverPuerta(mp, px, py, pd, vert ? 0 : cx, vert ? cy : 0);
-          msg = q ? "Puerta corrida (se puede deshacer)." : "La puerta tiene que seguir sobre la misma pared, donde no haya otra.";
+          msg = q ? T("app.puerta_corrida_se_puede_deshacer") : T("app.la_puerta_tiene_que_seguir_sobre");
           App.partida.guardar();
           dialogoMazmorra({ msg, sel: null, psel: q ? q.x + "," + q.y + "," + q.d : a.t.dataset.mzPuerta });
           repintarDiarioQuieto();
@@ -7604,7 +7608,7 @@ window.Narrador = Narrador;
         }
         else {
           const q = mp.salidas.find((z) => z.id === Number(a.t.dataset.mzSalida));
-          msg = q && MZ.moverSalida(mp, q.id, q.x + cx, q.y + cy) ? "Puerta corrida." : "La puerta tiene que quedar sobre su pared, en un cuadrado libre.";
+          msg = q && MZ.moverSalida(mp, q.id, q.x + cx, q.y + cy) ? T("app.puerta_corrida") : T("app.la_puerta_tiene_que_quedar_sobre");
         }
         App.partida.guardar();
       }
@@ -7649,7 +7653,7 @@ window.Narrador = Narrador;
       if (!tb) return;
       let msg = "", fsel = tb.st.fsel;
       if (f) {
-        if (ev.type === "pointerup" && sobreTacho(ev)) { MZ.quitarFicha(mp, id); if (fsel === id) fsel = null; msg = "Ficha borrada."; }
+        if (ev.type === "pointerup" && sobreTacho(ev)) { MZ.quitarFicha(mp, id); if (fsel === id) fsel = null; msg = T("app.ficha_borrada"); }
         else { MZ.moverFicha(mp, id, f.x + a.dx / tb.C, f.y + a.dy / tb.C); fsel = id; }
         App.partida.guardar();
       }
@@ -7663,7 +7667,7 @@ window.Narrador = Narrador;
       const tb = tableroFichas();
       if (!tb || tb.st.fsel == null) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
-      if (N.mazmorra.quitarFicha(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.partida.guardar(); tb.repintar({ fsel: null, msg: "Ficha borrada." }); repintarDiarioQuieto(); }
+      if (N.mazmorra.quitarFicha(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.partida.guardar(); tb.repintar({ fsel: null, msg: T("app.ficha_borrada") }); repintarDiarioQuieto(); }
     });
     // Flechas del teclado: mueven la ficha elegida un cuadrado (con Mayús, medio).
     document.addEventListener("keydown", (ev) => {
@@ -7759,13 +7763,13 @@ window.Narrador = Narrador;
         if (mzSvg.dataset.mzSalida !== undefined) {
           const mp = N.mazmorra.actual(App.partida.datos), sid = mzSvg.dataset.mzSalida;
           if (mp && /^g\d+$/.test(sid)) { if (!App.ocupado) revelarGrupo(mp, Number(sid.slice(1)), null); }
-          else if (mp && N.mazmorra.elegirOrigen(mp, Number(sid))) { App.partida.guardar(); dialogoMazmorra({ msg: "La próxima tirada saldrá de esa puerta." }); }
+          else if (mp && N.mazmorra.elegirOrigen(mp, Number(sid))) { App.partida.guardar(); dialogoMazmorra({ msg: T("app.la_proxima_tirada_saldra_de_esa") }); }
         }
         else {
           // En el dibujo (con el candado cerrado), tocar algo ya visto también dice que estás ahí; en la lista, solo lo elige.
           const MZ = N.mazmorra, mp = MZ.actual(App.partida.datos), id = Number(mzSvg.dataset.mzEl), el = mp && mp.elementos.find((e) => e.id === id);
           let msg = "";
-          if (el && mzSvg.closest(".mz-lienzo") && !(App.mz && App.mz.libre) && MZ.aqui(App.partida.datos, mp) !== id && MZ.ponerAqui(App.partida.datos, mp, id)) { App.partida.guardar(); msg = "Estás en «" + el.etiqueta + "»."; }
+          if (el && mzSvg.closest(".mz-lienzo") && !(App.mz && App.mz.libre) && MZ.aqui(App.partida.datos, mp) !== id && MZ.ponerAqui(App.partida.datos, mp, id)) { App.partida.guardar(); msg = T("app.estas_en", { etiqueta: el.etiqueta }); }
           dialogoMazmorra(msg ? { sel: id, psel: null, msg } : { sel: id, psel: null });
         }
         return;
@@ -7804,7 +7808,7 @@ window.Narrador = Narrador;
         ev.preventDefault();
         const el = App.partida.lista(d.lista).find((x) => x.id === d.id);
         if (!el || App.ocupado) return;
-        if (d.int === "otro" && !confirm("¿Tirar otro interior para «" + nombreVisible(d.lista, el) + "»? El de ahora se pierde (lo que ya está en el diario queda).")) return;
+        if (d.int === "otro" && !confirm(T("app.tirar_otro_interior_para_el_de", { nombreVisible: nombreVisible(d.lista, el) }))) return;
         if (d.int === "abrir") { abrirInterior(d.lista, el); return; }
         (async () => { if (!puedeDejarLateral()) return; if (await generarInterior(d.lista, el)) abrirInterior(d.lista, el); })();
         return;
@@ -7824,7 +7828,7 @@ window.Narrador = Narrador;
           const pz = pl.plaza || [Math.floor(pl.lado / 2), Math.floor(pl.lado / 2)];
           const fi = N.mazmorra.agregarFicha(pl, (App.mz && App.mz.fcolor) || "rojo", (App.mz && App.mz.ftam) || 2, { x: pz[0], y: pz[1] });
           App.partida.guardar();
-          dialogoAsentamiento(App.as.lista, App.as.id, { fsel: fi.id, msg: "Ficha agregada en la plaza: arrastrala adonde quieras." });
+          dialogoAsentamiento(App.as.lista, App.as.id, { fsel: fi.id, msg: T("app.ficha_agregada_en_la_plaza_arrastrala") });
           return;
         }
         // Piezas puestas a mano (panel «Piezas»).
@@ -7838,7 +7842,7 @@ window.Narrador = Narrador;
         if (d.as === "olisto") { asRe({ osel: null }); return; }
         if (d.as === "deshacer") {
           const pila = App.asHist && App.asHist[App.as.id];
-          if (asPl && pila && pila.length) { AS.volverA(asPl, pila.pop()); App.partida.guardar(); asRe({ osel: null, msg: "Se deshizo el último cambio." }); }
+          if (asPl && pila && pila.length) { AS.volverA(asPl, pila.pop()); App.partida.guardar(); asRe({ osel: null, msg: T("app.se_deshizo_el_ultimo_cambio") }); }
           return;
         }
         if (d.as === "omover" || d.as === "otamano" || d.as === "oquitar") {
@@ -7846,14 +7850,14 @@ window.Narrador = Narrador;
           if (!asPl || !AS.objeto(asPl, ref)) return;
           pasoAsentamiento(asPl);
           const ok = d.as === "omover" ? AS.moverObjeto(asPl, ref, Number(d.dx), Number(d.dy)) : d.as === "otamano" ? AS.redimensionarObjeto(asPl, ref, d.eje, Number(d.cambio)) : AS.quitarObjeto(asPl, ref);
-          if (!ok) { App.asHist[App.as.id].pop(); asRe({ msg: d.as === "omover" ? "No se puede salir del plano." : "No se puede: no queda más chico que un cuadrado ni se sale del plano." }); return; }
+          if (!ok) { App.asHist[App.as.id].pop(); asRe({ msg: d.as === "omover" ? T("app.no_se_puede_salir_del_plano") : T("app.no_se_puede_no_queda_mas") }); return; }
           App.partida.guardar();
-          asRe(d.as === "oquitar" ? { osel: null, msg: "Quitado (se puede deshacer desde «＋ Piezas»)." } : {});
+          asRe(d.as === "oquitar" ? { osel: null, msg: T("app.quitado_se_puede_deshacer_desde_piezas") } : {});
           return;
         }
         const el = App.partida.lista(d.lista).find((x) => x.id === d.id);
         if (!el) return;
-        if (d.as === "otro" && !confirm("¿Tirar otro plano para «" + nombreVisible(d.lista, el) + "»? El de ahora se pierde.")) return;
+        if (d.as === "otro" && !confirm(T("app.tirar_otro_plano_para_el_de", { nombreVisible: nombreVisible(d.lista, el) }))) return;
         if (d.as === "generar" || d.as === "otro") generarPlanoAsentamiento(d.lista, el);
         dialogoAsentamiento(d.lista, d.id, d.as === "otro" ? { resaltar: 0 } : { zoom: null, resaltar: Number(d.espacio) || 0 });
         return;
@@ -7885,24 +7889,24 @@ window.Narrador = Narrador;
           // Cambiar de nivel no toca el zoom: se marca el nivel como ya ajustado para que no se reajuste solo.
           if (dest) { MZ.estado(datos).actual = dest.id; App.partida.guardar(); dialogoMazmorra({ sel: null, ajusteMapa: dest.id, ajusteCant: MZ.vista(datos, dest).elementos.length }); }
         }
-        else if (d.mz === "deshacer") { const ok = mp && MZ.deshacer(mp); App.partida.guardar(); dialogoMazmorra({ sel: null, msg: ok ? "Se deshizo la última colocación." : "No hay nada que deshacer." }); repintarDiarioQuieto(); }
+        else if (d.mz === "deshacer") { const ok = mp && MZ.deshacer(mp); App.partida.guardar(); dialogoMazmorra({ sel: null, msg: ok ? T("app.se_deshizo_la_ultima_colocacion") : T("app.no_hay_nada_que_deshacer") }); repintarDiarioQuieto(); }
         else if (d.mz === "puerta-mover" || d.mz === "puerta-secreta" || d.mz === "puerta-quitar") {
           const [px, py, pd] = String(d.pos).split(",").map(Number);
           if (d.mz === "puerta-mover") {
             const q = mp && MZ.moverPuerta(mp, px, py, pd, Number(d.dx), Number(d.dy));
             if (q) App.partida.guardar();
-            dialogoMazmorra(q ? { psel: q.x + "," + q.y + "," + q.d } : { msg: "La puerta tiene que seguir sobre la misma pared, donde no haya otra." });
+            dialogoMazmorra(q ? { psel: q.x + "," + q.y + "," + q.d } : { msg: T("app.la_puerta_tiene_que_seguir_sobre") });
           } else if (d.mz === "puerta-secreta") { if (mp && MZ.puertaSecreta(mp, px, py, pd, !!d.si)) App.partida.guardar(); dialogoMazmorra({}); }
-          else { if (mp && MZ.quitarPuerta(mp, px, py, pd, !!d.abierta)) App.partida.guardar(); dialogoMazmorra({ psel: null, msg: d.abierta ? "Quedó un paso abierto, sin puerta (se puede deshacer)." : "Puerta quitada (se puede deshacer)." }); }
+          else { if (mp && MZ.quitarPuerta(mp, px, py, pd, !!d.abierta)) App.partida.guardar(); dialogoMazmorra({ psel: null, msg: d.abierta ? T("app.quedo_un_paso_abierto_sin_puerta") : T("app.puerta_quitada_se_puede_deshacer") }); }
           repintarDiarioQuieto();
         }
-        else if (d.mz === "borrar") { if (mp && MZ.borrar(mp, Number(d.id))) App.partida.guardar(); dialogoMazmorra({ sel: null, msg: "Quitado del mapa (se puede deshacer)." }); repintarDiarioQuieto(); }
+        else if (d.mz === "borrar") { if (mp && MZ.borrar(mp, Number(d.id))) App.partida.guardar(); dialogoMazmorra({ sel: null, msg: T("app.quitado_del_mapa_se_puede_deshacer") }); repintarDiarioQuieto(); }
         else if (d.mz === "mover") { if (mp && MZ.mover(mp, Number(d.id), Number(d.dx), Number(d.dy))) App.partida.guardar(); dialogoMazmorra({}); repintarDiarioQuieto(); }
         else if (d.mz === "girar") { if (mp && MZ.girar(mp, Number(d.id))) App.partida.guardar(); dialogoMazmorra({}); repintarDiarioQuieto(); }
         else if (d.mz === "tamano") {
           const ok = mp && MZ.redimensionar(mp, Number(d.id), d.eje, Number(d.cambio));
           if (ok) App.partida.guardar();
-          dialogoMazmorra({ msg: ok ? "" : "No se puede achicar más." });
+          dialogoMazmorra({ msg: ok ? "" : T("app.no_se_puede_achicar_mas") });
           repintarDiarioQuieto();
         }
         else if (d.mz === "pieza") {
@@ -7910,8 +7914,8 @@ window.Narrador = Narrador;
           dialogoMazmorra({ pieza: pz && !(App.mz.pieza && App.mz.pieza.nombre === pz.nombre) ? pz : null });
         }
         else if (d.mz === "pieza-no") dialogoMazmorra({ pieza: null });
-        else if (d.mz === "ficha-nueva") { if (mp) { const fi = MZ.agregarFicha(mp, App.mz.fcolor || "rojo", App.mz.ftam || 2); App.partida.guardar(); dialogoMazmorra({ fsel: fi.id, msg: "Ficha agregada: arrastrala adonde quieras." }); repintarDiarioQuieto(); } }
-        else if (d.mz === "nuevo") { MZ.nuevo(datos, ""); App.partida.guardar(); dialogoMazmorra({ sel: null, msg: "Mapa nuevo vacío: la próxima sala o pasillo empieza acá." }); }
+        else if (d.mz === "ficha-nueva") { if (mp) { const fi = MZ.agregarFicha(mp, App.mz.fcolor || "rojo", App.mz.ftam || 2); App.partida.guardar(); dialogoMazmorra({ fsel: fi.id, msg: T("app.ficha_agregada_arrastrala_adonde") }); repintarDiarioQuieto(); } }
+        else if (d.mz === "nuevo") { MZ.nuevo(datos, ""); App.partida.guardar(); dialogoMazmorra({ sel: null, msg: T("app.mapa_nuevo_vacio_la_proxima_sala") }); }
         else if (d.mz === "zoom" && d.paso === "uno") {
           // 100 % y centrado en «Estás acá» (si este nivel no lo tiene, en el medio del plano).
           dialogoMazmorra({ zoom: 1, zoomManual: true });
@@ -7922,7 +7926,7 @@ window.Narrador = Narrador;
         else if (d.mz === "zoom" && d.paso === "ajustar") { App.mz.zoomManual = false; ajustarMazmorra(); }
         else if (d.mz === "candado") dialogoMazmorra({ libre: !App.mz.libre });
         else if (d.mz === "generar") { if (mp) generarMazmorra(mp); }
-        else if (d.mz === "ver") { const gen = mp && MZ.generada(datos, mp); if (gen) { gen.ver = !gen.ver; App.partida.guardar(); dialogoMazmorra({ sel: null, msg: gen.ver ? "Se ve toda la mazmorra; lo que no exploraste, más apagado." : "Lo que no exploraste vuelve a estar oculto." }); repintarDiarioQuieto(); } }
+        else if (d.mz === "ver") { const gen = mp && MZ.generada(datos, mp); if (gen) { gen.ver = !gen.ver; App.partida.guardar(); dialogoMazmorra({ sel: null, msg: gen.ver ? T("app.se_ve_toda_la_mazmorra_lo") : T("app.lo_que_no_exploraste_vuelve_a") }); repintarDiarioQuieto(); } }
         else if (d.mz === "zoom") { const z = (App.mz && App.mz.zoom) || 1; dialogoMazmorra({ zoomManual: true, zoom: Math.min(3, Math.max(0.3, d.paso === "mas" ? z * 1.25 : z / 1.25)) }); }
         return;
       }
@@ -7932,7 +7936,7 @@ window.Narrador = Narrador;
         else if (d.cx === "abrir") dialogoConexiones(d.lista ? { centro: { lista: d.lista, id: d.id }, resultado: null } : { resultado: null });
         else if (d.cx === "centrar") dialogoConexiones({ centro: { lista: d.lista, id: d.id }, resultado: null });
         else if (d.cx === "ficha") { if (App.cx && App.cx.centro) dialogoEditar(App.cx.centro.lista, App.cx.centro.id); }
-        else if (d.cx === "borrar") { CX.borrar(App.partida, d.id); dialogoConexiones({ resultado: null, msg: "Conexión quitada." }); }
+        else if (d.cx === "borrar") { CX.borrar(App.partida, d.id); dialogoConexiones({ resultado: null, msg: T("app.conexion_quitada") }); }
         else if (d.cx === "elegir") { elegirPorConexion(); dialogoConexiones(); }
         return;
       }
@@ -7965,7 +7969,7 @@ window.Narrador = Narrador;
           const ent = App.partida.datos.diario.slice().reverse().find((x) => x.tipo === "contexto" && x.notaId === n.id && x.texto === antes);
           if (ent) { ent.texto = r.texto; App.partida.cambio(); pintarDiario(); }
         }
-        dialogoContexto({ msg: "Símbolos agregados." });
+        dialogoContexto({ msg: T("app.simbolos_agregados_2") });
       }
       else if (d.ctxMarcarNo !== undefined) { const n = App.partida.notasContexto().find((x) => x.id === d.ctxMarcarNo); App.ctx.ignoradas = Object.assign({}, App.ctx.ignoradas, { [d.ctxMarcarNo]: n ? n.texto : "" }); dialogoContexto(); }
       else if (d.ctxAnotar !== undefined) { App.partida.agregar(d.ctxAnotar, { nombre: d.nombre }); dialogoContexto(); }
@@ -7992,7 +7996,7 @@ window.Narrador = Narrador;
       else if (d.interpretar !== undefined) abrirEditorNota(d.interpretar, "interpretar");
       else if (d.ia !== undefined) accionIA(d.ia, d.id);
       else if (d.borrarSignificado !== undefined) {
-        if (confirm("¿Borrar esta interpretación? La tirada queda en el diario.")) { App.partida.borrarSignificado(d.borrarSignificado); repintarDiarioQuieto(); }
+        if (confirm(T("app.borrar_esta_interpretacion_la_tirada"))) { App.partida.borrarSignificado(d.borrarSignificado); repintarDiarioQuieto(); }
       }
       else if (d.reabrirEscena !== undefined) { App.partida.reabrirEscena(Number(d.reabrirEscena)); pintarDiario(); }
       else if (d.botonEntrada !== undefined) {
@@ -8017,7 +8021,7 @@ window.Narrador = Narrador;
       else if (d.pistas !== undefined) alternarPistas(d.pistas);
       else if (d.plegado !== undefined) alternarPlegado(d.plegado, Number(d.g));
       else if (d.pistasCopiar !== undefined) {
-        copiarTexto(textoPistas(d.pistasCopiar), (ok) => { b.textContent = ok ? "Copiado ✓" : "No se pudo copiar"; setTimeout(() => { b.textContent = "Copiar como texto"; }, 1800); });
+        copiarTexto(textoPistas(d.pistasCopiar), (ok) => { b.textContent = ok ? T("app.copiado") : T("app.no_se_pudo_copiar"); setTimeout(() => { b.textContent = T("app.copiar_como_texto"); }, 1800); });
       }
       else if (d.pistasMas !== undefined) pistasTirarMas(Number(d.pistasMas), d.entrada);
       else if (d.cancelarNota !== undefined) abrirEditorNota(null);
@@ -8044,7 +8048,7 @@ window.Narrador = Narrador;
         const t = App.contenido.tablas[d.tirarTablaMenu];
         if (t && !App.ocupado) {
           if (App.buscaMenu) { App.buscaMenu.abierto = false; App.buscaMenu.q = ""; pintarAtajos(); }
-          correr(t.id, { texto: "" }, { texto: "$" + t.nombre, interpretacion: "Tabla: " + t.nombre });
+          correr(t.id, { texto: "" }, { texto: "$" + t.nombre, interpretacion: T("app.tabla_3", { nombre: t.nombre }) });
         }
       }
       else if (d.atajo !== undefined) {
@@ -8064,7 +8068,7 @@ window.Narrador = Narrador;
       else if (d.editar !== undefined) dialogoEditar(d.editar, d.id);
       else if (d.borrar !== undefined) { if (confirm(preguntaBorrarDiario(d.borrar))) { App.partida.borrarDelDiario(d.borrar); pintarDiario(); } }
       else if (d.sinEscena !== undefined) {
-        if (d.sinEscena === "contexto") abrirDialogo('<h2>Contexto nuevo</h2><form class="sin-escena-ctx"><label>Título del Contexto<input name="titulo" required autocomplete="off"></label><blockquote>' + esc(App.sinEscena) + '</blockquote><div class="fila"><button class="primario">Crear</button> <button type="button" data-cerrar-dialogo>Cancelar</button></div></form>', (c) => c.querySelector("input").focus());
+        if (d.sinEscena === "contexto") abrirDialogo("<h2>" + T("app.contexto_nuevo") + '</h2><form class="sin-escena-ctx"><label>' + T("app.titulo_del_contexto") + '<input name="titulo" required autocomplete="off"></label><blockquote>' + esc(App.sinEscena) + '</blockquote><div class="fila"><button class="primario">' + T("app.crear") + '</button> <button type="button" data-cerrar-dialogo>' + T("app.cancelar") + "</button></div></form>", (c) => c.querySelector("input").focus());
         else resolverSinEscena(d.sinEscena);
       }
       else if (d.cerrarDialogo !== undefined) cerrarDialogo();
@@ -8080,7 +8084,7 @@ window.Narrador = Narrador;
         descargar("the-adventure-table-" + n + "-" + new Date().toISOString().slice(0, 10) + ".json", App.partida.exportar());
       }
       else if (d.accion === "exportar-aprendizaje") descargar("the-adventure-table-correcciones-" + new Date().toISOString().slice(0, 10) + ".json", N.aprendizaje.exportar());
-      else if (d.accion === "olvidar-todo") { if (confirm("¿Olvidar todas las correcciones aprendidas?")) { N.aprendizaje.borrarTodo(); dialogoOpciones(); } }
+      else if (d.accion === "olvidar-todo") { if (confirm(T("app.olvidar_todas_las_correcciones"))) { N.aprendizaje.borrarTodo(); dialogoOpciones(); } }
       else if (d.olvidar) { N.aprendizaje.borrar(d.olvidar); dialogoOpciones(); }
       else if (d.accion === "importar-partida") elegirArchivo((t) => importarPartida(t));
       else if (d.accion === "importar-paquete") elegirArchivo((t) => {
@@ -8093,19 +8097,19 @@ window.Narrador = Narrador;
       else if (d.abrirPartida) { usarPartida(N.Partida.abrir(d.abrirPartida)); cerrarDialogo(); }
       else if (d.respaldoPartida) { const t = N.almacen.leer("narrador.respaldo." + d.respaldoPartida); if (t) descargar("narrador-copia-de-antes-" + d.respaldoPartida + ".json", t); }
       else if (d.borrarPartida) {
-        if (confirm("¿Mandar esta partida a la papelera? La podés recuperar desde «🗑 Papelera», abajo de la lista de partidas.")) { N.Partida.borrar(d.borrarPartida); liberado(); }
+        if (confirm(T("app.mandar_esta_partida_a_la_papelera"))) { N.Partida.borrar(d.borrarPartida); liberado(); }
       }
       else if (d.restaurarPapelera) {
-        if (!N.Partida.restaurar(d.restaurarPapelera)) alert("No se pudo restaurar: ya hay una partida con el mismo código en la lista.");
+        if (!N.Partida.restaurar(d.restaurarPapelera)) alert(T("app.no_se_pudo_restaurar_ya_hay"));
         liberado();
       }
       else if (d.borrarPapelera) {
         const p = N.Partida.listarPapelera().find((x) => x.id === d.borrarPapelera);
-        if (p && confirm("¿Borrar «" + p.nombre + "» para siempre? No se puede deshacer (salvo que la hayas exportado)." + (p.lugar === "carpeta" ? "\n\nSe borran su archivo de la papelera de la carpeta y sus copias automáticas." : ""))) borrarDePapelera([p.id]);
+        if (p && confirm(T("app.borrar_para_siempre_no_se_puede", { nombre: p.nombre }) + (p.lugar === "carpeta" ? "\n\n" + T("app.se_borran_su_archivo_de_la") : ""))) borrarDePapelera([p.id]);
       }
       else if (d.vaciarPapelera !== undefined) {
         const ps = N.Partida.listarPapelera();
-        if (ps.length && confirm("¿Vaciar la papelera? Se borran para siempre " + (ps.length === 1 ? "1 partida" : ps.length + " partidas") + " (y las copias automáticas de las que estaban en la carpeta). No se puede deshacer.")) borrarDePapelera(ps.map((p) => p.id));
+        if (ps.length && confirm(T("app.vaciar_la_papelera_se_borran_para", { x: (ps.length === 1 ? T("app.1_partida") : T("app.partidas_2", { nPs: ps.length })) }))) borrarDePapelera(ps.map((p) => p.id));
       }
       else if (d.copiasPartida) dialogoCopiasAuto(d.copiasPartida);
       else if (d.copiasAuto) ponerCopiasAuto(d.copiasAuto, d.si === "si");
@@ -8118,16 +8122,16 @@ window.Narrador = Narrador;
       else if (d.reintentarGuardado !== undefined) N.almacen.reintentar();
       else if (d.olvidarCarpeta !== undefined) N.almacen.olvidarCarpeta().then(() => dialogoPartidas(), (e) => alert(e.message));
       else if (d.borrarRespaldo !== undefined) {
-        if (confirm("¿Borrar la copia de antes del cambio? No se puede deshacer (salvo que la hayas descargado). La partida no se toca.")) { N.almacen.quitar("narrador.respaldo." + d.borrarRespaldo); liberado(); }
+        if (confirm(T("app.borrar_la_copia_de_antes_del"))) { N.almacen.quitar("narrador.respaldo." + d.borrarRespaldo); liberado(); }
       }
       else if (d.borrarAprendizaje !== undefined) {
-        if (confirm("¿Borrar lo aprendido de tus correcciones? No se puede deshacer: The Adventure Table vuelve a aprender de cero. Las partidas no se tocan.")) { N.almacen.quitar("narrador.aprendizaje"); liberado(); }
+        if (confirm(T("app.borrar_lo_aprendido_de_tus_correcciones"))) { N.almacen.quitar("narrador.aprendizaje"); liberado(); }
       }
       else if (d.verEspacio !== undefined) { dialogoPartidas(); const e = $("#espacio-usado"); if (e) { e.open = true; e.scrollIntoView({ block: "start" }); } }
       else if (d.editarPaquete) abrirEditorPaquete(d.editarPaquete);
       else if (d.exportarPaquete) descargar(d.exportarPaquete + ".js", N.paquetes.exportar(d.exportarPaquete), "text/javascript");
       else if (d.restaurarPaquete) {
-        if (confirm("¿Descartar tu versión de '" + d.restaurarPaquete + "' y volver al paquete original?")) {
+        if (confirm(T("app.descartar_tu_version_de_y_volver", { restaurarPaquete: d.restaurarPaquete }))) {
           N.paquetes.restaurar(d.restaurarPaquete);
           reconstruir();
           dialogoPaquetes();
@@ -8138,7 +8142,7 @@ window.Narrador = Narrador;
         if (i >= 0 && j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; App.partida.guardar(); reconstruir(); dialogoPaquetes(); }
       }
       else if (d.borrarPaquete) {
-        if (confirm("¿Quitar el paquete '" + d.borrarPaquete + "' de este navegador?")) {
+        if (confirm(T("app.quitar_el_paquete_de_este_navegador", { borrarPaquete: d.borrarPaquete }))) {
           const reemplazaba = (N.paquetes.disponibles.get(d.borrarPaquete) || { datos: {} }).datos.reemplaza;
           N.paquetes.borrarImportado(d.borrarPaquete);
           // Que la partida no quede apuntando a un paquete que ya no está: vuelve al que la copia reemplazaba.
@@ -8152,7 +8156,7 @@ window.Narrador = Narrador;
         }
       }
       else if (d.restablecer !== undefined) { App.partida.datos.opciones = {}; App.partida.guardar(); dialogoOpciones(); }
-      else if (d.tirarTabla) { cerrarDialogo(); correr(d.tirarTabla, { texto: "" }, { texto: "", interpretacion: "Tirada en tabla" }); }
+      else if (d.tirarTabla) { cerrarDialogo(); correr(d.tirarTabla, { texto: "" }, { texto: "", interpretacion: T("app.tirada_en_tabla") }); }
       else if (d.mapa !== undefined) {
         if (d.mapaCab) ev.preventDefault();   // en el título de la sección: que no la pliegue
         const cfgM = configMapa(d.mapa);
@@ -8168,7 +8172,7 @@ window.Narrador = Narrador;
         App.ocupado = true;
         completarCasilla(lista, d.completar, d.item, terr ? terr.value : d.terreno || null)
           .then((msg) => { App.ocupado = false; dialogoMapa(lista, d.completar, msg); })
-          .catch((e) => { App.ocupado = false; alert("No se pudo completar la casilla: " + e.message); });
+          .catch((e) => { App.ocupado = false; alert(T("app.no_se_pudo_completar_la_casilla", { message: e.message })); });
       }
       else if (d.completarAccion !== undefined) {
         // «Tirar y entrar» en una casilla sin anotar: se completa la casilla y se corre la acción del paquete sobre ella.
@@ -8188,7 +8192,7 @@ window.Narrador = Narrador;
             cerrarDialogo();
             correr(a.procedimiento, Object.assign({ texto: "" }, a.entrada || {}), { texto: "", interpretacion: a.texto || "" });
           })
-          .catch((e) => { App.ocupado = false; alert("No se pudo completar la casilla: " + e.message); });
+          .catch((e) => { App.ocupado = false; alert(T("app.no_se_pudo_completar_la_casilla", { message: e.message })); });
       }
       else if (d.zoom !== undefined) { const m = b.closest(".dlg-mapa"); if (m) cambiarZoom(m.dataset.lista, d.zoom); }
       else if (d.mapaPanel !== undefined) alternarPanelMapa(d.mapaPanel);
@@ -8199,8 +8203,8 @@ window.Narrador = Narrador;
           const lista = m.dataset.lista;
           App.ocupado = true;
           moverseA(lista, d.moverme)
-            .then((n) => { App.ocupado = false; dialogoMapa(lista, d.moverme, n ? "El mapa creció: " + n + " casilla(s) nueva(s) alrededor." : undefined); N.ayuda.evento("ubicacion-cambiada", { lista }); })
-            .catch((e) => { App.ocupado = false; alert("No se pudo mover: " + e.message); });
+            .then((n) => { App.ocupado = false; dialogoMapa(lista, d.moverme, n ? T("app.el_mapa_crecio_casilla_s_nueva", { n }) : undefined); N.ayuda.evento("ubicacion-cambiada", { lista }); })
+            .catch((e) => { App.ocupado = false; alert(T("app.no_se_pudo_mover", { message: e.message })); });
         }
       }
       else if (d.accionFicha !== undefined) {
@@ -8270,12 +8274,12 @@ window.Narrador = Narrador;
           delete cfg.ultimoLote;
           if (!cfg.aqui || !celdasMapa(lista).celdas.has(cfg.aqui)) { delete cfg.aqui; delete cfg.aquiId; }
           App.partida.cambio();
-          dialogoMapa(lista, null, n ? "Se borraron " + n + " casilla(s) y el mapa generado." : "Se quitó el mapa generado.");
+          dialogoMapa(lista, null, n ? T("app.se_borraron_casilla_s_y_el", { n }) : T("app.se_quito_el_mapa_generado"));
         }
       }
       else if (d.quitarAnotCtx !== undefined) {
         const f = $("#form-contexto");
-        if (f && confirm("¿Borrar esta nota? No se puede deshacer (el mensaje del diario queda).")) {
+        if (f && confirm(T("app.borrar_esta_nota_no_se_puede"))) {
           App.partida.quitarAnotacionContexto(f.dataset.id, d.quitarAnotCtx);
           pintarDiario();
           dialogoContexto({ sel: f.dataset.id });
@@ -8283,7 +8287,7 @@ window.Narrador = Narrador;
       }
       else if (d.quitarAnotacion !== undefined) {
         const f = $("#form-editar");
-        if (f && confirm("¿Borrar esta nota? No se puede deshacer (el mensaje del diario queda).")) {
+        if (f && confirm(T("app.borrar_esta_nota_no_se_puede"))) {
           App.partida.quitarAnotacion(f.dataset.lista, f.dataset.id, d.quitarAnotacion);
           dialogoEditar(f.dataset.lista, f.dataset.id);
         }
@@ -8295,7 +8299,7 @@ window.Narrador = Narrador;
       else if (d.quitarElemento !== undefined) {
         const f = $("#form-editar");
         // Al borrarlo, la ficha vuelve sola a la anterior (o se cierra): ver refrescarLateral.
-        if (confirm("¿Borrar del todo? (Para sacarlo de la lista sin perderlo, usá ✓.)")) { delete f.dataset.sucio; App.partida.quitar(f.dataset.lista, f.dataset.id); }
+        if (confirm(T("app.borrar_del_todo_para_sacarlo_de"))) { delete f.dataset.sucio; App.partida.quitar(f.dataset.lista, f.dataset.id); }
       }
     });
 
@@ -8450,13 +8454,13 @@ window.Narrador = Narrador;
         // Lo que se guarda en Contexto queda también en el registro (con su propio formato).
         if (nota && cambio && nota.texto.trim()) App.partida.anotar({ tipo: "contexto", titulo: nombreNota(nota), texto: nota.texto, notaId: nota.id });
         pintarDiario();
-        dialogoContexto({ sel: f.dataset.id, msg: "Guardado." });
+        dialogoContexto({ sel: f.dataset.id, msg: T("app.guardado_2") });
       } else if (f.id === "form-conexion") {
         ev.preventDefault();
         const con = leerRef(f.con.value);
         if (!con || !App.cx || !App.cx.centro) return;
         CX.guardar(App.partida, { a: App.cx.centro, b: con, fuerza: Number(f.fuerza.value), tipo: f.tipo.value });
-        dialogoConexiones({ resultado: null, msg: "Conectado con " + nombreRef(con) + "." });
+        dialogoConexiones({ resultado: null, msg: T("app.conectado_con", { nombreRef: nombreRef(con) }) });
       } else if (f.id === "form-ctx-pedir") {
         ev.preventDefault();
         if (App.pedirCtx) App.pedirCtx.fin({ titulo: f.titulo.value, texto: f.texto.value });
@@ -8522,15 +8526,14 @@ window.Narrador = Narrador;
         // La esquina sale del centro elegido (por defecto 0000), sin pasarse de −99 / 99.
         const esquina = (centro, n) => Math.min(99 - n + 1, Math.max(-99, (Math.floor(Number(centro)) || 0) - Math.floor(n / 2)));
         o.c0 = esquina(f.elements.cc.value, o.cols); o.f0 = esquina(f.elements.fc.value, o.filas);
-        if (!o.nivel) { alert("Elegí cuánto se completa de cada casilla."); return; }
-        if (!o.terrenos.length && o.nivel !== "nada") { alert("Elegí al menos un terreno."); return; }
+        if (!o.nivel) { alert(T("app.elegi_cuanto_se_completa_de_cada")); return; }
+        if (!o.terrenos.length && o.nivel !== "nada") { alert(T("app.elegi_al_menos_un_terreno")); return; }
         const lista = f.dataset.lista;
         generarMapa(lista, o).then((r) => {
-          dialogoMapa(lista, null, o.nivel === "nada" ? "Mapa de " + o.cols + "×" + o.filas + " listo, sin nada anotado." :
-            "Se anotaron " + r.creadas + " casilla(s)" + (o.nivel === "terreno" ? "" : " (" + r.notables + " con algo notable)") +
-            (r.mar ? "; " + r.mar + " de mar" : "") + (r.rios ? "; " + r.rios + " río(s)" : "") + (r.mazmorras ? "; " + r.mazmorras + " mazmorra(s)" : "") + (r.conservadas ? "; " + r.conservadas + " ya estaban anotadas y no se tocaron" : "") + ". (Para deshacerlo: ⚙ Opciones del mapa.)");
+          dialogoMapa(lista, null, o.nivel === "nada" ? T("app.mapa_de_listo_sin_nada_anotado", { cols: o.cols, filas: o.filas }) :
+            T("app.se_anotaron_casilla_s_para_deshacerlo", { creadas: r.creadas, x: (o.nivel === "terreno" ? "" : " " + T("app.con_algo_notable", { notables: r.notables })), x2: (r.mar ? T("app.de_mar", { mar: r.mar }) : ""), x3: (r.rios ? T("app.rio_s", { rios: r.rios }) : ""), x4: (r.mazmorras ? T("app.mazmorra_s", { mazmorras: r.mazmorras }) : ""), x5: (r.conservadas ? T("app.ya_estaban_anotadas_y_no_se", { conservadas: r.conservadas }) : "") }));
           N.ayuda.evento("mapa-generado", { lista });
-        }).catch((e) => alert("No se pudo generar el mapa: " + e.message));
+        }).catch((e) => alert(T("app.no_se_pudo_generar_el_mapa", { message: e.message })));
       } else if (f.id === "form-mapa-nuevo") {
         ev.preventDefault();
         const lista = f.dataset.lista, nombre = f.nombre.value.trim();
@@ -8622,7 +8625,7 @@ window.Narrador = Narrador;
       const archivo = ev.target.files[0];
       if (!archivo || !alElegirArchivo) return;
       try { alElegirArchivo(await archivo.text()); }
-      catch (e) { alert("No se pudo importar: " + e.message); }
+      catch (e) { alert(T("app.no_se_pudo_importar", { message: e.message })); }
     });
 
     N.ayuda.iniciar();   // al final: sus clics se procesan después de los de la app

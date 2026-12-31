@@ -7,6 +7,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const C = {};
 
   C.DEFECTO = { activa: false, direccion: "http://localhost:1234", modelo: "google/gemma-4-12b" };
@@ -49,11 +50,11 @@ window.Narrador = Narrador;
 
   function textoFicha(f) {
     const partes = Object.values(f.campos).map((c) => limpio(c.texto + ": " + c.valor));
-    if (f.notas) partes.push("Notas: " + corto(f.notas, C.LIMITES.notas));
-    if (f.registro.length) partes.push("Últimos registros: " + corto(f.registro.join("; "), C.LIMITES.notas));
+    if (f.notas) partes.push(T("consulta.notas", { corto: corto(f.notas, C.LIMITES.notas) }));
+    if (f.registro.length) partes.push(T("consulta.ultimos_registros") + " " + corto(f.registro.join("; "), C.LIMITES.notas));
     const cx = f.conexiones.filter((c) => !c.cerrado);
-    if (cx.length) partes.push("Conexiones: " + cx.map((c) => c.nombre + (c.tipo ? " (" + c.tipo + ")" : "") + (c.nota ? ", " + corto(c.nota, C.LIMITES.pregunta) : "")).join("; "));
-    return frases([f.nombre + " (" + f.listaTexto + (f.cerrado ? ", tachado" : "") + ")"].concat(partes));
+    if (cx.length) partes.push(T("consulta.conexiones") + " " + cx.map((c) => c.nombre + (c.tipo ? " (" + c.tipo + ")" : "") + (c.nota ? ", " + corto(c.nota, C.LIMITES.pregunta) : "")).join("; "));
+    return frases([f.nombre + " (" + f.listaTexto + (f.cerrado ? T("consulta.tachado") : "") + ")"].concat(partes));
   }
 
   // El texto entero de una nota de Contexto, con sus renglones. La de una escena no tiene Texto: son su premisa y sus notas «> texto».
@@ -71,23 +72,23 @@ window.Narrador = Narrador;
     const notas = partida.notasContexto().map((n) => ({ n, texto: textoEntero(partida, n) })).filter((x) => x.texto);
     let van = notas.filter((x) => x.n.siempre);
     if (!van.length) van = notas.filter((x) => !x.n.escena).sort((a, b) => String(a.n.creada || "").localeCompare(String(b.n.creada || ""))).slice(0, 1);
-    return van.map(({ n, texto }) => ({ id: n.id, texto: "Nota" + (limpio(n.titulo) ? " «" + limpio(n.titulo) + "»" : "") + ": " + texto }));
+    return van.map(({ n, texto }) => ({ id: n.id, texto: T("consulta.nota", { x: (limpio(n.titulo) ? " «" + limpio(n.titulo) + "»" : ""), texto }) }));
   }
 
   // De lo más importante a lo menos: las notas generales y el resultado, enteros; lo que las Pistas ponen
   // arriba (con la ficha completa de los involucrados) y, al final, los nombres de lo demás que sigue abierto. Si no entra, se corta por el final.
   function contextoDe(d, generales, resultado, palabras) {
     const bloques = generales.map((g) => g.texto), yaEstan = new Set(generales.map((g) => g.id));
-    if (diceMas(resultado, palabras)) bloques.push("Resultado completo: " + recortar(resultado, C.LIMITES.resultado));
+    if (diceMas(resultado, palabras)) bloques.push(T("consulta.resultado_completo", { recortar: recortar(resultado, C.LIMITES.resultado) }));
     const inv = new Map(d.involucrados.map((f) => [f.lista + ":" + f.id, f]));
     for (const x of d.relevantes) {
       if (x.tipo === "nota" && yaEstan.has(x.id)) continue;
       const f = x.tipo === "elemento" && inv.get(x.lista + ":" + x.id);
       if (f) bloques.push(textoFicha(f));
-      else if (x.tipo === "nota") bloques.push("Nota «" + limpio(x.nombre) + "»: " + limpio(x.fragmento));
+      else if (x.tipo === "nota") bloques.push(T("consulta.nota_2", { nombre: limpio(x.nombre), fragmento: limpio(x.fragmento) }));
       else bloques.push(frases([x.nombre + " (" + x.listaTexto + ")"].concat(limpio(x.fragmento) || [])));
     }
-    if (d.otros.length) bloques.push(recortar("También en la partida: " + d.otros.map((g) => g.listaTexto + ": " + g.nombres.join(", ")).join("; "), C.LIMITES.otros));
+    if (d.otros.length) bloques.push(recortar(T("consulta.tambien_en_la_partida") + " " + d.otros.map((g) => g.listaTexto + ": " + g.nombres.join(", ")).join("; "), C.LIMITES.otros));
     return recortar(bloques.join("\n"), C.LIMITES.contexto);
   }
 
@@ -149,9 +150,9 @@ window.Narrador = Narrador;
         try {
           const r = await N.interpretacion.interpretar(datos, { direccion: opciones.direccion, modelo: opciones.modelo, senal: corte.signal });
           texto = typeof r === "string" ? r.trim() : "";
-          if (!texto) falla = "La IA no devolvió ningún texto. Probá de nuevo.";
+          if (!texto) falla = T("consulta.la_ia_no_devolvio_ningun_texto");
         } catch (err) {
-          falla = (err && err.message) || "No se pudo pedir la interpretación.";
+          falla = (err && err.message) || T("consulta.no_se_pudo_pedir_la_interpretacion");
         }
         if (mio !== turno) return;
         corte = null;

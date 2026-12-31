@@ -8,6 +8,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = N.utiles;
   const esc = U.escaparHtml;
   const $ = (s, r) => (r || document).querySelector(s);
@@ -36,15 +37,15 @@ window.Narrador = Narrador;
   // Lo que se ve mientras el diario está vacío. Las preguntas se tiran al hacer clic (ver `preguntarEjemplo`, en app.js), así que
   // tienen que entenderse solas, sin que la app pida nada más (lo cuida una prueba).
   A.bienvenida = {
-    texto: "The Adventure Table te ayuda a crear, dirigir y jugar aventuras de rol. Hacé una pregunta y las tablas te dan una idea; vos decidís qué significa.",
-    invita: "Probá con una de estas:",
-    preguntas: ["¿Qué quiere la mensajera?", "¿Cómo es la cripta?", "¿Hay alguien en la taberna? (probable)"],
+    texto: T("ayuda.the_adventure_table_te_ayuda_a"),
+    invita: T("ayuda.proba_con_una_de_estas"),
+    preguntas: [T("ayuda.que_quiere_la_mensajera"), T("ayuda.como_es_la_cripta"), T("ayuda.hay_alguien_en_la_taberna_probable")],
   };
   // `conPreguntas`: false cuando no hay ningún paquete activo (no habría con qué responderlas).
   A.htmlBienvenida = function (conPreguntas) {
     const b = A.bienvenida;
     return '<div class="bienvenida"><p>' + esc(b.texto) + "</p>" + (conPreguntas ? "<p>" + esc(b.invita) + '</p><div class="bienvenida-preguntas">' +
-      b.preguntas.map((t, i) => '<button type="button" data-bienvenida="' + i + '" title="Hacer esta pregunta y tirar">' + esc(t) + "</button>").join("") + "</div>" : "") + "</div>";
+      b.preguntas.map((t, i) => '<button type="button" data-bienvenida="' + i + '" title="' + T("ayuda.hacer_esta_pregunta_y_tirar") + '">' + esc(t) + "</button>").join("") + "</div>" : "") + "</div>";
   };
 
   // ---------- Texto con formato mínimo ----------
@@ -63,7 +64,7 @@ window.Narrador = Narrador;
     if (!c) {
       c = document.createElement("div");
       c.id = "capa-ayuda";
-      c.innerHTML = '<div class="ayuda-avisos" aria-live="polite"></div><div class="ayuda-tarjeta" role="dialog" aria-label="Tutorial" hidden></div>';
+      c.innerHTML = '<div class="ayuda-avisos" aria-live="polite"></div><div class="ayuda-tarjeta" role="dialog" aria-label="' + T("ayuda.tutorial") + '" hidden></div>';
     }
     const dlg = document.getElementById("dialogo");
     const destino = dlg && dlg.open ? dlg : document.body;
@@ -81,7 +82,7 @@ window.Narrador = Narrador;
     const el = document.createElement("div");
     el.className = "ayuda-aviso" + (o.clase ? " " + o.clase : "");
     if (o.clave) el.dataset.clave = o.clave;
-    el.innerHTML = '<button type="button" class="ayuda-x" data-ayuda-op="cerrar-aviso" aria-label="Cerrar">×</button>' + (o.titulo ? '<b class="ayuda-titulo">' + esc(o.titulo) + "</b>" : "") +
+    el.innerHTML = '<button type="button" class="ayuda-x" data-ayuda-op="cerrar-aviso" aria-label="' + T("ayuda.cerrar") + '">×</button>' + (o.titulo ? '<b class="ayuda-titulo">' + esc(o.titulo) + "</b>" : "") +
       '<div class="ayuda-texto">' + o.html + "</div>" + botones(o.botones || []);
     el.desde = Date.now();
     cont.appendChild(el);
@@ -104,14 +105,14 @@ window.Narrador = Narrador;
     const id = r.join(":");
     if (tipo === "lista") { const l = c.estado.listas[id]; return l && l.ayuda ? { titulo: l.texto || id, texto: l.ayuda } : null; }
     if (tipo === "mapa") { const l = c.estado.listas[id]; const t = l && ((l.mapa && l.mapa.ayuda) || l.ayuda); return t ? { titulo: (l.mapa && l.mapa.texto) || l.texto || id, texto: t } : null; }
-    if (tipo === "mapa-guia") { const l = c.estado.listas[id]; const g = l && l.mapa && l.mapa.guia_rapida; return g && g.texto ? { titulo: g.titulo || g.boton || "Cómo se usa", texto: g.texto } : null; }
-    if (tipo === "generador") { const l = c.estado.listas[id]; const g = l && l.mapa && l.mapa.generador; return g && g.ayuda ? { titulo: "Generar un mapa", texto: g.ayuda } : null; }
+    if (tipo === "mapa-guia") { const l = c.estado.listas[id]; const g = l && l.mapa && l.mapa.guia_rapida; return g && g.texto ? { titulo: g.titulo || g.boton || T("ayuda.como_se_usa"), texto: g.texto } : null; }
+    if (tipo === "generador") { const l = c.estado.listas[id]; const g = l && l.mapa && l.mapa.generador; return g && g.ayuda ? { titulo: T("ayuda.generar_un_mapa"), texto: g.ayuda } : null; }
     if (tipo === "valor") { const v = c.estado.valores[id]; return v && v.ayuda ? { titulo: v.texto || id, texto: v.ayuda } : null; }
     return null;
   };
 
   A.boton = function (clave) {
-    return A.textoDe(clave) ? ' <button type="button" class="ayuda-i" data-ayuda-op="nota" data-ayuda-v="' + esc(clave) + '" title="Qué es esto" aria-label="Ayuda">?</button>' : "";
+    return A.textoDe(clave) ? ' <button type="button" class="ayuda-i" data-ayuda-op="nota" data-ayuda-v="' + esc(clave) + '" title="' + T("ayuda.que_es_esto") + '" aria-label="' + T("ayuda.ayuda") + '">?</button>' : "";
   };
 
   A.nota = function (clave) {
@@ -196,12 +197,12 @@ window.Narrador = Narrador;
         if (capa().querySelector('.ayuda-aviso[data-clave="' + clave.replace(/"/g, "") + '"]')) return;
         if (s.una_vez !== false) { p.vistos[clave] = true; guardar(); }
         const bs = [];
-        if (s.ejemplo) bs.push({ texto: "Probar: " + s.ejemplo, op: "ejemplo", v: s.ejemplo });
-        if (s.tutorial && cont().tutoriales[s.tutorial]) bs.push({ texto: "Ver el tutorial", op: "tutorial", v: s.tutorial });
-        if (s.guia && seccionGuia(s.paquete, s.guia)) bs.push({ texto: "Ver la guía", op: "guia-seccion", v: s.paquete + "|" + s.guia, primario: true });
-        bs.push({ texto: "No mostrar más avisos", op: "sin-avisos" });
+        if (s.ejemplo) bs.push({ texto: T("ayuda.probar", { ejemplo: s.ejemplo }), op: "ejemplo", v: s.ejemplo });
+        if (s.tutorial && cont().tutoriales[s.tutorial]) bs.push({ texto: T("ayuda.ver_el_tutorial"), op: "tutorial", v: s.tutorial });
+        if (s.guia && seccionGuia(s.paquete, s.guia)) bs.push({ texto: T("ayuda.ver_la_guia"), op: "guia-seccion", v: s.paquete + "|" + s.guia, primario: true });
+        bs.push({ texto: T("ayuda.no_mostrar_mas_avisos"), op: "sin-avisos" });
         const partida = App().partida;
-        return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: s.titulo || "Para seguir", html: A.formato(s.texto), botones: bs, clave: clave, dura: DURA_AVISO },
+        return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: s.titulo || T("ayuda.para_seguir"), html: A.formato(s.texto), botones: bs, clave: clave, dura: DURA_AVISO },
           () => { if (s.una_vez !== false) { delete p.vistos[clave]; guardar(); } },
           () => App().partida === partida && A.evento(tipo, d));   // uno por evento; si se pasó a otra partida, ya no va
       }
@@ -223,8 +224,8 @@ window.Narrador = Narrador;
     if (!t) return false;
     p.vistos["ofrecido:" + t.id] = true;
     guardar();
-    return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: "Tutorial disponible", html: A.formato("**" + (t.titulo || t.id) + "**" + (t.descripcion ? "\n\n" + t.descripcion : "")),
-      botones: [{ texto: "Empezar", op: "tutorial", v: t.id, primario: true }, { texto: "Más tarde", op: "cerrar-aviso" }, { texto: "No mostrar más avisos", op: "sin-avisos" }], dura: DURA_AVISO },
+    return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: T("ayuda.tutorial_disponible"), html: A.formato("**" + (t.titulo || t.id) + "**" + (t.descripcion ? "\n\n" + t.descripcion : "")),
+      botones: [{ texto: T("ayuda.empezar"), op: "tutorial", v: t.id, primario: true }, { texto: T("ayuda.mas_tarde"), op: "cerrar-aviso" }, { texto: T("ayuda.no_mostrar_mas_avisos"), op: "sin-avisos" }], dura: DURA_AVISO },
       () => { delete p.vistos["ofrecido:" + t.id]; guardar(); }, ofrecerTutorial);
   }
 
@@ -293,11 +294,11 @@ window.Narrador = Narrador;
       }
       const n = tut.t.pasos.length, ultimo = tut.i === n - 1;
       const t = c.querySelector(".ayuda-tarjeta");
-      t.innerHTML = '<div class="ayuda-progreso">' + esc(tut.t.titulo || tut.id) + " · paso " + (tut.i + 1) + " de " + n + "</div>" +
+      t.innerHTML = '<div class="ayuda-progreso">' + T("ayuda.paso_de", { titulo: esc(tut.t.titulo || tut.id), x: (tut.i + 1), n }) + "</div>" +
         (paso.titulo ? '<b class="ayuda-titulo">' + esc(paso.titulo) + "</b>" : "") + '<div class="ayuda-texto">' + A.formato(paso.texto) + "</div>" +
-        (paso.donde && !el ? '<p class="ayuda-nota-chica">No encuentro eso en pantalla ahora (quizás está plegado o no hay nada todavía): seguí con el texto.</p>' : "") +
-        botones([{ texto: "← Anterior", op: "tut-ant", apagado: tut.i === 0 }].concat(paso.ejemplo ? [{ texto: "Probar: " + paso.ejemplo, op: "ejemplo", v: paso.ejemplo }] : [],
-          [{ texto: ultimo ? "Terminar" : "Siguiente →", op: "tut-sig", primario: true }, { texto: "Salir", op: "tut-salir" }]));
+        (paso.donde && !el ? '<p class="ayuda-nota-chica">' + T("ayuda.no_encuentro_eso_en_pantalla_ahora") + "</p>" : "") +
+        botones([{ texto: T("ayuda.anterior"), op: "tut-ant", apagado: tut.i === 0 }].concat(paso.ejemplo ? [{ texto: T("ayuda.probar", { ejemplo: paso.ejemplo }), op: "ejemplo", v: paso.ejemplo }] : [],
+          [{ texto: ultimo ? T("ayuda.terminar") : T("ayuda.siguiente"), op: "tut-sig", primario: true }, { texto: T("ayuda.salir"), op: "tut-salir" }]));
       t.hidden = false;
       // La tarjeta se pone del lado opuesto al elemento resaltado, para no taparlo.
       let abajo = true;
@@ -359,27 +360,27 @@ window.Narrador = Narrador;
     if (g.intro) h += '<div class="ayuda-texto">' + A.formato(g.intro) + "</div>";
     for (const s of g.secciones || []) {
       h += "<section class=\"ayuda-seccion\"" + (s.id ? ' data-seccion="' + esc(s.id) + '"' : "") + ">" + (s.titulo ? "<h4>" + esc(s.titulo) + "</h4>" : "") + '<div class="ayuda-texto">' + A.formato(s.texto) + "</div>";
-      if ((s.ejemplos || []).length) h += '<div class="ayuda-ejemplos"><small>Para escribir (un clic lo pone en el cuadro de texto):</small>' + s.ejemplos.map((e) => '<button type="button" class="ayuda-ejemplo" data-ayuda-op="ejemplo" data-ayuda-v="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>";
-      if (s.tutorial && ay.tutoriales[s.tutorial]) h += '<p><button type="button" data-ayuda-op="tutorial" data-ayuda-v="' + esc(s.tutorial) + '">▶ Tutorial: ' + esc(ay.tutoriales[s.tutorial].titulo || s.tutorial) + "</button></p>";
+      if ((s.ejemplos || []).length) h += '<div class="ayuda-ejemplos"><small>' + T("ayuda.para_escribir_un_clic_lo_pone") + "</small>" + s.ejemplos.map((e) => '<button type="button" class="ayuda-ejemplo" data-ayuda-op="ejemplo" data-ayuda-v="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>";
+      if (s.tutorial && ay.tutoriales[s.tutorial]) h += '<p><button type="button" data-ayuda-op="tutorial" data-ayuda-v="' + esc(s.tutorial) + '">' + T("ayuda.tutorial_2", { x: esc(ay.tutoriales[s.tutorial].titulo || s.tutorial) }) + "</button></p>";
       h += "</section>";
     }
     const tuts = Object.values(ay.tutoriales).filter((t) => t.paquete === d.id);
     if (tuts.length) {
-      h += '<section class="ayuda-seccion"><h4>Tutoriales</h4><ul class="ayuda-tuts">' + tuts.map((t) => "<li><div><b>" + esc(t.titulo || t.id) + "</b>" + (vistos["tut:" + t.id] ? ' <span class="insignia">hecho</span>' : "") +
-        (t.descripcion ? "<br><small>" + esc(t.descripcion) + "</small>" : "") + '</div><button type="button" class="primario" data-ayuda-op="tutorial" data-ayuda-v="' + esc(t.id) + '">' + (vistos["tut:" + t.id] ? "Repetir" : "Empezar") + "</button></li>").join("") + "</ul></section>";
+      h += '<section class="ayuda-seccion"><h4>' + T("ayuda.tutoriales") + '</h4><ul class="ayuda-tuts">' + tuts.map((t) => "<li><div><b>" + esc(t.titulo || t.id) + "</b>" + (vistos["tut:" + t.id] ? ' <span class="insignia">' + T("ayuda.hecho") + "</span>" : "") +
+        (t.descripcion ? "<br><small>" + esc(t.descripcion) + "</small>" : "") + '</div><button type="button" class="primario" data-ayuda-op="tutorial" data-ayuda-v="' + esc(t.id) + '">' + (vistos["tut:" + t.id] ? T("ayuda.repetir") : T("ayuda.empezar")) + "</button></li>").join("") + "</ul></section>";
     }
     return h + "</details>";
   }
 
   A.dialogo = function (pidAbierto) {
     const lista = A.paquetesConAyuda();
-    let h = "<h2>Guías y tutoriales</h2>";
-    h += '<p class="ayuda-intro">Cada herramienta (paquete activo) puede traer su propia explicación, ejemplos para escribir y tutoriales paso a paso. ' +
-      '<button type="button" data-accion="ayuda">Atajos y convenciones del cuadro de texto</button></p>';
-    if (!lista.length) h += '<p class="vacio">Los paquetes activos no traen guías ni tutoriales.</p>';
+    let h = "<h2>" + T("ayuda.guias_y_tutoriales") + "</h2>";
+    h += '<p class="ayuda-intro">' + T("ayuda.cada_herramienta_paquete_activo_puede") + " " +
+      '<button type="button" data-accion="ayuda">' + T("ayuda.atajos_y_convenciones_del_cuadro_de") + "</button></p>";
+    if (!lista.length) h += '<p class="vacio">' + T("ayuda.los_paquetes_activos_no_traen_guias") + "</p>";
     for (const d of lista) h += htmlGuia(d, d.id === pidAbierto || (!pidAbierto && lista.length === 1));
-    h += '<h3>Avisos</h3><label class="ayuda-opcion"><input type="checkbox" data-ayuda-op="avisos"' + (pref().avisos === false ? "" : " checked") + '> Mostrar avisos de «qué probar ahora» mientras juego</label>' +
-      '<p><button type="button" data-ayuda-op="reiniciar" title="Los avisos salen una sola vez; esto hace que vuelvan a salir">Volver a mostrar los avisos y tutoriales ya vistos</button></p>';
+    h += "<h3>" + T("ayuda.avisos") + '</h3><label class="ayuda-opcion"><input type="checkbox" data-ayuda-op="avisos"' + (pref().avisos === false ? "" : " checked") + "> " + T("ayuda.mostrar_avisos_de_que_probar_ahora") + "</label>" +
+      '<p><button type="button" data-ayuda-op="reiniciar" title="' + T("ayuda.los_avisos_salen_una_sola_vez") + '">' + T("ayuda.volver_a_mostrar_los_avisos_y") + "</button></p>";
     App().abrirDialogo(h);
   };
 
@@ -407,8 +408,8 @@ window.Narrador = Narrador;
         case "nota": A.nota(v); break;
         case "tirar": App().lanzarProcedimiento(v, b.dataset.ayudaT); break;
         case "cerrar-aviso": { const a = b.closest(".ayuda-aviso"); if (a) a.remove(); break; }
-        case "sin-avisos": { pref().avisos = false; guardar(); capa().querySelector(".ayuda-avisos").innerHTML = ""; aviso({ html: A.formato("Listo, no hay más avisos. Los podés volver a activar en **Guías**."), dura: 6000 }); break; }
-        case "reiniciar": { pref().vistos = {}; pref().avisos = true; guardar(); A.dialogo(); aviso({ html: A.formato("Listo: los avisos y la oferta de **Primeros pasos** van a volver a salir. Para repetir un tutorial ahora, tocalo en su guía."), dura: 7000 }); break; }
+        case "sin-avisos": { pref().avisos = false; guardar(); capa().querySelector(".ayuda-avisos").innerHTML = ""; aviso({ html: A.formato(T("ayuda.listo_no_hay_mas_avisos_los")), dura: 6000 }); break; }
+        case "reiniciar": { pref().vistos = {}; pref().avisos = true; guardar(); A.dialogo(); aviso({ html: A.formato(T("ayuda.listo_los_avisos_y_la_oferta")), dura: 7000 }); break; }
         case "tut-ant": irAlPaso(-1); break;
         case "tut-sig": irAlPaso(1); break;
         case "tut-salir": A.salirTutorial(false); break;

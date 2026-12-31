@@ -11,23 +11,23 @@
     <div class="titulo-y-lupa">
       <span class="nombre-app">The Adventure Table</span>
       <h1 id="titulo-partida"></h1>
-      <button type="button" id="lupa-diario" class="lupa" title="Buscar en el diario" aria-label="Buscar en el diario" aria-expanded="false">🔍</button>
+      <button type="button" id="lupa-diario" class="lupa" data-t-title="pagina.buscar_en_el_diario" data-t-aria-label="pagina.buscar_en_el_diario" aria-expanded="false">🔍</button>
       <div id="buscar-diario" class="buscar-diario" role="search" hidden>
-        <input type="search" id="buscar-diario-texto" placeholder="Buscar en el diario…" aria-label="Buscar en el diario" autocomplete="off">
+        <input type="search" id="buscar-diario-texto" data-t-placeholder="pagina.buscar_en_el_diario_2" data-t-aria-label="pagina.buscar_en_el_diario" autocomplete="off">
         <span id="buscar-diario-cuenta" class="suave" aria-live="polite"></span>
-        <button type="button" data-busq="ant" title="La de más arriba, más vieja (Enter)" aria-label="Anterior">↑</button>
-        <button type="button" data-busq="sig" title="La de más abajo, más nueva (Mayús + Enter)" aria-label="Siguiente">↓</button>
-        <button type="button" data-busq="cerrar" title="Cerrar la búsqueda (Esc)" aria-label="Cerrar la búsqueda">×</button>
+        <button type="button" data-busq="ant" data-t-title="pagina.la_de_mas_arriba_mas_vieja" data-t-aria-label="pagina.anterior">↑</button>
+        <button type="button" data-busq="sig" data-t-title="pagina.la_de_mas_abajo_mas_nueva" data-t-aria-label="pagina.siguiente">↓</button>
+        <button type="button" data-busq="cerrar" data-t-title="pagina.cerrar_la_busqueda_esc" data-t-aria-label="pagina.cerrar_la_busqueda">×</button>
       </div>
     </div>
     <nav class="menu">
-      <button data-accion="partidas" title="Abrir, crear o borrar partidas">Partidas</button>
-      <button data-accion="exportar" title="Guardar esta partida en un archivo (copia de seguridad o para pasarla a otro navegador)">Exportar</button>
-      <button data-accion="importar-partida" title="Cargar una partida desde un archivo exportado">Importar</button>
-      <button data-accion="paquetes" title="Elegir qué herramientas (paquetes de contenido) usa esta partida">Paquetes</button>
-      <button data-accion="opciones" title="Preferencias de The Adventure Table y opciones de cada herramienta">Opciones</button>
-      <button data-accion="tablas" title="Ver el contenido de las tablas y tirar en cualquiera">Tablas</button>
-      <button data-accion="guias" title="Cómo se usa cada herramienta: guías, ejemplos para escribir y tutoriales paso a paso">Guías</button>
+      <button data-accion="partidas" data-t-title="pagina.abrir_crear_o_borrar_partidas" data-t="pagina.partidas"></button>
+      <button data-accion="exportar" data-t-title="pagina.guardar_esta_partida_en_un_archivo" data-t="pagina.exportar"></button>
+      <button data-accion="importar-partida" data-t-title="pagina.cargar_una_partida_desde_un_archivo" data-t="pagina.importar"></button>
+      <button data-accion="paquetes" data-t-title="pagina.elegir_que_herramientas_paquetes_de" data-t="pagina.paquetes"></button>
+      <button data-accion="opciones" data-t-title="pagina.preferencias_de_the_adventure_table_y" data-t="pagina.opciones"></button>
+      <button data-accion="tablas" data-t-title="pagina.ver_el_contenido_de_las_tablas" data-t="pagina.tablas"></button>
+      <button data-accion="guias" data-t-title="pagina.como_se_usa_cada_herramienta_guias" data-t="pagina.guias"></button>
     </nav>
   </header>
 
@@ -43,30 +43,30 @@
       </div>
 
       <form id="form-entrada" class="entrada" autocomplete="off">
-        <textarea id="texto-entrada" rows="2" placeholder="Escribí una pregunta o lo que hace tu personaje… (@PNJ, #lugar, !hilo, %PJ)"></textarea>
+        <textarea id="texto-entrada" rows="2" data-t-placeholder="pagina.escribi_una_pregunta_o_lo_que"></textarea>
         <div class="botones-entrada">
-          <button type="submit" class="primario" title="Interpretar y tirar (Enter)">Enviar</button>
-          <button type="button" id="enviar-nota" title="Guardar como nota, sin tirar (Ctrl+Enter)">Nota</button>
+          <button type="submit" class="primario" data-t-title="pagina.interpretar_y_tirar_enter" data-t="pagina.enviar"></button>
+          <button type="button" id="enviar-nota" data-t-title="pagina.guardar_como_nota_sin_tirar_ctrl" data-t="pagina.nota"></button>
         </div>
       </form>
     </section>
 
-    <div id="divisor" class="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho de la ficha" title="Arrastrá para cambiar el ancho de la ficha" hidden></div>
-    <section id="lateral" class="lateral" aria-label="Ficha abierta" hidden>
+    <div id="divisor" class="divisor" role="separator" aria-orientation="vertical" data-t-aria-label="pagina.ancho_de_la_ficha" data-t-title="pagina.arrastra_para_cambiar_el_ancho_de" hidden></div>
+    <section id="lateral" class="lateral" data-t-aria-label="pagina.ficha_abierta" hidden>
       <div class="lateral-barra">
-        <button type="button" data-lateral-atras disabled title="Volver a la ficha anterior">← Atrás</button>
+        <button type="button" data-lateral-atras disabled data-t-title="pagina.volver_a_la_ficha_anterior" data-t="pagina.atras"></button>
         <span id="lateral-extra" class="lateral-extra"></span>
-        <button type="button" class="cerrar-dialogo" data-lateral-cerrar title="Cerrar la ficha" aria-label="Cerrar la ficha">×</button>
+        <button type="button" class="cerrar-dialogo" data-lateral-cerrar data-t-title="pagina.cerrar_la_ficha" data-t-aria-label="pagina.cerrar_la_ficha">×</button>
       </div>
       <div id="lateral-contenido" class="lateral-contenido"></div>
     </section>
 
-    <div id="divisor-panel" class="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho del panel" title="Arrastrá para cambiar el ancho del panel"></div>
+    <div id="divisor-panel" class="divisor" role="separator" aria-orientation="vertical" data-t-aria-label="pagina.ancho_del_panel" data-t-title="pagina.arrastra_para_cambiar_el_ancho_del"></div>
     <aside class="panel" id="panel">
       <div class="buscar-panel">
-        <input type="search" id="buscar-panel" placeholder="Buscar en el panel…" autocomplete="off"
-          title="Muestra solo lo que coincide en todas las listas del panel (nombre, notas, campos y registro). Varias palabras: tienen que estar todas."
-          aria-label="Buscar en el panel">
+        <input type="search" id="buscar-panel" data-t-placeholder="pagina.buscar_en_el_panel" autocomplete="off"
+          data-t-title="pagina.muestra_solo_lo_que_coincide_en"
+          data-t-aria-label="pagina.buscar_en_el_panel_2">
       </div>
       <div id="panel-cuerpo"></div>
     </aside>
@@ -76,6 +76,9 @@
   <dialog id="editor-paquete" class="editor"><div id="ed-raiz"></div></dialog>
   <input type="file" id="archivo" accept=".json,.js" hidden>
 
+  <script src="js/idioma.js"></script>
+  <script src="js/idiomas/es.js"></script>
+  <script src="js/idiomas/en.js"></script>
   <script src="js/utiles.js"></script>
   <script src="js/almacen.js"></script>
   <script src="js/expresiones.js"></script>

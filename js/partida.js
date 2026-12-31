@@ -6,6 +6,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = N.utiles;
   const S = () => N.almacen;
 
@@ -25,7 +26,7 @@ window.Narrador = Narrador;
       return new Partida({
         formato: FORMATO,
         id: U.nuevoId(),
-        nombre: nombre || "Partida sin nombre",
+        nombre: nombre || T("partida.partida_sin_nombre"),
         creada: ahora,
         actualizada: ahora,
         paquetes: paquetes || [],
@@ -43,7 +44,7 @@ window.Narrador = Narrador;
 
     static desdeJson(texto) {
       const d = typeof texto === "string" ? JSON.parse(texto) : texto;
-      if (!d || d.formato !== FORMATO || !d.id) throw new Error("El archivo no es una partida de The Adventure Table (o es de otra versión).");
+      if (!d || d.formato !== FORMATO || !d.id) throw new Error(T("partida.el_archivo_no_es_una_partida"));
       for (const k of ["opciones", "valores", "listas"]) d[k] = d[k] || {};
       for (const k of ["escenas", "diario", "preguntas", "paquetes", "contexto"]) d[k] = d[k] || [];
       const p = new Partida(d);
@@ -128,7 +129,7 @@ window.Narrador = Narrador;
     // la carpeta: armar antes el id, ponerle el lugar con N.almacen.ponerLugar(id, "carpeta") y pasarlo acá.
     static guardarComoNueva(texto, nombre, id) {
       const d = JSON.parse(texto);
-      if (!d || d.formato !== FORMATO || !d.id) throw new Error("No es una partida de The Adventure Table.");
+      if (!d || d.formato !== FORMATO || !d.id) throw new Error(T("partida.no_es_una_partida_de_the"));
       d.id = id || U.nuevoId();
       d.nombre = nombre || d.nombre;
       delete d.enPapelera;
@@ -675,7 +676,7 @@ window.Narrador = Narrador;
       if (previa && previa.abierta) previa.abierta = false;
       const e = { numero: (previa ? previa.numero : 0) + 1, expectativa: expectativa || "", tipo: tipo || "", abierta: true, inicio: new Date().toISOString() };
       this.datos.escenas.push(e);
-      this.anotar({ tipo: "escena", texto: "Escena " + e.numero + (e.tipo ? " · " + e.tipo : ""), expectativa: e.expectativa });
+      this.anotar({ tipo: "escena", texto: T("partida.escena", { numero: e.numero }) + (e.tipo ? " · " + e.tipo : ""), expectativa: e.expectativa });
       this.notaDeEscena(e.numero, true);
       return e;
     }
@@ -686,7 +687,7 @@ window.Narrador = Narrador;
     notaDeEscena(numero, crear) {
       const n = this.notasContexto().find((x) => x.escena === numero);
       if (n || !crear || !this.datos.escenas.some((s) => s.numero === numero)) return n || null;
-      return this.agregarContexto({ titulo: "Escena " + numero, texto: "", escena: numero });
+      return this.agregarContexto({ titulo: T("partida.escena", { numero }), texto: "", escena: numero });
     }
 
     // Las notas «> texto» de una escena (entradas del diario), sin las descartadas.
@@ -705,11 +706,11 @@ window.Narrador = Narrador;
         const previa = this.notaDeEscena(s.numero);
         if (!previa) {
           const ahora = new Date().toISOString();
-          this.notasContexto().push({ id: U.nuevoId(), titulo: "Escena " + s.numero, texto: "", creada: ahora, actualizada: ahora, escena: s.numero });
+          this.notasContexto().push({ id: U.nuevoId(), titulo: T("partida.escena", { numero: s.numero }), texto: "", creada: ahora, actualizada: ahora, escena: s.numero });
           continue;
         }
         if (!limpiar) continue;
-        if (U.normalizar(previa.titulo) === U.normalizar("Resumen de la escena " + s.numero)) { previa.titulo = "Escena " + s.numero; limpio = true; }
+        if (U.normalizar(previa.titulo) === U.normalizar(N.idioma.en("es", "partida.resumen_de_la_escena", { numero: s.numero }))) { previa.titulo = T("partida.escena", { numero: s.numero }); limpio = true; }
         const repetidas = new Set(this.notasDeEscena(s.numero).map((e) => "• " + String(e.texto || "").trim()));
         const lineas = String(previa.texto || "").split("\n"), quedan = lineas.filter((l) => !repetidas.has(l.trim()));
         if (quedan.length !== lineas.length) { previa.texto = quedan.join("\n"); limpio = true; }

@@ -15,6 +15,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const PARTIDA = "narrador.partida.", RESPALDO = "narrador.respaldo.", PAPELERA = "narrador.papelera.", ULTIMA = "narrador.ultima";
   const ARCHIVO_DATOS = "_datos del Narrador.json", CARPETA_COPIAS = "_copias de antes del cambio", CARPETA_PAPELERA = "_papelera";
   const CARPETA_AUTO = "_copias automáticas";
@@ -56,7 +57,7 @@ window.Narrador = Narrador;
       r.onupgradeneeded = () => { r.result.createObjectStore(TABLA); r.result.createObjectStore(META); };
       r.onsuccess = () => ok(r.result);
       r.onerror = () => mal(r.error);
-      r.onblocked = () => mal(new Error("La base de datos del navegador está ocupada por otra pestaña."));
+      r.onblocked = () => mal(new Error(T("almacen.la_base_de_datos_del_navegador")));
     });
   }
 
@@ -68,7 +69,7 @@ window.Narrador = Narrador;
       res = fn(t.objectStore(tabla));
       t.oncomplete = () => ok(res && "result" in res ? res.result : res);
       t.onerror = () => mal(t.error);
-      t.onabort = () => mal(t.error || new Error("No se pudo guardar en el navegador."));
+      t.onabort = () => mal(t.error || new Error(T("almacen.no_se_pudo_guardar_en_el")));
     });
   }
 
@@ -370,14 +371,14 @@ window.Narrador = Narrador;
         carpeta = crearCarpeta(dir);
         carpetaLista = false;
         try { await escribirTabla(db, META, [["carpeta", dir]]); } catch (e) { /* (en las pruebas, una carpeta de mentira no se puede guardar) */ }
-        if (!(await carpeta.permiso(true))) throw new Error("Sin permiso para usar la carpeta.");
+        if (!(await carpeta.permiso(true))) throw new Error(T("almacen.sin_permiso_para_usar_la_carpeta"));
         return conectar();
       },
 
       // Deja de usar la carpeta (solo si ya no hay partidas en ella; sus archivos quedan donde están).
       async olvidarCarpeta() {
         await A.listo();
-        if (Object.keys(lugares).length) throw new Error("Todavía hay partidas en la carpeta (o en su papelera): primero movelas a Chrome o borralas de la papelera.");
+        if (Object.keys(lugares).length) throw new Error(T("almacen.todavia_hay_partidas_en_la_carpeta"));
         carpeta = null; carpetaLista = false;
         await escribirTabla(db, META, [["carpeta", undefined]]);
         ponerError("carpeta", null);
@@ -398,14 +399,14 @@ window.Narrador = Narrador;
       async mover(id, destino) {
         await A.listo();
         if (A.lugarDe(id) === destino) return;
-        if (destino === "carpeta" && !carpetaLista) throw new Error("La carpeta no está disponible.");
-        if (destino === "chrome" && !carpetaLista) throw new Error("La carpeta no está disponible: no se puede leer la partida.");
+        if (destino === "carpeta" && !carpetaLista) throw new Error(T("almacen.la_carpeta_no_esta_disponible"));
+        if (destino === "chrome" && !carpetaLista) throw new Error(T("almacen.la_carpeta_no_esta_disponible_no"));
         const claves = clavesDe(id).filter((k) => mem.has(k));
         const copia = new Map(claves.map((k) => [k, mem.get(k)]));
         if (destino === "carpeta") {
           for (const k of claves) {
             await carpeta.escribir(k, copia.get(k));
-            if ((await carpeta.leer(k)) !== copia.get(k)) throw new Error("No se pudo comprobar la copia en la carpeta.");
+            if ((await carpeta.leer(k)) !== copia.get(k)) throw new Error(T("almacen.no_se_pudo_comprobar_la_copia"));
           }
           lugares[id] = "carpeta";
           await escribirTabla(db, META, [["lugares", Object.assign({}, lugares)]]);
@@ -413,7 +414,7 @@ window.Narrador = Narrador;
         } else {
           await escribirTabla(db, TABLA, claves.map((k) => [k, copia.get(k)]));
           const vuelta = await leerTabla(db, TABLA);
-          if (claves.some((k) => vuelta.get(k) !== copia.get(k))) throw new Error("No se pudo comprobar la copia en el navegador.");
+          if (claves.some((k) => vuelta.get(k) !== copia.get(k))) throw new Error(T("almacen.no_se_pudo_comprobar_la_copia_2"));
           delete lugares[id];
           await escribirTabla(db, META, [["lugares", Object.assign({}, lugares)]]);
           for (const k of claves) await carpeta.escribir(k, null);
@@ -491,7 +492,7 @@ window.Narrador = Narrador;
       }
       if (aCarpeta.length || (datos && carpeta)) {
         try {
-          if (!carpetaLista) { const e = new Error("Falta el permiso para usar la carpeta."); e.name = "NotAllowedError"; throw e; }
+          if (!carpetaLista) { const e = new Error(T("almacen.falta_el_permiso_para_usar_la")); e.name = "NotAllowedError"; throw e; }
           for (const k of aCarpeta) await carpeta.escribir(k, mem.has(k) ? mem.get(k) : null);
           if (datos) await carpeta.escribirDatos(datosActualizados, compartidas());
           ponerError("carpeta", null);

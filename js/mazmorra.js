@@ -14,6 +14,7 @@
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const M = {};
   M.DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const DIR = M.DIR;
@@ -31,7 +32,7 @@
   M.nuevo = function (datos, nombre, lugarId) {
     const st = M.estado(datos);
     const id = "mz" + (st.mapas.reduce((m, x) => Math.max(m, Number(String(x.id).slice(2)) || 0), 0) + 1);
-    const mapa = { id, nombre: String(nombre || "").trim() || "Mazmorra " + (st.mapas.length + 1), cursor: { x: 0, y: 0, d: 2 }, elementos: [], salidas: [], puertas: [], sig: 1, historial: [], tramos: 1 };
+    const mapa = { id, nombre: String(nombre || "").trim() || T("mazmorra.mazmorra", { x: (st.mapas.length + 1) }), cursor: { x: 0, y: 0, d: 2 }, elementos: [], salidas: [], puertas: [], sig: 1, historial: [], tramos: 1 };
     if (lugarId) mapa.lugar = lugarId;
     st.mapas.push(mapa);
     st.actual = id;
@@ -90,7 +91,7 @@
   M.contarSalas = function (datos, mapa, vistas) {
     return M.niveles(datos, mapa).reduce((n, m) => n + m.elementos.filter((e) => e.tipo === "sala" && !(vistas && M.oculto(datos, m, e, true))).length, 0);
   };
-  M.nombreNivel = function (n) { return n === 0 ? "nivel de entrada" : "nivel " + (n > 0 ? "+" + n : "−" + -n); };
+  M.nombreNivel = function (n) { return n === 0 ? T("mazmorra.nivel_de_entrada") : T("mazmorra.nivel") + " " + (n > 0 ? "+" + n : "−" + -n); };
 
   // Unas escaleras (o lo que sea que cambie de nivel) llevan `cambio` niveles arriba (+) o abajo (−) desde `mapa`. Lo que
   // sigue se dibuja en el plano de ese nivel (se abre si no existe; queda como el actual), empezando por una escalera de
@@ -161,20 +162,20 @@
     const c = mapa.cursor, ocup = ocupadas(mapa), v = DIR[c.d], n = Math.max(0, Math.round(Number(largo)) || 0);
     let x = c.x, y = c.y, d = c.d;
     if (n > 0) {
-      for (let i = 0; i < n; i++) if (ocup.has(clave(c.x + i * v[0], c.y + i * v[1]))) return "el pasillo choca con algo ya dibujado";
+      for (let i = 0; i < n; i++) if (ocup.has(clave(c.x + i * v[0], c.y + i * v[1]))) return T("mazmorra.el_pasillo_choca_con_algo_ya");
       const fx = c.x + (n - 1) * v[0], fy = c.y + (n - 1) * v[1];
       d = lado === "izq" ? mod4(c.d + 3) : lado === "der" ? mod4(c.d + 1) : c.d;
       x = fx + DIR[d][0]; y = fy + DIR[d][1];
-    } else if (M.trasEscaleras(mapa)) return "se acaban de cruzar otras escaleras";
-    if (ocup.has(clave(x, y))) return "ahí ya hay algo dibujado";
+    } else if (M.trasEscaleras(mapa)) return T("mazmorra.se_acaban_de_cruzar_otras_escaleras");
+    if (ocup.has(clave(x, y))) return T("mazmorra.ahi_ya_hay_algo_dibujado");
     // Tampoco justo adelante de unas escaleras de llegada (ej. un pasillo de otro lado que termina con escaleras ahí).
     if (mapa.elementos.some((e) => e.tipo === "escalera" && e.llegada && e.celdas[0][0] + DIR[e.d][0] === x && e.celdas[0][1] + DIR[e.d][1] === y))
-      return "quedarían pegadas a otras escaleras";
+      return T("mazmorra.quedarian_pegadas_a_otras_escaleras");
     // Pedido del jugador (2026-12-11): escaleras que bajan, suben y vuelven a bajar a pocos pasos no tienen sentido. No entran
     // si hay otras escaleras (de ida o de llegada) a ESCALERAS_CERCA cuadrados o menos, ni acá ni en el nivel adonde llevan.
     const otro = datos ? planoDelNivel(datos, mapa, sentido) : null;
-    if (hayEscalerasCerca(mapa, x, y) || (otro && hayEscalerasCerca(otro, x, y))) return "hay otras escaleras muy cerca";
-    if (otro && !llegadaAlineada(otro, { x, y, d })) return "en el nivel de " + (sentido === "sube" ? "arriba" : "abajo") + " ya hay algo justo ahí";
+    if (hayEscalerasCerca(mapa, x, y) || (otro && hayEscalerasCerca(otro, x, y))) return T("mazmorra.hay_otras_escaleras_muy_cerca");
+    if (otro && !llegadaAlineada(otro, { x, y, d })) return T("mazmorra.en_el_nivel_de_ya_hay", { x: (sentido === "sube" ? T("mazmorra.arriba") : T("mazmorra.abajo")) });
     return "";
   };
 
@@ -371,11 +372,18 @@
     return s;
   }
 
+  // La letra de cada tipo (S1, P2, E3) depende del idioma. Una mazmorra ya empezada sigue con las que tiene.
+  const CON_LETRA = ["sala", "pasillo", "escalera"];
+  function letraDe(mapas, tipo) {
+    const usa = (letras) => mapas.some((m) => m.elementos.some((e) => { const i = CON_LETRA.indexOf(e.tipo); return i >= 0 && new RegExp("^" + letras[i] + "\\d+$").test(String(e.etiqueta || "")); }));
+    return (N.idioma.todos("mazmorra.letras").find(usa) || T("mazmorra.letras"))[CON_LETRA.indexOf(tipo)];
+  }
+
   // El número que sigue al mayor de ese tipo (no la cantidad: los tramos de un pasillo comparten nombre y en los planos viejos que
   // se unieron quedan saltos, ver unirTramosViejos).
   function etiqueta(mapa, tipo, dada) {
     if (dada) return String(dada);
-    const letra = tipo === "sala" ? "S" : tipo === "pasillo" ? "P" : "E";
+    const letra = letraDe([mapa], tipo);
     let max = 0;
     for (const e of mapa.elementos) { const k = e.tipo === tipo && new RegExp("^" + letra + "(\\d+)$").exec(String(e.etiqueta || "")); if (k) max = Math.max(max, Number(k[1])); }
     return letra + (max + 1);
@@ -409,14 +417,15 @@
   // una nueva toma el número siguiente al mayor de todos los niveles (sin `datos`, solo los de `mapa`).
   function etiquetaEscalera(datos, mapa, dada) {
     if (dada) return String(dada);
+    const mapas = datos ? M.niveles(datos, mapa) : [mapa], letra = letraDe(mapas, "escalera"), re = new RegExp("^" + letra + "(\\d+)$");
     let max = 0;
-    for (const m of datos ? M.niveles(datos, mapa) : [mapa]) {
+    for (const m of mapas) {
       for (const e of m.elementos) {
-        const k = e.tipo === "escalera" && /^E(\d+)$/.exec(String(e.etiqueta || ""));
+        const k = e.tipo === "escalera" && re.exec(String(e.etiqueta || ""));
         if (k) max = Math.max(max, Number(k[1]));
       }
     }
-    return "E" + (max + 1);
+    return letra + (max + 1);
   }
 
   // Una salida `s` (x, y, d) que da justo contra algo ya dibujado se une a eso: con una puerta si es una sala y con una abertura
@@ -494,8 +503,8 @@
     for (let i = 0; i < depth; i++) for (let j = 0; j < across; j++) celdas.push(pos(i, j));
     if (k > 0) {
       mapa.elementos.push(tramoDePasillo(mapa, { id: mapa.sig++, tipo: "pasillo", celdas: Array.from({ length: k }, (_, i) => [c.x + i * dv[0], c.y + i * dv[1]]), d0: d, d1: d, superpone: false, auto: true }, null));
-      avisos.push("se alejó " + k * 3 + " m de la puerta con un pasillo porque no había lugar pegado a ella");
-    } else if (!superpone && j0 !== centro) avisos.push("se corrió a lo largo de la pared porque no había lugar justo enfrente de la puerta");
+      avisos.push(T("mazmorra.se_alejo_m_de_la_puerta", { x: k * 3 }));
+    } else if (!superpone && j0 !== centro) avisos.push(T("mazmorra.se_corrio_a_lo_largo_de"));
     const total = Number(o.salidas) > 0 ? Math.round(Number(o.salidas)) : 0;
     const pend = total > 0 ? total - 1 : 1;
     const propias = new Set(celdas.map(([x, y]) => clave(x, y)));
@@ -573,7 +582,7 @@
     }
     const el = cerrar(mapa, tramoDePasillo(mapa, { tipo: "pasillo", celdas, d0, d1, superpone: false }, o.etiqueta), libres, sale(d1));
     // `choca`: se cortó contra algo ya dibujado; en el plano queda unido a eso (al generar una mazmorra entera, no entra: se vuelve a tirar).
-    if (acortado) { el.aviso = "se acortó a " + celdas.length * 3 + " m porque chocaba con algo ya dibujado"; el.choca = true; }
+    if (acortado) { el.aviso = T("mazmorra.se_acorto_a_m_porque_chocaba", { x: celdas.length * 3 }); el.choca = true; }
     // Si dobla o abre un costado justo contra algo ya dibujado, llega ahí: se une a eso (antes, esa salida se perdía y quedaba sin salida).
     for (const n of contra) unirCon(mapa, n, { de: el.id }, ocup);
     return el;
@@ -792,11 +801,11 @@
       const d = mod4(Math.round(Number(lado)) || 0), v = DIR[d], ox = x + v[0], oy = y + v[1];
       const a = enEl(x, y), b = enEl(ox, oy);
       if (p.tipo === "puerta") {
-        if (!a && !b) return { error: "Tocá el borde de una sala o un pasillo, donde va la puerta." };
-        if (a && a === b) return { error: "Ese borde está dentro de una misma sala: tocá una de sus paredes." };
+        if (!a && !b) return { error: T("mazmorra.toca_el_borde_de_una_sala") };
+        if (a && a === b) return { error: T("mazmorra.ese_borde_esta_dentro_de_una") };
         const igual = (q) => (q.x === x && q.y === y && q.d === d) || (q.x === ox && q.y === oy && q.d === mod4(d + 2));
         const ya = mapa.puertas.find(igual);
-        if (ya && !ya.abertura) return { error: "Ahí ya hay una puerta." };
+        if (ya && !ya.abertura) return { error: T("mazmorra.ahi_ya_hay_una_puerta") };
         guardarPaso(mapa);
         if (ya) { delete ya.abertura; return { puerta: ya }; }
         const q = { x, y, d, manual: true };
@@ -806,15 +815,15 @@
       // Salida: del lado de adentro, una sala o un pasillo; del de afuera, un cuadrado libre.
       let el = a, s = { x: ox, y: oy, d };
       if (!a || b) { el = b; s = { x, y, d: mod4(d + 2) }; }
-      if (!el || !libre(s.x, s.y) || el.tipo === "escalera") return { error: "Tocá la pared de una sala o un pasillo que dé a un lugar libre." };
-      if (mapa.salidas.some((q) => q.x === s.x && q.y === s.y)) return { error: "Ahí ya hay una salida." };
+      if (!el || !libre(s.x, s.y) || el.tipo === "escalera") return { error: T("mazmorra.toca_la_pared_de_una_sala") };
+      if (mapa.salidas.some((q) => q.x === s.x && q.y === s.y)) return { error: T("mazmorra.ahi_ya_hay_una_salida") };
       guardarPaso(mapa);
       const nueva = Object.assign({ id: mapa.sig++, x: s.x, y: s.y, d: s.d, de: el.id }, p.secreta ? { secreta: true } : {});
       mapa.salidas.push(nueva);
       mapa.cursor = { x: nueva.x, y: nueva.y, d: nueva.d };
       return { salida: nueva };
     }
-    if (p.tipo !== "sala" && p.tipo !== "pasillo" && p.tipo !== "escalera") return { error: "No sé colocar eso." };
+    if (p.tipo !== "sala" && p.tipo !== "pasillo" && p.tipo !== "escalera") return { error: T("mazmorra.no_se_colocar_eso") };
     const desde = mapa.salidas.find((q) => q.x === x && q.y === y) || null;
     const antes = Object.assign({}, mapa.cursor);
     const salidaAntes = mapa.salidas.find((q) => q.x === antes.x && q.y === antes.y);
@@ -852,12 +861,12 @@
         suelto(el);
       }
     } else if (p.tipo === "pasillo") {
-      if (!desde && !libre(x, y)) return { error: "Ese cuadrado ya está ocupado: tocá uno libre (o una salida sin explorar)." };
+      if (!desde && !libre(x, y)) return { error: T("mazmorra.ese_cuadrado_ya_esta_ocupado_toca") };
       const o = Object.assign({ largo: LARGO_PIEZA }, FORMAS_PASILLO[p.forma] || {});
       el = conCursor(desde ? { x: desde.x, y: desde.y, d: desde.d } : { x, y, d: 1 }, () => pasilloDesdeCursor(mapa, o));
       if (el && !desde) suelto(el);
     } else {
-      if (!desde && !libre(x, y)) return { error: "Ese cuadrado ya está ocupado: tocá uno libre (o una salida sin explorar)." };
+      if (!desde && !libre(x, y)) return { error: T("mazmorra.ese_cuadrado_ya_esta_ocupado_toca") };
       const sentido = p.sentido === "sube" || p.sentido === "baja" ? p.sentido : undefined;
       el = conCursor(desde ? { x: desde.x, y: desde.y, d: desde.d } : { x, y, d: 1 }, () => M.colocarEscalera(mapa, { sentido }, datos));
       if (el && p.suelta) el.suelta = true;
@@ -868,7 +877,7 @@
         st.actual = ver;
       }
     }
-    if (!el) return { error: "No entra ahí: algo ya dibujado lo tapa." };
+    if (!el) return { error: T("mazmorra.no_entra_ahi_algo_ya_dibujado") };
     el.manual = true;
     return { el };
   };
@@ -940,13 +949,13 @@
   // Van sobre el plano, no son parte de lo que se tira ni del historial de «Deshacer». Posición `x, y` en cuadrados (el centro del
   // cuadrado (0, 0) es 0,5 / 0,5), de a medio cuadrado. `n`: número dentro de su color (se muestra cuando hay más de una del mismo color).
   M.COLORES = [
-    { id: "rojo", nombre: "Rojo", hex: "#d64545" }, { id: "azul", nombre: "Azul", hex: "#3f7fd6" },
-    { id: "verde", nombre: "Verde", hex: "#3fa65b" }, { id: "amarillo", nombre: "Amarillo", hex: "#e0b83a" },
-    { id: "naranja", nombre: "Naranja", hex: "#e08a3a" }, { id: "violeta", nombre: "Violeta", hex: "#8e5bc4" },
-    { id: "celeste", nombre: "Celeste", hex: "#3fb7c4" }, { id: "rosa", nombre: "Rosa", hex: "#d65ba0" },
-    { id: "blanco", nombre: "Blanco", hex: "#eeeeee" }, { id: "negro", nombre: "Negro", hex: "#2a2a2a" },
+    { id: "rojo", nombre: T("mazmorra.rojo"), hex: "#d64545" }, { id: "azul", nombre: T("mazmorra.azul"), hex: "#3f7fd6" },
+    { id: "verde", nombre: T("mazmorra.verde"), hex: "#3fa65b" }, { id: "amarillo", nombre: T("mazmorra.amarillo"), hex: "#e0b83a" },
+    { id: "naranja", nombre: T("mazmorra.naranja"), hex: "#e08a3a" }, { id: "violeta", nombre: T("mazmorra.violeta"), hex: "#8e5bc4" },
+    { id: "celeste", nombre: T("mazmorra.celeste"), hex: "#3fb7c4" }, { id: "rosa", nombre: T("mazmorra.rosa"), hex: "#d65ba0" },
+    { id: "blanco", nombre: T("mazmorra.blanco"), hex: "#eeeeee" }, { id: "negro", nombre: T("mazmorra.negro"), hex: "#2a2a2a" },
   ];
-  M.TAMANOS = [{ id: 1, nombre: "Pequeña", r: 7 }, { id: 2, nombre: "Mediana", r: 11 }, { id: 3, nombre: "Grande", r: 29 }, { id: 4, nombre: "Enorme", r: 45 }];
+  M.TAMANOS = [{ id: 1, nombre: T("mazmorra.pequena"), r: 7 }, { id: 2, nombre: T("mazmorra.mediana"), r: 11 }, { id: 3, nombre: T("mazmorra.grande"), r: 29 }, { id: 4, nombre: T("mazmorra.enorme"), r: 45 }];
 
   // `origen` ({ x, y } en cuadrados): dónde cae; si no se da, el origen de la próxima tirada (`mapa.cursor`). Sirve también para
   // otros planos con fichas (el del asentamiento: `origen` = la plaza).
@@ -1006,9 +1015,9 @@
     if (f.includes("triang")) return { puntos: [[0, 0], [1, 0], [0.5, 1]] };
     if (f.includes("pentag")) return { puntos: regular(5) };
     if (f.includes("hexag")) return { puntos: regular(6) };
-    if (f.includes("octog")) return { puntos: regular(8) };
+    if (f.includes("octog") || f.includes("octag")) return { puntos: regular(8) };
     if (f.includes("trapez")) return { puntos: [[0, 0], [1, 0], [0.8, 1], [0.2, 1]] };
-    if (f.includes("cueva") || f.includes("irregular")) {
+    if (f.includes("cueva") || f.includes("cave") || f.includes("irregular")) {
       let s = (Number(semilla) || 1) * 9301 + 49297;
       const az = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
       return { irregular: true, puntos: Array.from({ length: 14 }, (_, i) => { const a = (i * 2 * Math.PI) / 14, r = 0.36 + 0.14 * az(); return [0.5 + r * Math.cos(a) * 1.05, 0.5 + r * Math.sin(a) * 1.05]; }) };
@@ -1332,7 +1341,7 @@
     for (const e of encargos) {
       e.extra = {};
       for (const [k, v] of Object.entries(e.res)) if (k !== "nombre" && k !== "notas" && def.campos && def.campos[k] && v !== null && v !== undefined && v !== "") e.extra[k] = v;
-      e.item = { id: nuevoId(), nombre: String(e.res.nombre || "Mazmorra").trim(), notas: e.res.notas || "", campos: Object.assign({}, gm.campos, e.extra), cerrado: e.cerrado, escena };
+      e.item = { id: nuevoId(), nombre: String(e.res.nombre || T("mazmorra.mazmorra_2")).trim(), notas: e.res.notas || "", campos: Object.assign({}, gm.campos, e.extra), cerrado: e.cerrado, escena };
       if (e.lote !== undefined) e.item.generado = e.lote;
       if (e.vieja) nuevoDe.set(e.vieja.id, e.item);
     }

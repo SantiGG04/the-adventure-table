@@ -5,6 +5,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = {};
 
   // Fuente de azar reemplazable (las pruebas inyectan una secuencia fija).
@@ -29,7 +30,7 @@ window.Narrador = Narrador;
 
   U.tirarDado = function (texto) {
     const d = U.leerDado(texto);
-    if (!d) throw new Error("Dado inválido: " + texto);
+    if (!d) throw new Error(T("utiles.dado_invalido", { texto }));
     let total = 0;
     for (let i = 0; i < d.cantidad; i++) total += U.azar(d.caras);
     return total;
@@ -69,7 +70,7 @@ window.Narrador = Narrador;
   // Con una expresión que no se entiende, lanza un error.
   U.tirarExpresion = function (texto) {
     const e = U.leerExpresionDados(texto);
-    if (!e) throw new Error("Tirada inválida: " + texto);
+    if (!e) throw new Error(T("utiles.tirada_invalida", { texto }));
     let total = 0, escrito = "", detalle = "";
     e.terminos.forEach((t, i) => {
       const op = i === 0 ? (t.signo < 0 ? "-" : "") : t.signo < 0 ? " - " : " + ";

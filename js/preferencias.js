@@ -6,6 +6,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
+  const T = N.idioma.t;
   const U = N.utiles;
   const F = {};
 
@@ -13,19 +14,19 @@ window.Narrador = Narrador;
   const LIMITES = { decaimiento: { max: 1, decimales: true }, cantidad: { min: 1 } };
 
   function errorPeso(k, texto, ilegible) {
-    if (ilegible) return "Eso no es un número.";
+    if (ilegible) return T("preferencias.eso_no_es_un_numero");
     if (texto === "") return "";
     const v = Number(texto), o = Object.assign({ min: 0, max: Infinity, decimales: false }, LIMITES[k]);
-    if (!Number.isFinite(v)) return "Eso no es un número.";
-    if (v < o.min || v > o.max) return o.max === Infinity ? "Tiene que ser " + o.min + " o más." : "Tiene que estar entre " + o.min + " y " + o.max + ".";
-    if (!o.decimales && !Number.isInteger(v)) return "Tiene que ser un número entero, sin decimales.";
+    if (!Number.isFinite(v)) return T("preferencias.eso_no_es_un_numero");
+    if (v < o.min || v > o.max) return o.max === Infinity ? T("preferencias.tiene_que_ser_o_mas", { min: o.min }) : T("preferencias.tiene_que_estar_entre_y", { min: o.min, max: o.max });
+    if (!o.decimales && !Number.isInteger(v)) return T("preferencias.tiene_que_ser_un_numero_entero");
     return "";
   }
 
   function errorDireccion(texto) {
     if (texto === "") return "";
-    if (!/^https?:\/\//i.test(texto)) return "Tiene que empezar con http:// o https://.";
-    try { new URL(texto); } catch (e) { return "No es una dirección válida. Ejemplo: " + N.consulta.DEFECTO.direccion; }
+    if (!/^https?:\/\//i.test(texto)) return T("preferencias.tiene_que_empezar_con_http_o");
+    try { new URL(texto); } catch (e) { return T("preferencias.no_es_una_direccion_valida_ejemplo", { direccion: N.consulta.DEFECTO.direccion }); }
     return "";
   }
 
@@ -45,7 +46,7 @@ window.Narrador = Narrador;
     if (campo === "confirmar") return listo({ confirmar: !!valor }, !!valor);
     if (campo === "marcaNota") {
       // "#" solo era la marca de antes: al abrir la app se cambia por "//" (ver leerPreferencias, en app.js).
-      if (texto === "#") return { error: "«#» sola no se puede usar: se confunde con los #lugares." };
+      if (texto === "#") return { error: T("preferencias.sola_no_se_puede_usar_se") };
       return listo({ marcaNota: texto }, texto);
     }
     if (campo === "iaActiva") return listo({ ia: con(prefs.ia, "activa", !!valor) }, !!valor);
@@ -55,7 +56,7 @@ window.Narrador = Narrador;
     }
     if (campo === "iaModelo") return listo({ ia: con(prefs.ia, "modelo", texto || undefined) }, texto || N.consulta.DEFECTO.modelo);
     const k = campo.replace(/^pp-/, "");
-    if (k === campo || !(k in N.pistas.PESOS)) throw new Error("No existe la preferencia «" + campo + "»");
+    if (k === campo || !(k in N.pistas.PESOS)) throw new Error(T("preferencias.no_existe_la_preferencia", { campo }));
     const error = errorPeso(k, texto, ilegible);
     if (error) return { error };
     const v = texto === "" ? undefined : Number(texto);
