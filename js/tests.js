@@ -4059,6 +4059,8 @@
           interprete: { intenciones: [
             { id: "quiere", texto: "Quiere", procedimiento: "pal", patrones: ["^quiere"], parametros: { pnj: { texto: "PNJ", mencion: "@", ultimo: true } } },
             { id: "dados", texto: "Dados", procedimiento: "pal", literal: true, patrones: ['^"'], parametros: { expresion: { resto: true } } },
+            { id: "viaje", texto: "Viaje", procedimiento: "pal", acumula: true, patrones: ["^viajo"] },
+            { id: "cierre", texto: "Cierre", procedimiento: "pal", repetible: false, patrones: ["^cierro"] },
           ] },
         }]);
         const newOne = () => { const p = testGame(["ia-repetidas"]); p.useContent(c); p.openScene({ expectativa: "", tipo: "" }); return p; };
@@ -4115,6 +4117,27 @@
         roll(p, "", "1/6", { interpretacion: "+1" });
         roll(p, "", "2/6", { interpretacion: "+1" });
         equal(end(), [label + " → Dos", label + " → Tres", "+1 → 1/6", "+1 → 2/6"], say("a loose table: the same one, not any; an action without a tag, which adds up, is not a repeated roll"));
+
+        // What moves the story on
+        for (const [name, more] of [["an intent with `acumula`", tag("viaje", {})], ["one that cannot be rolled again", tag("cierre", {})], ["what is still drawn on a plan", Object.assign(tag("quiere", {}), { mazmorra: { x: 1 } })]]) {
+          p = newOne();
+          for (const answer of ["Uno", "Dos"]) roll(p, t.wants, answer, more);
+          roll(p, "", "Tres", more);
+          const e = roll(p, "", "Cuatro", more), label = more.interpretacion;
+          equal(facts(p, e).slice(1), [t.wants + " → Uno", t.wants + " → Dos", label + " → Tres"], say(name + ": they all go, also when the one being interpreted is the same"));
+        }
+      }
+      // The app's own packs
+      for (const suffix of ["", "-en"]) {
+        const ids = ["basico", "exploracion"].map((x) => x + suffix);
+        if (!ids.every((id) => N.packs.available.has(id))) { skip("Actions that move the story on: packs are missing"); continue; }
+        const c = N.packs.combine(ids), p = testGame(ids);
+        p.useContent(c);
+        p.openScene({ expectativa: "", tipo: "" });
+        const roll = (id, answer) => p.annotate({ tipo: "jugada", texto: "", interpretacion: id, interp: { intencion: id, parametros: {} }, lineas: [{ tipo: "narrado", texto: answer }] });
+        const sent = (id) => { for (const n of [1, 2]) roll(id, id + n); return N.query.data(p, c, roll("evento", "x")).hechos.filter((x) => x.startsWith(id + " → ")).length; };
+        const onward = ["intercambio", "ex_viaje", "ex_terreno", "ex_campamento", "vj_entrar", "vj_esperar", "mz_pasillo", "mz_sala", "mz_puerta", "mz_tras_puerta", "mz_secreta", "mz_escaleras"];
+        equal([onward.filter((id) => sent(id) !== 2), ["pregunta", "acciones", "ex_clima", "mz_pasa_algo"].filter((id) => sent(id) !== 1)], [[], []], "«" + c.idioma + "»: traveling, exchanges, corridors and rooms are all sent; of questions and ideas, only the last");
       }
     } finally { N.language.current = earlier; }
   }

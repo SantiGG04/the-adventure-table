@@ -159,10 +159,14 @@ window.Narrador = Narrador;
   // text (as in the answers that are remembered: whatever the likelihood is) and who or what it is about, which may come only
   // from the tag («What does he want?»). Without it, what the tag says: the same intent with the same data. The buttons that
   // run a procedure without a tag («+1 Clock») have nothing to compare.
+  // What moves the story on (another day of travel, another corridor) is never the same one: each time happened. They are the
+  // intents that say so (`acumula`), those that cannot be rolled again and what is still drawn on a plan (rolling it again would
+  // have taken it off).
   function rollKey(content, x) {
     const it = x.interp, params = (it && it.parametros) || {}, text = cleaned(x.texto);
+    const intent = it && N.interpreter.find(content, it.intencion);
+    if (x.mazmorra || (intent && (intent.acumula || intent.repetible === false))) return "";
     if (text) {
-      const intent = it && N.interpreter.find(content, it.intencion);
       const about = Object.entries((intent && intent.parametros) || {}).filter(([k, def]) => def.mencion && params[k]).map(([k]) => [k, U.normalizeText(params[k])]);
       // In the dice («"1d6+2») the signs count.
       const question = (!(intent && intent.literal) && U.questionKey(text)) || U.normalizeText(text);

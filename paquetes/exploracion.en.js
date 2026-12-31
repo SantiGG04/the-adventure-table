@@ -13441,6 +13441,7 @@ Narrador.paquete({
         "id": "ex_campamento",
         "texto": "Camp and rest",
         "procedimiento": "exp_campamento",
+        "acumula": true,
         "peso": 5,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:camp|camping|(?:make|making|set up|setting up|pitch) (?:a |the |our )?camp|rest(?! of)|resting|sleep|sleeping|(?:take|taking) a (?:short |long )?(?:rest|nap)|spend(?:ing)? the night)\\b"
@@ -13457,6 +13458,7 @@ Narrador.paquete({
         "id": "ex_terreno",
         "texto": "Explore the wilderness",
         "procedimiento": "exp_terreno",
+        "acumula": true,
         "peso": 4,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:explore|exploring|advance|advancing|press on|push on|keep going|carry on|move on|walk (?:through|across|along|on)|walking (?:through|across|along)|march|marching|cross|crossing|venture|hike|hiking|trek)\\b"
@@ -13473,6 +13475,7 @@ Narrador.paquete({
         "id": "ex_viaje",
         "texto": "Travel for a day",
         "procedimiento": "exp_viaje",
+        "acumula": true,
         "peso": 5,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:travel|travell?ing|journey|set (?:out|off)|setting (?:out|off)|depart|departing|embark|leave for|make for|ride (?:to|for|toward|towards|north|south|east|west)|head (?:for|to|toward|towards|out|north|south|east|west)|heading (?:for|to|toward|towards|out|north|south|east|west))\\b(?!.*\\b(?:doors?|stairs|staircase|rooms?|corridor|hallway|passage|table|bar|counter|window|exit)\\b)"
@@ -13540,6 +13543,7 @@ Narrador.paquete({
         "id": "mz_pasillo",
         "texto": "Dungeon corridor",
         "procedimiento": "mz_pasillo",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:go|going|walk|walking|advance|advancing|continue|continuing|follow|following|keep|move|moving|head|heading|enter|entering|proceed|run|sneak|creep|take|explore|exploring)\\b.*\\b(?:corridors?|passages?|passageways?|hallways?|tunnels?|galler(?:y|ies))\\b",
@@ -13550,6 +13554,7 @@ Narrador.paquete({
         "id": "mz_puerta",
         "texto": "Dungeon door (what is behind it)",
         "procedimiento": "mz_tras_puerta",
+        "acumula": true,
         "peso": 6,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:open|opening|examine|examining|inspect|check|push|knock|bang|kick|force|unlock|break down|try|reach|get to|come to|arrive at|see|find)\\b.*\\bdoors?\\b",
@@ -13560,6 +13565,7 @@ Narrador.paquete({
         "id": "mz_tras_puerta",
         "texto": "What is behind a door",
         "procedimiento": "mz_tras_puerta",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(?!(?:is|are|was|were|do|does|did|can|could|will|would|has|have|had)\\b).*\\b(?:behind|beyond|on the other side of|past) (?:the|a|that|this|another|the other) door\\b",
@@ -13570,6 +13576,7 @@ Narrador.paquete({
         "id": "mz_secreta",
         "texto": "Dungeon secret door (what is behind it)",
         "procedimiento": "mz_tras_puerta",
+        "acumula": true,
         "peso": 9,
         "patrones": [
           "^(?!(?:is|are|was|were|do|does|did|can|could|will|would|has|have|had)\\b).*\\b(?:secret|hidden|concealed) doors?\\b",
@@ -13581,6 +13588,7 @@ Narrador.paquete({
         "id": "mz_escaleras",
         "texto": "Dungeon stairs",
         "procedimiento": "mz_escaleras",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:go|going|climb|climbing|take|taking|walk|walking|run|follow|descend|descending|ascend|ascending|see|find|reach|get to|come to|head)\\b.*\\b(?:stairs?|staircases?|stairways?)\\b",
@@ -13591,6 +13599,7 @@ Narrador.paquete({
         "id": "mz_sala",
         "texto": "Dungeon room",
         "procedimiento": "mz_sala",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:enter|entering|go|going|walk|walking|step|stepping|move|reach|arrive|get to|come to|open|look into|peek|peer)\\b.*\\b(?:rooms?|chambers?|halls?|quarters)\\b",
@@ -13601,6 +13610,7 @@ Narrador.paquete({
         "id": "vj_entrar",
         "texto": "Enter a hex",
         "procedimiento": "vj_entrar",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:enter|entering|go|going|walk|arrive|reach|move|moving|advance|step|cross|crossing)\\b.*\\b(?:hex|hexes|hexagons?)\\b"
@@ -13610,6 +13620,7 @@ Narrador.paquete({
         "id": "vj_esperar",
         "texto": "Wait a few hours",
         "procedimiento": "vj_evento",
+        "acumula": true,
         "peso": 6,
         "patrones": [
           "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:wait|waiting|let|pass|spend|spending|rest)(?: for)? (?:an?|a few|some|several|a couple of|two|three|four|six|\\d+)(?: more)? hours?\\b",

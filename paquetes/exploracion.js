@@ -13446,6 +13446,7 @@ Narrador.paquete({
         "id": "ex_campamento",
         "texto": "Acampar y descansar",
         "procedimiento": "exp_campamento",
+        "acumula": true,
         "peso": 5,
         "patrones": [
           "^(acampo|acampamos|armo (el )?campamento|armamos (el )?campamento|hago campamento|hacemos campamento|descanso|descansamos|duermo|dormimos|paso la noche|pasamos la noche)\\b"
@@ -13462,6 +13463,7 @@ Narrador.paquete({
         "id": "ex_terreno",
         "texto": "Explorar terreno salvaje",
         "procedimiento": "exp_terreno",
+        "acumula": true,
         "peso": 4,
         "patrones": [
           "^(exploro|exploramos|explorar|avanzo|avanzamos|camino por|caminamos por|atravieso|atravesamos|me interno|nos internamos|seguimos adelante|sigo adelante|marcho|marchamos|cruzo|cruzamos)\\b"
@@ -13478,6 +13480,7 @@ Narrador.paquete({
         "id": "ex_viaje",
         "texto": "Viajar un día",
         "procedimiento": "exp_viaje",
+        "acumula": true,
         "peso": 5,
         "patrones": [
           "^(viajo|viajamos|viaje|emprendo|emprendemos|partimos|me dirijo|nos dirigimos|salgo hacia|salimos hacia)\\b"
@@ -13545,6 +13548,7 @@ Narrador.paquete({
         "id": "mz_pasillo",
         "texto": "Pasillo de mazmorra",
         "procedimiento": "mz_pasillo",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(avanzo|avanzamos|sigo|seguimos|camino|caminamos|recorro|recorremos|entro|entramos|me meto|nos metemos|continuo|continuamos)\\b.*\\b(pasillos?|pasajes?|pasadizos?|corredor(es)?|tuneles?|galerias?)\\b",
@@ -13555,6 +13559,7 @@ Narrador.paquete({
         "id": "mz_puerta",
         "texto": "Puerta de mazmorra (qué hay tras ella)",
         "procedimiento": "mz_tras_puerta",
+        "acumula": true,
         "peso": 6,
         "patrones": [
           "^(abro|abrimos|examino|examinamos|empujo|empujamos|llego a|llegamos a|veo|vemos|encuentro|encontramos|golpeo|golpeamos)\\b.*\\bpuertas?\\b",
@@ -13565,6 +13570,7 @@ Narrador.paquete({
         "id": "mz_tras_puerta",
         "texto": "Qué hay tras una puerta",
         "procedimiento": "mz_tras_puerta",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(?!(?:hay|habra|habria|habia|hubo|existen?|es|son|era|eran|sera|estan?|estaban?|tienen?|puede|pueden|puedo|podemos|quedan?|se (?:oye|escucha|ve)|alguien|algo)\\b.*\\?).*\\b(tras|detras de|del otro lado de|al otro lado de) (la|una|esa|esta|esa otra) puerta\\b",
@@ -13575,6 +13581,7 @@ Narrador.paquete({
         "id": "mz_secreta",
         "texto": "Puerta secreta de mazmorra (qué hay tras ella)",
         "procedimiento": "mz_tras_puerta",
+        "acumula": true,
         "peso": 9,
         "patrones": [
           "^(?!(?:hay|habra|habria|habia|hubo|existen?|es|son|era|eran|sera|estan?|estaban?|tienen?|puede|pueden|puedo|podemos|quedan?|se (?:oye|escucha|ve)|alguien|algo)\\b.*\\?).*\\bpuertas? secretas?\\b",
@@ -13586,6 +13593,7 @@ Narrador.paquete({
         "id": "mz_escaleras",
         "texto": "Escaleras de mazmorra",
         "procedimiento": "mz_escaleras",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(bajo|subo|bajamos|subimos|tomo|tomamos|veo|vemos|llego a|llegamos a|desciendo|descendemos|ascendo|ascendemos|encuentro|encontramos)\\b.*\\b(escaleras?|escalinatas?)\\b",
@@ -13596,6 +13604,7 @@ Narrador.paquete({
         "id": "mz_sala",
         "texto": "Sala de mazmorra",
         "procedimiento": "mz_sala",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(entro|entramos|paso|pasamos|ingreso|ingresamos|llego|llegamos|abro|miro|me asomo|nos asomamos)\\b.*\\b(salas?|habitacion(es)?|camaras?|recintos?|aposentos?)\\b",
@@ -13606,6 +13615,7 @@ Narrador.paquete({
         "id": "vj_entrar",
         "texto": "Entrar en una casilla",
         "procedimiento": "vj_entrar",
+        "acumula": true,
         "peso": 7,
         "patrones": [
           "^(entro|entramos|llego|llegamos|paso|pasamos|avanzo|avanzamos|me muevo|nos movemos|cruzo|cruzamos)\\b.*\\b(casillas?|hexagonos?|hex)\\b"
@@ -13615,6 +13625,7 @@ Narrador.paquete({
         "id": "vj_esperar",
         "texto": "Esperar unas horas",
         "procedimiento": "vj_evento",
+        "acumula": true,
         "peso": 6,
         "patrones": [
           "^(espero|esperamos|aguardo|aguardamos|paso|pasamos|dejo pasar|dejamos pasar) (unas|algunas|varias|un par de|\\d+) horas\\b",
