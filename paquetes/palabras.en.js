@@ -199,7 +199,7 @@ Narrador.paquete({
         "Arriving too late",
         "Arriving too early",
         "Someone else is after it",
-        "Forced hand",
+        "Beyond control",
         "Natural disaster",
         "Plague",
         "War",
@@ -266,7 +266,7 @@ Narrador.paquete({
         "Nobody knew",
         "Time runs out",
         "Second chance",
-        "Third wheel",
+        "Third party",
         "Old acquaintance",
         "Revelation"
       ]
@@ -575,7 +575,7 @@ Narrador.paquete({
         "Stench",
         "Incense",
         "Cell",
-        "Oubliette",
+        "Prison cell",
         "Torture chamber",
         "Armory",
         "Barracks",

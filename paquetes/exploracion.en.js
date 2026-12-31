@@ -817,7 +817,7 @@ Narrador.paquete({
             },
             {
               "rango": "79-83",
-              "texto": "Stumps and cut branches: felled land",
+              "texto": "Stumps and cut branches: cleared land",
               "luego": [
                 {
                   "llamar": "bas_sig_descripcion",
@@ -826,7 +826,7 @@ Narrador.paquete({
               ],
               "datos": {
                 "rasgo": true,
-                "corto": "Felled land",
+                "corto": "Cleared land",
                 "tipo": "tala"
               }
             },
@@ -4808,9 +4808,9 @@ Narrador.paquete({
             },
             {
               "rango": "20",
-              "texto": "Pentagonal family vault: (1d4 + 1) squares of 3 m across; exits: 1d4-1",
+              "texto": "Pentagonal mausoleum: (1d4 + 1) squares of 3 m across; exits: 1d4-1",
               "datos": {
-                "nombre": "Family vault",
+                "nombre": "Mausoleum",
                 "forma": "pentagonal",
                 "da": "1d4",
                 "ma": 1,
@@ -7963,7 +7963,7 @@ Narrador.paquete({
     },
     "vj_rasgo": {
       "nombre": "What the hex feature is like",
-      "descripcion": "What the feature of the hex is like (river, lake, ravine, place of interest, grove, glade, felled land or crags), in words, and saves it in its “What it is like” field: Aspect + Mood from Basic; for a place of interest, two words from Places (Words by topic). With auto = true (used by “Enter the hex”) it only does so if it has none yet, and says nothing if the feature has no description; otherwise it rolls again, and if there already was a description it asks before replacing it.",
+      "descripcion": "What the feature of the hex is like (river, lake, ravine, place of interest, grove, glade, cleared land or crags), in words, and saves it in its “What it is like” field: Aspect + Mood from Basic; for a place of interest, two words from Places (Words by topic). With auto = true (used by “Enter the hex”) it only does so if it has none yet, and says nothing if the feature has no description; otherwise it rolls again, and if there already was a description it asks before replacing it.",
       "pasos": [
         {
           "fijar": "nombre",
@@ -11077,7 +11077,7 @@ Narrador.paquete({
       "What {pl.nombre} is like: {det}"
     ],
     "vj.rasgo_sin_tabla": [
-      "This hex has no feature that is described this way (only river, lake, ravine, place of interest, grove, glade, felled land and crags)."
+      "This hex has no feature that is described this way (only river, lake, ravine, place of interest, grove, glade, cleared land and crags)."
     ],
     "vj.rasgo_pisar": [
       "{pl.nombre} already has a description: “{pl.campos.detalle}”. If you roll again, the new one replaces it. Roll anyway?"
@@ -11362,7 +11362,7 @@ Narrador.paquete({
             "texto": "🔎 What it is like",
             "procedimiento": "vj_rasgo",
             "si": "el.campos.tipo == 'casilla' && (el.campos.principal == 'rio' || el.campos.principal == 'lago' || el.campos.principal == 'interes' || el.campos.principal == 'barranco' || el.campos.principal == 'bosquecillo' || el.campos.principal == 'claro' || el.campos.principal == 'tala' || el.campos.principal == 'afloramiento')",
-            "descripcion": "What its feature is like (river, lake, ravine, place of interest, grove, glade, felled land or crags), in two words, written down in “What it is like”; if it already had them, it asks before replacing them. “Enter the hex” already rolls it the first time: use this to roll it again or to know it before you arrive."
+            "descripcion": "What its feature is like (river, lake, ravine, place of interest, grove, glade, cleared land or crags), in two words, written down in “What it is like”; if it already had them, it asks before replacing them. “Enter the hex” already rolls it the first time: use this to roll it again or to know it before you arrive."
           },
           {
             "texto": "Explore",
@@ -11821,7 +11821,7 @@ Narrador.paquete({
           "detalle": {
             "texto": "What it is like (detail of the feature)",
             "tipo": "texto",
-            "nota": "Rolled by “Enter the hex” the first time, or by the “🔎 What it is like” button on the sheet (with the table for the feature: river, lake, ravine, place of interest, grove, glade, felled land or crags)."
+            "nota": "Rolled by “Enter the hex” the first time, or by the “🔎 What it is like” button on the sheet (with the table for the feature: river, lake, ravine, place of interest, grove, glade, cleared land or crags)."
           },
           "principal": {
             "texto": "Main feature",
@@ -11890,7 +11890,7 @@ Narrador.paquete({
               },
               {
                 "id": "tala",
-                "texto": "Felled land"
+                "texto": "Cleared land"
               },
               {
                 "id": "afloramiento",
@@ -11963,7 +11963,7 @@ Narrador.paquete({
               "donde": "todas",
               "principal": "vacio(el.campos.detalle)",
               "si": "conocida && (el.campos.principal == 'rio' || el.campos.principal == 'lago' || el.campos.principal == 'interes' || el.campos.principal == 'barranco' || el.campos.principal == 'bosquecillo' || el.campos.principal == 'claro' || el.campos.principal == 'tala' || el.campos.principal == 'afloramiento')",
-              "descripcion": "What its feature is like (river, lake, ravine, place of interest, grove, glade, felled land or crags), in two words, written down in “What it is like”; if it already had them, it asks before replacing them. You don't need to be there. “Enter the hex” already rolls it the first time: use this to roll it again or to know it before you arrive."
+              "descripcion": "What its feature is like (river, lake, ravine, place of interest, grove, glade, cleared land or crags), in two words, written down in “What it is like”; if it already had them, it asks before replacing them. You don't need to be there. “Enter the hex” already rolls it the first time: use this to roll it again or to know it before you arrive."
             },
             {
               "texto": "🏘 Introduce the settlement",
@@ -13181,7 +13181,7 @@ Narrador.paquete({
                 "tipo": "claro"
               },
               {
-                "patron": "felled|logged",
+                "patron": "cleared land|felled|logged",
                 "tipo": "tala"
               },
               {
@@ -13843,7 +13843,7 @@ Narrador.paquete({
         },
         {
           "titulo": "A day of travel, step by step",
-          "texto": "**1. At the start of the day**\n**👤 You:** press **Weather of the day** (“Exploration” menu, Wilderness group).\n**⚙ The Adventure Table:** rolls the weather and writes it down in the journal.\n\n**2. Choose where to go**\n**👤 You:** on the map, tap the neighboring hex you are heading to.\n**⚙ The Adventure Table:** below the map it shows you what you know about it. Nothing is rolled yet.\n\n**3. Enter**\n**👤 You:** press **🎲 Enter the hex** (it doesn't appear on the hex where you already are). If you only want to move your mark without rolling anything, use **📍 Move here**.\n**⚙ The Adventure Table:** puts your 📍 in that hex (with the fog, it brings it into view and shows the terrain of its 6 neighbors; if you reached the edge, the map grows), closes the map and writes down in the journal how long it takes to cross, the first time what its feature is like (a river, a lake, a ravine, a place of interest, a grove, a glade, felled land or crags: it stays in its **What it is like** field, and the **🔎 What it is like** button rolls it again, warning you before replacing what was there), what you find (it rolls **Explore**) and whether something happens: it asks the oracle (**Very unlikely** by default; it can be changed in **Options**) and, if the answer is yes, it rolls the event.\n\n**4. If you find something**\n**⚙ The Adventure Table:** if it could be a dungeon (a lair, some ruins, a cave, a tomb…), it asks you whether it is one; if it is some other place, it offers to write it down in Places.\n**👤 You:** answer yes or no, and accept or discard what it offers. If it is a dungeon, The Adventure Table runs **New dungeon** and writes it down inside that hex.\n\n**5. Stop**\n**👤 You:** press **Camp** at night or **Wait a few hours**, and choose how likely it is that something happens (Very unlikely by default).\n**⚙ The Adventure Table:** asks the oracle and, if the answer is yes, rolls what happens.\n\n**Travel (a day's journey)** is still available to resolve a whole day in one go, without going hex by hex.",
+          "texto": "**1. At the start of the day**\n**👤 You:** press **Weather of the day** (“Exploration” menu, Wilderness group).\n**⚙ The Adventure Table:** rolls the weather and writes it down in the journal.\n\n**2. Choose where to go**\n**👤 You:** on the map, tap the neighboring hex you are heading to.\n**⚙ The Adventure Table:** below the map it shows you what you know about it. Nothing is rolled yet.\n\n**3. Enter**\n**👤 You:** press **🎲 Enter the hex** (it doesn't appear on the hex where you already are). If you only want to move your mark without rolling anything, use **📍 Move here**.\n**⚙ The Adventure Table:** puts your 📍 in that hex (with the fog, it brings it into view and shows the terrain of its 6 neighbors; if you reached the edge, the map grows), closes the map and writes down in the journal how long it takes to cross, the first time what its feature is like (a river, a lake, a ravine, a place of interest, a grove, a glade, cleared land or crags: it stays in its **What it is like** field, and the **🔎 What it is like** button rolls it again, warning you before replacing what was there), what you find (it rolls **Explore**) and whether something happens: it asks the oracle (**Very unlikely** by default; it can be changed in **Options**) and, if the answer is yes, it rolls the event.\n\n**4. If you find something**\n**⚙ The Adventure Table:** if it could be a dungeon (a lair, some ruins, a cave, a tomb…), it asks you whether it is one; if it is some other place, it offers to write it down in Places.\n**👤 You:** answer yes or no, and accept or discard what it offers. If it is a dungeon, The Adventure Table runs **New dungeon** and writes it down inside that hex.\n\n**5. Stop**\n**👤 You:** press **Camp** at night or **Wait a few hours**, and choose how likely it is that something happens (Very unlikely by default).\n**⚙ The Adventure Table:** asks the oracle and, if the answer is yes, rolls what happens.\n\n**Travel (a day's journey)** is still available to resolve a whole day in one go, without going hex by hex.",
           "ejemplos": [
             "What is the weather like today?",
             "I enter the hex",
