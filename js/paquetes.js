@@ -461,7 +461,10 @@ window.Narrador = Narrador;
 
   // De qué habla lo que sale de una tabla, para interpretarlo con IA (`tipo_interpretacion`, opcional). Un tipo nuevo se
   // suma acá: lo ofrece el editor y lo manda js/consulta.js.
-  P.TIPOS_INTERPRETACION = [{ id: "persona", texto: T("paquetes.persona") }, { id: "gancho", texto: T("paquetes.gancho") }];
+  P.TIPOS_INTERPRETACION = [
+    { id: "persona", texto: T("paquetes.persona") }, { id: "gancho", texto: T("paquetes.gancho") }, { id: "lugar", texto: T("paquetes.lugar") },
+    { id: "objeto", texto: T("paquetes.objeto") }, { id: "conversacion", texto: T("paquetes.conversacion") },
+  ];
 
   function normalizarTabla(id, def, paquete, avisos) {
     const t = Object.assign({}, def, { id, paquete, nombre: def.nombre || id });

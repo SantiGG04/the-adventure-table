@@ -277,6 +277,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Words by topic · Places",
       "palabras": true,
+      "tipo_interpretacion": "lugar",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "cities",
@@ -395,6 +396,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Words by topic · Places",
       "palabras": true,
+      "tipo_interpretacion": "lugar",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "places",
@@ -513,6 +515,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Words by topic · Places",
       "palabras": true,
+      "tipo_interpretacion": "lugar",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "dungeons",
@@ -632,6 +635,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Words by topic · Places",
       "palabras": true,
+      "tipo_interpretacion": "objeto",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "traps",
@@ -750,6 +754,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Words by topic · Objects and magic",
       "palabras": true,
+      "tipo_interpretacion": "objeto",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "objects",
@@ -868,6 +873,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Words by topic · Objects and magic",
       "palabras": true,
+      "tipo_interpretacion": "objeto",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "powers",

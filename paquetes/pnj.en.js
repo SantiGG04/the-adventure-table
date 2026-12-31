@@ -857,6 +857,7 @@ Narrador.paquete({
       "tipo": "simple",
       "dado": "d100",
       "grupo": "NPC · Conversation",
+      "tipo_interpretacion": "conversacion",
       "sinonimos": [
         "what they bring to the talk"
       ],
@@ -969,6 +970,7 @@ Narrador.paquete({
       "tipo": "simple",
       "dado": "d100",
       "grupo": "NPC · Conversation",
+      "tipo_interpretacion": "conversacion",
       "sinonimos": [
         "topic of the conversation",
         "what they want to talk about",

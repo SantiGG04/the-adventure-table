@@ -278,6 +278,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Palabras por tema · Lugares",
       "palabras": true,
+      "tipo_interpretacion": "lugar",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "ciudades",
@@ -396,6 +397,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Palabras por tema · Lugares",
       "palabras": true,
+      "tipo_interpretacion": "lugar",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "lugares",
@@ -514,6 +516,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Palabras por tema · Lugares",
       "palabras": true,
+      "tipo_interpretacion": "lugar",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "mazmorras",
@@ -633,6 +636,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Palabras por tema · Lugares",
       "palabras": true,
+      "tipo_interpretacion": "objeto",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "trampas",
@@ -751,6 +755,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Palabras por tema · Objetos y magia",
       "palabras": true,
+      "tipo_interpretacion": "objeto",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "objetos",
@@ -869,6 +874,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Palabras por tema · Objetos y magia",
       "palabras": true,
+      "tipo_interpretacion": "objeto",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "poderes",

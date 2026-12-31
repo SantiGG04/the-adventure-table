@@ -3951,7 +3951,7 @@
         pal: simple("Palabras", { palabras: true }), idea: simple("Idea"), medida: simple("Medida", { respuesta: true }), raro: simple("Raro", { palabras: true, tipo_interpretacion: "cosa" }),
       },
     }]);
-    igual([c.avisos.length, c.avisos[0].includes("'cosa' no existe (persona, gancho)"), "tipo_interpretacion" in c.tablas.raro, c.tablas.quien.tipo_interpretacion], [1, true, false, "persona"], "tipo de una tabla: uno que no existe da un aviso y no se usa");
+    igual([c.avisos.length, c.avisos[0].includes("'cosa' no existe (persona, gancho, lugar, objeto, conversacion)"), "tipo_interpretacion" in c.tablas.raro, c.tablas.quien.tipo_interpretacion], [1, true, false, "persona"], "tipo de una tabla: uno que no existe da un aviso y no se usa");
 
     const p = partidaDePrueba(["ia-prueba"]);
     p.usarContenido(c);
@@ -4054,9 +4054,18 @@
 
     // Las tablas de la app
     if (!["pnj", "palabras"].every((id) => N.paquetes.disponibles.has(id))) { saltar("Tipos de las tablas de la app: faltan paquetes"); return; }
-    const cp = N.paquetes.combinar(["basico", "palabras", "pnj"]);
-    igual(Object.values(cp.tablas).filter((t) => t.tipo_interpretacion).map((t) => t.id + ":" + t.tipo_interpretacion).sort(),
-      ["pn_apariencia:persona", "pn_identidad:persona", "pn_motivaciones:persona", "pn_personalidad:persona", "pt_giros:gancho"], "tipos de las tablas de la app");
+    const esperados = ["pn_apariencia:persona", "pn_identidad:persona", "pn_motivaciones:persona", "pn_personalidad:persona", "pn_planteo:conversacion", "pn_tema:conversacion",
+      "pt_ciudades:lugar", "pt_giros:gancho", "pt_lugares:lugar", "pt_mazmorras:lugar", "pt_objetos:objeto", "pt_poderes:objeto", "pt_trampas:objeto"];
+    for (const sufijo of ["", "-en"]) {
+      const ids = ["basico", "palabras", "pnj"].map((x) => x + sufijo);
+      if (!ids.every((id) => N.paquetes.disponibles.has(id))) { saltar("Tipos de las tablas de la app: faltan los paquetes en inglés"); continue; }
+      const cp = N.paquetes.combinar(ids), pp = partidaDePrueba(ids);
+      pp.usarContenido(cp);
+      igual(Object.values(cp.tablas).filter((t) => t.tipo_interpretacion).map((t) => t.id + ":" + t.tipo_interpretacion).sort(), esperados, "tipos de las tablas de la app («" + cp.idioma + "»)");
+      const r = await new N.Motor(cp, pp, uiFalsa([])).ejecutar("pn_conversacion", { pnj: "Ana" });
+      const x = CO.datos(pp, cp, pp.anotar({ tipo: "jugada", texto: "", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: r.elegidos } }));
+      igual([x.tipo, x.idioma], ["conversacion", cp.idioma], "una conversación de verdad manda su tipo y su idioma («" + cp.idioma + "»)");
+    }
   }
 
   async function pruebasInterpretacion() {

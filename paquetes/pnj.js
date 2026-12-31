@@ -859,6 +859,7 @@ Narrador.paquete({
       "tipo": "simple",
       "dado": "d100",
       "grupo": "PNJ · Conversación",
+      "tipo_interpretacion": "conversacion",
       "sinonimos": [
         "que trae a la charla"
       ],
@@ -971,6 +972,7 @@ Narrador.paquete({
       "tipo": "simple",
       "dado": "d100",
       "grupo": "PNJ · Conversación",
+      "tipo_interpretacion": "conversacion",
       "sinonimos": [
         "tema de la conversacion",
         "de que quiere hablar",
