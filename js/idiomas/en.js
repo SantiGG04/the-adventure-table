@@ -1991,7 +1991,7 @@ Narrador.idioma.agregar("en", {
   "app.un_cuadrado_menos_alto": "One square shorter",
   "app.nota_minuscula": "note",
   "app.idioma": "App language",
-  "app.el_idioma_cambia_la_interfaz": "Changes the texts of the app, which reloads by itself. Tables and guides stay in the language of the packs of each game.",
+  "app.el_idioma_cambia_la_interfaz": "Changes the texts of the app, which reloads by itself. New games use the tables and guides in that language; the ones you already have stay in theirs.",
   "app.no_se_pudo_guardar_el_idioma": "Could not save the language in this browser.",
   "app.ejemplo_id_paquete": "my-tables",
   "app.subir_de_lugar": "Move up",

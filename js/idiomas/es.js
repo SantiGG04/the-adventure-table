@@ -1991,7 +1991,7 @@ Narrador.idioma.agregar("es", {
   "app.un_cuadrado_menos_alto": "Un cuadrado menos de alto",
   "app.nota_minuscula": "nota",
   "app.idioma": "Idioma de la app",
-  "app.el_idioma_cambia_la_interfaz": "Cambia los textos de la app, que se recarga sola. Las tablas y las guías siguen en el idioma de los paquetes de cada partida.",
+  "app.el_idioma_cambia_la_interfaz": "Cambia los textos de la app, que se recarga sola. Las partidas nuevas usan las tablas y las guías de ese idioma; las que ya tenés siguen en el suyo.",
   "app.no_se_pudo_guardar_el_idioma": "No se pudo guardar el idioma en este navegador.",
   "app.ejemplo_id_paquete": "mis-tablas",
   "app.subir_de_lugar": "Subir",

@@ -4043,11 +4043,13 @@ window.Narrador = Narrador;
       return n;
     };
     // Se muestra al revés de como se guarda: arriba el que gana (el último de la lista).
-    const ordenados = activos.filter((id) => N.paquetes.disponibles.has(id)).reverse().concat(todos.map((r) => r.datos.id).filter((id) => !activos.includes(id)));
+    const ordenados = activos.filter((id) => N.paquetes.disponibles.has(id)).reverse().concat(
+      todos.filter((r) => !activos.includes(r.datos.id)).sort((a, b) => N.paquetes.deOtroIdioma(a.datos, App.contenido.idioma) - N.paquetes.deOtroIdioma(b.datos, App.contenido.idioma)).map((r) => r.datos.id));
+    const idiomaDe = (d) => (N.idioma.DISPONIBLES.find((x) => x.id === N.idioma.reconocer(d.idioma)) || { texto: d.idioma || "" }).texto;
     for (const id of ordenados) {
       const r = N.paquetes.disponibles.get(id), d = r.datos, on = activos.includes(id);
       const origen = r.editado ? T("app.de_la_app_modificado_por_vos") : r.origen === "importado" ? T("app.propio_importado") : T("app.de_la_app");
-      h += '<li><label><input type="checkbox" data-paquete="' + esc(id) + '"' + (on ? " checked" : "") + "> <b>" + esc(d.nombre || id) + "</b></label> <small>" + esc(id) + " v" + esc(d.version || "?") + " · " + origen + (d.licencia ? " · " + esc(d.licencia) : "") + "</small>" +
+      h += '<li><label><input type="checkbox" data-paquete="' + esc(id) + '"' + (on ? " checked" : "") + "> <b>" + esc(d.nombre || id) + "</b></label> <small>" + esc(id) + " v" + esc(d.version || "?") + (d.idioma ? " · " + esc(idiomaDe(d)) : "") + " · " + origen + (d.licencia ? " · " + esc(d.licencia) : "") + "</small>" +
         (on ? ' <button data-subir="' + esc(id) + '" title="' + T("app.subir_de_lugar") + '">↑</button><button data-bajar="' + esc(id) + '" title="' + T("app.bajar_de_lugar") + '">↓</button>' : "") +
         ' <button data-editar-paquete="' + esc(id) + '" title="' + T("app.cambiar_tablas_procedimientos_opciones") + '">' + T("app.editar") + "</button>" +
         '<button data-exportar-paquete="' + esc(id) + '" title="' + T("app.bajar_el_paquete_como_archivo_js") + '">' + T("app.exportar") + "</button>" +

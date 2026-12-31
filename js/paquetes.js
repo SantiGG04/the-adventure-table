@@ -166,7 +166,7 @@ window.Narrador = Narrador;
     if (!P.idValido(id)) throw new Error(T("paquetes.el_id_solo_puede_tener_minusculas"));
     if (P.disponibles.has(id)) throw new Error(T("paquetes.ya_hay_un_paquete_con_el", { id }));
     return P.guardarEdicion({
-      formato: FORMATO, id, nombre: nombre || id, nombre_corto: nombre || id, version: "1.0.0", idioma: "es", licencia: "", requiere: [],
+      formato: FORMATO, id, nombre: nombre || id, nombre_corto: nombre || id, version: "1.0.0", idioma: N.idioma.actual, licencia: "", requiere: [],
       opciones: {}, estado: { valores: {}, listas: {} }, tablas: {}, procedimientos: {}, textos: {}, reformulaciones: {}, interprete: { atajos: [] },
     });
   };
@@ -191,10 +191,23 @@ window.Narrador = Narrador;
     return "Narrador.paquete(" + JSON.stringify(reg.datos, null, 1) + ");\n";
   };
 
-  // Orden por defecto (los paquetes de una partida nueva): todos los disponibles, cada uno después de los que requiere.
-  // Un paquete con `apagado_en_partidas_nuevas` queda afuera, salvo que otro de la lista lo requiera.
-  P.ordenPorDefecto = function () {
-    const ids = Array.from(P.disponibles.keys()).filter((id) => P.disponibles.get(id).datos.apagado_en_partidas_nuevas !== true);
+  // El idioma de unos paquetes: el del primero que diga uno de los que tiene la app. Los de antes no lo decían: castellano.
+  P.idiomaDe = function (lista) {
+    for (const d of lista) { const id = N.idioma.reconocer(d.idioma); if (id) return id; }
+    return "es";
+  };
+  // ¿Está en otro idioma de los que tiene la app? Uno que no dice el suyo, o que dice otro, sirve para cualquiera.
+  P.deOtroIdioma = (datos, idioma) => { const id = N.idioma.reconocer(datos.idioma); return !!id && id !== idioma; };
+  const datosDe = (ids) => ids.filter((id) => P.disponibles.has(id)).map((id) => P.disponibles.get(id).datos);
+
+  // Orden por defecto (los paquetes de una partida nueva): todos los disponibles en ese idioma (el de la interfaz, si no se
+  // dice otro), cada uno después de los que requiere. Un paquete con `apagado_en_partidas_nuevas` queda afuera, salvo que otro
+  // de la lista lo requiera.
+  P.ordenPorDefecto = function (idioma) {
+    const ids = Array.from(P.disponibles.keys()).filter((id) => {
+      const d = P.disponibles.get(id).datos;
+      return d.apagado_en_partidas_nuevas !== true && !P.deOtroIdioma(d, idioma || N.idioma.actual);
+    });
     const res = [], visto = new Set();
     function visitar(id, pila) {
       if (visto.has(id) || pila.has(id) || !P.disponibles.has(id)) return;
@@ -210,10 +223,11 @@ window.Narrador = Narrador;
   // Paquetes con `activar_en_partidas_existentes`: se suman solos, una sola vez, a la lista de paquetes de una partida
   // (`lista`, de menor a mayor prioridad) justo antes del primero que los requiere, o al final si ninguno. `sumados` (de la
   // partida) recuerda cuáles ya se vieron, así el que el jugador destilda no vuelve. Devuelve los ids que se sumaron.
+  // Los de otro idioma que el de la partida no se suman.
   P.sumarNuevos = function (lista, sumados) {
-    const nuevos = [];
+    const nuevos = [], idioma = P.idiomaDe(datosDe(lista));
     for (const [id, reg] of P.disponibles) {
-      if (reg.datos.activar_en_partidas_existentes !== true || sumados.includes(id)) continue;
+      if (reg.datos.activar_en_partidas_existentes !== true || sumados.includes(id) || P.deOtroIdioma(reg.datos, idioma)) continue;
       sumados.push(id);
       if (lista.includes(id)) continue;
       const i = lista.findIndex((x) => P.disponibles.has(x) && (P.disponibles.get(x).datos.requiere || []).includes(id));
@@ -241,6 +255,7 @@ window.Narrador = Narrador;
   P.combinarDatos = function (lista, ids) {
     ids = ids || lista.map((d) => d.id);
     const c = {
+      idioma: P.idiomaDe(lista),   // en qué idioma se juega: con él se entiende lo que se escribe
       paquetes: [], tablas: {}, procedimientos: {}, textos: {}, opciones: {}, reformulaciones: {},
       estado: { valores: {}, listas: {} },
       interprete: { por_defecto: null, intenciones: [], atajos: [], fichas: null, sugerencias: [] },
