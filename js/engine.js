@@ -216,7 +216,7 @@ window.Narrador = Narrador;
 
     // Rolls on a table. `axes` maps axis id → value (id). Returns
     // { tabla, tirada, tiradas, entrada, celda, ejes: [{eje, valor}], line }.
-    // `keepRule` ("menor" or "mayor"): the die is rolled twice and the lower (or the higher) counts; the line shows both.
+    // `keepWhich` ("menor" or "mayor"): the die is rolled twice and the lower (or the higher) counts; the line shows both.
     rollTable(id, axes, ctx, keepWhich) {
       const t = this.c.tablas[id];
       if (!t) throw new Error(T("engine.there_is_no_table", { id }));

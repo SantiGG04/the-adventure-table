@@ -1372,7 +1372,7 @@
     for (const m of M.state(data).mapas) for (const e of m.elementos) if ((e.puntos || []).includes(placeId)) return { mapa: m, el: e };
     return null;
   };
-  // Links it to the element `elId` of the plan `mapId` (without `mapId`, it unlinks it). Returns false if that element does not exist.
+  // Links it to the element `itemId` of the plan `mapId` (without `mapId`, it unlinks it). Returns false if that element does not exist.
   M.linkPoint = function (data, placeId, mapId, itemId) {
     const m = mapId ? M.find(data, mapId) : null, e0 = m && m.elementos.find((e) => e.id === itemId);
     if (mapId && !e0) return false;

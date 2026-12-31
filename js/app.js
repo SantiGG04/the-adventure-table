@@ -5269,7 +5269,7 @@ window.Narrador = Narrador;
     const openItems = new Set(), edge = (x, y, d) => { const v = DIR[d]; return [(x + 0.5) * C - (v[0] * C) / 2, (y + 0.5) * C - (v[1] * C) / 2]; };
     for (const q of map.salidas) openItems.add(P([edge(q.x, q.y, q.d)]));
     for (const q of map.puertas) openItems.add(P([edge(q.x, q.y, (q.d + 2) % 4)]));
-    // The linked points of interest (a corridor of several sections keeps them in the first one): in gold, with their names on hover.
+    // The linked points of interest (a corridor of several segments keeps them in the first one): in gold, with their names on hover.
     const pointsCache = new Map(), points = (el) => {
       if (op.compact) return [];
       const r = DG.firstSegment(map, el);
@@ -5283,7 +5283,7 @@ window.Narrador = Narrador;
     // explored (with «Reveal») goes in its own layers, which are dimmed together (otherwise, each piece would be lightened separately and they would be seen overlapping).
     const layers = { "": { r: "", o: "", p: "", t: "" }, " dg-dimmed": { r: "", o: "", p: "", t: "" } };
     // The names go at the very top (otherwise, the floor of what is drawn later covers them); `data-dg-txt`: to move them when dragging.
-    // `withoutName`: a section of a corridor that carries the name in another section (only «You are here» goes, if it is there).
+    // `withoutName`: a segment of a corridor that carries the name in another segment (only «You are here» goes, if it is there).
     const caption = (el, x, y, small, arrow, withoutName) => { floor(el).t += (withoutName ? "" : '<text class="dg-txt' + (small ? " dg-txt-small" : "") + off(el) + '" data-dg-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" dominant-baseline="middle">' + esc(el.etiqueta) + (arrow || "") + "</text>") +
       (here === el.id ? '<text class="dg-here-txt" data-dg-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y + (small ? 12 : 16)) + '" text-anchor="middle" dominant-baseline="middle">' + T("app.you_are_here") + "</text>" : ""); return ""; };
     const floor = (el) => layers[off(el)];   // where the floor of an element goes (and the group that is tapped)
@@ -5297,7 +5297,7 @@ window.Narrador = Narrador;
     // `v0` / `v1`: outward at each end. If there is something on the other side of an end, the floor is stretched to cover its wall (they are left
     // joined); if there is nothing and no exit, the wall closes it. `closes`: [start, end], the end runs into something but is not joined
     // to it (see joined): it goes with a wall. Joined, the floor is stretched a little more than the edge of the wall sticks out (WV + 1.5):
-    // otherwise, in a corridor that turns right after another section a line of wall showed over the floor. Returns the floor; with
+    // otherwise, in a corridor that turns right after another segment a line of wall showed over the floor. Returns the floor; with
     // `mark`, also the selection mark.
     const segment = (pts, v0, v1, an, ap, mark, closes) => {
       const tip = (p, v, k) => (full(p[0] + (v[0] * C) / 2, p[1] + (v[1] * C) / 2) ? (k && !openItems.has(P([p])) ? "cerrada" : "unida") : openItems.has(P([p])) ? "abierta" : "cerrada");
@@ -5409,7 +5409,7 @@ window.Narrador = Narrador;
       const u = o.celdas[o.celdas.length - 1];
       return !!o.choca && o.tipo === "pasillo" && u[0] === gx && u[1] === gy && o.d1 === (d + 2) % 4;
     };
-    // The sections of the same corridor (see N.dungeon.firstSegment) carry the name only once, in the middle square of what
+    // The segments of the same corridor (see N.dungeon.firstSegment) carry the name only once, in the middle square of what
     // is seen of the whole corridor, and its length is that of the whole corridor.
     const segments = new Map();
     for (const el of map.elementos.filter((e) => e.tipo === "pasillo")) {
@@ -5644,7 +5644,7 @@ window.Narrador = Narrador;
             (pq.calle ? "" : ' <button type="button" data-dg="puerta-quitar" ' + k + ' title="' + T("app.a_wall_is_left_where_it_was") + '">' + T("app.remove_from_the_map") + "</button>") + "</p>") + "</div>";
     };
     const typeName ={ sala: T("app.room_3"), pasillo: T("app.corridor_3"), escalera: T("app.stairs_2") };
-    // A corridor made of several sections (see N.dungeon.firstSegment) appears once in the list, with the length of what is seen of all of it.
+    // A corridor made of several segments (see N.dungeon.firstSegment) appears once in the list, with the length of what is seen of all of it.
     const firstItem = (e) => e.tipo === "pasillo" ? DG.firstSegment(vis, e) : e;
     const hereRoot = (() => { const a = vis.elementos.find((x) => x.id === hereId); return a ? firstItem(a) : null; })();
     const corridorLength = (e) => { const r = firstItem(e); return vis.elementos.filter((x) => x.tipo === "pasillo" && firstItem(x) === r).reduce((n, x) => n + x.celdas.length, 0); };
@@ -5652,7 +5652,7 @@ window.Narrador = Narrador;
     const detail = (e) => e.tipo === "sala" ? (interior ? "" : e.forma + ", ") + (e.ancho === e.alto ? mt(e.ancho) + " m" : mt(e.ancho) + " × " + mt(e.alto) + " m") + (e.salidas ? T("app.exit_s", { exits: e.salidas }) : "")
       : e.tipo === "pasillo" ? mt(corridorLength(e)) + " m"
       : e.tipo === "escalera" && e.conecta ? (() => { const o = DG.find(data, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? T("app.they_come_from", { name: o.nombre }) : T("app.they_lead_to", { name: o.nombre })) + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
-    // What came up when it was drawn (contents of the room, details…); a corridor of several sections keeps it in one of them.
+    // What came up when it was drawn (contents of the room, details…); a corridor of several segments keeps it in one of them.
     const notesOf = (e) => {
       const group = e.tipo === "pasillo" ? vis.elementos.filter((x) => x.tipo === "pasillo" && firstItem(x) === firstItem(e)) : [e];
       const g = group.find((x) => x.notas && x.notas.length);
@@ -5667,7 +5667,7 @@ window.Narrador = Narrador;
       const ps = itemPoints(map.elementos.find((x) => x.id === firstItem(e).id) || firstItem(e));
       return ps.length ? '<p class="dg-points">' + (ps.length > 1 ? T("app.points_of_interest") + " " : T("app.point_of_interest_3") + " ") + ps.map((p) => "<b>" + esc(visibleName(p.lista, p.el)) + '</b> <button type="button" data-edit="' + esc(p.lista) + '" data-id="' + esc(p.el.id) + '">' + T("app.open_sheet") + "</button>").join(" · ") + "</p>" : "";
     };
-    // A space for the player's notes in each room, corridor or stairs (a corridor of several sections has only one).
+    // A space for the player's notes in each room, corridor or stairs (a corridor of several segments has only one).
     const noteBox = (e) => {
       const r = firstItem(e), real = map.elementos.find((x) => x.id === r.id) || r;
       return '<textarea class="dg-player-note" rows="2" data-dg-note="' + esc(real.id) + '" data-map="' + esc(map.id) + '" aria-label="' + T("app.your_notes_on", { label: esc(e.etiqueta) }) + '" placeholder="' + T("app.your_notes_on_2", { label: esc(e.etiqueta) }) + '">' + esc(real.nota || "") + "</textarea>";
