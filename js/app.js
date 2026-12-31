@@ -100,7 +100,7 @@ window.Narrador = Narrador;
 
   // «Guardado ✓» al lado del campo, por un momento y recién cuando quedó escrito.
   async function avisarPreferencia(fila, pudo) {
-    await N.storage.listo();
+    await N.storage.ready();
     if (!pudo || N.storage.error()) {
       fila.querySelector(".pref-error").textContent = T("app.no_se_pudo_guardar_en_este");
       return;
@@ -131,9 +131,9 @@ window.Narrador = Narrador;
     N.language.apply(document);
     // Primero, dónde está todo: la base de datos del navegador (y la carpeta, si se eligió una).
     await N.storage.start();
-    N.storage.alCambiarEstado = () => avisoGuardado();
-    window.addEventListener("beforeunload", (ev) => { if (N.storage.hayPendientes()) { ev.preventDefault(); ev.returnValue = ""; } });
-    if (N.storage.carpeta() && !N.storage.carpeta().lista && N.storage.ultimaEnCarpeta()) await pedirPermisoCarpeta();
+    N.storage.onStatusChange = () => avisoGuardado();
+    window.addEventListener("beforeunload", (ev) => { if (N.storage.hasPending()) { ev.preventDefault(); ev.returnValue = ""; } });
+    if (N.storage.folder() && !N.storage.folder().lista && N.storage.lastInFolder()) await pedirPermisoCarpeta();
     App.prefs = leerPreferencias();
     await N.packs.loadAll(["paquetes/indice.js"]);
     const ultima = N.Game.lastId();
@@ -148,7 +148,7 @@ window.Narrador = Narrador;
 
   async function partidaNuevaEn(nombre, lugar) {
     const p = N.Game.createNew(nombre, N.packs.defaultOrder());
-    if (lugar === "carpeta") await N.storage.ponerLugar(p.datos.id, "carpeta");
+    if (lugar === "carpeta") await N.storage.setPlace(p.datos.id, "carpeta");
     return nuevaPartida(nombre, p);
   }
 
@@ -167,7 +167,7 @@ window.Narrador = Narrador;
     if (App.lat) { App.lat.pila.length = 0; if ($("#lateral")) mostrarLateral(false); }
     p.save();
     reconstruir();
-    App.copiaAuto = { id: p.datos.id, desde: Date.now(), actualizada: p.datos.actualizada };
+    App.autoCopy = { id: p.datos.id, desde: Date.now(), actualizada: p.datos.actualizada };
     setTimeout(() => { if (App.partida === p) preguntarIdiomas(p); }, 60);   // después de los avisos de `reconstruir`, y con la ventana Partidas ya cerrada
   }
 
@@ -211,11 +211,11 @@ window.Narrador = Narrador;
   // 30 minutos de juego, si cambió algo. Van a «_copias automáticas», en la carpeta; quedan las últimas 3 de cada tipo.
   const MINUTOS_COPIA_AUTO = 30;
   function copiasAutoActivas(p) {
-    const c = N.storage.carpeta();
+    const c = N.storage.folder();
     return !!(p && c && c.lista) && p.datos.copiasAutomaticas !== false && N.storage.placeOf(p.datos.id) === "carpeta";
   }
   function hacerCopiaAuto(p, tipo, texto) {
-    N.storage.copiaAuto(p.datos.id, tipo, texto).catch((e) => console.warn("No se pudo hacer la copia automática:", e));
+    N.storage.autoCopy(p.datos.id, tipo, texto).catch((e) => console.warn("No se pudo hacer la copia automática:", e));
   }
   // Cómo estaba guardada antes de abrirla (abrir la guarda de nuevo y puede convertirla al formato nuevo).
   function copiaAlAbrir(p) {
@@ -224,7 +224,7 @@ window.Narrador = Narrador;
     if (t) hacerCopiaAuto(p, "abrir", t);
   }
   function copiaDuranteSiToca() {
-    const p = App.partida, c = App.copiaAuto;
+    const p = App.partida, c = App.autoCopy;
     if (!c || !p || c.id !== p.datos.id || !copiasAutoActivas(p)) return;
     if (Date.now() - c.desde < MINUTOS_COPIA_AUTO * 60 * 1000 || p.datos.actualizada === c.actualizada) return;
     c.desde = Date.now(); c.actualizada = p.datos.actualizada;
@@ -3735,7 +3735,7 @@ window.Narrador = Narrador;
   function dialogoPartidas() {
     const lista = N.Game.listSaved();
     let h = '<div class="dlg-partidas"><h2>' + T("app.partidas") + "</h2>";
-    const c = N.storage.carpeta(), conCarpeta = !!(c && c.lista);
+    const c = N.storage.folder(), conCarpeta = !!(c && c.lista);
     const lugarAbierta = N.storage.placeOf(App.partida.datos.id);
     h += '<form id="form-nueva" class="nueva-partida"><input name="nombre" placeholder="' + T("app.nombre_de_la_partida_nueva") + '" required>' +
       (conCarpeta ? '<select name="lugar" aria-label="' + T("app.donde_se_guarda_la_partida_nueva") + '" title="' + T("app.donde_se_guarda_la_partida_nueva") + '"><option value="chrome"' + (lugarAbierta === "chrome" ? " selected" : "") + ">" + T("app.en_chrome") + '</option><option value="carpeta"' + (lugarAbierta === "carpeta" ? " selected" : "") + ">" + T("app.en_la_carpeta") + "</option></select>" : "") +
@@ -3755,7 +3755,7 @@ window.Narrador = Narrador;
       } else {
         h += '<b class="partida-nombre" title="' + esc(p.nombre) + '">' + esc(p.nombre) + "</b>";
       }
-      const enCarpeta = p.lugar === "carpeta", archivo = enCarpeta ? N.storage.archivoDe(p.id) : null;
+      const enCarpeta = p.lugar === "carpeta", archivo = enCarpeta ? N.storage.fileOf(p.id) : null;
       const mover = conCarpeta ? ' <button type="button" class="enlace" data-mover-partida="' + esc(p.id) + '" data-a="' + (enCarpeta ? "chrome" : "carpeta") + '" title="' + (enCarpeta ? T("app.guardarla_en_chrome_y_sacarla_de") : T("app.guardarla_como_archivo_en_la_carpeta", { nombre: esc(c.nombre) })) + '">' + (enCarpeta ? T("app.mover_a_chrome") : T("app.mover_a_la_carpeta")) + "</button>" : "";
       const copias = enCarpeta && conCarpeta ? ' · <button type="button" class="enlace" data-copias-partida="' + esc(p.id) + '" title="' + T("app.ver_las_copias_automaticas_de_esta") + '">' + T("app.copias") + (p.copiasAutomaticas ? "" : " " + T("app.apagadas")) + "</button>" : "";
       const donde = c ? '<span class="partida-lugar" title="' + (enCarpeta ? esc(T("app.archivo_en_la_carpeta", { archivo: (archivo || ""), nombre: c.nombre })) : T("app.guardada_en_chrome")) + '">' + (enCarpeta ? T("app.en_la_carpeta_2") : T("app.en_chrome_2")) + "</span>" + (mover ? " ·" + mover : "") + copias : "";
@@ -3788,7 +3788,7 @@ window.Narrador = Narrador;
   // Borra para siempre (con sus copias automáticas, si estaba en la carpeta).
   async function borrarDePapelera(ids) {
     for (const id of ids) {
-      if (N.storage.placeOf(id) === "carpeta") { try { await N.storage.borrarCopiasAuto(id); } catch (e) { console.warn(e); } }
+      if (N.storage.placeOf(id) === "carpeta") { try { await N.storage.deleteAutoCopies(id); } catch (e) { console.warn(e); } }
       N.Game.deleteForever(id);
     }
     liberado();
@@ -3801,7 +3801,7 @@ window.Narrador = Narrador;
     const p = N.Game.listSaved().find((x) => x.id === id);
     if (!p) { dialogoPartidas(); return; }
     let copias = [], error = "";
-    try { copias = await N.storage.copiasAuto(id); } catch (e) { error = (e && e.message) || String(e); }
+    try { copias = await N.storage.autoCopies(id); } catch (e) { error = (e && e.message) || String(e); }
     let h = '<div class="dlg-partidas"><h2>' + T("app.copias_automaticas_de", { nombre: esc(p.nombre) }) + "</h2>";
     h += "<p>" + T("app.mientras_esten_prendidas_se_guarda_una", { MINUTOS_COPIA_AUTO }) + "</p>";
     h += '<div class="carpeta-guardado"><span>' + (p.copiasAutomaticas ? T("app.prendidas_en_esta_partida") : T("app.apagadas_en_esta_partida")) + '</span><button type="button" data-copias-auto="' + esc(id) + '" data-si="' + (p.copiasAutomaticas ? "no" : "si") + '">' + (p.copiasAutomaticas ? T("app.apagar") : T("app.prender")) + "</button></div>";
@@ -3811,8 +3811,8 @@ window.Narrador = Narrador;
       h += '<p class="suave">' + T("app.restaurar_una_copia_la_suma_como") + '</p><ul class="partidas">';
       for (const k of copias) {
         h += '<li class="partida"><div class="partida-cabeza"><b class="partida-nombre">' + (k.tipo === "abrir" ? T("app.al_abrir") : T("app.durante_la_sesion")) + '</b></div><small class="partida-datos">' + T("app.ultimo_cambio", { fechaCopia: esc(fechaCopia(k.fecha)) }) + '</small><div class="partida-acciones">' +
-          '<button type="button" class="enlace" data-descargar-copia="' + esc(k.archivo) + '" title="' + T("app.bajarla_como_archivo_se_importa_con") + '">' + T("app.descargar") + "</button>" +
-          '<button type="button" class="primario" data-restaurar-copia="' + esc(id) + '" data-archivo="' + esc(k.archivo) + '" data-fecha="' + esc(k.fecha) + '">' + T("app.restaurar_como_partida_nueva") + "</button></div></li>";
+          '<button type="button" class="enlace" data-descargar-copia="' + esc(k.file) + '" title="' + T("app.bajarla_como_archivo_se_importa_con") + '">' + T("app.descargar") + "</button>" +
+          '<button type="button" class="primario" data-restaurar-copia="' + esc(id) + '" data-archivo="' + esc(k.file) + '" data-fecha="' + esc(k.fecha) + '">' + T("app.restaurar_como_partida_nueva") + "</button></div></li>";
       }
       h += "</ul>";
     }
@@ -3830,7 +3830,7 @@ window.Narrador = Narrador;
 
   async function restaurarCopiaAuto(archivo, fecha) {
     let t = null;
-    try { t = await N.storage.leerCopiaAuto(archivo); } catch (e) { /* abajo */ }
+    try { t = await N.storage.readAutoCopy(archivo); } catch (e) { /* abajo */ }
     if (!t) { alert(T("app.no_se_pudo_leer_esa_copia")); return; }
     let nombre = "";
     try { nombre = JSON.parse(t).nombre; } catch (e) { /* sin nombre */ }
@@ -3838,9 +3838,9 @@ window.Narrador = Narrador;
     nombre = T("app.copia_del", { nombre: (nombre || T("app.partida")), fecha: fecha.slice(8, 10), fecha2: fecha.slice(5, 7), fecha3: fecha.slice(0, 4), fecha4: fecha.slice(11) });
     const id = U.newId();
     try {
-      await N.storage.ponerLugar(id, "carpeta");
+      await N.storage.setPlace(id, "carpeta");
       N.Game.saveAsNew(t, nombre, id);
-      await N.storage.listo();
+      await N.storage.ready();
     } catch (e) { alert(T("app.no_se_pudo_restaurar_la_copia", { x: (e && e.message) })); return; }
     dialogoPartidas();
     alert(T("app.listo_la_copia_quedo_como_otra", { nombre }));
@@ -3848,7 +3848,7 @@ window.Narrador = Narrador;
 
   async function descargarCopiaAuto(archivo) {
     let t = null;
-    try { t = await N.storage.leerCopiaAuto(archivo); } catch (e) { /* abajo */ }
+    try { t = await N.storage.readAutoCopy(archivo); } catch (e) { /* abajo */ }
     if (t) descargar(archivo, JSON.stringify(JSON.parse(t), null, 2)); else alert(T("app.no_se_pudo_leer_esa_copia"));
   }
 
@@ -3856,7 +3856,7 @@ window.Narrador = Narrador;
   // Cada partida se guarda en Chrome (su base de datos) o, si el jugador eligió una carpeta, puede ir ahí como archivo.
   // Solo en los navegadores que dejan usar carpetas (Chrome, Edge en la compu; no en el celular).
   function pintarCarpeta(c) {
-    if (!N.storage.hayCarpetaPosible()) return "";
+    if (!N.storage.folderAvailable()) return "";
     let h = '<div class="carpeta-guardado">';
     if (!c) h += "<span>" + T("app.las_partidas_se_guardan_en_chrome") + '</span><button type="button" data-elegir-carpeta>' + T("app.elegir_carpeta") + "</button>";
     else if (!c.lista) h += "<span>" + T("app.carpeta_chrome_necesita_tu_permiso_para", { nombre: esc(c.nombre) }) + '</span><button type="button" class="primario" data-permiso-carpeta>' + T("app.dar_permiso") + '</button><button type="button" data-elegir-carpeta>' + T("app.elegir_otra") + "</button>";
@@ -3869,26 +3869,26 @@ window.Narrador = Narrador;
   }
 
   async function elegirCarpeta() {
-    const c = N.storage.carpeta();
+    const c = N.storage.folder();
     if (c && c.lista && N.Game.listSaved().some((p) => p.lugar === "carpeta") &&
       !confirm(T("app.las_partidas_que_estan_en_la", { nombre: c.nombre }))) return;
     App.partida.save();
-    try { await N.storage.elegirCarpeta(); }
+    try { await N.storage.chooseFolder(); }
     catch (e) { if (!e || e.name !== "AbortError") alert(T("app.no_se_pudo_usar_esa_carpeta", { x: (e && e.message) })); return; }
     // Con la carpeta nueva pueden cambiar las partidas y los datos compartidos: se vuelve a abrir todo.
-    await N.storage.listo();
+    await N.storage.ready();
     location.reload();
   }
 
   async function darPermisoCarpeta() {
     let r;
-    try { r = await N.storage.darPermiso(); } catch (e) { alert(T("app.no_se_pudo_abrir_la_carpeta", { x: (e && e.message) })); return; }
-    if (r === "conectada") { App.partida.save(); await N.storage.listo(); location.reload(); }
+    try { r = await N.storage.grantPermission(); } catch (e) { alert(T("app.no_se_pudo_abrir_la_carpeta", { x: (e && e.message) })); return; }
+    if (r === "conectada") { App.partida.save(); await N.storage.ready(); location.reload(); }
     else avisoGuardado();
   }
 
   async function moverPartida(id, a) {
-    const c = N.storage.carpeta();
+    const c = N.storage.folder();
     if (!c) return;
     if (!confirm(a === "carpeta"
       ? T("app.mover_esta_partida_a_la_carpeta", { nombre: c.nombre })
@@ -3902,7 +3902,7 @@ window.Narrador = Narrador;
   // Al abrir el Narrador, si la última partida está en la carpeta y Chrome no recuerda el permiso.
   function pedirPermisoCarpeta() {
     return new Promise((fin) => {
-      const c = N.storage.carpeta();
+      const c = N.storage.folder();
       let hecho = false;
       const d = $("#dialogo");
       let alEscape = null; // qué hace la tecla Esc en el cartel que se está viendo
@@ -3919,7 +3919,7 @@ window.Narrador = Narrador;
         abrirDialogo("<h2>" + T("app.tu_partida_esta_en_una_carpeta") + "</h2><p>" + T("app.la_ultima_partida_que_usaste_esta", { nombre: esc(c.nombre) }) +
           "</p>" +
           '<div class="carpeta-guardado"><button type="button" class="primario" data-x="si">' + T("app.abrir_la_carpeta") + '</button><button type="button" data-x="no">' + T("app.seguir_sin_la_carpeta") + "</button></div>", (cont) => {
-          cont.querySelector('[data-x="si"]').addEventListener("click", async () => { try { await N.storage.darPermiso(); } catch (e) { /* sigue sin carpeta */ } salir(); });
+          cont.querySelector('[data-x="si"]').addEventListener("click", async () => { try { await N.storage.grantPermission(); } catch (e) { /* sigue sin carpeta */ } salir(); });
           cont.querySelector('[data-x="no"]').addEventListener("click", confirmarSalida);
           cont.querySelector("[data-cerrar-dialogo]").addEventListener("click", confirmarSalida);
           cont.querySelector('[data-x="si"]').focus();
@@ -4035,7 +4035,7 @@ window.Narrador = Narrador;
   function liberado() {
     const abiertos = ["#espacio-usado", "#papelera"].filter((s) => { const e = $(s); return !!(e && e.open); });
     if (App.partida.withoutPlace) App.partida.save();
-    N.storage.reintentar();
+    N.storage.retry();
     dialogoPartidas();
     for (const s of abiertos) { const e = $(s); if (e) e.open = true; }
   }
@@ -4049,7 +4049,7 @@ window.Narrador = Narrador;
     let h;
     if (sinLugar) h = T("app.no_se_esta_guardando_el_navegador") + ' <button type="button" data-ver-espacio>' + T("app.libera_lugar") + "</button>.";
     else if (e.lugar === "carpeta") {
-      const c = N.storage.carpeta();
+      const c = N.storage.folder();
       h = T("app.no_se_esta_guardando_en_la", { x: (c ? " " + N.language.quotes(esc(c.nombre)) : ""), x2: (e.nombre === "NotAllowedError" ? T("app.falta_el_permiso_para_usarla") : T("app.no_se_pudo_escribir_la_moviste")) }) +
         ' <button type="button" data-permiso-carpeta>' + T("app.volver_a_intentar") + "</button> · " + T("app.por_las_dudas_exporta_la_partida");
     } else h = T("app.no_se_esta_guardando_y_lo", { x: (e.nombre === "QuotaExceededError" ? T("app.chrome_se_quedo_sin_lugar") : T("app.chrome_no_pudo_guardar", { mensaje: esc(e.message) })) }) +
@@ -4181,7 +4181,7 @@ window.Narrador = Narrador;
   async function elegirIdioma(id) {
     if (!puedeDejarLateral()) { $("#elegir-idioma").value = N.language.actual; return; }
     if (!N.language.save(id)) { alert(T("app.no_se_pudo_guardar_el_idioma")); return; }
-    await N.storage.listo();
+    await N.storage.ready();
     location.reload();
   }
 
@@ -8177,8 +8177,8 @@ window.Narrador = Narrador;
       else if (d.moverPartida) moverPartida(d.moverPartida, d.a);
       else if (d.elegirCarpeta !== undefined) elegirCarpeta();
       else if (d.permisoCarpeta !== undefined) darPermisoCarpeta();
-      else if (d.reintentarGuardado !== undefined) N.storage.reintentar();
-      else if (d.olvidarCarpeta !== undefined) N.storage.olvidarCarpeta().then(() => dialogoPartidas(), (e) => alert(e.message));
+      else if (d.reintentarGuardado !== undefined) N.storage.retry();
+      else if (d.olvidarCarpeta !== undefined) N.storage.forgetFolder().then(() => dialogoPartidas(), (e) => alert(e.message));
       else if (d.borrarRespaldo !== undefined) {
         if (confirm(T("app.borrar_la_copia_de_antes_del"))) { N.storage.drop("narrador.respaldo." + d.borrarRespaldo); liberado(); }
       }

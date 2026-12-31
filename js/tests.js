@@ -188,8 +188,8 @@
         const archivo = (n) => ({ kind: "file", getFile: async () => ({ text: async () => archivos.get(n) }),
           createWritable: async () => { let t = ""; return { write: async (x) => { t += x; }, close: async () => { archivos.set(n, t); } }; } });
         const d = {
-          name: nombre, kind: "directory", archivos, subs, permiso: "granted", roto: false,
-          async queryPermission() { return d.permiso; }, async requestPermission() { return d.permiso; },
+          name: nombre, kind: "directory", archivos, subs, permission: "granted", roto: false,
+          async queryPermission() { return d.permission; }, async requestPermission() { return d.permission; },
           async *entries() { for (const n of Array.from(archivos.keys())) yield [n, archivo(n)]; for (const [n, x] of subs) yield [n, x]; },
           async getFileHandle(n, o) { if (d.roto) throw Object.assign(new Error("rota"), { name: "NotReadableError" }); if (!archivos.has(n) && !(o && o.create)) throw noEsta(); return archivo(n); },
           async getDirectoryHandle(n, o) { if (!subs.has(n)) { if (!(o && o.create)) throw noEsta(); subs.set(n, carpetaFalsa(n)); } return subs.get(n); },
@@ -204,14 +204,14 @@
       const texto = (id, nombre, act, extra) => JSON.stringify(Object.assign({ formato: 1, id, nombre, actualizada: act, escenas: [], diario: [] }, extra || {}));
       const base = "narrador-pruebas-" + Date.now();
       const abiertos = [];
-      const nuevo = async (op) => { const S = N.crearAlmacen(Object.assign({ base, ls: cajitaFalsa() }, op)); abiertos.push(S); await S.start(); return S; };
+      const nuevo = async (op) => { const S = N.createStorage(Object.assign({ base, ls: cajitaFalsa() }, op)); abiertos.push(S); await S.start(); return S; };
       try {
         const ls = cajitaFalsa({ "narrador.partida.a": texto("a", "Aventura", "2026-01-01"), "narrador.respaldo.a": texto("a", "Aventura", "2025-12-01", { respaldo: "2025-12-02" }),
           "narrador.preferencias": "{}", "otra.pagina": "x" });
         const S1 = await nuevo({ ls });
-        igual([S1.modo, S1.mudadas, Array.from(ls.m.keys()), S1.read("narrador.preferencias")], ["chrome", 3, ["otra.pagina"], "{}"],
+        igual([S1.modo, S1.migrated, Array.from(ls.m.keys()), S1.read("narrador.preferencias")], ["chrome", 3, ["otra.pagina"], "{}"],
           "al iniciar, lo de The Adventure Table se muda de la cajita chica a la base de datos del navegador (lo de otras páginas no se toca)");
-        S1.write("narrador.aprendizaje", "[1]"); await S1.listo(); S1.cerrar();
+        S1.write("narrador.aprendizaje", "[1]"); await S1.ready(); S1.close();
         const S2 = await nuevo();
         igual([S2.read("narrador.aprendizaje"), S2.read("narrador.partida.a") !== null, S2.space().length], ["[1]", true, 4], "lo escrito queda guardado al volver a abrir");
 
@@ -219,84 +219,84 @@
         dir.archivos.set("exportada.json", JSON.stringify(JSON.parse(texto("b", "Bosque", "2026-02-01")), null, 2));
         dir.archivos.set("vieja copia.json", texto("a", "Aventura", "2025-06-01"));
         dir.archivos.set("notas.json", "{ no es una partida }");
-        await S2.elegirCarpeta(dir); await S2.listo();
+        await S2.chooseFolder(dir); await S2.ready();
         igual([S2.placeOf("a"), S2.placeOf("b"), JSON.parse(S2.read("narrador.partida.b")).nombre, S2.read("narrador.partida.b").indexOf("\n"), dir.archivos.has("_datos del Narrador.json")],
           ["chrome", "carpeta", "Bosque", -1, true], "al elegir carpeta: sus partidas se suman (si una está en los dos lugares, queda la más nueva) y se copian ahí los datos compartidos");
         await S2.move("a", "carpeta");
         const copias = () => dir.subs.get("_copias de antes del cambio");
         igual([S2.placeOf("a"), dir.archivos.get("Aventura.json") === S2.read("narrador.partida.a"), copias().archivos.has("Aventura.json"), dir.archivos.has("vieja copia.json"), S2.space().some((x) => x.clave.endsWith(".a"))],
           ["carpeta", true, true, true, false], "mover a la carpeta: la partida y su copia de antes del cambio quedan como archivos (y dejan de ocupar lugar en el navegador)");
-        const b = JSON.parse(S2.read("narrador.partida.b")); b.nombre = "Bosque: Norte"; S2.write("narrador.partida.b", JSON.stringify(b)); await S2.listo();
-        const a = JSON.parse(S2.read("narrador.partida.a")); a.nombre = "Aventura II"; S2.write("narrador.partida.a", JSON.stringify(a)); await S2.listo();
+        const b = JSON.parse(S2.read("narrador.partida.b")); b.nombre = "Bosque: Norte"; S2.write("narrador.partida.b", JSON.stringify(b)); await S2.ready();
+        const a = JSON.parse(S2.read("narrador.partida.a")); a.nombre = "Aventura II"; S2.write("narrador.partida.a", JSON.stringify(a)); await S2.ready();
         igual([dir.archivos.has("Bosque Norte.json"), dir.archivos.has("exportada.json"), dir.archivos.has("Aventura II.json"), dir.archivos.has("Aventura.json")], [true, true, true, false],
           "renombrar: el archivo toma el nombre nuevo; el viejo se borra solo si lo había nombrado The Adventure Table");
-        const c = texto("c", "Bosque: Norte", "2026-02-02"); S2.write("narrador.partida.c", c); await S2.ponerLugar("c", "carpeta"); S2.write("narrador.partida.c", c.replace("02-02", "02-03")); await S2.listo();
+        const c = texto("c", "Bosque: Norte", "2026-02-02"); S2.write("narrador.partida.c", c); await S2.setPlace("c", "carpeta"); S2.write("narrador.partida.c", c.replace("02-02", "02-03")); await S2.ready();
         igual(dir.archivos.has("Bosque Norte (c).json"), true, "dos partidas con el mismo nombre: la segunda lleva su código en el archivo");
 
         dir.roto = true;
-        S2.write("narrador.partida.a", JSON.stringify(Object.assign(a, { actualizada: "2026-03-01" }))); await S2.listo();
-        const err = S2.error(); dir.roto = false; S2.reintentar(); await S2.listo();
+        S2.write("narrador.partida.a", JSON.stringify(Object.assign(a, { actualizada: "2026-03-01" }))); await S2.ready();
+        const err = S2.error(); dir.roto = false; S2.retry(); await S2.ready();
         igual([err && err.lugar, S2.error(), JSON.parse(dir.archivos.get("Aventura II.json")).actualizada], ["carpeta", null, "2026-03-01"], "si la carpeta falla, avisa; al reintentar, guarda lo que faltaba");
-        S2.cerrar();
+        S2.close();
 
         const S3 = await nuevo({ dir });
-        igual([S3.carpeta().lista, S3.placeOf("a"), JSON.parse(S3.read("narrador.partida.a")).nombre, S3.read("narrador.respaldo.a") !== null], [true, "carpeta", "Aventura II", true],
+        igual([S3.folder().lista, S3.placeOf("a"), JSON.parse(S3.read("narrador.partida.a")).nombre, S3.read("narrador.respaldo.a") !== null], [true, "carpeta", "Aventura II", true],
           "al volver a abrir, las partidas de la carpeta se leen de ahí");
         await S3.move("a", "chrome");
         igual([S3.placeOf("a"), dir.archivos.has("Aventura II.json"), copias().archivos.size, S3.read("narrador.partida.a") !== null], ["chrome", false, 0, true], "mover al navegador saca sus archivos de la carpeta");
-        S3.drop("narrador.partida.b"); await S3.listo();
+        S3.drop("narrador.partida.b"); await S3.ready();
         igual([dir.archivos.has("Bosque Norte.json"), dir.archivos.has("exportada.json"), S3.placeOf("b")], [false, false, "chrome"], "borrar una partida de la carpeta borra su archivo y sus copias viejas (si no, volvería)");
         let noDeja = null;
-        try { await S3.olvidarCarpeta(); } catch (e) { noDeja = e.message; }
-        S3.drop("narrador.partida.c"); await S3.listo(); await S3.olvidarCarpeta();
-        igual([!!noDeja, S3.carpeta()], [true, null], "dejar de usar la carpeta: solo cuando ya no tiene partidas");
-        S3.cerrar();
+        try { await S3.forgetFolder(); } catch (e) { noDeja = e.message; }
+        S3.drop("narrador.partida.c"); await S3.ready(); await S3.forgetFolder();
+        igual([!!noDeja, S3.folder()], [true, null], "dejar de usar la carpeta: solo cuando ya no tiene partidas");
+        S3.close();
 
         dir.archivos.set("_datos del Narrador.json", JSON.stringify({ formato: "narrador-datos", actualizado: "2999-01-01", datos: { "narrador.preferencias": "{\"x\":1}" } }));
         const S4 = await nuevo({ dir });
         igual([S4.read("narrador.preferencias"), S4.read("narrador.aprendizaje")], ["{\"x\":1}", null], "si los datos compartidos de la carpeta son más nuevos (de otra compu), se usan esos");
-        S4.cerrar();
-        dir.permiso = "prompt";
+        S4.close();
+        dir.permission = "prompt";
         const S5 = await nuevo({ dir });
-        igual(S5.carpeta().lista, false, "sin permiso, la carpeta queda esperando que el jugador lo dé");
+        igual(S5.folder().lista, false, "sin permiso, la carpeta queda esperando que el jugador lo dé");
 
         // Papelera y copias automáticas (2026-12-18, pedido del jugador: por si se borra o se rompe una partida sin querer).
-        const nuevo2 = async (op) => { const S = N.crearAlmacen(Object.assign({ base: base + "-2", ls: cajitaFalsa() }, op)); abiertos.push(S); await S.start(); return S; };
+        const nuevo2 = async (op) => { const S = N.createStorage(Object.assign({ base: base + "-2", ls: cajitaFalsa() }, op)); abiertos.push(S); await S.start(); return S; };
         const dir2 = carpetaFalsa("Otra");
         dir2.archivos.set("Dragón.json", texto("d", "Dragón", "2026-04-01"));
         const P1 = await nuevo2({ dir: dir2 });
-        P1.write("narrador.papelera.d", texto("d", "Dragón", "2026-04-01", { enPapelera: "2026-04-02" })); P1.drop("narrador.partida.d"); await P1.listo();
+        P1.write("narrador.papelera.d", texto("d", "Dragón", "2026-04-01", { enPapelera: "2026-04-02" })); P1.drop("narrador.partida.d"); await P1.ready();
         const pap = dir2.subs.get("_papelera");
         igual([dir2.archivos.has("Dragón.json"), !!pap && pap.archivos.has("Dragón.json"), P1.placeOf("d"), "narrador.papelera.d" in JSON.parse(dir2.archivos.get("_datos del Narrador.json")).datos],
           [false, true, "carpeta", false], "a la papelera desde la carpeta: el archivo pasa a «_papelera» (y no se mezcla con los datos compartidos)");
-        P1.cerrar();
+        P1.close();
         const P2 = await nuevo2({ dir: dir2 });
         igual([P2.read("narrador.papelera.d") !== null, P2.read("narrador.partida.d"), P2.placeOf("d")], [true, null, "carpeta"], "al volver a abrir, la papelera de la carpeta se lee de ahí");
-        const n1 = await P2.copiaAuto("d", "abrir", texto("d", "Dragón", "2026-04-03T10:00:00"));
-        const n2 = await P2.copiaAuto("d", "abrir", texto("d", "Dragón", "2026-04-03T11:00:00"));
+        const n1 = await P2.autoCopy("d", "abrir", texto("d", "Dragón", "2026-04-03T10:00:00"));
+        const n2 = await P2.autoCopy("d", "abrir", texto("d", "Dragón", "2026-04-03T11:00:00"));
         igual([n1, n2], ["Dragón (al abrir, 2026-04-03 10.00) [d].json", null], "copia automática: con el tipo y la fecha del último cambio; si solo cambió esa fecha, no hace otra");
-        for (let i = 1; i <= 4; i++) await P2.copiaAuto("d", "sesion", texto("d", "Dragón", "2026-04-03T1" + i + ":30:00", { escenas: [i] }));
-        const cs = await P2.copiasAuto("d");
+        for (let i = 1; i <= 4; i++) await P2.autoCopy("d", "sesion", texto("d", "Dragón", "2026-04-03T1" + i + ":30:00", { escenas: [i] }));
+        const cs = await P2.autoCopies("d");
         igual([cs.length, cs.filter((c) => c.tipo === "sesion").map((c) => c.fecha), cs.filter((c) => c.tipo === "abrir").length], [4, ["2026-04-03 14.30", "2026-04-03 13.30", "2026-04-03 12.30"], 1],
           "de cada partida quedan las últimas 3 de cada tipo (al abrir y durante la sesión), de la más nueva a la más vieja");
-        igual(JSON.parse(await P2.leerCopiaAuto(cs[0].archivo)).escenas, [4], "una copia automática se lee entera");
-        await P2.copiaAuto("e", "abrir", texto("e", "Elfo", "2026-04-03T10:00:00"));
-        await P2.borrarCopiasAuto("d");
+        igual(JSON.parse(await P2.readAutoCopy(cs[0].file)).escenas, [4], "una copia automática se lee entera");
+        await P2.autoCopy("e", "abrir", texto("e", "Elfo", "2026-04-03T10:00:00"));
+        await P2.deleteAutoCopies("d");
         igual(Array.from(dir2.subs.get("_copias automáticas").archivos.keys()), ["Elfo (al abrir, 2026-04-03 10.00) [e].json"], "borrar las copias de una partida no toca las de otra");
-        P2.write("narrador.partida.d", P2.read("narrador.papelera.d")); P2.drop("narrador.papelera.d"); await P2.listo();
+        P2.write("narrador.partida.d", P2.read("narrador.papelera.d")); P2.drop("narrador.papelera.d"); await P2.ready();
         igual([dir2.archivos.has("Dragón.json"), pap.archivos.size, P2.placeOf("d")], [true, 0, "carpeta"], "restaurar desde la papelera: vuelve a la carpeta");
-        P2.cerrar();
+        P2.close();
         const P3 = await nuevo2();
-        igual([await P3.copiaAuto("d", "abrir", texto("d", "Dragón", "2026-04-05")), (await P3.copiasAuto("d")).length], [null, 0], "sin carpeta, no hay copias automáticas");
+        igual([await P3.autoCopy("d", "abrir", texto("d", "Dragón", "2026-04-05")), (await P3.autoCopies("d")).length], [null, 0], "sin carpeta, no hay copias automáticas");
       } finally {
-        for (const S of abiertos) S.cerrar();
+        for (const S of abiertos) S.close();
         indexedDB.deleteDatabase(base);
         indexedDB.deleteDatabase(base + "-2");
       }
       // La papelera desde la partida (con un almacén de mentira en la cajita: no toca lo guardado de verdad).
       {
         const real = N.storage;
-        N.storage = N.crearAlmacen({ ls: cajitaFalsa() });
+        N.storage = N.createStorage({ ls: cajitaFalsa() });
         try {
           const p = N.Game.createNew("Gnomo", []); p.save();
           const id = p.datos.id;
@@ -317,7 +317,7 @@
           igual("copiasAutomaticas" in guardada(), false, "al prenderlas de nuevo, la partida queda como al principio");
         } finally { N.storage = real; }
       }
-      igual(N.storage.limpiarNombre('a<b>:"c"/d\\e|f?g*. '), "abcdefg", "nombre de archivo: sin lo que Windows no acepta");
+      igual(N.storage.cleanName('a<b>:"c"/d\\e|f?g*. '), "abcdefg", "nombre de archivo: sin lo que Windows no acepta");
       igual(N.storage.modo, "local", "en las pruebas, el almacén de la app sigue en la cajita (no toca lo guardado de verdad)");
     }
 
