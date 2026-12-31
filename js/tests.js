@@ -4307,7 +4307,15 @@
     const visibles = (o) => (Array.isArray(o) ? o.flatMap(visibles) : U.esObjeto(o) ? Object.values(o).flatMap(visibles) : typeof o === "string" ? [o] : []);
     igual(INGLES.flatMap((id) => visibles(datos(id)).filter((x) => /[ñ¿¡«»]/.test(x)).map((x) => id + ": " + x.slice(0, 80))), [], "en los paquetes en inglés no quedaron signos del castellano");
 
+    // Una barra de menos en un patrón («\b» en vez de «\\b») deja un carácter invisible, y el patrón nunca encaja.
+    igual(PAQUETES.concat(INGLES).flatMap((id) => visibles(datos(id)).filter((x) => /[\x00-\x08\x0b-\x1f]/.test(x)).map((x) => id + ": " + JSON.stringify(x).slice(0, 80))), [], "en los paquetes no hay caracteres invisibles");
+
     const ce = N.paquetes.combinar(PAQUETES), ci = N.paquetes.combinar(INGLES);
+    for (const [c, frase] of [[ce, "Hay un asentamiento en"], [ci, "There is a settlement in"]]) {
+      const lugares = c.estado.listas.lugares, d = lugares.registro.deducir.find((x) => new RegExp(x.patron).test(U.normalizar(frase)));
+      const malos = lugares.registro.deducir.flatMap((x) => Object.entries(x.campos).filter(([k, v]) => !lugares.campos[k].valores.some((o) => o.id === v)).map(([k, v]) => x.texto + ": " + k + " = " + JSON.stringify(v)));
+      igual([d && d.campos, malos], [{ principal: "asentamiento" }, []], "«" + frase + "…» ofrece marcar el rasgo Asentamiento, y todo lo que se ofrece marcar existe («" + c.idioma + "»)");
+    }
     igual([ce.idioma, ci.idioma, ci.avisos, N.paquetes.combinar([]).idioma], ["es", "en", [], "es"], "el idioma de una partida es el de sus paquetes; los de inglés se combinan sin avisos");
     igual(["es", "en"].map((i) => N.paquetes.ordenPorDefecto(i).filter((id) => PAQUETES.concat(INGLES).includes(id)).sort()), [PAQUETES.slice().sort(), INGLES.slice().sort()], "una partida nueva arranca solo con los paquetes de su idioma");
     const vieja = ["basico"], nueva = ["basico-en"];

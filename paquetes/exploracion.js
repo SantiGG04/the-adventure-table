@@ -13307,7 +13307,7 @@ Narrador.paquete({
               "patron": "\\basentamiento",
               "texto": "Asentamiento",
               "campos": {
-                "principal": "\basentamiento"
+                "principal": "asentamiento"
               }
             }
           ]
