@@ -788,6 +788,7 @@
     await pruebasConsulta();
     pruebasPreferencias();
     await pruebasIdiomas();
+    await pruebasFormatoGuardado();
     await pruebasDePaquetes();
   }
 
@@ -4408,6 +4409,73 @@
       A.borrarTodo(); L.jugar("es");
       igual([Object.keys(caja).sort(), A.datos().ejemplos.map((e) => e.clave)], [["narrador.aprendizaje", "narrador.aprendizaje.en"], ["como es la bestia"]], "cada idioma guarda sus correcciones: borrar unas no toca las otras");
     } finally { S.leer = leer; S.escribir = escribir0; L.jugar("es"); }
+  }
+
+  // ---------- Formato guardado: partidas y paquetes de siempre ----------
+
+  // Abre una partida y un paquete escritos como texto, con el formato de hoy (js/tests-fixtures.js). Si algo de acá falla,
+  // las partidas guardadas y los paquetes privados de un jugador dejaron de andar.
+  async function pruebasFormatoGuardado() {
+    if (!["basico", "exploracion", "pnj", "palabras", "aventuras"].every((id) => N.paquetes.disponibles.has(id))) { saltar("Stored format: packs are missing"); return; }
+    seccion("Stored format: games and packs written before");
+    const F = N.fixtures;
+
+    // El paquete se carga como lo hace la app: un <script> que llama a Narrador.paquete.
+    const guion = document.createElement("script");
+    guion.textContent = F.pack;
+    document.head.appendChild(guion);
+    guion.remove();
+    const reg = N.paquetes.disponibles.get("faros"), crudo = JSON.parse(F.pack.slice("Narrador.paquete(".length, F.pack.lastIndexOf(")")));
+    igual(reg && reg.datos, crudo, "a pack file registers itself with Narrador.paquete and keeps every key");
+    igual(N.paquetes.desenvolver(F.pack), crudo, "the same file can be imported as text");
+    igual(JSON.parse(N.paquetes.exportar("faros").replace(/^Narrador\.paquete\(/, "").replace(/\);\s*$/, "")), crudo, "exporting the pack gives back the same data");
+
+    // La partida.
+    const p = N.Partida.desdeJson(F.game);
+    p.guardar = () => {};
+    igual(JSON.parse(p.exportar()), JSON.parse(F.game), "opening and exporting a game does not change any key or value");
+    const c = N.paquetes.combinar(p.datos.paquetes);
+    p.usarContenido(c);
+    igual([c.avisos, c.idioma, c.tablas.faro_cuidador.nombre, c.estado.listas.faros.texto], [[], "es", "Quién cuida el faro", "Faros"], "the pack combines with the bundled ones without warnings");
+    igual([p.buscar("pnjs", "nela orto").id, p.ubicacion("lugares").nombre, p.ultimo("pnjs").nombre, p.activos("hilos").length, p.lista("faros")[0].campos.color], ["id4", "Faro viejo", "Nela Orto", 1, "blanco"], "items are found by name, by position and by last mention");
+    igual([p.escenaActual().expectativa, p.notasDeEscena(1).map((e) => e.texto), p.entradaDiario("id12").significado, p.preguntaPrevia("¿Nela miente?").resultado], ["Llegamos al faro de noche", ["El mar está en calma"], "Dice la verdad, pero tiene miedo.", "Sí, pero…"], "scene, journal, interpretation and answered question are read");
+    igual([N.Partida.textoNotas(p.buscar("pnjs", "Nela Orto")), p.anotacionesDeEscena(1).map((x) => x.lista + ":" + x.a.texto)], ["Cuida el faro\n\nPerdió la llave", ["pnjs:Perdió la llave", "lugares:La puerta está trabada"]], "notes, annotations and log lines are read");
+    igual(N.conexiones.todas(p, c).filter((x) => !x.derivada).map((x) => [N.conexiones.elemento(p, x.a).nombre, N.conexiones.elemento(p, x.b).nombre, x.fuerza, x.tipo, x.nota]), [["Nela Orto", "Dovik", 4, "familia", "hermanos"]], "connections are read");
+    const plano = N.mazmorra.actual(p.datos);
+    igual([plano.nombre, N.mazmorra.contarSalas(p.datos, plano), plano.elementos.map((e) => e.tipo + " " + e.etiqueta), plano.puertas.length, plano.datos.salas], ["Cloacas", 2, ["pasillo P1", "pasillo P1", "sala S1", "sala S2"], 3, 19], "the dungeon plan is read: rooms, corridors, doors and its own values");
+    igual(N.mazmorra.deshacer(plano) && [plano.elementos.length, plano.cursor], [3, { x: 1, y: 3, d: 1 }], "the undo history saved in the plan still works");
+
+    // Jugar con las dos cosas.
+    const jugar = async (texto, dados) => {
+      const r = N.interprete.interpretar(texto, c, p);
+      secuencia(dados);
+      try { return [r.intencion, r.parametros, await new N.Motor(c, p, uiFalsa([])).ejecutar(N.interprete.procedimiento(N.interprete.buscar(c, r.intencion), r.parametros), Object.assign({ texto }, r.parametros))]; }
+      finally { U.fuenteAzar = null; }
+    };
+    const [it1, par1, r1] = await jugar("Hago guardia ~~", [7]);
+    igual([it1, par1, r1.lineas.filter((l) => l.tipo === "narrado").map((l) => l.texto), p.datos.valores.marea], ["guardia", { clima: "tormenta" }, ["Un barco entre la niebla (marea 5)."], 5], "a procedure of the pack runs: axis shortcut, condition, option, value and text");
+    igual(r1.sugerencias.map((s) => [s.lista, s.nombre, s.campos]), [["faros", "Faro tormenta", { color: "rojo" }]], "the suggestion keeps its list, name and fields");
+    const [, , r2] = await jugar("Hago guardia", [2]);
+    igual(r2.lineas.map((l) => [l.tipo, l.texto]).slice(-1), [["narrado", "Noche tranquila: nada."]], "the other branch of the condition runs too");
+    const e = p.anotar({ tipo: "jugada", texto: "Hago guardia", interpretacion: "Guardia", lineas: r2.lineas, sugerencias: r2.sugerencias, rastro: { tiradas: r2.tiradas, elegidos: r2.elegidos } });
+    igual(Object.keys(JSON.parse(p.exportar()).diario.slice(-1)[0]).sort(), ["escena", "fecha", "id", "interpretacion", "lineas", "rastro", "sugerencias", "texto", "tipo"], "a new journal entry is stored with the same keys as before");
+    igual([Object.keys(e.rastro).sort(), Object.keys(e.rastro.tiradas[0]).sort(), Object.keys(e.lineas[0]).sort()], [["elegidos", "tiradas"], ["cruzada", "id", "nota", "palabras", "tabla", "tablaNombre", "texto"], ["tabla", "texto", "tipo"]], "…and so are its rolls");
+    const nuevo = p.agregar("lugares", { nombre: "Muelle", campos: { tipo: "locacion" } });
+    igual([Object.keys(nuevo), Object.keys(N.Partida.nueva("x", []).datos)], [["id", "nombre", "notas", "campos", "cerrado", "escena", "diario"], ["formato", "id", "nombre", "creada", "actualizada", "paquetes", "opciones", "valores", "listas", "escenas", "diario", "preguntas", "contexto"]], "new items and new games are stored with the same keys as before");
+
+    // Dónde queda cada cosa en el navegador.
+    const S = N.almacen, leer = S.leer, escribir0 = S.escribir, caja = {};
+    try {
+      S.leer = (k) => (k in caja ? caja[k] : null); S.escribir = (k, t) => { caja[k] = t; };
+      N.Partida.desdeJson(F.game).guardar();
+      N.paquetes.importar(F.pack);
+      N.aprendizaje.guardar(JSON.parse(F.corrections));
+      igual(Object.keys(caja).sort(), ["narrador.aprendizaje", "narrador.paquetes.importados", "narrador.partida.compat-1", "narrador.ultima"], "games, packs and corrections are stored under the same keys");
+      igual(N.aprendizaje.buscar("como es el farol", c), { intencion: "elemento", parametros: { tabla: "faro_cuidador" }, ejemplo: JSON.parse(F.corrections).ejemplos[0] }, "a stored correction is still applied");
+    } finally { S.leer = leer; S.escribir = escribir0; }
+    const prefs = JSON.parse(F.preferences), cambio = N.preferencias.cambiar(prefs, "iaActiva", true);
+    igual([Object.keys(cambio.prefs), cambio.prefs.ia, N.preferencias.cambiar(prefs, "pp-cantidad", "8").prefs.pistas], [Object.keys(prefs), { activa: true, direccion: "http://localhost:1234" }, { cantidad: 8 }], "stored preferences keep their keys when one of them changes");
+    N.paquetes.disponibles.delete("faros");
   }
 
   (async () => {
