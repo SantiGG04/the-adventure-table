@@ -164,7 +164,7 @@ window.Narrador = Narrador;
   }
 
   function emptyList(id) {
-    const p = App().partida;
+    const p = App().game;
     return !p.list(id).some((x) => !x.cerrado);
   }
 
@@ -201,10 +201,10 @@ window.Narrador = Narrador;
         if (s.tutorial && cont().tutoriales[s.tutorial]) bs.push({ texto: T("help.see_the_tutorial"), op: "tutorial", v: s.tutorial });
         if (s.guia && guideSection(s.paquete, s.guia)) bs.push({ texto: T("help.see_the_guide"), op: "guia-seccion", v: s.paquete + "|" + s.guia, primary: true });
         bs.push({ texto: T("help.stop_showing_tips"), op: "sin-avisos" });
-        const game = App().partida;
+        const game = App().game;
         return nonBlockingNotice({ cls: "help-tip", titulo: s.titulo || T("help.what_next"), html: A.format(s.texto), botones: bs, clave: key, lasts: NOTICE_DURATION },
           () => { if (s.una_vez !== false) { delete p.vistos[key]; save(); } },
-          () => App().partida === game && A.event(type, d));   // one per event; if another game was opened, it no longer applies
+          () => App().game === game && A.event(type, d));   // one per event; if another game was opened, it no longer applies
       }
     } catch (e) { /* the help never breaks the game */ }
   };

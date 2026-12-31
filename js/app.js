@@ -1,4 +1,4 @@
-// Interfaz del Narrador. Conecta la pantalla con el motor, la partida y el intérprete.
+// The interface. It connects the screen with the engine, the game and the interpreter.
 var Narrador = window.Narrador || {};
 window.Narrador = Narrador;
 
@@ -9,790 +9,790 @@ window.Narrador = Narrador;
   const U = N.utils;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = U.escapeHtml;
-  // «Tabla: Clima» → «Clima», para las listas donde ya se sabe que son tablas.
-  const sinTabla = (t) => { const p = T("app.table_3", { name: "" }); return t.startsWith(p) ? t.slice(p.length) : t; };
+  // «Tabla: Clima» → «Clima», for the lists where it is already known that they are tables.
+  const withoutTable = (t) => { const p = T("app.table_3", { name: "" }); return t.startsWith(p) ? t.slice(p.length) : t; };
 
-  const CLAVE_PREFERENCIAS = "narrador.preferencias";
-  const PREFERENCIAS = { confirmar: false, marcaNota: "//" };
+  const PREFERENCES_KEY = "narrador.preferencias";
+  const PREFERENCES = { confirmar: false, marcaNota: "//" };
 
   const App = {
     content: null,
-    partida: null,
-    motor: null,
-    interp: null,       // interpretación pendiente de confirmar (solo en el modo con confirmación)
-    ocupado: false,     // hay un procedimiento corriendo
-    pregunta: null,     // { resolver } si un procedimiento espera respuesta
+    game: null,
+    engine: null,
+    interp: null,       // interpretation waiting to be confirmed (only in the mode with confirmation)
+    busy: false,     // there is a procedure running
+    question: null,     // { resolve } if a procedure waits for an answer
     prefs: null,
-    menuAbierto: null,  // clave del menú de atajos abierto (f:<paquete> o g:<grupo>)
-    moviendo: null,     // índice del atajo cuyo grupo se está cambiando
+    menuOpen: null,  // key of the open shortcuts menu (f:<pack> or g:<group>)
+    moving: null,     // index of the shortcut whose group is being changed
   };
 
-  // ---------- Preferencias de la app (de este navegador, no de la partida) ----------
+  // ---------- Preferences of the app (of this browser, not of the game) ----------
 
-  function leerPreferencias() {
-    let guardadas = null;
-    try { guardadas = JSON.parse(N.storage.read(CLAVE_PREFERENCIAS)); } catch (e) { /* sin almacenamiento */ }
-    // "#" era la marca de nota anterior; se confundía con los #lugares.
-    if (U.isObject(guardadas) && guardadas.marcaNota === "#") guardadas.marcaNota = PREFERENCIAS.marcaNota;
-    if (U.isObject(guardadas) && mudarPrefsDeMisTablas(guardadas)) {
-      try { N.storage.write(CLAVE_PREFERENCIAS, JSON.stringify(guardadas)); } catch (e) { /* sin almacenamiento */ }
+  function readPreferences() {
+    let savedOnes = null;
+    try { savedOnes = JSON.parse(N.storage.read(PREFERENCES_KEY)); } catch (e) { /* no storage */ }
+    // "#" was the earlier note mark; it was confused with the #places.
+    if (U.isObject(savedOnes) && savedOnes.marcaNota === "#") savedOnes.marcaNota = PREFERENCES.marcaNota;
+    if (U.isObject(savedOnes) && migrateMyTablesPrefs(savedOnes)) {
+      try { N.storage.write(PREFERENCES_KEY, JSON.stringify(savedOnes)); } catch (e) { /* no storage */ }
     }
-    return Object.assign({}, PREFERENCIAS, U.isObject(guardadas) ? guardadas : {});
+    return Object.assign({}, PREFERENCES, U.isObject(savedOnes) ? savedOnes : {});
   }
 
-  // Mis tablas («exploracion-variantes») se repartió el 2026-12-10: el encuentro fue al Básico, «Crear un PNJ» al paquete PNJ
-  // y lo demás a Exploración. Los atajos fijados (☆), los movidos de grupo y las secciones plegadas pasan a su paquete nuevo.
-  // Devuelve si cambió algo.
-  const PAQUETE_DE_MIS_TABLAS = { "Encuentro": "basico", "Dificultad": "basico", "Dinámica del encuentro": "basico", "Crear un PNJ": "pnj" };
-  function mudarPrefsDeMisTablas(p) {
-    const viejo = "exploracion-variantes:";
-    const nueva = (k) => {
-      // Los dos botones de Aventuras cambiaron de nombre el 2026-12-30: el de varios giros y el de uno solo.
+  // My tables («exploracion-variantes») was split up on 2026-12-10: the encounter went to Basic, «Create an NPC» to the NPC pack
+  // and the rest to Exploration. The pinned shortcuts (☆), those moved to another group and the folded sections go to their new pack.
+  // Returns whether anything changed.
+  const MY_TABLES_PACK = { "Encuentro": "basico", "Dificultad": "basico", "Dinámica del encuentro": "basico", "Crear un PNJ": "pnj" };
+  function migrateMyTablesPrefs(p) {
+    const old = "exploracion-variantes:";
+    const newOne = (k) => {
+      // The two buttons of Adventures changed their name on 2026-12-30: that of several twists and that of a single one.
       if (typeof k === "string" && k.indexOf("aventuras:") === 0) return k.indexOf("aventuras:Giro de la trama") === 0 ? "aventuras:Giro de la trama (5 giros)" : "aventuras:Giro";
-      if (typeof k !== "string" || k.indexOf(viejo) !== 0) return k;
-      const texto = k.slice(viejo.length);
-      return (PAQUETE_DE_MIS_TABLAS[texto] || "exploracion") + ":" + texto;
+      if (typeof k !== "string" || k.indexOf(old) !== 0) return k;
+      const text = k.slice(old.length);
+      return (MY_TABLES_PACK[text] || "exploracion") + ":" + text;
     };
-    let cambio = false;
-    if (Array.isArray(p.favoritos) && p.favoritos.some((k) => nueva(k) !== k)) {
+    let change = false;
+    if (Array.isArray(p.favoritos) && p.favoritos.some((k) => newOne(k) !== k)) {
       const res = [];
-      for (const k of p.favoritos) { const n = nueva(k); if (!res.includes(n)) res.push(n); }
+      for (const k of p.favoritos) { const n = newOne(k); if (!res.includes(n)) res.push(n); }
       p.favoritos = res;
-      cambio = true;
+      change = true;
     }
-    if (U.isObject(p.gruposAtajos) && Object.keys(p.gruposAtajos).some((k) => nueva(k) !== k)) {
+    if (U.isObject(p.gruposAtajos) && Object.keys(p.gruposAtajos).some((k) => newOne(k) !== k)) {
       const res = {};
-      for (const [k, v] of Object.entries(p.gruposAtajos)) { const n = nueva(k); if (!(n in res) || n === k) res[n] = v; }
+      for (const [k, v] of Object.entries(p.gruposAtajos)) { const n = newOne(k); if (!(n in res) || n === k) res[n] = v; }
       p.gruposAtajos = res;
-      cambio = true;
+      change = true;
     }
     if (U.isObject(p.plegadas) && "valores:exploracion-variantes" in p.plegadas) {
       if (!("valores:exploracion" in p.plegadas)) p.plegadas["valores:exploracion"] = p.plegadas["valores:exploracion-variantes"];
       delete p.plegadas["valores:exploracion-variantes"];
-      cambio = true;
+      change = true;
     }
-    return cambio;
+    return change;
   }
 
-  // Devuelve si se pudo (en la base de datos se escribe un instante después: ver N.almacen.listo).
-  function guardarPreferencias() {
-    try { N.storage.write(CLAVE_PREFERENCIAS, JSON.stringify(App.prefs)); return true; } catch (e) { return false; /* sin almacenamiento */ }
+  // Returns whether it could (in the database it is written an instant later: see N.storage.ready).
+  function savePreferences() {
+    try { N.storage.write(PREFERENCES_KEY, JSON.stringify(App.prefs)); return true; } catch (e) { return false; /* no storage */ }
   }
 
-  // Un campo de «Preferencias de este navegador» (en Opciones): se guarda solo, sin tocar lo demás de la ventana.
-  // Si el valor no sirve, queda el anterior y se muestra por qué. Devuelve ese motivo, o "".
-  function guardarCampoPreferencia(campo) {
-    const casilla = campo.type === "checkbox", ilegible = !!(campo.validity && campo.validity.badInput);
-    const igual = casilla ? campo.checked === campo.defaultChecked : !ilegible && campo.value === campo.defaultValue;
-    const r = igual ? {} : N.preferences.change(App.prefs, campo.name, casilla ? campo.checked : campo.value, ilegible);
-    const fila = campo.closest(".option"), error = r.error || "";
-    fila.querySelector(".pref-error").textContent = error ? T("app.it_was_not_saved", { error }) : "";
-    if (error) campo.setAttribute("aria-invalid", "true"); else campo.removeAttribute("aria-invalid");
-    if (error) fila.querySelector(".pref-saved").textContent = "";
-    if (igual || error) return error;
+  // A field of «Preferences of this browser» (in Options): it is saved on its own, without touching the rest of the window.
+  // If the value is not valid, the earlier one stays and the reason is shown. Returns that reason, or "".
+  function savePreferenceField(field) {
+    const isCheckbox = field.type === "checkbox", unreadable = !!(field.validity && field.validity.badInput);
+    const same = isCheckbox ? field.checked === field.defaultChecked : !unreadable && field.value === field.defaultValue;
+    const r = same ? {} : N.preferences.change(App.prefs, field.name, isCheckbox ? field.checked : field.value, unreadable);
+    const row = field.closest(".option"), error = r.error || "";
+    row.querySelector(".pref-error").textContent = error ? T("app.it_was_not_saved", { error }) : "";
+    if (error) field.setAttribute("aria-invalid", "true"); else field.removeAttribute("aria-invalid");
+    if (error) row.querySelector(".pref-saved").textContent = "";
+    if (same || error) return error;
     App.prefs = r.prefs;
-    if (casilla) campo.defaultChecked = r.valor; else campo.value = campo.defaultValue = r.valor;
-    if (campo.name === "iaActiva" && !campo.checked) consultaIA.discard();
-    avisarPreferencia(fila, guardarPreferencias());
-    repintarDiarioQuieto();   // las pistas abiertas se arman con los pesos nuevos, y el botón de la IA aparece o se va
+    if (isCheckbox) field.defaultChecked = r.valor; else field.value = field.defaultValue = r.valor;
+    if (field.name === "iaActiva" && !field.checked) aiQuery.discard();
+    notifyPreference(row, savePreferences());
+    repaintJournalStill();   // the open hints are built with the new weights, and the AI button appears or goes away
     return "";
   }
 
-  // «Guardado ✓» al lado del campo, por un momento y recién cuando quedó escrito.
-  async function avisarPreferencia(fila, pudo) {
+  // «Saved ✓» next to the field, for a moment and only once it was written.
+  async function notifyPreference(row, could) {
     await N.storage.ready();
-    if (!pudo || N.storage.error()) {
-      fila.querySelector(".pref-error").textContent = T("app.could_not_save_in_this_browser_the");
+    if (!could || N.storage.error()) {
+      row.querySelector(".pref-error").textContent = T("app.could_not_save_in_this_browser_the");
       return;
     }
-    const aviso = fila.querySelector(".pref-saved");
-    aviso.textContent = T("app.saved");
-    clearTimeout(aviso.espera);
-    aviso.espera = setTimeout(() => { aviso.textContent = ""; }, 2000);
+    const notice = row.querySelector(".pref-saved");
+    notice.textContent = T("app.saved");
+    clearTimeout(notice.waitTime);
+    notice.waitTime = setTimeout(() => { notice.textContent = ""; }, 2000);
   }
 
-  function conectarPreferencias() {
-    const campoDe = (ev) => (ev.target.matches && ev.target.matches("#preferences-form input") ? ev.target : null);
-    // Las casillas, al tocarlas. Los demás, al salir: su «change» también salta con cada toque de las flechitas de un número.
-    document.addEventListener("change", (ev) => { const c = campoDe(ev); if (c && c.type === "checkbox") guardarCampoPreferencia(c); });
-    document.addEventListener("change", (ev) => { if (ev.target.id === "choose-language") elegirIdioma(ev.target.value); });
-    document.addEventListener("focusout", (ev) => { const c = campoDe(ev); if (c && c.type !== "checkbox") guardarCampoPreferencia(c); });
-    // Cerrar la ventana también es salir del campo. Lo que no se pudo guardar se avisa acá, porque el motivo ya no se ve.
+  function connectPreferences() {
+    const fieldOf = (ev) => (ev.target.matches && ev.target.matches("#preferences-form input") ? ev.target : null);
+    // Checkboxes, when they are tapped. The others, on leaving them: their «change» also fires with each tap on the little arrows of a number.
+    document.addEventListener("change", (ev) => { const c = fieldOf(ev); if (c && c.type === "checkbox") savePreferenceField(c); });
+    document.addEventListener("change", (ev) => { if (ev.target.id === "choose-language") chooseLanguage(ev.target.value); });
+    document.addEventListener("focusout", (ev) => { const c = fieldOf(ev); if (c && c.type !== "checkbox") savePreferenceField(c); });
+    // Closing the window is also leaving the field. What could not be saved is reported here, because the reason is no longer seen.
     $("#dialog").addEventListener("close", () => {
-      const mal = Array.from(document.querySelectorAll("#preferences-form input")).map((c) => [c, guardarCampoPreferencia(c)]).filter(([, error]) => error);
-      if (mal.length) alert(mal.map(([c, error]) => T("app.was_not_saved", { closest: c.closest(".option").querySelector("label").textContent, error })).join("\n\n") + "\n\n" + T("app.the_previous_value_stays"));
+      const fail = Array.from(document.querySelectorAll("#preferences-form input")).map((c) => [c, savePreferenceField(c)]).filter(([, error]) => error);
+      if (fail.length) alert(fail.map(([c, error]) => T("app.was_not_saved", { closest: c.closest(".option").querySelector("label").textContent, error })).join("\n\n") + "\n\n" + T("app.the_previous_value_stays"));
     });
   }
 
-  // ---------- Arranque ----------
+  // ---------- Startup ----------
 
-  async function iniciar() {
+  async function start() {
     document.documentElement.lang = N.language.actual;
     N.language.apply(document);
-    // Primero, dónde está todo: la base de datos del navegador (y la carpeta, si se eligió una).
+    // First, where everything is: the browser's database (and the folder, if one was chosen).
     await N.storage.start();
-    N.storage.onStatusChange = () => avisoGuardado();
+    N.storage.onStatusChange = () => saveNotice();
     window.addEventListener("beforeunload", (ev) => { if (N.storage.hasPending()) { ev.preventDefault(); ev.returnValue = ""; } });
-    if (N.storage.folder() && !N.storage.folder().lista && N.storage.lastInFolder()) await pedirPermisoCarpeta();
-    App.prefs = leerPreferencias();
+    if (N.storage.folder() && !N.storage.folder().lista && N.storage.lastInFolder()) await askFolderPermission();
+    App.prefs = readPreferences();
     await N.packs.loadAll(["paquetes/indice.js"]);
-    const ultima = N.Game.lastId();
-    let p = ultima ? N.Game.open(ultima) : null;
-    // Si la última no está (por ejemplo, en una carpeta sin permiso), la más reciente de las que hay.
-    if (!p) { const otra = N.Game.listSaved()[0]; if (otra) p = N.Game.open(otra.id); }
-    usarPartida(p || nuevaPartida(T("app.my_game")));
-    setInterval(copiaDuranteSiToca, 60 * 1000);
-    conectarEventos();
+    const last = N.Game.lastId();
+    let p = last ? N.Game.open(last) : null;
+    // If the last one is not there (for example, in a folder without permission), the most recent of those there are.
+    if (!p) { const another = N.Game.listSaved()[0]; if (another) p = N.Game.open(another.id); }
+    useGame(p || newGame(T("app.my_game")));
+    setInterval(copyDuringIfDue, 60 * 1000);
+    connectEvents();
     N.help.onStart();
   }
 
-  async function partidaNuevaEn(nombre, lugar) {
-    const p = N.Game.createNew(nombre, N.packs.defaultOrder());
-    if (lugar === "carpeta") await N.storage.setPlace(p.datos.id, "carpeta");
-    return nuevaPartida(nombre, p);
+  async function newGameIn(name, place) {
+    const p = N.Game.createNew(name, N.packs.defaultOrder());
+    if (place === "carpeta") await N.storage.setPlace(p.datos.id, "carpeta");
+    return newGame(name, p);
   }
 
-  function nuevaPartida(nombre, p) {
-    return p || N.Game.createNew(nombre, N.packs.defaultOrder());   // el diario arranca vacío: se ve la bienvenida
+  function newGame(name, p) {
+    return p || N.Game.createNew(name, N.packs.defaultOrder());   // the journal starts empty: the welcome is seen
   }
 
-  function usarPartida(p) {
-    copiaAlAbrir(p);
-    App.partida = p;
-    consultaIA.discard();
-    p.onChange = () => { try { sincronizarPlanos(); } catch (e) { console.error(e); } pintarPanel(); refrescarLateral(); refrescarEnvioIA(); };
-    p.onSave = () => avisoGuardado();
-    avisoGuardado();
-    // Lo abierto al lado del registro era de la partida anterior.
-    if (App.lat) { App.lat.pila.length = 0; if ($("#side")) mostrarLateral(false); }
+  function useGame(p) {
+    copyOnOpen(p);
+    App.game = p;
+    aiQuery.discard();
+    p.onChange = () => { try { syncPlans(); } catch (e) { console.error(e); } renderPanel(); refreshSidePanel(); refreshAiSend(); };
+    p.onSave = () => saveNotice();
+    saveNotice();
+    // What was open next to the journal belonged to the earlier game.
+    if (App.side) { App.side.stack.length = 0; if ($("#side")) showSidePanel(false); }
     p.save();
-    reconstruir();
+    rebuild();
     App.autoCopy = { id: p.datos.id, desde: Date.now(), actualizada: p.datos.actualizada };
-    setTimeout(() => { if (App.partida === p) preguntarIdiomas(p); }, 60);   // después de los avisos de `reconstruir`, y con la ventana Partidas ya cerrada
+    setTimeout(() => { if (App.game === p) askLanguages(p); }, 60);   // after the notices of `rebuild`, and with the Games window already closed
   }
 
-  // Una partida con paquetes en dos idiomas: con cuál seguir (ver `idiomasPorElegir` en js/partida.js). No se cierra sin
-  // contestar, así se pregunta una sola vez: seguir con los dos es una respuesta más.
-  function preguntarIdiomas(p) {
-    const idiomas = p.languagesToChoose(), d = $("#dialog");
-    if (!idiomas.length) return;
-    const nombre = (id) => new Intl.DisplayNames([N.language.actual], { type: "language" }).of(id);   // «inglés», dicho en el idioma de la interfaz
-    const nombres = (ids) => ids.map(nombreCorto).join(", ");
-    const opcion = (id, texto, nota) => '<div class="option"><button type="button" data-game-language="' + id + '">' + texto + "</button><small>" + nota + "</small></div>";
-    const html = "<h2>" + T("app.this_game_has_packs_in_two_languages") + "</h2><p>" + T("app.it_is_now_played_in_which_ones", { language: nombre(App.content.idioma) }) + "</p>" +
-      '<div class="choose-languages">' + idiomas.map((id) => opcion(id, T("app.keep_only_the_packs_in", { language: nombre(id) }), T("app.these_get_deactivated", { packs: esc(nombres(p.packsInOtherLanguage(id))) }))).join("") +
-      opcion("todos", T("app.go_on_with_both"), T("app.nothing_changes")) + "</div>" +
+  // A game with packs in two languages: which one to go on with (see `languagesToChoose` in js/game.js). It cannot be closed without
+  // answering, so it is asked only once: going on with both is one more answer.
+  function askLanguages(p) {
+    const languages = p.languagesToChoose(), d = $("#dialog");
+    if (!languages.length) return;
+    const name = (id) => new Intl.DisplayNames([N.language.actual], { type: "language" }).of(id);   // «inglés», said in the interface language
+    const names = (ids) => ids.map(shortName).join(", ");
+    const option = (id, text, note) => '<div class="option"><button type="button" data-game-language="' + id + '">' + text + "</button><small>" + note + "</small></div>";
+    const html = "<h2>" + T("app.this_game_has_packs_in_two_languages") + "</h2><p>" + T("app.it_is_now_played_in_which_ones", { language: name(App.content.idioma) }) + "</p>" +
+      '<div class="choose-languages">' + languages.map((id) => option(id, T("app.keep_only_the_packs_in", { language: name(id) }), T("app.these_get_deactivated", { packs: esc(names(p.packsInOtherLanguage(id))) }))).join("") +
+      option("todos", T("app.go_on_with_both"), T("app.nothing_changes")) + "</div>" +
       "<p><small>" + T("app.nothing_gets_deleted_what_you_already") + "</small></p>";
-    let contestada = false;
-    const elegir = (idioma) => {
-      contestada = true;
-      cerrarDialogo();
-      const fuera = p.chooseLanguage(idioma);
-      if (!fuera) { alert(T("app.nothing_was_changed_the_copy_of_how")); return; }
-      if (!fuera.length) return;
-      const apagados = nombres(fuera);   // antes de `reconstruir`: después ya no están en el contenido
-      reconstruir();
-      alert(T("app.the_game_goes_on_with_only_the", { language: nombre(idioma), packs: apagados }) + "\n\n" + T("app.a_copy_of_the_game_as_it_2"));
+    let answered = false;
+    const choose = (language) => {
+      answered = true;
+      closeDialog();
+      const outOnes = p.chooseLanguage(language);
+      if (!outOnes) { alert(T("app.nothing_was_changed_the_copy_of_how")); return; }
+      if (!outOnes.length) return;
+      const offOnes = names(outOnes);   // before `rebuild`: afterwards they are no longer in the content
+      rebuild();
+      alert(T("app.the_game_goes_on_with_only_the", { language: name(language), packs: offOnes }) + "\n\n" + T("app.a_copy_of_the_game_as_it_2"));
     };
-    const mostrar = () => abrirDialogo(html, (cont) => {
+    const show = () => openDialog(html, (cont) => {
       cont.querySelector("[data-close-dialog]").remove();
-      cont.querySelectorAll("[data-game-language]").forEach((b) => b.addEventListener("click", () => elegir(b.dataset.gameLanguage)));
+      cont.querySelectorAll("[data-game-language]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.gameLanguage)));
     });
-    // Chrome deja frenar Esc una vez; si se aprieta de nuevo, cierra igual: entonces se vuelve a abrir.
-    const enEscape = (ev) => ev.preventDefault();
-    const alCerrar = () => { if (!contestada) { mostrar(); return; } d.removeEventListener("cancel", enEscape); d.removeEventListener("close", alCerrar); };
-    d.addEventListener("cancel", enEscape);
-    d.addEventListener("close", alCerrar);
-    mostrar();
+    // Chrome lets Esc be stopped once; if it is pressed again, it closes anyway: then it is opened again.
+    const onEsc = (ev) => ev.preventDefault();
+    const onClose = () => { if (!answered) { show(); return; } d.removeEventListener("cancel", onEsc); d.removeEventListener("close", onClose); };
+    d.addEventListener("cancel", onEsc);
+    d.addEventListener("close", onClose);
+    show();
   }
 
-  // ---- Copias automáticas (pedido del jugador, por si borra o rompe algo sin querer) ----
-  // Solo de las partidas en la carpeta, si no se apagaron en esa partida (vienen prendidas): una al abrirla y otra cada
-  // 30 minutos de juego, si cambió algo. Van a «_copias automáticas», en la carpeta; quedan las últimas 3 de cada tipo.
-  const MINUTOS_COPIA_AUTO = 30;
-  function copiasAutoActivas(p) {
+  // ---- Automatic copies (requested by the player, in case they delete or break something by accident) ----
+  // Only of the games in the folder, if they were not turned off in that game (they come turned on): one when it is opened and another every
+  // 30 minutes of play, if anything changed. They go to «_copias automáticas», in the folder; the last 3 of each type are kept.
+  const AUTO_COPY_MINUTES = 30;
+  function autoCopiesOn(p) {
     const c = N.storage.folder();
     return !!(p && c && c.lista) && p.datos.copiasAutomaticas !== false && N.storage.placeOf(p.datos.id) === "carpeta";
   }
-  function hacerCopiaAuto(p, tipo, texto) {
-    N.storage.autoCopy(p.datos.id, tipo, texto).catch((e) => console.warn("No se pudo hacer la copia automática:", e));
+  function makeAutoCopy(p, type, text) {
+    N.storage.autoCopy(p.datos.id, type, text).catch((e) => console.warn("No se pudo hacer la copia automática:", e));
   }
-  // Cómo estaba guardada antes de abrirla (abrir la guarda de nuevo y puede convertirla al formato nuevo).
-  function copiaAlAbrir(p) {
-    if (!copiasAutoActivas(p)) return;
+  // How it was saved before opening it (opening it saves it again and may convert it to the new format).
+  function copyOnOpen(p) {
+    if (!autoCopiesOn(p)) return;
     const t = N.storage.read("narrador.partida." + p.datos.id);
-    if (t) hacerCopiaAuto(p, "abrir", t);
+    if (t) makeAutoCopy(p, "abrir", t);
   }
-  function copiaDuranteSiToca() {
-    const p = App.partida, c = App.autoCopy;
-    if (!c || !p || c.id !== p.datos.id || !copiasAutoActivas(p)) return;
-    if (Date.now() - c.desde < MINUTOS_COPIA_AUTO * 60 * 1000 || p.datos.actualizada === c.actualizada) return;
+  function copyDuringIfDue() {
+    const p = App.game, c = App.autoCopy;
+    if (!c || !p || c.id !== p.datos.id || !autoCopiesOn(p)) return;
+    if (Date.now() - c.desde < AUTO_COPY_MINUTES * 60 * 1000 || p.datos.actualizada === c.actualizada) return;
     c.desde = Date.now(); c.actualizada = p.datos.actualizada;
-    hacerCopiaAuto(p, "sesion", JSON.stringify(p.datos));
+    makeAutoCopy(p, "sesion", JSON.stringify(p.datos));
   }
 
-  // Combina los paquetes de la partida y arma el motor.
-  function reconstruir() {
-    const lista = App.partida.datos.paquetes;
-    // Mis tablas se repartió entre Exploración, Básico y PNJ (2026-12-10): la partida lo suelta, una sola vez (aunque quede
-    // una versión propia guardada en el navegador, que el jugador puede volver a tildar), y se queda con Exploración.
-    const retirados = App.partida.datos.paquetes_retirados || [];
-    if (!retirados.includes("exploracion-variantes")) {
-      const i = lista.indexOf("exploracion-variantes");
+  // Combines the packs of the game and builds the engine.
+  function rebuild() {
+    const list = App.game.datos.paquetes;
+    // My tables was split up among Exploration, Basic and NPC (2026-12-10): the game lets go of it, only once (even if
+    // the player's own version is still saved in the browser, which can be checked again), and keeps Exploration.
+    const retired = App.game.datos.paquetes_retirados || [];
+    if (!retired.includes("exploracion-variantes")) {
+      const i = list.indexOf("exploracion-variantes");
       if (i >= 0) {
-        if (lista.includes("exploracion")) lista.splice(i, 1); else lista[i] = "exploracion";
+        if (list.includes("exploracion")) list.splice(i, 1); else list[i] = "exploracion";
         setTimeout(() => alert(T("app.my_tables_no_longer_exists_its_content")), 60);
       }
-      App.partida.datos.paquetes_retirados = retirados.concat("exploracion-variantes");
-      App.partida.save();
+      App.game.datos.paquetes_retirados = retired.concat("exploracion-variantes");
+      App.game.save();
     }
-    // Paquetes nuevos que piden sumarse a las partidas existentes (ej. «Exploración», cuando reemplazó tablas de terceros).
-    const yaVistos = App.partida.datos.paquetes_sumados || [];
-    const antes = yaVistos.length, sumados = N.packs.addNew(lista, yaVistos);
-    if (yaVistos.length !== antes) { App.partida.datos.paquetes_sumados = yaVistos; App.partida.save(); }
-    if (sumados.length) setTimeout(() => alert(T("app.a_new_pack_was_activated_in_this", { added: sumados.map((id) => N.packs.available.get(id).datos.nombre_corto || id).join(", ") })), 50);
-    App.content = N.packs.combine(App.partida.datos.paquetes);
+    // New packs that ask to be added to existing games (e.g. «Exploration», when it replaced third-party tables).
+    const alreadySeen = App.game.datos.paquetes_sumados || [];
+    const before = alreadySeen.length, addedSoFar = N.packs.addNew(list, alreadySeen);
+    if (alreadySeen.length !== before) { App.game.datos.paquetes_sumados = alreadySeen; App.game.save(); }
+    if (addedSoFar.length) setTimeout(() => alert(T("app.a_new_pack_was_activated_in_this", { added: addedSoFar.map((id) => N.packs.available.get(id).datos.nombre_corto || id).join(", ") })), 50);
+    App.content = N.packs.combine(App.game.datos.paquetes);
     N.language.playGame(App.content.idioma);
-    alinearTerrenosMapa();
-    // Listas que un paquete juntó en otra (ej. Relojes y Conflictos → Marcadores de progreso): se pasan una vez, con copia.
-    const abs = App.partida.absorbLists(App.content);
+    alignMapTerrains();
+    // Lists that a pack merged into another one (e.g. Clocks and Conflicts → Progress trackers): they are moved once, with a copy.
+    const abs = App.game.absorbLists(App.content);
     if (abs.movedOnes) {
-      App.partida.save();
+      App.game.save();
       setTimeout(() => alert(T("app.this_game_was_moved_to_the_new", { moved: abs.movedOnes }) +
         "\n\n" +
         (abs.respaldo ? T("app.a_copy_of_the_game_as_it")
           : T("app.could_not_save_a_copy_of_how"))), 50);
     }
-    // Valores de campo que un paquete reemplazó (ej. las 7 relaciones de antes → las 5 de ahora): se pasan una vez, con copia.
-    const conv = App.partida.convertValues(App.content);
+    // Field values that a pack replaced (e.g. the 7 relationships from before → the 5 of now): they are moved once, with a copy.
+    const conv = App.game.convertValues(App.content);
     if (conv.changedOnes) {
-      App.partida.save();
+      App.game.save();
       setTimeout(() => alert(T("app.this_game_was_moved_to_the_new_2", { changed: conv.changedOnes }) +
         "\n\n" +
         (conv.respaldo ? T("app.a_copy_of_the_game_as_it")
           : T("app.could_not_save_a_copy_of_how_2"))), 50);
     }
-    // Campos que un campo «relaciones» juntó (ej. Relación con el PJ, Amigos / aliados y Enemigos → Relaciones): una vez, con copia.
-    const rels = App.partida.convertRelations(App.content);
+    // Fields merged by a «relaciones» field (e.g. Relationship with the PC, Friends / allies and Enemies → Relationships): once, with a copy.
+    const rels = App.game.convertRelations(App.content);
     if (rels.changedOnes) {
-      App.partida.save();
+      App.game.save();
       setTimeout(() => alert(T("app.this_game_was_moved_to_the_new_3", { changed: rels.changedOnes, texts: rels.textos.map((t) => N.language.quotes(t)).join(", ") }) +
         "\n\n" +
         (rels.respaldo ? T("app.a_copy_of_the_game_as_it")
           : T("app.could_not_save_a_copy_of_how_2"))), 50);
     }
-    App.motor = new N.Engine(App.content, App.partida, { question: preguntarAlJugador, context: pedirContexto, locate: ubicarDesdeMotor });
+    App.engine = new N.Engine(App.content, App.game, { question: askThePlayer, context: askContext, locate: locateFromEngine });
     App.interp = null;
-    // Una pregunta en curso era del motor anterior: se descarta (su promesa queda sin resolver, así no anota nada en la partida nueva).
-    App.pregunta = null;
-    App.ocupado = false;
+    // A question in progress belonged to the earlier engine: it is discarded (its promise stays unresolved, so it writes nothing down in the new game).
+    App.question = null;
+    App.busy = false;
     $("#interpretation").hidden = true;
-    completarDesdeNotas();
-    pintarTodo();
-    rehacerMazmorras().catch((e) => console.warn("No se pudieron rehacer las mazmorras:", e));
+    completeFromNotes();
+    renderAll();
+    remakeDungeons().catch((e) => console.warn("No se pudieron rehacer las mazmorras:", e));
   }
 
-  // Campos con `desde_notas` (ej. el tipo de locación, que antes no existía): al abrir la partida, los que están vacíos se
-  // completan con lo que dice el principio de las notas (ver N.paquetes.valorDesdeNotas). Solo llena lo vacío.
-  function completarDesdeNotas() {
-    const p = App.partida;
-    let cambio = false;
-    for (const [lista, def] of Object.entries(App.content.estado.listas || {})) {
+  // Fields with `desde_notas` (e.g. the type of location, which did not exist before): when the game is opened, the empty ones are
+  // completed with what the start of the notes says (see N.packs.valueFromNotes). It only fills what is empty.
+  function completeFromNotes() {
+    const p = App.game;
+    let change = false;
+    for (const [list, def] of Object.entries(App.content.estado.listas || {})) {
       const ks = Object.keys(def.campos || {}).filter((k) => def.campos[k].desde_notas);
       if (!ks.length) continue;
-      for (const el of p.list(lista)) for (const k of ks) {
+      for (const el of p.list(list)) for (const k of ks) {
         const v = (el.campos || {})[k];
         if (v !== undefined && v !== null && v !== "") continue;
         const x = N.packs.valueFromNotes(def, k, el.notas);
-        if (x) { el.campos = Object.assign({}, el.campos, { [k]: x }); cambio = true; }
+        if (x) { el.campos = Object.assign({}, el.campos, { [k]: x }); change = true; }
       }
     }
-    if (cambio) p.save();
+    if (change) p.save();
   }
 
-  // Mazmorras que el paquete pide rehacer en las partidas que ya existen (`generador.mazmorras.rehacer`: una marca, ej. la
-  // fecha en que cambiaron sus tablas): una sola vez por partida y por marca, al abrirla, con copia de antes (ver
-  // N.mazmorra.rehacer). Las partidas nuevas solo guardan la marca (no tienen mazmorras).
-  async function rehacerMazmorras() {
-    const p = App.partida, datos = p.datos;
-    const hechas = datos.mazmorras_rehechas || [];
-    const pendientes = Object.entries(App.content.estado.listas || {}).filter(([k, def]) => {
+  // Dungeons that the pack asks to redo in the games that already exist (`generador.mazmorras.rehacer`: a mark, e.g. the
+  // date when its tables changed): only once per game and per mark, when it is opened, with a copy from before (see
+  // N.dungeon.redo). New games only save the mark (they have no dungeons).
+  async function remakeDungeons() {
+    const p = App.game, data = p.datos;
+    const done = data.mazmorras_rehechas || [];
+    const pendingOnes = Object.entries(App.content.estado.listas || {}).filter(([k, def]) => {
       const gm = def.mapa && def.mapa.generador && def.mapa.generador.mazmorras;
-      return gm && gm.rehacer && !hechas.includes(k + ":" + gm.rehacer);
+      return gm && gm.rehacer && !done.includes(k + ":" + gm.rehacer);
     });
-    if (!pendientes.length || !N.dungeon) return;
-    datos.mazmorras_rehechas = hechas.concat(pendientes.map(([k, def]) => k + ":" + def.mapa.generador.mazmorras.rehacer));
-    let n = 0, respaldo = null;
-    for (const [lista, def] of pendientes) {
+    if (!pendingOnes.length || !N.dungeon) return;
+    data.mazmorras_rehechas = done.concat(pendingOnes.map(([k, def]) => k + ":" + def.mapa.generador.mazmorras.rehacer));
+    let n = 0, backup = null;
+    for (const [list, def] of pendingOnes) {
       const gm = def.mapa.generador.mazmorras;
-      const hay = p.list(lista).some((it) => Object.entries(gm.campos || {}).every(([ck, v]) => String(((it.campos || {})[ck]) ?? "") === String(v))) ||
-        !!(datos.mazmorras && datos.mazmorras.mapas.length);
-      if (!hay) continue;
-      if (respaldo === null) respaldo = p.saveBackup(true);   // reemplaza la de un cambio anterior (pedido del jugador)
-      n += await N.dungeon.redo(p, lista, def, {
-        execute: async (proc, entrada) => (await App.motor.execute(proc, entrada)).resultado,
-        draw: (nombre, id, lote, terreno, campos) => dibujarEntradaMazmorra(gm.entrada, nombre, id, lote, terreno, campos),
+      const hasAny = p.list(list).some((it) => Object.entries(gm.campos || {}).every(([ck, v]) => String(((it.campos || {})[ck]) ?? "") === String(v))) ||
+        !!(data.mazmorras && data.mazmorras.mapas.length);
+      if (!hasAny) continue;
+      if (backup === null) backup = p.saveBackup(true);   // it replaces that of an earlier change (requested by the player)
+      n += await N.dungeon.redo(p, list, def, {
+        execute: async (proc, entry) => (await App.engine.execute(proc, entry)).resultado,
+        draw: (name, id, batch, terrain, fields) => drawDungeonEntry(gm.entrada, name, id, batch, terrain, fields),
         newId: U.newId,
       });
     }
     p.save();
-    if (!n || App.partida !== p) return;
-    pintarTodo();
+    if (!n || App.game !== p) return;
+    renderAll();
     alert(T("app.the_dungeons_in_this_game_were_rebuilt", { n }) +
       "\n\n" +
-      (respaldo ? T("app.a_copy_of_the_game_as_it_2")
+      (backup ? T("app.a_copy_of_the_game_as_it_2")
         : T("app.could_not_save_a_copy_of_how_2")));
   }
 
-  // ---------- Pintado ----------
+  // ---------- Rendering ----------
 
-  function pintarTodo() {
-    $("#game-title").textContent = App.partida.datos.nombre;
-    document.title = T("app.the_adventure_table", { name: App.partida.datos.nombre });
-    pintarDiario();
-    pintarPanel();
-    pintarAtajos();
-    pintarFichas();
-    pintarInterpretacion();
-    pintarAyudaEntrada();
-    refrescarLateral();   // con otros paquetes, la ficha abierta puede cambiar (o ya no existir)
+  function renderAll() {
+    $("#game-title").textContent = App.game.datos.nombre;
+    document.title = T("app.the_adventure_table", { name: App.game.datos.nombre });
+    renderJournal();
+    renderPanel();
+    renderShortcuts();
+    renderChips();
+    renderInterpretation();
+    renderInputHelp();
+    refreshSidePanel();   // with other packs, the open sheet can change (or no longer exist)
   }
 
-  function resaltarMenciones(texto) {
-    // Las menciones de elementos que existen en su lista son enlaces que abren la ficha (igual que en las notas de Contexto).
-    if (App.content && App.partida) return htmlNota(texto).replace(/<br>/g, "\n");
-    return esc(texto).replace(/(^|[^\p{L}\p{N}])([@#!%][\p{L}\p{N}_'-]+)/gu, '$1<span class="mention">$2</span>');
+  function highlightMentions(text) {
+    // The mentions of items that exist in their list are links that open the sheet (same as in the Context notes).
+    if (App.content && App.game) return noteHtml(text).replace(/<br>/g, "\n");
+    return esc(text).replace(/(^|[^\p{L}\p{N}])([@#!%][\p{L}\p{N}_'-]+)/gu, '$1<span class="mention">$2</span>');
   }
 
-  // Una línea de tirada del diario (pedido del jugador): el nombre de la tabla al principio («Tipo de evento · d12: 9 → …»)
-  // es un enlace que abre esa tabla en la ventana Tablas. La línea guarda el id de la tabla (`tabla`); en las tiradas
-  // viejas, que no lo tienen, se busca una tabla activa con ese nombre (el más largo que encaje). Si la tabla ya no está, texto común.
-  function tablaDeLinea(l) {
-    const tablas = App.content.tablas || {};
-    const texto = String(l.texto || "");
-    const sigue = (n) => texto.startsWith(n) && (texto.length === n.length || /^ [·(]/.test(texto.slice(n.length)));
-    let t = l.tabla && tablas[l.tabla];
-    if (t && !sigue(t.nombre)) t = null;
+  // A roll line of the journal (requested by the player): the name of the table at the start («Type of event · d12: 9 → …»)
+  // is a link that opens that table in the Tables window. The line stores the id of the table (`tabla`); for old rolls,
+  // which do not have it, an active table with that name is looked for (the longest one that fits). If the table is gone, plain text.
+  function lineTable(l) {
+    const tables = App.content.tablas || {};
+    const text = String(l.texto || "");
+    const goesOn = (n) => text.startsWith(n) && (text.length === n.length || /^ [·(]/.test(text.slice(n.length)));
+    let t = l.tabla && tables[l.tabla];
+    if (t && !goesOn(t.nombre)) t = null;
     if (!t && !l.tabla && l.tipo === "mecanico") {
-      for (const x of Object.values(tablas)) if (x.nombre && sigue(x.nombre) && (!t || x.nombre.length > t.nombre.length)) t = x;
+      for (const x of Object.values(tables)) if (x.nombre && goesOn(x.nombre) && (!t || x.nombre.length > t.nombre.length)) t = x;
     }
     return t || null;
   }
-  const enlaceTabla = (t) => '<button type="button" class="link table-link" data-open-table="' + esc(t.id) + '" title="' + T("app.see_the_table", { name: esc(t.nombre) }) + '">' + esc(t.nombre) + "</button>";
-  function lineaConTabla(l) {
-    const t = tablaDeLinea(l), texto = String(l.texto || "");
-    return t ? enlaceTabla(t) + enlazarNombres(texto.slice(t.nombre.length)) : enlazarNombres(texto);
+  const tableLink = (t) => '<button type="button" class="link table-link" data-open-table="' + esc(t.id) + '" title="' + T("app.see_the_table", { name: esc(t.nombre) }) + '">' + esc(t.nombre) + "</button>";
+  function lineWithTable(l) {
+    const t = lineTable(l), text = String(l.texto || "");
+    return t ? tableLink(t) + linkNames(text.slice(t.nombre.length)) : linkNames(text);
   }
-  // Para el pie de un cuadro de las fichas y de la nota de la escena (pedido del jugador): las tablas en las que se tiró
-  // en ese mensaje del diario, como enlaces que las abren (el cuadro es para corregir texto: adentro no puede haber enlaces).
-  // «» si el mensaje no es una tirada o no tiene tablas activas.
-  function tablasDeMensaje(id) {
-    const e = id && App.partida.datos.diario.find((x) => x.id === id);
+  // For the foot of a box in the sheets and in the scene note (requested by the player): the tables that were rolled on
+  // in that journal message, as links that open them (the box is for correcting text: there cannot be links inside).
+  // "" if the message is not a roll or has no active tables.
+  function messageTables(id) {
+    const e = id && App.game.datos.diario.find((x) => x.id === id);
     if (!e || e.tipo !== "jugada") return "";
-    const vistas = new Map();
-    for (const l of e.lineas || []) { if (l.tipo !== "mecanico") continue; const t = tablaDeLinea(l); if (t && !vistas.has(t.id)) vistas.set(t.id, t); }
-    if (!vistas.size) return "";
-    return (vistas.size === 1 ? "tabla " : "tablas ") + Array.from(vistas.values()).map(enlaceTabla).join(", ") + " · ";
+    const seenOnes = new Map();
+    for (const l of e.lineas || []) { if (l.tipo !== "mecanico") continue; const t = lineTable(l); if (t && !seenOnes.has(t.id)) seenOnes.set(t.id, t); }
+    if (!seenOnes.size) return "";
+    return (seenOnes.size === 1 ? "tabla " : "tablas ") + Array.from(seenOnes.values()).map(tableLink).join(", ") + " · ";
   }
 
-  // Lo que escribe el sistema (resultados de tiradas): los nombres de elementos que existen en alguna lista (ej. un hilo
-  // «AlgúnLugarDesconocido») pasan a ser enlaces que abren su ficha. Se busca el nombre tal cual, completo y con las mismas mayúsculas.
-  function enlazarNombres(texto) {
-    texto = String(texto || "");
-    if (!App.partida || !texto) return esc(texto);
-    const hallados = [];
+  // What the system writes (results of rolls): the names of items that exist in some list (e.g. a thread
+  // «AlgúnLugarDesconocido») become links that open their sheet. The name is looked for as is, whole and with the same capitals.
+  function linkNames(text) {
+    text = String(text || "");
+    if (!App.game || !text) return esc(text);
+    const found = [];
     for (const k of Object.keys(App.content.estado.listas)) {
-      for (const it of App.partida.list(k)) {
+      for (const it of App.game.list(k)) {
         const n = String(it.nombre || "");
         if (n.length < 3) continue;
-        let desde = texto.indexOf(n);
-        while (desde !== -1) {
-          const hasta = desde + n.length;
-          if (!/[\p{L}\p{N}]/u.test(texto.charAt(desde - 1) + "") && !/[\p{L}\p{N}]/u.test(texto.charAt(hasta) + "")) hallados.push({ desde, hasta, k, id: it.id });
-          desde = texto.indexOf(n, hasta);
+        let from = text.indexOf(n);
+        while (from !== -1) {
+          const to = from + n.length;
+          if (!/[\p{L}\p{N}]/u.test(text.charAt(from - 1) + "") && !/[\p{L}\p{N}]/u.test(text.charAt(to) + "")) found.push({ desde: from, hasta: to, k, id: it.id });
+          from = text.indexOf(n, to);
         }
       }
     }
-    // Los más largos primero; si dos se pisan, gana el más largo.
-    hallados.sort((a, b) => (b.hasta - b.desde) - (a.hasta - a.desde) || a.desde - b.desde);
-    const usados = [];
-    for (const m of hallados) if (!usados.some((u) => m.desde < u.hasta && u.desde < m.hasta)) usados.push(m);
-    usados.sort((a, b) => a.desde - b.desde);
-    let h = "", ult = 0;
-    for (const m of usados) {
-      h += esc(texto.slice(ult, m.desde)) + '<a href="#" class="mention tag" data-see-tag="' + esc(m.k) + '" data-id="' + esc(m.id) + '" title="' + T("app.open_the_sheet") + '">' + esc(texto.slice(m.desde, m.hasta)) + "</a>";
-      ult = m.hasta;
+    // The longest first; if two overlap, the longest wins.
+    found.sort((a, b) => (b.hasta - b.desde) - (a.hasta - a.desde) || a.desde - b.desde);
+    const usedSoFar = [];
+    for (const m of found) if (!usedSoFar.some((u) => m.desde < u.hasta && u.desde < m.hasta)) usedSoFar.push(m);
+    usedSoFar.sort((a, b) => a.desde - b.desde);
+    let h = "", latest = 0;
+    for (const m of usedSoFar) {
+      h += esc(text.slice(latest, m.desde)) + '<a href="#" class="mention tag" data-see-tag="' + esc(m.k) + '" data-id="' + esc(m.id) + '" title="' + T("app.open_the_sheet") + '">' + esc(text.slice(m.desde, m.hasta)) + "</a>";
+      latest = m.hasta;
     }
-    return h + esc(texto.slice(ult));
+    return h + esc(text.slice(latest));
   }
 
-  // La interpretación de una tirada, como etiqueta editable: al cambiarla se vuelve a tirar.
-  function pintarEtiqueta(e) {
+  // The interpretation of a roll, as an editable tag: changing it rolls again.
+  function renderTag(e) {
     const it = e.interp;
     if (e.descartada) return '<div class="interpreted">' + T("app.discarded", { interpretation: esc(e.interpretacion || "") }) + "</div>";
-    // Tirada lanzada con un atajo: el tipo de tirada no se cambia. Primero se elige lo que falta (y se aprieta «Tirar»);
-    // una vez tirada, todo queda como texto y solo se puede volver a tirar con los mismos datos.
+    // Roll launched with a shortcut: the type of roll is not changed. First what is missing is chosen (and «Roll» is pressed);
+    // once rolled, everything stays as text and it can only be rolled again with the same data.
     if (it.desdeAtajo) {
-      const actual = intencionDe(it.intencion);
-      const titulo = it.soloGrupo || (actual && (actual.texto || actual.id)) || it.intencion;
-      const previa = e.previa ? ' <span class="learned">' + esc(e.interpretacion || "") + "</span>" : "";
-      if (!it.pendiente) return '<div class="interpreted editable-tag"><span>' + esc(resumenInterpretacion(it, titulo)) + "</span>" + previa + "</div>";
-      const selectores = selectoresDe(actual);
-      let h = '<div class="interpreted editable-tag" data-pending="' + esc(e.id) + '"><span>' + esc(titulo) + "</span>";
-      for (const [k, def] of selectores) {
+      const current = intentOf(it.intencion);
+      const title = it.soloGrupo || (current && (current.texto || current.id)) || it.intencion;
+      const earlier = e.previa ? ' <span class="learned">' + esc(e.interpretacion || "") + "</span>" : "";
+      if (!it.pendiente) return '<div class="interpreted editable-tag"><span>' + esc(interpretationSummary(it, title)) + "</span>" + earlier + "</div>";
+      const selectors = selectorsOf(current);
+      let h = '<div class="interpreted editable-tag" data-pending="' + esc(e.id) + '"><span>' + esc(title) + "</span>";
+      for (const [k, def] of selectors) {
         const v = it.parametros[k];
-        let ops = opcionesParametro(def, v);
+        let ops = paramOptions(def, v);
         if (it.soloGrupo && def.catalogo) ops = ops.filter((o) => o.grupo === it.soloGrupo).map((o) => ({ id: o.id, texto: o.texto }));
-        h += '<select data-pend="' + esc(e.id) + '" data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' + opcionVacia(def, v) +
-          opcionesHtml(ops, v, sinTabla) + "</select>";
+        h += '<select data-pend="' + esc(e.id) + '" data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' + emptyOption(def, v) +
+          optionsHtml(ops, v, withoutTable) + "</select>";
       }
-      if (!tiraAlElegir(selectores)) h += '<button type="button" class="primary" data-roll="' + esc(e.id) + '">' + T("app.roll") + "</button>";
+      if (!rollsOnChoose(selectors)) h += '<button type="button" class="primary" data-roll="' + esc(e.id) + '">' + T("app.roll") + "</button>";
       return h + "</div>";
     }
-    const actual = intencionDe(it.intencion);
+    const current = intentOf(it.intencion);
     let h = '<div class="interpreted editable-tag"><select data-reinterpret="' + esc(e.id) + '" data-field="intencion" title="' + T("app.what_i_understood_change_it_to_roll") + '">' +
-      opcionesIntencion(it.intencion, grupoActual(it)) + "</select>";
-    for (const [k, def] of Object.entries((actual && actual.parametros) || {})) {
+      intentOptions(it.intencion, currentGroup(it)) + "</select>";
+    for (const [k, def] of Object.entries((current && current.parametros) || {})) {
       const v = it.parametros[k];
-      const ops0 = opcionesParametro(def, v);
+      const ops0 = paramOptions(def, v);
       if (!ops0) continue;
-      const ops = filtrarPorGrupo(ops0, def, grupoActual(it));
-      h += '<select data-reinterpret="' + esc(e.id) + '" data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' + opcionVacia(def, v) +
-        opcionesHtml(ops, v, sinTabla) + "</select>";
+      const ops = filterByGroup(ops0, def, currentGroup(it));
+      h += '<select data-reinterpret="' + esc(e.id) + '" data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' + emptyOption(def, v) +
+        optionsHtml(ops, v, withoutTable) + "</select>";
     }
     if (it.aprendido) h += '<span class="learned" title="' + T("app.interpreted_from_an_earlier_correction") + '">' + T("app.learned") + "</span>";
     if (e.previa) h += '<span class="learned">' + esc(e.interpretacion || "") + "</span>";
-    h += pintarAprendizaje(e);
+    h += renderLearning(e);
     return h + "</div>";
   }
 
-  // «Tirar de nuevo», en naranja (antes iba chico en la etiqueta de arriba y no se veía). Va al lado de los botones de
-  // la última sugerencia que espera respuesta (ej. «Anotar ×», «Marcar ×»), para no ocupar otro renglón; sin ninguna, en
-  // un renglón propio al pie. Con `previa` (se ofreció la respuesta ya dada) tira por primera vez; si no, repite con los
-  // mismos datos. No va en lo descartado, en una tirada de atajo que todavía espera datos ni en las intenciones no repetibles.
-  function botonTirarDeNuevo(e) {
+  // «Roll again», in orange (it used to go small in the tag above and was not seen). It goes next to the buttons of
+  // the last suggestion waiting for an answer (e.g. «Write down ×», «Mark ×»), so as not to take up another line; without any, on
+  // a line of its own at the foot. With `previa` (the answer already given was offered) it rolls for the first time; otherwise, it repeats with the
+  // same data. It does not go in what is discarded, in a shortcut roll that still waits for data nor in the intents that cannot be repeated.
+  function rollAgainButton(e) {
     const it = e.interp;
     if (!it || e.descartada || e.revelado || (it.desdeAtajo && it.pendiente)) return "";
     if (e.previa) return '<button type="button" class="primary roll-again" data-withdraw="' + esc(e.id) + '">' + T("app.roll_again") + "</button>";
-    const actual = intencionDe(it.intencion);
-    if (actual && actual.repetible === false) return "";
-    // Una tirada que dibujó en el plano de una mazmorra se rehace en su lugar (ver el clic en `data-reroll`); si después se
-    // colocó otra cosa en ese plano, ya no se puede sacar lo suyo sin romper lo de después: no se ofrece.
-    if (e.mazmorra && N.dungeon && !N.dungeon.undoable(App.partida.datos, e.mazmorra)) return "";
-    // Si la tirada mantiene una parte (`conservar_al_repetir`), el paquete puede decir qué hace el botón (ej. «Tirar otros datos del lugar»).
+    const current = intentOf(it.intencion);
+    if (current && current.repetible === false) return "";
+    // A roll that drew on the plan of a dungeon is redone in place (see the click on `data-reroll`); if later
+    // something else was placed on that plan, its part can no longer be removed without breaking what came after: it is not offered.
+    if (e.mazmorra && N.dungeon && !N.dungeon.undoable(App.game.datos, e.mazmorra)) return "";
+    // If the roll keeps a part (`conservar_al_repetir`), the pack can say what the button does (e.g. «Roll other details of the place»).
     const c = Object.values(e.conservados || {}).find((x) => x && x.boton);
     return '<button type="button" class="primary roll-again" data-reroll="' + esc(e.id) + '" title="' + esc(c ? c.ayuda || c.boton : T("app.roll_again_with_the_same_data")) + '">' + esc(c ? c.boton : T("app.roll_again")) + "</button>";
   }
 
-  function sugerenciasYTirarDeNuevo(e) {
-    const sug = pintarSugerencias(e), b = botonTirarDeNuevo(e);
-    if (!b) return sug;
-    const i = sug.lastIndexOf("</form>");
-    if (i >= 0 && i === sug.length - 7) return sug.slice(0, i) + b + sug.slice(i);
-    return sug + '<div class="result-buttons">' + b + "</div>";
+  function suggestionsAndRollAgain(e) {
+    const sugg = renderSuggestions(e), b = rollAgainButton(e);
+    if (!b) return sugg;
+    const i = sugg.lastIndexOf("</form>");
+    if (i >= 0 && i === sugg.length - 7) return sugg.slice(0, i) + b + sugg.slice(i);
+    return sugg + '<div class="result-buttons">' + b + "</div>";
   }
 
-  // Campos editables de una lista. Tres clases:
-  //  - con `valores`: se elige de una lista fija (ej. la relación de un PNJ);
-  //  - `tipo: "texto"`: un texto corto (ej. el código de una casilla);
-  //  - `tipo: "lista"` + `lista`: se elige un elemento de otra lista (o de la misma: «dentro de»). Se guarda su id.
-  //  - `tipo: "barra"`: un número de 0 al máximo (ej. el avance de un hilo); en el panel se ve como una barra con − y +.
-  // El orden lo da `orden` de la lista (ids de campos); los que no figuran van después, en su orden de siempre.
-  function camposElegibles(lista) {
-    const def = App.content.estado.listas[lista];
+  // Editable fields of a list. Several kinds:
+  //  - with `valores`: chosen from a fixed list (e.g. an NPC's relationship);
+  //  - `tipo: "texto"`: a short text (e.g. the code of a hex);
+  //  - `tipo: "lista"` + `lista`: an item of another list is chosen (or of the same one: «inside of»). Its id is saved.
+  //  - `tipo: "barra"`: a number from 0 to the maximum (e.g. the progress of a thread); in the panel it is seen as a bar with − and +.
+  // The order is given by the list's `orden` (field ids); those not in it go afterwards, in their usual order.
+  function selectableFields(list) {
+    const def = App.content.estado.listas[list];
     const res = Object.entries((def && def.campos) || {}).filter(([, d]) => d.tipo === "texto" || (d.tipo === "lista" && d.lista) || ((d.tipo === "varios" || d.tipo === "relaciones") && Array.isArray(d.listas) && d.listas.length) || d.tipo === "barra" || (Array.isArray(d.valores) && d.valores.length));
-    const orden = (def && Array.isArray(def.orden)) ? def.orden : [];
-    if (!orden.length) return res;
-    const pos = (k) => { const i = orden.indexOf(k); return i < 0 ? orden.length : i; };
+    const order = (def && Array.isArray(def.orden)) ? def.orden : [];
+    if (!order.length) return res;
+    const pos = (k) => { const i = order.indexOf(k); return i < 0 ? order.length : i; };
     return res.map((e, i) => ({ e, i })).sort((a, b) => pos(a.e[0]) - pos(b.e[0]) || a.i - b.i).map((x) => x.e);
   }
 
-  // Los campos «varios» (tildar varios elementos de otras listas) y «relaciones» (un nivel con cada uno) solo se editan
-  // en la ficha y al agregar; en el panel y las sugerencias se dejan afuera (ahí van los de elegir uno).
-  function camposSimples(lista) {
-    return camposElegibles(lista).filter(([, d]) => d.tipo !== "varios" && d.tipo !== "relaciones" && d.tipo !== "barra");
+  // The «varios» fields (checking several items of other lists) and «relaciones» (a level with each one) are only edited
+  // on the sheet and when adding; in the panel and the suggestions they are left out (those that choose one go there).
+  function simpleFields(list) {
+    return selectableFields(list).filter(([, d]) => d.tipo !== "varios" && d.tipo !== "relaciones" && d.tipo !== "barra");
   }
 
-  // Nivel de un campo «relaciones» con un elemento (el guardado o, si no hay, el `defecto` del campo) y su texto.
-  function nivelRelacion(cd, valor, id) {
-    const rel = U.isObject(valor) ? valor : {};
+  // Level of a «relaciones» field with an item (the saved one or, if there is none, the field's `defecto`) and its text.
+  function relationLevel(cd, value, id) {
+    const rel = U.isObject(value) ? value : {};
     return rel[id] !== undefined && rel[id] !== null && rel[id] !== "" ? String(rel[id]) : String(cd.defecto || "");
   }
-  function textoNivel(cd, nivel) {
-    const n = (cd.niveles || []).find((x) => x.id === nivel);
-    return n ? n.texto : nivel;
+  function levelText(cd, level) {
+    const n = (cd.niveles || []).find((x) => x.id === level);
+    return n ? n.texto : level;
   }
 
-  // En el panel, un campo «relaciones» con `panel_con` (ej. la relación de un PNJ con los PJs): con un solo elemento en esa
-  // lista, un desplegable al lado del nombre; con varios, una línea debajo («%Ana: Aliado · %Beto: Neutral»).
-  function relacionPanel(lista, it, ck, cd) {
+  // In the panel, a «relaciones» field with `panel_con` (e.g. the relationship of an NPC with the PCs): with a single item in that
+  // list, a dropdown next to the name; with several, a line below («%Ana: Ally · %Beto: Neutral»).
+  function panelRelation(list, it, ck, cd) {
     const con = cd.panel_con;
-    const otros = App.partida.activeItems(con).filter((x) => !(con === lista && x.id === it.id));
-    if (!otros.length) return { sel: "", line: "" };
-    const valor = (it.campos || {})[ck];
-    if (otros.length === 1) {
-      const o = otros[0], v = nivelRelacion(cd, valor, o.id);
-      const t = T("app.with", { text: (cd.texto || ck), visibleName: nombreVisible(con, o) });
-      return { line: "", sel: '<select class="field" data-rel-list="' + esc(lista) + '" data-id="' + esc(it.id) + '" data-field="' + esc(ck) + '" data-with="' + esc(o.id) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '">' +
+    const otherOnes = App.game.activeItems(con).filter((x) => !(con === list && x.id === it.id));
+    if (!otherOnes.length) return { sel: "", line: "" };
+    const value = (it.campos || {})[ck];
+    if (otherOnes.length === 1) {
+      const o = otherOnes[0], v = relationLevel(cd, value, o.id);
+      const t = T("app.with", { text: (cd.texto || ck), visibleName: visibleName(con, o) });
+      return { line: "", sel: '<select class="field" data-rel-list="' + esc(list) + '" data-id="' + esc(it.id) + '" data-field="' + esc(ck) + '" data-with="' + esc(o.id) + '" title="' + esc(t) + '" aria-label="' + esc(t) + '">' +
         (cd.niveles || []).map((n) => '<option value="' + esc(n.id) + '"' + (n.id === v ? " selected" : "") + ">" + esc(n.texto) + "</option>").join("") + "</select>" };
     }
-    const marca = (App.content.estado.listas[con] || {}).mencion || "";
-    const partes = otros.map((o) => marca + nombreVisible(con, o) + ": " + textoNivel(cd, nivelRelacion(cd, valor, o.id)));
-    return { sel: "", line: '<span class="notes rel" title="' + esc((cd.texto || ck) + ": " + partes.join(" · ")) + '">' + esc(partes.join(" · ")) + "</span>" };
+    const mark = (App.content.estado.listas[con] || {}).mencion || "";
+    const parts = otherOnes.map((o) => mark + visibleName(con, o) + ": " + levelText(cd, relationLevel(cd, value, o.id)));
+    return { sel: "", line: '<span class="notes rel" title="' + esc((cd.texto || ck) + ": " + parts.join(" · ")) + '">' + esc(parts.join(" · ")) + "</span>" };
   }
 
-  // Elementos de las listas de un campo «varios» que están elegidos, como [{lista, el}] (ignora los que ya no existen).
-  function elegidosVarios(cd, valor) {
-    const ids = Array.isArray(valor) ? valor.map(String) : [];
+  // Items of the lists of a «varios» field that are chosen, as [{lista, el}] (it ignores those that no longer exist).
+  function chosenSeveral(cd, value) {
+    const ids = Array.isArray(value) ? value.map(String) : [];
     const res = [];
-    for (const l of cd.listas || []) for (const el of App.partida.list(l)) if (ids.indexOf(el.id) >= 0) res.push({ lista: l, el });
+    for (const l of cd.listas || []) for (const el of App.game.list(l)) if (ids.indexOf(el.id) >= 0) res.push({ lista: l, el });
     return res;
   }
 
-  // Campos que dependen de otros (ej. «Tipo de lugar» decide qué se pide; «Tamaño» solo si el rasgo principal es un asentamiento).
-  // En la lista: `mostrar: { campo: {campo, valores} | [ …todas tienen que cumplirse ] }` e `inferir: { campo: [{campo, valor}] }`
-  // (si el campo está vacío, se deduce de otro que ya tiene dato: así los elementos viejos, sin tipo, se ven bien).
-  function valorEfectivo(lista, campos, k) {
-    return N.packs.fieldValue(App.content.estado.listas[lista], campos, k);
+  // Fields that depend on others (e.g. «Type of place» decides what is asked; «Size» only if the main feature is a settlement).
+  // In the list: `mostrar: { campo: {campo, valores} | [ …all of them have to be met ] }` and `inferir: { campo: [{campo, valor}] }`
+  // (if the field is empty, it is deduced from another one that already has data: so the old items, without a type, look right).
+  function effectiveValue(list, fields, k) {
+    return N.packs.fieldValue(App.content.estado.listas[list], fields, k);
   }
 
-  // El elemento con sus campos como los muestra la ficha: lo que falta toma lo que se deduce (`inferir`) o el `defecto`
-  // (ej. una casilla generada sin «Tipo» vale «casilla» porque tiene código). Lo usan las condiciones `si` de los botones.
-  function conCamposEfectivos(lista, el) {
-    const def = App.content.estado.listas[lista];
-    const campos = Object.assign({}, el.campos || {});
-    for (const k of Object.keys((def && def.campos) || {})) campos[k] = valorEfectivo(lista, el.campos, k);
-    for (const [k, v] of Object.entries(el.campos || {})) if (v !== undefined && v !== null && v !== "") campos[k] = v;
-    return Object.assign({}, el, { campos });
+  // The item with its fields as the sheet shows them: what is missing takes what is deduced (`inferir`) or the `defecto`
+  // (e.g. a generated hex without «Type» counts as «casilla» because it has a code). The `si` conditions of the buttons use it.
+  function withEffectiveFields(list, el) {
+    const def = App.content.estado.listas[list];
+    const fields = Object.assign({}, el.campos || {});
+    for (const k of Object.keys((def && def.campos) || {})) fields[k] = effectiveValue(list, el.campos, k);
+    for (const [k, v] of Object.entries(el.campos || {})) if (v !== undefined && v !== null && v !== "") fields[k] = v;
+    return Object.assign({}, el, { campos: fields });
   }
 
-  function campoVisible(lista, k, campos) {
-    const def = App.content.estado.listas[lista];
+  function visibleField(list, k, fields) {
+    const def = App.content.estado.listas[list];
     const m = def && def.mostrar && def.mostrar[k];
     if (!m) return true;
-    // Todas las condiciones tienen que cumplirse; una `{ "alguna": [ … ] }` se cumple con cualquiera de las de adentro.
-    const cumple = (c) => c && Array.isArray(c.alguna) ? c.alguna.some(cumple) : (((c || {}).valores) || []).map(String).indexOf(valorEfectivo(lista, campos, (c || {}).campo)) >= 0;
-    return [].concat(m).every(cumple);
+    // All the conditions have to be met; a `{ "alguna": [ … ] }` is met with any of those inside.
+    const meets = (c) => c && Array.isArray(c.alguna) ? c.alguna.some(meets) : (((c || {}).valores) || []).map(String).indexOf(effectiveValue(list, fields, (c || {}).campo)) >= 0;
+    return [].concat(m).every(meets);
   }
 
-  // Atributos para los controles de un formulario: dicen de qué lista y campo son y nacen ocultos si todavía no corresponden.
-  function mostrarAttr(lista, k, campos) {
-    const def = App.content.estado.listas[lista];
+  // Attributes for the controls of a form: they say which list and field they belong to and they start hidden if they do not apply yet.
+  function showAttr(list, k, fields) {
+    const def = App.content.estado.listas[list];
     const inf = !!(def && def.inferir && def.inferir[k]);
     if (!def || ((!def.mostrar || !def.mostrar[k]) && !inf)) return "";
-    // Un campo con `inferir` lleva `data-inferir`: mientras no se lo toque (y no tenga dato propio), sigue a los otros
-    // (ej. el largo de un marcador cambia al elegir otro subtipo).
-    const v = (campos || {})[k], propio = v !== undefined && v !== null && v !== "";
-    return 'data-lk="' + esc(lista) + '" data-ck="' + esc(k) + '"' + (inf ? ' data-infer="1"' + (propio ? ' data-touched="1"' : "") : "") + (campoVisible(lista, k, campos) ? "" : " hidden") + " ";
+    // A field with `inferir` carries `data-infer`: as long as it is not touched (and has no data of its own), it follows the others
+    // (e.g. the length of a tracker changes when another subtype is chosen).
+    const v = (fields || {})[k], own = v !== undefined && v !== null && v !== "";
+    return 'data-lk="' + esc(list) + '" data-ck="' + esc(k) + '"' + (inf ? ' data-infer="1"' + (own ? ' data-touched="1"' : "") : "") + (visibleField(list, k, fields) ? "" : " hidden") + " ";
   }
 
-  // Al cambiar un campo en un formulario, muestra u oculta los que dependen de él (los valores de los ocultos no se pierden),
-  // y los campos con `inferir` que todavía no se tocaron toman lo que se deduce de los demás.
-  function aplicarMostrar(form) {
-    const porLista = new Map();
+  // When a field changes in a form, it shows or hides those that depend on it (the values of the hidden ones are not lost),
+  // and the fields with `inferir` that have not been touched yet take what is deduced from the others.
+  function applyShow(form) {
+    const byList = new Map();
     form.querySelectorAll("[data-lk]").forEach((c) => {
       const l = c.dataset.lk;
-      if (!porLista.has(l)) porLista.set(l, leerCampos(form, l));
-      const vis = campoVisible(l, c.dataset.ck, porLista.get(l));
+      if (!byList.has(l)) byList.set(l, readFields(form, l));
+      const vis = visibleField(l, c.dataset.ck, byList.get(l));
       c.hidden = !vis;
       const lb = c.closest("label");
       if (lb) lb.hidden = !vis;
       if (c.dataset.infer && !c.dataset.touched && (c.tagName === "SELECT" || c.tagName === "INPUT")) {
-        const sin = Object.assign({}, porLista.get(l), { [c.dataset.ck]: "" });
-        const v = valorEfectivo(l, sin, c.dataset.ck);
+        const without = Object.assign({}, byList.get(l), { [c.dataset.ck]: "" });
+        const v = effectiveValue(l, without, c.dataset.ck);
         if (c.tagName === "INPUT" || Array.prototype.some.call(c.options, (o) => o.value === v)) c.value = v;
       }
     });
   }
 
-  // Debajo del selector de un campo cuyos valores tienen `descripcion` (ej. el subtipo de un marcador): un desplegable
-  // «? Qué hace cada uno» con el texto y la descripción de cada valor (como el de los botones de la ficha).
-  function queHaceValores(d) {
+  // Below the dropdown of a field whose values have a `descripcion` (e.g. the subtype of a tracker): an unfoldable
+  // «? What each one does» with the text and the description of each value (like that of the sheet's buttons).
+  function whatValuesDo(d) {
     const vals = (d.valores || []).filter((v) => U.isObject(v) && v.descripcion);
     if (!vals.length) return "";
-    return '<details class="what-it-does"' + (App.queHaceAbierto ? " open" : "") + "><summary>" + T("app.what_each_one_does") + "</summary><ul>" +
+    return '<details class="what-it-does"' + (App.whatItDoesOpen ? " open" : "") + "><summary>" + T("app.what_each_one_does") + "</summary><ul>" +
       vals.map((v) => "<li><b>" + esc(v.texto || v.id) + ":</b> " + esc(v.descripcion) + "</li>").join("") + "</ul></details>";
   }
 
-  // Nombre con lo que el paquete pide mostrar antes (campos con `antes_del_nombre`, ej. el código «1307 · Greenhaven»).
-  function nombreVisible(lista, it) {
-    const def = App.content.estado.listas[lista];
-    const antes = Object.entries((def && def.campos) || {}).filter(([, d]) => d.antes_del_nombre).map(([k]) => String((it.campos || {})[k] || "").trim()).filter(Boolean);
-    return (antes.length ? antes.join(" ") + " · " : "") + it.nombre;
+  // Name with what the pack asks to show before it (fields with `antes_del_nombre`, e.g. the code «1307 · Greenhaven»).
+  function visibleName(list, it) {
+    const def = App.content.estado.listas[list];
+    const before = Object.entries((def && def.campos) || {}).filter(([, d]) => d.antes_del_nombre).map(([k]) => String((it.campos || {})[k] || "").trim()).filter(Boolean);
+    return (before.length ? before.join(" ") + " · " : "") + it.nombre;
   }
 
-  // Campo de la lista que apunta a la misma lista (ej. «dentro de»): arma el árbol.
-  function campoPadre(lista) {
-    const e = camposElegibles(lista).find(([, d]) => d.tipo === "lista" && d.lista === lista);
+  // Field of the list that points to the same list (e.g. «inside of»): it builds the tree.
+  function parentField(list) {
+    const e = selectableFields(list).find(([, d]) => d.tipo === "lista" && d.lista === list);
     return e ? e[0] : null;
   }
 
-  // El elemento y todo lo que está adentro suyo (para no ofrecerlos como su propio «dentro de»).
-  function conDescendientes(lista, id) {
-    const ck = campoPadre(lista), res = new Set([id]);
+  // The item and everything inside it (so as not to offer them as its own «inside of»).
+  function withDescendants(list, id) {
+    const ck = parentField(list), res = new Set([id]);
     if (!ck) return res;
-    let crecio = true;
-    while (crecio) {
-      crecio = false;
-      for (const it of App.partida.list(lista)) if (!res.has(it.id) && res.has((it.campos || {})[ck])) { res.add(it.id); crecio = true; }
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const it of App.game.list(list)) if (!res.has(it.id) && res.has((it.campos || {})[ck])) { res.add(it.id); grew = true; }
     }
     return res;
   }
 
-  // Con nombreSiVacio, la opción "sin dato" muestra el nombre del campo (así se sabe qué es cada selector).
-  // `propio` ({lista, id}) evita que un elemento se ofrezca como su propio padre.
-  // Con `perezoso`, un campo que apunta a otra lista trae solo la opción elegida; las demás se cargan al tocarlo
-  // (con cientos de lugares, un desplegable lleno por cada uno haría lento el panel).
-  function selectCampo(k, d, valor, atributos, nombreSiVacio, propio, perezoso) {
-    const nombre = esc(d.texto || k);
+  // With nameIfEmpty, the «no data» option shows the name of the field (so it is known what each dropdown is).
+  // `own` ({lista, id}) prevents an item from being offered as its own parent.
+  // With `lazy`, a field that points to another list brings only the chosen option; the others are loaded when it is touched
+  // (with hundreds of places, a full dropdown for each one would make the panel slow).
+  function fieldSelect(k, d, value, attributes, nameIfEmpty, own, lazy) {
+    const name = esc(d.texto || k);
     if (d.tipo === "relaciones") {
-      // Un cuadro: una fila por elemento de las listas del campo y una columna por nivel (ej. Aliado … Enemigo); una sola
-      // marca por fila. Sin dato, la fila marca el `defecto`. Los tachados solo aparecen si tienen otro nivel.
-      const niveles = d.niveles || [], def0 = String(d.defecto || "");
-      let filas = "";
+      // A box: one row per item of the field's lists and one column per level (e.g. Ally … Enemy); a single
+      // mark per row. Without data, the row marks the `defecto`. The crossed-out ones only appear if they have another level.
+      const levels = d.niveles || [], def0 = String(d.defecto || "");
+      let rows = "";
       for (const l of d.listas || []) {
         const ldef = App.content.estado.listas[l] || {};
-        for (const it of App.partida.list(l)) {
-          const v = nivelRelacion(d, valor, it.id);
-          if ((propio && propio.lista === l && propio.id === it.id) || (it.cerrado && v === def0)) continue;
-          const quien = nombreVisible(l, it);
-          filas += "<tr" + (it.cerrado ? ' class="closed" title="' + T("app.crossed_out") + '"' : "") + '><th scope="row">' + (ldef.mencion ? '<span class="mark">' + esc(ldef.mencion) + "</span>" : "") + esc(quien) + "</th>" +
-            niveles.map((n) => '<td><input type="radio" name="campo-' + esc(k) + "-" + esc(it.id) + '" data-rel="' + esc(k) + '" data-id="' + esc(it.id) + '" value="' + esc(n.id) + '"' +
-              (n.id === v ? " checked" : "") + ' title="' + esc(quien + ": " + n.texto) + '" aria-label="' + esc(quien + ": " + n.texto) + '"></td>').join("") + "</tr>";
+        for (const it of App.game.list(l)) {
+          const v = relationLevel(d, value, it.id);
+          if ((own && own.lista === l && own.id === it.id) || (it.cerrado && v === def0)) continue;
+          const who = visibleName(l, it);
+          rows += "<tr" + (it.cerrado ? ' class="closed" title="' + T("app.crossed_out") + '"' : "") + '><th scope="row">' + (ldef.mencion ? '<span class="mark">' + esc(ldef.mencion) + "</span>" : "") + esc(who) + "</th>" +
+            levels.map((n) => '<td><input type="radio" name="campo-' + esc(k) + "-" + esc(it.id) + '" data-rel="' + esc(k) + '" data-id="' + esc(it.id) + '" value="' + esc(n.id) + '"' +
+              (n.id === v ? " checked" : "") + ' title="' + esc(who + ": " + n.texto) + '" aria-label="' + esc(who + ": " + n.texto) + '"></td>').join("") + "</tr>";
         }
       }
-      return '<fieldset class="several relations"><legend>' + nombre + "</legend>" + (filas
-        ? '<table class="rel-table"><thead><tr><th></th>' + niveles.map((n) => '<th scope="col">' + esc(n.texto) + "</th>").join("") + "</tr></thead><tbody>" + filas + "</tbody></table>"
+      return '<fieldset class="several relations"><legend>' + name + "</legend>" + (rows
+        ? '<table class="rel-table"><thead><tr><th></th>' + levels.map((n) => '<th scope="col">' + esc(n.texto) + "</th>").join("") + "</tr></thead><tbody>" + rows + "</tbody></table>"
         : '<span class="empty">' + T("app.there_is_nobody_to_relate_to_yet") + "</span>") + "</fieldset>";
     }
     if (d.tipo === "varios") {
-      const elegidos = Array.isArray(valor) ? valor.map(String) : [];
+      const chosenOnes = Array.isArray(value) ? value.map(String) : [];
       let ops = "";
       for (const l of d.listas || []) {
         const ldef = App.content.estado.listas[l] || {};
-        for (const it of App.partida.list(l)) {
-          if ((propio && propio.lista === l && propio.id === it.id) || (it.cerrado && elegidos.indexOf(it.id) < 0)) continue;
-          ops += '<label class="several-op' + (it.cerrado ? ' closed" title="' + T("app.crossed_out") : "") + '"><input type="checkbox" name="campo-' + esc(k) + '" value="' + esc(it.id) + '"' + (elegidos.indexOf(it.id) >= 0 ? " checked" : "") + "> " +
-            (ldef.mencion ? '<span class="mark">' + esc(ldef.mencion) + "</span>" : "") + esc(nombreVisible(l, it)) + "</label>";
+        for (const it of App.game.list(l)) {
+          if ((own && own.lista === l && own.id === it.id) || (it.cerrado && chosenOnes.indexOf(it.id) < 0)) continue;
+          ops += '<label class="several-op' + (it.cerrado ? ' closed" title="' + T("app.crossed_out") : "") + '"><input type="checkbox" name="campo-' + esc(k) + '" value="' + esc(it.id) + '"' + (chosenOnes.indexOf(it.id) >= 0 ? " checked" : "") + "> " +
+            (ldef.mencion ? '<span class="mark">' + esc(ldef.mencion) + "</span>" : "") + esc(visibleName(l, it)) + "</label>";
         }
       }
-      return '<fieldset class="several"><legend>' + nombre + "</legend>" + (ops || '<span class="empty">' + T("app.there_is_nobody_to_choose_yet") + "</span>") + "</fieldset>";
+      return '<fieldset class="several"><legend>' + name + "</legend>" + (ops || '<span class="empty">' + T("app.there_is_nobody_to_choose_yet") + "</span>") + "</fieldset>";
     }
     if (d.tipo === "barra") {
-      // En la ficha y al agregar: un número (en el panel, la barra con − y +; ver barraHtml).
-      return '<input type="number" min="0" max="100" step="1" name="campo-' + esc(k) + '" ' + (atributos || "") + ' value="' + esc(valor === undefined || valor === null || valor === "" ? "0" : valor) + '" title="' + nombre + '" aria-label="' + nombre + '">';
+      // On the sheet and when adding: a number (in the panel, the bar with − and +; see barHtml).
+      return '<input type="number" min="0" max="100" step="1" name="campo-' + esc(k) + '" ' + (attributes || "") + ' value="' + esc(value === undefined || value === null || value === "" ? "0" : value) + '" title="' + name + '" aria-label="' + name + '">';
     }
     if (d.tipo === "texto") {
-      return '<input type="text" name="campo-' + esc(k) + '" ' + (atributos || "") + ' value="' + esc(valor === undefined || valor === null ? "" : valor) + '" placeholder="' + nombre + '" title="' + nombre + '" aria-label="' + nombre + '">';
+      return '<input type="text" name="campo-' + esc(k) + '" ' + (attributes || "") + ' value="' + esc(value === undefined || value === null ? "" : value) + '" placeholder="' + name + '" title="' + name + '" aria-label="' + name + '">';
     }
     if (d.tipo === "lista") {
-      const v = valor !== undefined && valor !== null ? String(valor) : "";
-      const fuera = propio && propio.lista === d.lista ? conDescendientes(d.lista, propio.id) : new Set();
-      const ops = App.partida.list(d.lista).filter((it) => !fuera.has(it.id) && (!it.cerrado || it.id === v) && (!perezoso || it.id === v));
-      return '<select name="campo-' + esc(k) + '" ' + (atributos || "") + (perezoso ? ' data-lazy="1"' : "") + ' title="' + nombre + '" aria-label="' + nombre + '">' +
-        '<option value="">' + (nombreSiVacio ? nombre + "…" : T("app.no_data")) + "</option>" +
-        ops.map((it) => '<option value="' + esc(it.id) + '"' + (it.id === v ? " selected" : "") + ">" + esc(nombreVisible(d.lista, it)) + (it.cerrado ? " " + T("app.crossed_out_2") : "") + "</option>").join("") + "</select>";
+      const v = value !== undefined && value !== null ? String(value) : "";
+      const outOnes = own && own.lista === d.lista ? withDescendants(d.lista, own.id) : new Set();
+      const ops = App.game.list(d.lista).filter((it) => !outOnes.has(it.id) && (!it.cerrado || it.id === v) && (!lazy || it.id === v));
+      return '<select name="campo-' + esc(k) + '" ' + (attributes || "") + (lazy ? ' data-lazy="1"' : "") + ' title="' + name + '" aria-label="' + name + '">' +
+        '<option value="">' + (nameIfEmpty ? name + "…" : T("app.no_data")) + "</option>" +
+        ops.map((it) => '<option value="' + esc(it.id) + '"' + (it.id === v ? " selected" : "") + ">" + esc(visibleName(d.lista, it)) + (it.cerrado ? " " + T("app.crossed_out_2") : "") + "</option>").join("") + "</select>";
     }
-    const v = valor !== undefined && valor !== null && valor !== "" ? String(valor) : d.defecto;
-    // `libre`: además de los valores, «Otro (a mano)…» deja escribir uno (`"libre": "numero"`: solo números mayores que 0).
-    // En los formularios el valor escrito va en un cuadro al lado; en el panel (sin lugar para el cuadro), se pide con un cartel.
-    const libre = !!d.libre, propioV = libre && v !== undefined && v !== null && v !== "" && !d.valores.some((o) => o.id === v);
-    const enPanel = /data-list-field/.test(atributos || "");
-    let sel = '<select name="campo-' + esc(k) + '" ' + (atributos || "") + (libre ? ' data-free="' + esc(String(d.libre)) + '" data-before="' + esc(v || "") + '"' : "") + ' title="' + nombre + '" aria-label="' + nombre + '">' +
+    const v = value !== undefined && value !== null && value !== "" ? String(value) : d.defecto;
+    // `libre`: besides the values, «Other (by hand)…» lets one be typed (`"libre": "numero"`: only numbers greater than 0).
+    // In the forms the typed value goes in a box next to it; in the panel (without room for the box), it is asked for with a prompt.
+    const free = !!d.libre, ownV = free && v !== undefined && v !== null && v !== "" && !d.valores.some((o) => o.id === v);
+    const inPanel = /data-list-field/.test(attributes || "");
+    let sel = '<select name="campo-' + esc(k) + '" ' + (attributes || "") + (free ? ' data-free="' + esc(String(d.libre)) + '" data-before="' + esc(v || "") + '"' : "") + ' title="' + name + '" aria-label="' + name + '">' +
       d.valores.map((o) => '<option value="' + esc(o.id) + '"' + (o.id === v ? " selected" : "") + ">" +
-        esc(nombreSiVacio && o.id === "" ? (d.texto || k) + "…" : o.texto) + "</option>").join("") +
-      (propioV && enPanel ? '<option value="' + esc(v) + '" selected>' + esc(v) + "</option>" : "") +
-      (libre ? '<option value="__otro__"' + (propioV && !enPanel ? " selected" : "") + ">" + T("app.other_by_hand") + "</option>" : "") + "</select>";
-    if (libre && !enPanel) {
+        esc(nameIfEmpty && o.id === "" ? (d.texto || k) + "…" : o.texto) + "</option>").join("") +
+      (ownV && inPanel ? '<option value="' + esc(v) + '" selected>' + esc(v) + "</option>" : "") +
+      (free ? '<option value="__otro__"' + (ownV && !inPanel ? " selected" : "") + ">" + T("app.other_by_hand") + "</option>" : "") + "</select>";
+    if (free && !inPanel) {
       sel += '<input class="free-field-num" name="campo-' + esc(k) + '-libre" ' + (d.libre === "numero" ? 'type="number" min="1" step="1"' + (Number(d.max) > 0 ? ' max="' + Number(d.max) + '"' : "") : 'type="text"') +
-        ' value="' + esc(propioV ? v : "") + '" aria-label="' + esc(T("app.by_hand", { text: (d.texto || k) })) + '" placeholder="' + T("app.type") + '"' + (propioV ? "" : " hidden") + ">";
+        ' value="' + esc(ownV ? v : "") + '" aria-label="' + esc(T("app.by_hand", { text: (d.texto || k) })) + '" placeholder="' + T("app.type") + '"' + (ownV ? "" : " hidden") + ">";
     }
     return sel;
   }
 
-  // Valor escrito a mano en un campo `libre`: con "numero", un entero mayor que 0 (si no, null).
-  function valorLibre(d, texto) {
-    const t = String(texto === undefined || texto === null ? "" : texto).trim();
+  // Value typed by hand in a `libre` field: with "numero", a whole number greater than 0 (otherwise, null).
+  function freeValue(d, text) {
+    const t = String(text === undefined || text === null ? "" : text).trim();
     if (!t) return null;
     if (d.libre === "numero") { const n = Math.round(Number(t.replace(",", "."))); return n > 0 ? String(Number(d.max) > 0 ? Math.min(n, Number(d.max)) : n) : null; }
     return t;
   }
 
-  // Campo «barra» en el panel: casilleros llenos y vacíos, con − y + (ver N.barra en js/motor.js).
-  function barraHtml(lista, it, ck, cd) {
-    const b = N.bar(App.content, lista, it, ck);
-    const rotulo = N.barLabel(App.content, lista, it, ck);
-    const nombre = rotulo || cd.texto || ck;
-    const datos = ' data-bar="' + esc(lista) + '" data-id="' + esc(it.id) + '" data-field="' + esc(ck) + '"';
-    // Hasta 30 casilleros se dibujan uno por uno (estirados para llenar la fila); con más, una barra continua que se llena.
-    let segs = "", continua = b.max > 30;
-    if (continua) segs = '<i class="filled" style="width:' + (Math.round((b.valor / b.max) * 1000) / 10) + '%"></i>';
+  // «barra» field in the panel: full and empty boxes, with − and + (see N.bar in js/engine.js).
+  function barHtml(list, it, ck, cd) {
+    const b = N.bar(App.content, list, it, ck);
+    const caption = N.barLabel(App.content, list, it, ck);
+    const name = caption || cd.texto || ck;
+    const data = ' data-bar="' + esc(list) + '" data-id="' + esc(it.id) + '" data-field="' + esc(ck) + '"';
+    // Up to 30 boxes are drawn one by one (stretched to fill the row); with more, a continuous bar that fills up.
+    let segs = "", continues = b.max > 30;
+    if (continues) segs = '<i class="filled" style="width:' + (Math.round((b.valor / b.max) * 1000) / 10) + '%"></i>';
     else for (let i = 1; i <= b.max; i++) segs += '<i class="' + (i <= b.valor ? "filled" : "") + '"></i>';
-    // `color` en el campo: el de los casilleros llenos de esa barra (ej. el lado en contra de un reloj enfrentado).
+    // `color` in the field: that of the full boxes of that bar (e.g. the side against in an opposed clock).
     const color = /^#[0-9a-f]{3,8}$/i.test(String(cd.color || "")) ? ' style="--sec:' + cd.color + '"' : "";
-    return '<span class="bar' + (b.valor >= b.max ? " complete" : "") + '"' + color + ' title="' + esc(T("app.of", { name: nombre, value: b.valor, max: b.max }) + (cd.descripcion ? " — " + cd.descripcion : "")) + '">' +
-      (rotulo ? '<span class="caption">' + esc(rotulo) + "</span>" : "") +
-      '<button type="button"' + datos + ' data-delta="-1" aria-label="' + esc(T("app.lower", { name: nombre })) + '"' + (b.valor <= 0 ? " disabled" : "") + ">−</button>" +
-      '<span class="segs' + (continua ? " solid" : "") + '">' + segs + "</span>" +
+    return '<span class="bar' + (b.valor >= b.max ? " complete" : "") + '"' + color + ' title="' + esc(T("app.of", { name: name, value: b.valor, max: b.max }) + (cd.descripcion ? " — " + cd.descripcion : "")) + '">' +
+      (caption ? '<span class="caption">' + esc(caption) + "</span>" : "") +
+      '<button type="button"' + data + ' data-delta="-1" aria-label="' + esc(T("app.lower", { name: name })) + '"' + (b.valor <= 0 ? " disabled" : "") + ">−</button>" +
+      '<span class="segs' + (continues ? " solid" : "") + '">' + segs + "</span>" +
       '<span class="num">' + b.valor + "/" + b.max + "</span>" +
-      '<button type="button"' + datos + ' data-delta="1" aria-label="' + esc(T("app.raise", { name: nombre })) + '"' + (b.valor >= b.max ? " disabled" : "") + ">+</button></span>";
+      '<button type="button"' + data + ' data-delta="1" aria-label="' + esc(T("app.raise", { name: name })) + '"' + (b.valor >= b.max ? " disabled" : "") + ">+</button></span>";
   }
 
-  // − / + de una barra del panel. Si se llena y el campo declara `al_llenarse`, corre ese procedimiento (deja su mensaje en el diario).
-  // Con `al_mover` en el campo ({ procedimiento, entrada }), no lo mueve acá: corre ese procedimiento (que lo mueve con `avanzar`)
-  // con `entrada.lista`, `entrada.id`, `entrada.campo` y `entrada.cuanto` (+1 o −1), más lo que diga su `entrada`.
-  function moverBarra(lista, id, ck, delta) {
-    if (App.ocupado) return;
-    const el = App.partida.list(lista).find((x) => x.id === id);
-    const cd = el && ((App.content.estado.listas[lista] || {}).campos || {})[ck];
+  // − / + of a bar in the panel. If it fills up and the field declares `al_llenarse`, that procedure is run (it leaves its message in the journal).
+  // With `al_mover` in the field ({ procedimiento, entrada }), it is not moved here: that procedure is run (it moves it with `avanzar`)
+  // with `entrada.lista`, `entrada.id`, `entrada.campo` and `entrada.cuanto` (+1 or −1), plus whatever its `entrada` says.
+  function moveBar(list, id, ck, delta) {
+    if (App.busy) return;
+    const el = App.game.list(list).find((x) => x.id === id);
+    const cd = el && ((App.content.estado.listas[list] || {}).campos || {})[ck];
     if (!cd) return;
-    const b = N.bar(App.content, lista, el, ck);
-    const ahora = Math.max(0, Math.min(b.max, b.valor + delta));
-    if (ahora === b.valor) return;
+    const b = N.bar(App.content, list, el, ck);
+    const now = Math.max(0, Math.min(b.max, b.valor + delta));
+    if (now === b.valor) return;
     const am = cd.al_mover && App.content.procedimientos[cd.al_mover.procedimiento] ? cd.al_mover : null;
     if (am) {
-      const nombre = N.barLabel(App.content, lista, el, ck) || cd.texto || ck;
-      correr(am.procedimiento, Object.assign({ texto: "" }, am.entrada || {}, { lista, id, campo: ck, cuanto: delta }), { texto: "", interpretacion: nombre + (delta > 0 ? " +1" : " −1") });
+      const name = N.barLabel(App.content, list, el, ck) || cd.texto || ck;
+      runSteps(am.procedimiento, Object.assign({ texto: "" }, am.entrada || {}, { lista: list, id, campo: ck, cuanto: delta }), { texto: "", interpretacion: name + (delta > 0 ? " +1" : " −1") });
       return;
     }
-    App.partida.edit(lista, id, { campos: Object.assign({}, el.campos, { [ck]: ahora }) });
-    if (ahora >= b.max && cd.al_llenarse && App.content.procedimientos[cd.al_llenarse]) {
-      correr(cd.al_llenarse, { texto: "", lista, id, nombre: el.nombre, campo: ck, antes: b.valor, ahora, max: b.max }, { texto: "", interpretacion: "" });
+    App.game.edit(list, id, { campos: Object.assign({}, el.campos, { [ck]: now }) });
+    if (now >= b.max && cd.al_llenarse && App.content.procedimientos[cd.al_llenarse]) {
+      runSteps(cd.al_llenarse, { texto: "", lista: list, id, nombre: el.nombre, campo: ck, antes: b.valor, ahora: now, max: b.max }, { texto: "", interpretacion: "" });
     }
   }
 
-  function leerCampos(form, lista) {
-    const campos = {};
-    for (const [k, d] of camposElegibles(lista)) {
+  function readFields(form, list) {
+    const fields = {};
+    for (const [k, d] of selectableFields(list)) {
       if (d.tipo === "relaciones") {
-        // Solo se guarda lo que no es el nivel por defecto: { id → nivel }.
+        // Only what is not the default level is saved: { id → level }.
         const rs = form.querySelectorAll('input[data-rel="' + k + '"]');
         if (!rs.length) continue;
         const rel = {};
         Array.prototype.forEach.call(rs, (r) => { if (r.checked && r.value !== String(d.defecto || "")) rel[r.dataset.id] = r.value; });
-        campos[k] = rel;
+        fields[k] = rel;
         continue;
       }
       if (d.tipo === "varios") {
         const cs = form.querySelectorAll('input[name="campo-' + k + '"]');
-        if (cs.length) campos[k] = Array.prototype.filter.call(cs, (c) => c.checked).map((c) => c.value);
+        if (cs.length) fields[k] = Array.prototype.filter.call(cs, (c) => c.checked).map((c) => c.value);
         continue;
       }
       const c = form.elements["campo-" + k];
       if (c && c.value === "__otro__") {
-        // «Otro (a mano)…»: el valor sale del cuadro de al lado; si quedó vacío o no vale, el campo queda sin dato (vale el defecto).
-        const v = valorLibre(d, (form.elements["campo-" + k + "-libre"] || {}).value);
-        campos[k] = v === null ? "" : v;
-      } else if (c) campos[k] = d.tipo === "barra" ? Math.max(0, Math.round(Number(c.value) || 0)) : c.value;
+        // «Other (by hand)…»: the value comes from the box next to it; if it was left empty or is not valid, the field stays without data (the default counts).
+        const v = freeValue(d, (form.elements["campo-" + k + "-libre"] || {}).value);
+        fields[k] = v === null ? "" : v;
+      } else if (c) fields[k] = d.tipo === "barra" ? Math.max(0, Math.round(Number(c.value) || 0)) : c.value;
     }
-    return campos;
+    return fields;
   }
 
-  function pintarSugerencias(e) {
+  function renderSuggestions(e) {
     let h = "";
     (e.sugerencias || []).forEach((s, i) => {
       const def = App.content.estado.listas[s.lista];
-      const lista = esc(def ? def.texto : s.lista);
+      const list = esc(def ? def.texto : s.lista);
       if (s.tipo === "marcar") {
         if (s.estado === "anotada") h += '<div class="suggestion done">' + T("app.symbols_added") + " " + esc(s.marcas.map((m) => m.marca + m.nombre).join(", ")) + "</div>";
         else if (!s.estado) {
@@ -802,19 +802,19 @@ window.Narrador = Narrador;
         return;
       }
       if (s.tipo === "mover") {
-        // «¿Mover !Hilo con esta nota?» con −1 / +1 por cada barra que se ve en el panel (un conflicto: Ganar y Perder).
-        const it = App.partida.list(s.lista).find((x) => x.id === s.id);
-        const ficha = it ? ' <button type="button" data-edit="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.open_sheet") + "</button>" : "";
-        const conEsta = e.tipo === "jugada" ? T("app.with_this_roll") : T("app.with_this_note");
-        if (s.estado === "anotada") h += '<div class="suggestion done">✓ ' + esc(it ? nombreVisible(s.lista, it) : s.nombre) + ": " + esc(s.hecho || "") + ", " + conEsta + ficha + "</div>";
+        // «Move !Thread with this note?» with −1 / +1 for each bar seen in the panel (a conflict: Win and Lose).
+        const it = App.game.list(s.lista).find((x) => x.id === s.id);
+        const sheet = it ? ' <button type="button" data-edit="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.open_sheet") + "</button>" : "";
+        const withThis = e.tipo === "jugada" ? T("app.with_this_roll") : T("app.with_this_note");
+        if (s.estado === "anotada") h += '<div class="suggestion done">✓ ' + esc(it ? visibleName(s.lista, it) : s.nombre) + ": " + esc(s.hecho || "") + ", " + withThis + sheet + "</div>";
         else if (!s.estado && it && !it.cerrado && def) {
-          const barras = Object.entries(def.campos || {}).filter(([ck, cd]) => cd.tipo === "barra" && cd.al_mover && cd.panel !== false && campoVisible(s.lista, ck, it.campos));
-          if (!barras.length) return;
-          const mando = (ck, delta, nombre, no) => '<button type="button" data-move-sug data-move-field="' + esc(ck) + '" data-delta="' + delta + '" aria-label="' + esc((delta > 0 ? T("app.raise_2") + " " : T("app.lower_2") + " ") + nombre) + '"' + (no ? " disabled" : "") + ">" + (delta > 0 ? "+1" : "−1") + "</button>";
-          h += '<form class="suggestion sug-move" data-entry="' + esc(e.id) + '" data-i="' + i + '">' + T("app.move", { x: esc((def.mencion || "") + nombreVisible(s.lista, it)), withThis: conEsta }) + " " +
-            barras.map(([ck, cd]) => {
-              const b = N.bar(App.content, s.lista, it, ck), nombre = N.barLabel(App.content, s.lista, it, ck) || cd.texto || ck;
-              return '<span class="move-bar" title="' + esc(T("app.of", { name: nombre, value: b.valor, max: b.max })) + '">' + esc(nombre) + " <small>" + b.valor + "/" + b.max + "</small> " + mando(ck, -1, nombre, b.valor <= 0) + mando(ck, 1, nombre, b.valor >= b.max) + "</span>";
+          const bars = Object.entries(def.campos || {}).filter(([ck, cd]) => cd.tipo === "barra" && cd.al_mover && cd.panel !== false && visibleField(s.lista, ck, it.campos));
+          if (!bars.length) return;
+          const control = (ck, delta, name, no) => '<button type="button" data-move-sug data-move-field="' + esc(ck) + '" data-delta="' + delta + '" aria-label="' + esc((delta > 0 ? T("app.raise_2") + " " : T("app.lower_2") + " ") + name) + '"' + (no ? " disabled" : "") + ">" + (delta > 0 ? "+1" : "−1") + "</button>";
+          h += '<form class="suggestion sug-move" data-entry="' + esc(e.id) + '" data-i="' + i + '">' + T("app.move", { x: esc((def.mencion || "") + visibleName(s.lista, it)), withThis: withThis }) + " " +
+            bars.map(([ck, cd]) => {
+              const b = N.bar(App.content, s.lista, it, ck), name = N.barLabel(App.content, s.lista, it, ck) || cd.texto || ck;
+              return '<span class="move-bar" title="' + esc(T("app.of", { name: name, value: b.valor, max: b.max })) + '">' + esc(name) + " <small>" + b.valor + "/" + b.max + "</small> " + control(ck, -1, name, b.valor <= 0) + control(ck, 1, name, b.valor >= b.max) + "</span>";
             }).join(" ") +
             '<button type="button" data-discard-suggestion title="' + T("app.dont_move") + '">×</button></form>';
         }
@@ -823,10 +823,10 @@ window.Narrador = Narrador;
       if (s.tipo === "registro") {
         if (s.estado === "anotada") h += '<div class="suggestion done">' + T("app.added_to_the_log_of", { name: esc(s.nombre) }) + "</div>";
         else if (!s.estado && def && def.registro) {
-          const origenes = (def.registro.origenes || []).map((o) => (typeof o === "string" ? { id: o, texto: o } : o));
+          const origins = (def.registro.origenes || []).map((o) => (typeof o === "string" ? { id: o, texto: o } : o));
           h += '<form class="suggestion" data-entry="' + esc(e.id) + '" data-i="' + i + '">' + T("app.add_to_the_log_of", { name: esc(s.nombre) }) + " " +
             '<input name="texto" class="with-mentions" value="' + esc(s.texto) + '" aria-label="' + T("app.text_for_the_log") + '">' +
-            (origenes.length ? '<select name="origen" aria-label="' + T("app.where_it_came_from") + '">' + origenes.map((o) => '<option value="' + esc(o.id) + '"' + (o.id === "nota" ? " selected" : "") + ">" + esc(o.texto) + "</option>").join("") + "</select>" : "") +
+            (origins.length ? '<select name="origen" aria-label="' + T("app.where_it_came_from") + '">' + origins.map((o) => '<option value="' + esc(o.id) + '"' + (o.id === "nota" ? " selected" : "") + ">" + esc(o.texto) + "</option>").join("") + "</select>" : "") +
             '<button class="primary">' + T("app.add") + '</button><button type="button" data-discard-suggestion title="' + T("app.dont_add") + '">×</button></form>';
         }
         return;
@@ -849,23 +849,23 @@ window.Narrador = Narrador;
         return;
       }
       if (s.tipo === "nota-en") {
-        const it = App.partida.list(s.lista).find((x) => x.id === s.id);
-        const ficha = it ? ' <button type="button" data-edit="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.open_sheet") + "</button>" : "";
+        const it = App.game.list(s.lista).find((x) => x.id === s.id);
+        const sheet = it ? ' <button type="button" data-edit="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.open_sheet") + "</button>" : "";
         if (s.estado === "anotada") {
-          // Se muestra la nota misma en un cuadro (como las notas de escena). Si después se corrigió en la ficha, va el texto
-          // de la ficha (el cuadro de notas o la línea del registro enlazada a este mensaje); si ya no está, el que se anotó.
-          const enFicha = it ? (it.anotaciones || []).concat(it.registro || []).filter((a) => a.diario === e.id) : [];
-          const a = enFicha.find((x) => x.texto === s.texto) || (enFicha.length === 1 ? enFicha[0] : null);
-          const texto = a ? a.texto : s.texto;
-          // Con un botón que se lleva la nota (ej. «Anotar y avanzar»), la nota quedó en el mensaje de ese botón (más abajo).
-          if (!a && s.boton && texto) h += '<div class="suggestion done">' + T("app.written_down_in_with_the_note_is", { x: esc(it ? nombreVisible(s.lista, it) : s.nombre), button: esc(s.boton), sheet: ficha }) + "</div>";
-          else h += texto
-            ? '<div class="note-in-journal"><div class="ctx-caption">' + T("app.note_on", { x: esc(it ? nombreVisible(s.lista, it) : s.nombre), sheet: ficha }) + "</div>" +
-              '<div class="note-text">' + resaltarMenciones(texto) + "</div></div>"
-            : '<div class="suggestion done">' + T("app.no_note", { name: esc(s.nombre), sheet: ficha }) + "</div>";
+          // The note itself is shown in a box (like the scene notes). If it was later corrected on the sheet, the sheet's text
+          // goes (the notes box or the log line linked to this message); if it is gone, the one that was written down.
+          const inSheet = it ? (it.anotaciones || []).concat(it.registro || []).filter((a) => a.diario === e.id) : [];
+          const a = inSheet.find((x) => x.texto === s.texto) || (inSheet.length === 1 ? inSheet[0] : null);
+          const text = a ? a.texto : s.texto;
+          // With a button that takes the note along (e.g. «Write down and advance»), the note stayed in that button's message (further down).
+          if (!a && s.boton && text) h += '<div class="suggestion done">' + T("app.written_down_in_with_the_note_is", { x: esc(it ? visibleName(s.lista, it) : s.nombre), button: esc(s.boton), sheet: sheet }) + "</div>";
+          else h += text
+            ? '<div class="note-in-journal"><div class="ctx-caption">' + T("app.note_on", { x: esc(it ? visibleName(s.lista, it) : s.nombre), sheet: sheet }) + "</div>" +
+              '<div class="note-text">' + highlightMentions(text) + "</div></div>"
+            : '<div class="suggestion done">' + T("app.no_note", { name: esc(s.nombre), sheet: sheet }) + "</div>";
         }
         else if (!s.estado && it) {
-          h += '<form class="suggestion" data-entry="' + esc(e.id) + '" data-i="' + i + '">' + T("app.write_it_down_in", { visibleName: esc(nombreVisible(s.lista, it)), list: lista }) + " " +
+          h += '<form class="suggestion" data-entry="' + esc(e.id) + '" data-i="' + i + '">' + T("app.write_it_down_in", { visibleName: esc(visibleName(s.lista, it)), list: list }) + " " +
             '<textarea name="notas" rows="1" class="note-sug" placeholder="' + T("app.note_optional") + '" aria-label="' + T("app.note") + '">' + esc(s.texto || "") + "</textarea>" +
             '<button class="primary">' + T("app.write_down") + "</button>" +
             (s.botones || []).map((b, j) => '<button data-sug-button="' + j + '">' + esc(b.texto) + "</button>").join("") +
@@ -874,19 +874,19 @@ window.Narrador = Narrador;
         return;
       }
       if (s.estado === "anotada") {
-        const it = s.nombre ? App.partida.find(s.lista, s.nombre) : null;
-        h += '<div class="suggestion done">' + T("app.written_down_in", { list: lista, name: esc(s.nombre) }) + (s.enSala ? T("app.in", { inRoom: esc(s.enSala) }) : "") +
+        const it = s.nombre ? App.game.find(s.lista, s.nombre) : null;
+        h += '<div class="suggestion done">' + T("app.written_down_in", { list: list, name: esc(s.nombre) }) + (s.enSala ? T("app.in", { inRoom: esc(s.enSala) }) : "") +
           (it ? ' <button type="button" data-edit="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.open_sheet") + "</button>" : "") + "</div>";
       }
       else if (!s.estado && def) {
-        // Con `s.id` (sugerencia «sobre» algo que ya existe) se completa ese elemento: los campos parten de los suyos.
-        const sobre = s.id ? App.partida.list(s.lista).find((x) => x.id === s.id) : null;
-        const vals = sobre ? Object.assign({}, sobre.campos, s.campos) : s.campos;
-        if (sobre) for (const k of s.vaciar || []) vals[k] = "";
+        // With `s.id` (suggestion «about» something that already exists) that item is completed: the fields start from its own.
+        const over = s.id ? App.game.list(s.lista).find((x) => x.id === s.id) : null;
+        const vals = over ? Object.assign({}, over.campos, s.campos) : s.campos;
+        if (over) for (const k of s.vaciar || []) vals[k] = "";
         h += '<form class="suggestion" data-entry="' + esc(e.id) + '" data-i="' + i + '">' +
-          (s.pregunta ? '<span class="sug-question">' + esc(s.pregunta) + "</span>" : sobre ? T("app.complete", { visibleName: esc(nombreVisible(s.lista, sobre)), list: lista }) + " " : T("app.write_it_down_in_2", { list: lista }) + " ") +
+          (s.pregunta ? '<span class="sug-question">' + esc(s.pregunta) + "</span>" : over ? T("app.complete", { visibleName: esc(visibleName(s.lista, over)), list: list }) + " " : T("app.write_it_down_in_2", { list: list }) + " ") +
           '<input name="nombre" value="' + esc(s.nombre) + '" placeholder="' + T("app.name") + '" aria-label="' + T("app.name") + '">' +
-          camposSimples(s.lista).map(([k, d]) => selectCampo(k, d, valorEfectivo(s.lista, vals, k), mostrarAttr(s.lista, k, vals))).join("") +
+          simpleFields(s.lista).map(([k, d]) => fieldSelect(k, d, effectiveValue(s.lista, vals, k), showAttr(s.lista, k, vals))).join("") +
           '<textarea name="notas" rows="1" class="note-sug" placeholder="' + T("app.note_optional") + '" aria-label="' + T("app.note") + '">' + esc(s.notas || "") + "</textarea>" +
           '<button class="primary">' + T("app.write_down") + "</button>" +
           '<button type="button" data-discard-suggestion title="' + T("app.dont_write_down") + '">×</button>' +
@@ -896,342 +896,342 @@ window.Narrador = Narrador;
     return h;
   }
 
-  // Formulario en línea para escribir (o corregir) una nota del diario o la interpretación de una tirada (`modo`:
-  // "agregar", "editar" o "interpretar"). Ctrl+Enter guarda, Esc cancela.
-  function pintarFormNota(e, modo) {
-    const nueva = modo === "agregar", interpreta = modo === "interpretar";
-    return '<form class="journal-note-form" data-entry="' + esc(e.id) + '" data-mode="' + modo + '">' +
-      '<textarea name="texto" rows="2" placeholder="' + (interpreta ? T("app.what_does_it_mean_in_your_story") : nueva ? T("app.note_about_this") : T("app.note")) + '" aria-label="' + (interpreta ? T("app.interpretation") : T("app.text_of_the_note")) + '">' +
-      esc(nueva ? "" : interpreta ? e.significado || "" : e.texto) + "</textarea>" +
-      '<button class="primary">' + (nueva ? T("app.add_note") : T("app.save")) + '</button><button type="button" data-cancel-note>' + T("app.cancel") + "</button>" + (interpreta ? pintarIA(e.id) + pintarEnvioIA(e.id) : "") + "</form>";
+  // Inline form to write (or correct) a journal note or the interpretation of a roll (`mode`:
+  // "agregar", "editar" or "interpretar"). Ctrl+Enter saves, Esc cancels.
+  function renderNoteForm(e, mode) {
+    const newOne = mode === "agregar", interprets = mode === "interpretar";
+    return '<form class="journal-note-form" data-entry="' + esc(e.id) + '" data-mode="' + mode + '">' +
+      '<textarea name="texto" rows="2" placeholder="' + (interprets ? T("app.what_does_it_mean_in_your_story") : newOne ? T("app.note_about_this") : T("app.note")) + '" aria-label="' + (interprets ? T("app.interpretation") : T("app.text_of_the_note")) + '">' +
+      esc(newOne ? "" : interprets ? e.significado || "" : e.texto) + "</textarea>" +
+      '<button class="primary">' + (newOne ? T("app.add_note") : T("app.save")) + '</button><button type="button" data-cancel-note>' + T("app.cancel") + "</button>" + (interprets ? renderAi(e.id) + renderAiSend(e.id) : "") + "</form>";
   }
 
-  // ---- Interpretar con IA (opcional; ver js/consulta.js) ----
-  // Solo si está js/interpretacion.js y el jugador la prendió en Opciones.
-  const opcionesIA = () => Object.assign({}, N.query.DEFAULTS, App.prefs.ia);
-  const iaPrendida = () => N.query.hasAny() && !!opcionesIA().activa;
-  const consultaIA = N.query.create((id) => {
-    // Se cambia solo esta parte del cuadro: lo que el jugador esté escribiendo al lado no se toca.
-    const nodo = document.querySelector('.journal-note-form [data-ai-of="' + CSS.escape(id) + '"]');
-    if (!nodo) return;
-    const conFoco = nodo.contains(document.activeElement);
-    nodo.outerHTML = pintarIA(id);
-    if (!conFoco) return;
-    // Si el jugador sigue acá, que la espera o la propuesta queden a la vista.
-    const nuevo = document.querySelector('[data-ai-of="' + CSS.escape(id) + '"]'), boton = nuevo && nuevo.querySelector("button");
-    if (boton) boton.focus({ preventScroll: true });
-    if (nuevo) nuevo.scrollIntoView({ block: "nearest" });
+  // ---- Interpret with AI (optional; see js/query.js) ----
+  // Only if js/interpretation.js is there and the player turned it on in Options.
+  const aiOptions = () => Object.assign({}, N.query.DEFAULTS, App.prefs.ia);
+  const aiOn = () => N.query.hasAny() && !!aiOptions().activa;
+  const aiQuery = N.query.create((id) => {
+    // Only this part of the box is changed: what the player is writing next to it is not touched.
+    const node = document.querySelector('.journal-note-form [data-ai-of="' + CSS.escape(id) + '"]');
+    if (!node) return;
+    const focused = node.contains(document.activeElement);
+    node.outerHTML = renderAi(id);
+    if (!focused) return;
+    // If the player is still here, the wait or the proposal should stay in view.
+    const fresh = document.querySelector('[data-ai-of="' + CSS.escape(id) + '"]'), button = fresh && fresh.querySelector("button");
+    if (button) button.focus({ preventScroll: true });
+    if (fresh) fresh.scrollIntoView({ block: "nearest" });
   });
 
-  // La parte de la IA en el cuadro de «Interpretación»: el botón, la espera, la propuesta o el error.
-  function pintarIA(id) {
-    if (!iaPrendida()) return "";
-    const s = consultaIA.of(id);
-    const boton = (op, texto, titulo) => '<button type="button" data-ai="' + op + '" data-id="' + esc(id) + '" title="' + esc(titulo) + '">' + texto + "</button>";
-    const pedir = boton("pedir", T("app.interpret_with_ai"), T("app.ask_the_ai_for_an_idea_nothing"));
+  // The AI part in the «Interpretation» box: the button, the wait, the proposal or the error.
+  function renderAi(id) {
+    if (!aiOn()) return "";
+    const s = aiQuery.of(id);
+    const button = (op, text, title) => '<button type="button" data-ai="' + op + '" data-id="' + esc(id) + '" title="' + esc(title) + '">' + text + "</button>";
+    const ask = button("pedir", T("app.interpret_with_ai"), T("app.ask_the_ai_for_an_idea_nothing"));
     let h = "";
-    if (s.waiting) h = '<p class="ai-waiting">' + T("app.waiting_for_the_ai") + " " + boton("cancelar", T("app.cancel_the_request"), T("app.stop_waiting_for_the_answer")) + "</p>";
+    if (s.waiting) h = '<p class="ai-waiting">' + T("app.waiting_for_the_ai") + " " + button("cancelar", T("app.cancel_the_request"), T("app.stop_waiting_for_the_answer")) + "</p>";
     else {
       if (s.error) h += '<p class="ai-error" role="alert">' + esc(s.error) + "</p>";
       if (s.propuesta) {
-        h += '<div class="ai-proposal"><small>' + T("app.proposal_from_the_ai_not_saved") + '</small><div class="note-text">' + resaltarMenciones(s.propuesta) + "</div>" +
-          boton("usar", T("app.use"), T("app.save_it_as_your_interpretation_you_can")) + boton("pedir", T("app.another"), T("app.ask_for_another_proposal")) + boton("descartar", T("app.discard"), T("app.remove_it_without_saving_anything")) + "</div>";
-      } else h += pedir;
+        h += '<div class="ai-proposal"><small>' + T("app.proposal_from_the_ai_not_saved") + '</small><div class="note-text">' + highlightMentions(s.propuesta) + "</div>" +
+          button("usar", T("app.use"), T("app.save_it_as_your_interpretation_you_can")) + button("pedir", T("app.another"), T("app.ask_for_another_proposal")) + button("descartar", T("app.discard"), T("app.remove_it_without_saving_anything")) + "</div>";
+      } else h += ask;
     }
     return '<div class="ai' + (s.waiting || s.error || s.propuesta ? " ai-wide" : "") + '" data-ai-of="' + esc(id) + '" aria-live="polite">' + h + "</div>";
   }
 
-  // Lo que se le manda a la IA para esa entrada: lo mismo para el pedido y para «Ver qué se manda».
-  const datosIA = (e) => N.query.data(App.partida, App.content, e, App.prefs.pistas);
+  // What is sent to the AI for that entry: the same for the request and for «See what is sent».
+  const aiData = (e) => N.query.data(App.game, App.content, e, App.prefs.pistas);
 
-  // «Ver qué se manda», plegado: se arma recién al abrirlo y se actualiza con cada cambio de la partida.
-  function pintarEnvioIA(id) {
-    if (!iaPrendida()) return "";
-    const abierto = App.envioIA === id;
-    return '<details class="ai-request" data-ai-request="' + esc(id) + '"' + (abierto ? " open" : "") + "><summary>" + T("app.see_what_is_sent") + "</summary><div>" + (abierto ? htmlEnvioIA(id) : "") + "</div></details>";
+  // «See what is sent», folded: it is built only when opened and it is updated with each change of the game.
+  function renderAiSend(id) {
+    if (!aiOn()) return "";
+    const isOpen = App.aiSend === id;
+    return '<details class="ai-request" data-ai-request="' + esc(id) + '"' + (isOpen ? " open" : "") + "><summary>" + T("app.see_what_is_sent") + "</summary><div>" + (isOpen ? aiSendHtml(id) : "") + "</div></details>";
   }
-  function htmlEnvioIA(id) {
-    const e = App.partida.journalEntry(id);
+  function aiSendHtml(id) {
+    const e = App.game.journalEntry(id);
     if (!e) return "";
-    const d = datosIA(e);
-    const valor = (v) => (v === undefined ? "<i>" + T("app.not_sent") + "</i>" : !v.length ? "<i>" + T("app.empty") + "</i>" : Array.isArray(v) ? "<ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : esc(v));
+    const d = aiData(e);
+    const value = (v) => (v === undefined ? "<i>" + T("app.not_sent") + "</i>" : !v.length ? "<i>" + T("app.empty") + "</i>" : Array.isArray(v) ? "<ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : esc(v));
     return "<dl>" + [[T("app.type_2"), d.tipo], [T("app.game_language"), d.idioma], [T("app.context"), d.contexto], [T("app.facts"), d.hechos], [T("app.question"), d.pregunta], [T("app.words"), d.palabras]]
-      .map(([nombre, v]) => "<dt>" + nombre + "</dt><dd>" + valor(v) + "</dd>").join("") + "</dl>";
+      .map(([name, v]) => "<dt>" + name + "</dt><dd>" + value(v) + "</dd>").join("") + "</dl>";
   }
-  function refrescarEnvioIA() {
-    const nodo = document.querySelector(".ai-request[open]");
-    if (nodo) nodo.lastElementChild.innerHTML = htmlEnvioIA(nodo.dataset.aiRequest);
+  function refreshAiSend() {
+    const node = document.querySelector(".ai-request[open]");
+    if (node) node.lastElementChild.innerHTML = aiSendHtml(node.dataset.aiRequest);
   }
   document.addEventListener("toggle", (ev) => {
     const t = ev.target;
     if (!t.classList || !t.classList.contains("ai-request") || !t.isConnected) return;
-    App.envioIA = t.open ? t.dataset.aiRequest : null;
-    if (t.open) refrescarEnvioIA();
+    App.aiSend = t.open ? t.dataset.aiRequest : null;
+    if (t.open) refreshAiSend();
   }, true);
 
-  function accionIA(op, id) {
-    if (op === "cancelar") consultaIA.cancel();
-    else if (op === "descartar") consultaIA.discard();
+  function aiAction(op, id) {
+    if (op === "cancelar") aiQuery.cancel();
+    else if (op === "descartar") aiQuery.discard();
     else if (op === "pedir") {
-      const e = App.partida.journalEntry(id);
+      const e = App.game.journalEntry(id);
       if (!e) return;
-      refrescarEnvioIA();
-      consultaIA.ask(id, datosIA(e), opcionesIA());
+      refreshAiSend();
+      aiQuery.ask(id, aiData(e), aiOptions());
     } else if (op === "usar") {
-      const campo = document.querySelector('.journal-note-form[data-entry="' + CSS.escape(id) + '"] textarea');
-      if (campo && campo.value.trim() && !confirm(T("app.replace_what_is_written_in_the_box"))) return;
-      App.partida.saveMeaning(id, consultaIA.takeToken(id));
-      abrirEditorNota(null);
+      const field = document.querySelector('.journal-note-form[data-entry="' + CSS.escape(id) + '"] textarea');
+      if (field && field.value.trim() && !confirm(T("app.replace_what_is_written_in_the_box"))) return;
+      App.game.saveMeaning(id, aiQuery.takeToken(id));
+      openNoteEditor(null);
     }
   }
 
-  // Lo que el jugador escribió con «Interpretación», debajo del resultado: con ✓ y una línea verde al costado (o el cuadro
-  // para escribirlo). En una tirada descartada se ve, pero no se cambia.
-  function pintarSignificado(e) {
-    if (!e.descartada && App.editorNota && App.editorNota.id === e.id && App.editorNota.modo === "interpretar") return pintarFormNota(e, "interpretar");
-    return htmlSignificado(e.significado, e.descartada ? "" : '<div class="meaning-actions"><button type="button" class="hints-button" data-interpret="' + esc(e.id) + '" title="' + T("app.correct_the_interpretation") + '">' + T("app.edit") + "</button>" +
+  // What the player wrote with «Interpretation», below the result: with ✓ and a green line at the side (or the box
+  // to write it). In a discarded roll it is seen, but not changed.
+  function renderMeaning(e) {
+    if (!e.descartada && App.noteEditor && App.noteEditor.id === e.id && App.noteEditor.modo === "interpretar") return renderNoteForm(e, "interpretar");
+    return meaningHtml(e.significado, e.descartada ? "" : '<div class="meaning-actions"><button type="button" class="hints-button" data-interpret="' + esc(e.id) + '" title="' + T("app.correct_the_interpretation") + '">' + T("app.edit") + "</button>" +
       '<button type="button" class="hints-button" data-delete-meaning="' + esc(e.id) + '" title="' + T("app.delete_the_interpretation_the_roll") + '">' + T("app.delete") + "</button></div>");
   }
-  function htmlSignificado(texto, acciones) {
-    return texto ? '<div class="meaning"><span class="tick" title="' + T("app.your_interpretation") + '" aria-label="' + T("app.interpretation") + '">✓</span><div class="note-text">' + resaltarMenciones(texto) + "</div>" + (acciones || "") + "</div>" : "";
+  function meaningHtml(text, actions) {
+    return text ? '<div class="meaning"><span class="tick" title="' + T("app.your_interpretation") + '" aria-label="' + T("app.interpretation") + '">✓</span><div class="note-text">' + highlightMentions(text) + "</div>" + (actions || "") + "</div>" : "";
   }
 
-  // El botón «Interpretación»: solo si la tirada da algo para interpretar (ver `seInterpreta` en js/pistas.js) y todavía
-  // no tiene nada escrito (después se cambia con «Editar»).
-  function botonInterpretar(e) {
-    if (e.significado || (App.editorNota && App.editorNota.id === e.id && App.editorNota.modo === "interpretar") || !N.hints.isInterpreted(App.content, e)) return "";
+  // The «Interpretation» button: only if the roll gives something to interpret (see `isInterpreted` in js/hints.js) and
+  // nothing is written yet (afterwards it is changed with «Edit»).
+  function interpretButton(e) {
+    if (e.significado || (App.noteEditor && App.noteEditor.id === e.id && App.noteEditor.modo === "interpretar") || !N.hints.isInterpreted(App.content, e)) return "";
     return '<button type="button" class="hints-button" data-interpret="' + esc(e.id) + '" title="' + T("app.write_what_this_means_in_your_story") + '">' + T("app.interpretation") + "</button>";
   }
 
-  function pintarEntradaDiario(e) {
-    const borrar = '<button class="delete" title="' + T("app.delete_from_the_journal") + '" data-delete="' + esc(e.id) + '">×</button>';
-    const ed = App.editorNota && App.editorNota.id === e.id ? App.editorNota.modo : null;
-    // Botones al pasar el cursor: editar el texto (solo notas) y sumarle una nota a la entrada.
+  function renderJournalEntry(e) {
+    const remove = '<button class="delete" title="' + T("app.delete_from_the_journal") + '" data-delete="' + esc(e.id) + '">×</button>';
+    const ed = App.noteEditor && App.noteEditor.id === e.id ? App.noteEditor.modo : null;
+    // Buttons on hover: edit the text (only notes) and add a note to the entry.
     const acc = e.descartada ? "" :
       (e.tipo === "nota" ? '<button class="acc-entry acc-2" title="' + T("app.edit_this_note") + '" data-edit-note="' + esc(e.id) + '">✎</button>' : "") +
       (e.tipo === "jugada" || e.tipo === "nota" || e.tipo === "escena" ? '<button class="acc-entry acc-1" title="' + T("app.add_a_note_about_this") + '" data-note-about="' + esc(e.id) + '">' + T("app.note_2") + "</button>" : "");
-    const agregando = ed === "agregar" ? pintarFormNota(e, "agregar") : "";
+    const adding = ed === "agregar" ? renderNoteForm(e, "agregar") : "";
     if (e.tipo === "escena") {
-      // El nombre abre la nota de la escena en Contexto (premisa y notas «>»).
-      const nota = App.partida.sceneNote(e.escena);
-      return '<div class="d-scene">' + borrar + acc + (nota ? '<button type="button" class="link" data-ctx-open="' + esc(nota.id) + '" title="' + T("app.open_the_scene_note_in_context") + '"><strong>' + esc(e.texto) + "</strong></button>" : "<strong>" + esc(e.texto) + "</strong>") +
-        (e.expectativa ? '<div class="expectation">' + esc(e.expectativa) + "</div>" : "") + agregando + "</div>";
+      // The name opens the scene's note in Context (premise and «>» notes).
+      const note = App.game.sceneNote(e.escena);
+      return '<div class="d-scene">' + remove + acc + (note ? '<button type="button" class="link" data-ctx-open="' + esc(note.id) + '" title="' + T("app.open_the_scene_note_in_context") + '"><strong>' + esc(e.texto) + "</strong></button>" : "<strong>" + esc(e.texto) + "</strong>") +
+        (e.expectativa ? '<div class="expectation">' + esc(e.expectativa) + "</div>" : "") + adding + "</div>";
     }
-    if (e.tipo === "sistema") return '<div class="d-system">' + borrar + esc(e.texto) + "</div>";
+    if (e.tipo === "sistema") return '<div class="d-system">' + remove + esc(e.texto) + "</div>";
     if (e.tipo === "contexto") {
-      // Si lo escrito quedó en un cuadro de la nota y después se corrigió allá, se ve el texto corregido.
-      const nota = App.partida.contextNotes().find((n) => n.id === e.notaId);
-      const cuadro = nota && (nota.anotaciones || []).find((a) => a.diario === e.id);
-      return '<div class="d-context">' + borrar + '<div class="ctx-caption">' + T("app.context") + (e.titulo ? " · " + esc(e.titulo) : "") + "</div>" +
-        '<div class="note-text">' + resaltarMenciones(cuadro ? cuadro.texto : e.texto) + "</div></div>";
+      // If what was written stayed in a box of the note and was later corrected there, the corrected text is seen.
+      const note = App.game.contextNotes().find((n) => n.id === e.notaId);
+      const box = note && (note.anotaciones || []).find((a) => a.diario === e.id);
+      return '<div class="d-context">' + remove + '<div class="ctx-caption">' + T("app.context") + (e.titulo ? " · " + esc(e.titulo) : "") + "</div>" +
+        '<div class="note-text">' + highlightMentions(box ? box.texto : e.texto) + "</div></div>";
     }
     if (e.tipo === "nota") {
-      // Una nota que salió de interpretar el texto (no de la marca de nota) muestra la etiqueta: se puede corregir a otra cosa y tira.
-      const etiqueta = e.interp && !e.descartada ? pintarEtiqueta(e) :
-        (e.aprendizaje && !e.descartada ? '<div class="interpreted editable-tag">' + pintarAprendizaje(e) + "</div>" : "");
-      return '<div class="d-note' + (e.sobre ? " hanging" : "") + (e.deEscena ? " of-scene" : "") + (e.descartada ? " discarded" : "") + '">' + borrar + acc +
+      // A note that came from interpreting the text (not from the note mark) shows the tag: it can be corrected to something else and it rolls.
+      const tag = e.interp && !e.descartada ? renderTag(e) :
+        (e.aprendizaje && !e.descartada ? '<div class="interpreted editable-tag">' + renderLearning(e) + "</div>" : "");
+      return '<div class="d-note' + (e.sobre ? " hanging" : "") + (e.deEscena ? " of-scene" : "") + (e.descartada ? " discarded" : "") + '">' + remove + acc +
         (e.deEscena ? '<div class="ctx-caption" title="' + T("app.shown_as_a_box_in_the_scene") + '">' + T("app.scene_note") + "</div>" : "") +
-        (ed === "editar" ? pintarFormNota(e, "editar") : '<div class="note-text">' + resaltarMenciones(e.texto) + (e.editada ? ' <span class="edited" title="' + T("app.the_text_was_corrected") + '">' + T("app.edited") + "</span>" : "") + "</div>") +
-        etiqueta + sugerenciasYTirarDeNuevo(e) + agregando + "</div>";
+        (ed === "editar" ? renderNoteForm(e, "editar") : '<div class="note-text">' + highlightMentions(e.texto) + (e.editada ? ' <span class="edited" title="' + T("app.the_text_was_corrected") + '">' + T("app.edited") + "</span>" : "") + "</div>") +
+        tag + suggestionsAndRollAgain(e) + adding + "</div>";
     }
-    let h = '<div class="d-roll' + (e.descartada ? " discarded" : "") + '">' + borrar + acc;
-    if (e.texto) h += '<div class="player">' + resaltarMenciones(e.texto) + "</div>";
-    if (e.interp) h += pintarEtiqueta(e);
+    let h = '<div class="d-roll' + (e.descartada ? " discarded" : "") + '">' + remove + acc;
+    if (e.texto) h += '<div class="player">' + highlightMentions(e.texto) + "</div>";
+    if (e.interp) h += renderTag(e);
     else if (e.interpretacion) h += '<div class="interpreted">' + esc(e.interpretacion) + "</div>";
-    // Resultado retenido (paso `ofrecer`, ej. «¿Pasa algo?» al entrar en una sala): primero se elige y, al tirar, se ve todo junto.
-    if (e.retenida && !e.descartada) return h + pintarRetenida(e) + agregando + "</div>";
+    // Held result (`ofrecer` step, e.g. «Does anything happen?» on entering a room): first it is chosen and, on rolling, everything is seen together.
+    if (e.retenida && !e.descartada) return h + renderHeld(e) + adding + "</div>";
     h += '<div class="lines">';
-    const lineas = e.lineas || [];
-    const linea = (l) => '<div class="l-' + esc(l.tipo) + '">' + lineaConTabla(l) + "</div>";
-    // Las tiradas se pliegan (solo se ve el resultado); si la jugada no tiene otra cosa que mostrar, quedan a la vista.
-    const plegar = lineas.some((l) => l.tipo !== "mecanico");
-    for (let i = 0; i < lineas.length; i++) {
-      if (!plegar || lineas[i].tipo !== "mecanico") { h += linea(lineas[i]); continue; }
+    const lines = e.lineas || [];
+    const line = (l) => '<div class="l-' + esc(l.tipo) + '">' + lineWithTable(l) + "</div>";
+    // The rolls are folded (only the result is seen); if the roll has nothing else to show, they stay in view.
+    const collapse = lines.some((l) => l.tipo !== "mecanico");
+    for (let i = 0; i < lines.length; i++) {
+      if (!collapse || lines[i].tipo !== "mecanico") { h += line(lines[i]); continue; }
       let j = i;
-      while (j < lineas.length && lineas[j].tipo === "mecanico") j++;
-      const grupo = lineas.slice(i, j);
-      h += '<details class="rolls"><summary>' + (grupo.length === 1 ? T("app.1_roll") : T("app.rolls", { nGroup: grupo.length })) + "</summary>" + grupo.map(linea).join("") + "</details>";
+      while (j < lines.length && lines[j].tipo === "mecanico") j++;
+      const group = lines.slice(i, j);
+      h += '<details class="rolls"><summary>' + (group.length === 1 ? T("app.1_roll") : T("app.rolls", { nGroup: group.length })) + "</summary>" + group.map(line).join("") + "</details>";
       i = j - 1;
     }
-    // Mensaje de cierre de escena: mientras siga siendo la última y esté cerrada, se puede reabrir.
-    // Los cierres hechos antes de que existiera la marca se reconocen por la intención «Fin de escena» o ese texto (el último de esa escena).
-    const ult = App.partida.currentScene();
-    const esCierre = (x) => x.tipo === "jugada" && !x.descartada && (x.cierraEscena || (ult && x.escena === ult.numero && (U.normalizeText(x.texto || "") === "fin de escena" || U.normalizeText(x.interpretacion || "") === "fin de escena" || (x.interp && x.interp.intencion === "fin_escena"))));
-    if (e.tipo === "jugada" && esCierre(e) && ult && !ult.abierta && ult.numero === e.escena &&
-        App.partida.datos.diario.filter(esCierre).pop() === e) {
-      h += '<button type="button" class="reopen-scene" data-reopen-scene="' + esc(ult.numero) + '" title="' + T("app.undoes_the_closing_the_scene_is_open") + '">' + T("app.reopen_scene") + "</button>";
+    // Scene closing message: as long as it is still the last one and is closed, it can be reopened.
+    // The closings made before the mark existed are recognized by the «End of scene» intent or that text (the last one of that scene).
+    const latest = App.game.currentScene();
+    const isClosing = (x) => x.tipo === "jugada" && !x.descartada && (x.cierraEscena || (latest && x.escena === latest.numero && (U.normalizeText(x.texto || "") === "fin de escena" || U.normalizeText(x.interpretacion || "") === "fin de escena" || (x.interp && x.interp.intencion === "fin_escena"))));
+    if (e.tipo === "jugada" && isClosing(e) && latest && !latest.abierta && latest.numero === e.escena &&
+        App.game.datos.diario.filter(isClosing).pop() === e) {
+      h += '<button type="button" class="reopen-scene" data-reopen-scene="' + esc(latest.numero) + '" title="' + T("app.undoes_the_closing_the_scene_is_open") + '">' + T("app.reopen_scene") + "</button>";
     }
-    return h + "</div>" + pintarSignificado(e) + (e.descartada ? "" : pintarBotonesEntrada(e) + pintarPistas(e) + pintarPlanoEnEntrada(e) + sugerenciasYTirarDeNuevo(e)) + agregando + "</div>";
+    return h + "</div>" + renderMeaning(e) + (e.descartada ? "" : renderEntryButtons(e) + renderHints(e) + renderPlanInEntry(e) + suggestionsAndRollAgain(e)) + adding + "</div>";
   }
 
-  // Valor de la opción que agrega la tarjeta de un resultado retenido a cada selector: no hacer esa tirada.
-  const NO_TIRAR = "__no_tirar";
+  // Value of the option that the card of a held result adds to each dropdown: do not make that roll.
+  const NO_ROLL = "__no_tirar";
 
-  // La tarjeta de un resultado retenido: cada tirada ofrecida con sus selectores (lo sugerido ya elegido, más «No hacer
-  // esta tirada»), el «Tirar» y los avisos del paquete. Lo que salió en la tirada queda oculto hasta apretar «Tirar».
-  function pintarRetenida(e) {
+  // The card of a held result: each roll offered with its dropdowns (what is suggested already chosen, plus «Do not make
+  // this roll»), «Roll» and the pack's notices. What came up in the roll stays hidden until «Roll» is pressed.
+  function renderHeld(e) {
     let h = "";
-    const avisos = [];
+    const notices = [];
     (e.retenida.ofertas || []).forEach((o, i) => {
-      const it = intencionDe(o.intencion, o.paquete);
-      const titulo = it ? it.texto || it.id : o.intencion;
-      h += '<div class="interpreted editable-tag" data-held="' + esc(e.id) + '"><span>' + esc(titulo) + "</span>";
-      for (const [k, def] of selectoresDe(it)) {
+      const it = intentOf(o.intencion, o.paquete);
+      const title = it ? it.texto || it.id : o.intencion;
+      h += '<div class="interpreted editable-tag" data-held="' + esc(e.id) + '"><span>' + esc(title) + "</span>";
+      for (const [k, def] of selectorsOf(it)) {
         const v = (o.parametros || {})[k];
         h += '<select data-held-offer="' + i + '" data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' +
-          opcionesHtml(opcionesParametro(def, v), v, sinTabla) +
-          '<option value="' + NO_TIRAR + '">' + T("app.dont_make_this_roll") + "</option></select>";
+          optionsHtml(paramOptions(def, v), v, withoutTable) +
+          '<option value="' + NO_ROLL + '">' + T("app.dont_make_this_roll") + "</option></select>";
       }
       h += "</div>";
-      if (o.aviso) avisos.push(o.aviso);
+      if (o.aviso) notices.push(o.aviso);
     });
     h += '<div class="lines"><div class="l-ayuda">' + T("app.choose_and_press_roll_everything_that") + "</div>" +
-      avisos.map((a) => '<div class="l-ayuda">' + esc(a) + "</div>").join("") + "</div>";
+      notices.map((a) => '<div class="l-ayuda">' + esc(a) + "</div>").join("") + "</div>";
     return h + '<div class="result-buttons"><button type="button" class="primary" data-drop="' + esc(e.id) + '">' + T("app.roll") + "</button></div>";
   }
 
-  // «Tirar» en un resultado retenido: corre las tiradas elegidas (salvo «No hacer esta tirada») y suma lo que dan a la
-  // misma entrada, después de lo que ya había salido. Así todo aparece junto.
-  async function soltarRetenida(id) {
-    if (App.ocupado) return;
-    const e = App.partida.journalEntry(id);
+  // «Roll» in a held result: it runs the chosen rolls (except «Do not make this roll») and adds what they give to the
+  // same entry, after what had already come up. So everything appears together.
+  async function releaseHeld(id) {
+    if (App.busy) return;
+    const e = App.game.journalEntry(id);
     if (!e || !e.retenida) return;
-    const elegidos = {};
+    const chosenOnes = {};
     for (const s of document.querySelectorAll('[data-held="' + CSS.escape(id) + '"] select[data-held-offer]')) {
-      (elegidos[s.dataset.heldOffer] = elegidos[s.dataset.heldOffer] || {})[s.dataset.param] = s.value;
+      (chosenOnes[s.dataset.heldOffer] = chosenOnes[s.dataset.heldOffer] || {})[s.dataset.param] = s.value;
     }
-    await resolverRetenida(e, elegidos);
+    await resolveHeld(e, chosenOnes);
   }
 
-  // `elegidos`: { índice de la oferta: { parámetro: valor } }; sin nada para una oferta, va lo sugerido. Con `sinTirar`, no se tira nada.
-  async function resolverRetenida(e, elegidos, sinTirar) {
-    const lineas = (e.lineas || []).slice();
-    const rastro = { tiradas: ((e.rastro && e.rastro.tiradas) || []).slice(), elegidos: ((e.rastro && e.rastro.elegidos) || []).slice() };
-    const sugerencias = (e.sugerencias || []).slice();
-    if (!sinTirar) {
-      App.ocupado = true;
+  // `chosenOnes`: { index of the offer: { parameter: value } }; with nothing for an offer, what is suggested goes. With `withoutRolling`, nothing is rolled.
+  async function resolveHeld(e, chosenOnes, withoutRolling) {
+    const lines = (e.lineas || []).slice();
+    const trace = { tiradas: ((e.rastro && e.rastro.tiradas) || []).slice(), elegidos: ((e.rastro && e.rastro.elegidos) || []).slice() };
+    const suggestions = (e.sugerencias || []).slice();
+    if (!withoutRolling) {
+      App.busy = true;
       try {
         for (const [i, o] of (e.retenida.ofertas || []).entries()) {
-          const params = Object.assign({}, o.parametros || {}, (elegidos || {})[i] || {});
-          if (Object.values(params).includes(NO_TIRAR)) continue;
-          const proc = N.interpreter.procedure(intencionDe(o.intencion, o.paquete), params);
+          const params = Object.assign({}, o.parametros || {}, (chosenOnes || {})[i] || {});
+          if (Object.values(params).includes(NO_ROLL)) continue;
+          const proc = N.interpreter.procedure(intentOf(o.intencion, o.paquete), params);
           if (!proc) continue;
-          const r = await App.motor.execute(proc, Object.assign({ texto: "" }, params));
-          lineas.push(...r.lineas);
-          rastro.tiradas.push(...(r.tiradas || []));
-          rastro.elegidos.push(...(r.elegidos || []));
-          sugerencias.push(...(r.sugerencias || []));
+          const r = await App.engine.execute(proc, Object.assign({ texto: "" }, params));
+          lines.push(...r.lineas);
+          trace.tiradas.push(...(r.tiradas || []));
+          trace.elegidos.push(...(r.elegidos || []));
+          suggestions.push(...(r.sugerencias || []));
         }
       } catch (err) {
-        lineas.push({ tipo: "aviso", texto: T("app.error", { message: err.message }) });
+        lines.push({ tipo: "aviso", texto: T("app.error", { message: err.message }) });
       }
-      App.ocupado = false;
+      App.busy = false;
     }
-    e.lineas = lineas;
-    e.rastro = rastro.tiradas.length || rastro.elegidos.length ? rastro : undefined;
-    e.sugerencias = sugerencias;
+    e.lineas = lines;
+    e.rastro = trace.tiradas.length || trace.elegidos.length ? trace : undefined;
+    e.sugerencias = suggestions;
     delete e.retenida;
-    App.partida.save();
-    pintarDiario();
+    App.game.save();
+    renderJournal();
   }
 
-  // Al retener un resultado nuevo, los anteriores que quedaron sin «Tirar» se muestran como están (sin esas tiradas).
-  function soltarRetenidasAnteriores() {
-    for (const x of App.partida.datos.diario) if (x.retenida && !x.descartada) delete x.retenida;
+  // When a new result is held, the earlier ones left without «Roll» are shown as they are (without those rolls).
+  function releaseEarlierHeld() {
+    for (const x of App.game.datos.diario) if (x.retenida && !x.descartada) delete x.retenida;
   }
 
-  // Botones que dejó el paso `botones` de un procedimiento (ej. «Intercambio: Casi imposible … Casi seguro»).
-  // Un grupo con `clave` solo se muestra en la última entrada del diario que tiene esa clave (las anteriores quedan sin botones).
-  function pintarBotonesEntrada(e) {
+  // Buttons left by the `botones` step of a procedure (e.g. «Exchange: Almost impossible … Almost certain»).
+  // A group with `clave` is only shown in the last journal entry that has that key (the earlier ones are left without buttons).
+  function renderEntryButtons(e) {
     if (!e.botones || !e.botones.length) return "";
-    const diario = App.partida.datos.diario;
+    const journal = App.game.datos.diario;
     let h = "";
     e.botones.forEach((g, gi) => {
-      if (g.plegado || !grupoVisible(e, g, diario)) return;
-      h += '<div class="result-buttons">' + (g.titulo ? '<span class="buttons-caption">' + esc(g.titulo) + "</span>" : "") + botonesDeGrupo(e, g, gi) + cuadroDeGrupo(e, g, gi) + "</div>";
+      if (g.plegado || !visibleGroup(e, g, journal)) return;
+      h += '<div class="result-buttons">' + (g.titulo ? '<span class="buttons-caption">' + esc(g.titulo) + "</span>" : "") + groupButtons(e, g, gi) + groupBox(e, g, gi) + "</div>";
     });
     return h;
   }
 
-  // `con_texto` de un grupo: un cuadro de texto opcional (ej. «¿Qué intentás?») debajo de sus botones. Lo escrito se
-  // guarda mientras tanto en `App.textosBotones` (así no se pierde si el diario se repinta) y, al apretar un botón,
-  // queda como el texto del jugador de esa tirada.
-  function cuadroDeGrupo(e, g, gi) {
+  // `con_texto` of a group: an optional text box (e.g. «What are you trying to do?») below its buttons. What is written is
+  // kept meanwhile in `App.buttonTexts` (so it is not lost if the journal is repainted) and, when a button is pressed,
+  // it stays as the player's text for that roll.
+  function groupBox(e, g, gi) {
     if (!g.con_texto) return "";
-    const clave = e.id + ":" + gi, valor = (App.textosBotones || {})[clave] || "";
-    return '<input type="text" class="text-buttons" data-text-buttons="' + esc(clave) + '" placeholder="' + esc(g.con_texto) + '" aria-label="' + esc(g.con_texto) + '" value="' + esc(valor) + '">';
+    const key = e.id + ":" + gi, value = (App.buttonTexts || {})[key] || "";
+    return '<input type="text" class="text-buttons" data-text-buttons="' + esc(key) + '" placeholder="' + esc(g.con_texto) + '" aria-label="' + esc(g.con_texto) + '" value="' + esc(value) + '">';
   }
 
-  function botonesDeGrupo(e, g, gi) {
+  function groupButtons(e, g, gi) {
     return g.botones.map((b, bi) => '<button type="button" data-entry-button="' + esc(e.id) + '" data-g="' + gi + '" data-b="' + bi + '"' +
-      (b.descripcion || b.atajo ? ' title="' + esc(descPlana(b.descripcion) || T("app.typed_shortcut", { shortcut: b.atajo })) + '"' : "") + ">" + esc(b.texto) + "</button>").join("");
+      (b.descripcion || b.atajo ? ' title="' + esc(plainDesc(b.descripcion) || T("app.typed_shortcut", { shortcut: b.atajo })) + '"' : "") + ">" + esc(b.texto) + "</button>").join("");
   }
 
-  // Un grupo de botones se ve si tiene botones (o, plegado, una explicación) y, con `clave`, si esta es la última entrada que la usa.
-  function grupoVisible(e, g, diario) {
+  // A group of buttons is seen if it has buttons (or, folded, an explanation) and, with `clave`, if this is the last entry that uses it.
+  function visibleGroup(e, g, journal) {
     if (!(g.botones && g.botones.length) && !(g.plegado && g.explicacion)) return false;
     if (g.clave === null || g.clave === undefined) return true;
-    const ultima = (diario || App.partida.datos.diario).filter((x) => !x.descartada && (x.botones || []).some((y) => y.clave === g.clave)).pop();
-    return ultima === e;
+    const last = (journal || App.game.datos.diario).filter((x) => !x.descartada && (x.botones || []).some((y) => y.clave === g.clave)).pop();
+    return last === e;
   }
 
-  // Texto de un grupo plegado: párrafos separados por una línea en blanco, **negrita** y saltos de línea.
-  function htmlExplicacion(t) {
+  // Text of a folded group: paragraphs separated by an empty line, **bold** and line breaks.
+  function explanationHtml(t) {
     return String(t || "").split(/\n{2,}/).map((p) => "<p>" + esc(p.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>").join("");
   }
 
-  // Grupos plegados (paso `botones` con `plegado`): un botón al lado de «Pistas» que abre la explicación y sus botones.
-  function pintarPlegados(e) {
-    const res = { botones: "", cuerpos: "" };
+  // Folded groups (`botones` step with `plegado`): a button next to «Hints» that opens the explanation and its buttons.
+  function renderCollapsed(e) {
+    const res = { botones: "", bodies: "" };
     if (!e.botones || !e.botones.length || e.descartada) return res;
     e.botones.forEach((g, gi) => {
-      if (!g.plegado || !grupoVisible(e, g)) return;
+      if (!g.plegado || !visibleGroup(e, g)) return;
       res.botones += '<button type="button" class="hints-button" data-fold="' + esc(e.id) + '" data-g="' + gi + '" aria-expanded="' +  !!g.abierto + '">' +
         (g.abierto ? "▾ " : "▸ ") + esc(g.titulo || T("app.more")) + "</button>";
-      if (g.abierto) res.cuerpos += '<div class="hints-body fold-body">' + htmlExplicacion(g.explicacion) +
-        (g.botones && g.botones.length ? '<div class="result-buttons">' + botonesDeGrupo(e, g, gi) + "</div>" : "") + "</div>";
+      if (g.abierto) res.bodies += '<div class="hints-body fold-body">' + explanationHtml(g.explicacion) +
+        (g.botones && g.botones.length ? '<div class="result-buttons">' + groupButtons(e, g, gi) + "</div>" : "") + "</div>";
     });
     return res;
   }
 
-  function alternarPlegado(id, gi) {
-    const e = App.partida.journalEntry(id);
+  function toggleCollapsed(id, gi) {
+    const e = App.game.journalEntry(id);
     const g = e && e.botones ? e.botones[gi] : null;
     if (!g) return;
     g.abierto = !g.abierto;
-    App.partida.change();
-    repintarDiarioQuieto();
+    App.game.change();
+    repaintJournalStill();
   }
 
-  // ---------- Pistas para interpretar una tirada (sin IA) ----------
-  // Un desplegable debajo del resultado: junta lo que ya hay en la partida y señala por dónde conectarlo (ver js/pistas.js).
-  // Se arma al abrirlo, con lo que hay en ese momento; queda abierto o cerrado en el diario.
+  // ---------- Hints to interpret a roll (without AI) ----------
+  // An unfoldable below the result: it gathers what is already in the game and points out where to connect it (see js/hints.js).
+  // It is built when opened, with what there is at that moment; it stays open or closed in the journal.
 
-  function enlaceElemento(lista, id, nombre) {
-    return '<a href="#" class="mention tag" data-see-tag="' + esc(lista) + '" data-id="' + esc(id) + '" title="' + T("app.open_the_sheet") + '">' + esc(nombre) + "</a>";
+  function itemLink(list, id, name) {
+    return '<a href="#" class="mention tag" data-see-tag="' + esc(list) + '" data-id="' + esc(id) + '" title="' + T("app.open_the_sheet") + '">' + esc(name) + "</a>";
   }
 
-  function pistasSeccion(titulo, cuerpo, abierta, clase) {
-    return '<details class="hints-sec ' + (clase || "") + '"' + (abierta ? " open" : "") + "><summary>" + titulo + "</summary>" + cuerpo + "</details>";
+  function hintsSection(title, body, openOne, className) {
+    return '<details class="hints-sec ' + (className || "") + '"' + (openOne ? " open" : "") + "><summary>" + title + "</summary>" + body + "</details>";
   }
 
-  // Arma las pistas con los pesos que el jugador ajustó (preferencia de este navegador).
-  function armarPistas(e) {
-    return N.hints.build(App.partida, App.content, e, App.prefs.pistas);
+  // Builds the hints with the weights the player adjusted (preference of this browser).
+  function buildHints(e) {
+    return N.hints.build(App.game, App.content, e, App.prefs.pistas);
   }
 
-  function pintarCuerpoPistas(d) {
+  function renderHintsBody(d) {
     const L = (arr) => "<ul>" + arr.map((x) => "<li>" + x + "</li>").join("") + "</ul>";
     let h = "";
 
-    // Lo más relevante, de más a menos
+    // The most relevant, from most to least
     if (d.relevant.length) {
-      h += pistasSeccion(T("app.most_relevant"), '<p class="muted"><small>' + T("app.sorted_by_a_score_who_is_involved") + "</small></p>" +
+      h += hintsSection(T("app.most_relevant"), '<p class="muted"><small>' + T("app.sorted_by_a_score_who_is_involved") + "</small></p>" +
         '<ol class="hints-relevant">' + d.relevant.map((x) => {
-          const nombre = x.tipo === "nota"
+          const name = x.tipo === "nota"
             ? '<button type="button" class="link" data-ctx-open="' + esc(x.id) + '">' + esc(x.nombre) + "</button>"
-            : enlaceElemento(x.lista, x.id, x.nombre);
-          return "<li>" + nombre + ' <small class="muted">' + esc(x.textList) + (x.cerrado ? " · " + T("app.crossed_out_3") : "") + '</small> <span class="hints-score" title="' + T("app.relevance_score") + '">' + x.score + "</span>" +
+            : itemLink(x.lista, x.id, x.nombre);
+          return "<li>" + name + ' <small class="muted">' + esc(x.textList) + (x.cerrado ? " · " + T("app.crossed_out_3") : "") + '</small> <span class="hints-score" title="' + T("app.relevance_score") + '">' + x.score + "</span>" +
             '<div class="hints-reasons">' + esc(x.reasons.join(" · ")) + "</div>" +
             (x.campos && x.campos.length ? '<div class="hints-fields">' + esc(x.campos.join(" · ")) + "</div>" : "") +
             (x.excerpt ? '<div class="hints-excerpt">' + esc(x.excerpt).replace(/«([^»]*)»/g, "<mark>$1</mark>") + "</div>" : "") + "</li>";
@@ -1239,521 +1239,521 @@ window.Narrador = Narrador;
         (d.relevantTotal > d.relevant.length ? '<p class="muted"><small>' + T("app.and_more_with_a_lower_score_they", { x: (d.relevantTotal - d.relevant.length) }) + "</small></p>" : ""), true, "pistas-top");
     }
 
-    // Ganchos: lo más relevante cruzado con las palabras de la tirada (plantillas del paquete)
+    // Hooks: the most relevant crossed with the words of the roll (templates of the pack)
     if (d.ganchos.length) {
-      h += pistasSeccion(T("app.hooks", { nHooks: d.ganchos.length }), '<p class="muted"><small>' + T("app.crossings_between_what_is_most") + "</small></p>" +
+      h += hintsSection(T("app.hooks", { nHooks: d.ganchos.length }), '<p class="muted"><small>' + T("app.crossings_between_what_is_most") + "</small></p>" +
         L(d.ganchos.map((g) => esc(g.texto).replace(/«[^»]*»|“[^”]*”/g, "<b>$&</b>"))), true, "pistas-ganchos");
     }
 
-    // Preguntas guía
-    if (d.preguntas.length) h += pistasSeccion(T("app.questions_to_think_it_over"), L(d.preguntas.map(esc)), true, "hints-questions");
+    // Guiding questions
+    if (d.preguntas.length) h += hintsSection(T("app.questions_to_think_it_over"), L(d.preguntas.map(esc)), true, "hints-questions");
 
-    // Todo lo demás, plegado
-    let resto = "";
+    // Everything else, folded
+    let rest = "";
     if (d.involucrados.length) {
-      resto += pistasSeccion(T("app.involved", { nInvolved: d.involucrados.length }), d.involucrados.map((f) => {
+      rest += hintsSection(T("app.involved", { nInvolved: d.involucrados.length }), d.involucrados.map((f) => {
         const cs = Object.values(f.campos).map((c) => esc(c.texto) + ": <b>" + esc(c.valor) + "</b>");
-        let x = '<div class="hints-sheet"><div>' + enlaceElemento(f.lista, f.id, f.nombre) + ' <small class="muted">' + esc(f.textList) + (f.cerrado ? " · " + T("app.crossed_out_3") : "") + "</small></div>";
+        let x = '<div class="hints-sheet"><div>' + itemLink(f.lista, f.id, f.nombre) + ' <small class="muted">' + esc(f.textList) + (f.cerrado ? " · " + T("app.crossed_out_3") : "") + "</small></div>";
         if (cs.length) x += '<div class="hints-fields">' + cs.join(" · ") + "</div>";
         if (f.notas) x += '<div class="hints-text">' + esc(f.notas).replace(/\n/g, "<br>") + "</div>";
         if (f.registro.length) x += '<div class="hints-text"><small class="muted">' + T("app.log") + (f.logTotal > f.registro.length ? " " + T("app.last_of", { nLog: f.registro.length, logTotal: f.logTotal }) : "") + "</small>" + L(f.registro.map(esc)) + "</div>";
         if (f.conexiones.length) {
           x += '<div class="hints-text"><small class="muted">' + T("app.connections") + "</small>" + L(f.conexiones.map((c) =>
-            enlaceElemento(c.lista, c.id, c.nombre) + ' <small class="muted">' + esc(c.textList) + (c.cerrado ? " · " + T("app.crossed_out_3") : "") + "</small>" +
-            (c.tipo ? " · " + esc(c.tipo) : "") + ' <span class="cn-points" title="' + T("app.intensity_of_5", { strength: c.fuerza }) + '">' + puntos(c.fuerza) + "</span>" + (c.nota ? " · " + esc(c.nota) : ""))) + "</div>";
+            itemLink(c.lista, c.id, c.nombre) + ' <small class="muted">' + esc(c.textList) + (c.cerrado ? " · " + T("app.crossed_out_3") : "") + "</small>" +
+            (c.tipo ? " · " + esc(c.tipo) : "") + ' <span class="cn-points" title="' + T("app.intensity_of_5", { strength: c.fuerza }) + '">' + points(c.fuerza) + "</span>" + (c.nota ? " · " + esc(c.nota) : ""))) + "</div>";
         }
         return x + "</div>";
       }).join(""), false);
     } else {
-      resto += pistasSeccion(T("app.involved_2"), '<p class="empty">' + T("app.this_roll_doesnt_name_anyone_from_your") + "</p>", false);
+      rest += hintsSection(T("app.involved_2"), '<p class="empty">' + T("app.this_roll_doesnt_name_anyone_from_your") + "</p>", false);
     }
     const nm = d.escena.messages.length;
     let esc2 = nm ? '<ol class="hints-scene">' + d.escena.messages.map((m) => '<li class="m-' + esc(m.tipo) + '">' + (m.tipo === "nota" ? "<small class=\"muted\">" + T("app.note") + "</small> " : "") +
       (m.tipo === "jugada" ? [m.texto && "<b>" + esc(m.texto) + "</b>", esc(m.respuesta || ""), m.significado && '<span class="hints-meaning">' + esc(m.significado) + "</span>"].filter(Boolean).join(" → ") : esc(m.texto)) + "</li>").join("") + "</ol>"
       : '<p class="empty">' + T("app.nothing_has_happened_yet_before_this") + "</p>";
-    if (d.escena.named.length) esc2 += '<p><small class="muted">' + T("app.named_in_the_scene") + "</small> " + d.escena.named.map((n) => enlaceElemento(n.lista, n.id, n.nombre) + ' <small class="muted">(' + esc(n.textList) + ")</small>").join(" · ") + "</p>";
-    resto += pistasSeccion(T("app.scene_message_so_far", { x: (d.escena.numero || T("app.no_scene")), nm }), esc2, false);
+    if (d.escena.named.length) esc2 += '<p><small class="muted">' + T("app.named_in_the_scene") + "</small> " + d.escena.named.map((n) => itemLink(n.lista, n.id, n.nombre) + ' <small class="muted">(' + esc(n.textList) + ")</small>").join(" · ") + "</p>";
+    rest += hintsSection(T("app.scene_message_so_far", { x: (d.escena.numero || T("app.no_scene")), nm }), esc2, false);
     if (d.related.length) {
-      resto += pistasSeccion(T("app.related", { nRelatedM: d.related.length }), L(d.related.map((x) => enlaceElemento(x.lista, x.id, x.nombre) + ' <small class="muted">' + esc(x.textList) + " · " + esc(x.reasons.join(", ")) + "</small>")), false);
+      rest += hintsSection(T("app.related", { nRelatedM: d.related.length }), L(d.related.map((x) => itemLink(x.lista, x.id, x.nombre) + ' <small class="muted">' + esc(x.textList) + " · " + esc(x.reasons.join(", ")) + "</small>")), false);
     }
     const cx = d.contexto;
     if (cx.relatedOnes.length || cx.others.length) {
-      let c = cx.relatedOnes.map((n) => '<div class="hints-sheet"><button type="button" class="link" data-ctx-open="' + esc(n.id) + '" title="' + T("app.open_the_whole_note") + '">' + esc(n.titulo) + '</button> <small class="muted">' + esc(n.motivo) + '</small><div class="hints-text">' + htmlNota(n.excerpt || n.texto) + "</div></div>").join("");
+      let c = cx.relatedOnes.map((n) => '<div class="hints-sheet"><button type="button" class="link" data-ctx-open="' + esc(n.id) + '" title="' + T("app.open_the_whole_note") + '">' + esc(n.titulo) + '</button> <small class="muted">' + esc(n.motivo) + '</small><div class="hints-text">' + noteHtml(n.excerpt || n.texto) + "</div></div>").join("");
       if (cx.others.length) c += '<p><small class="muted">' + T("app.other_notes_title_only") + "</small> " + cx.others.map((n) => '<button type="button" class="link" data-ctx-open="' + esc(n.id) + '">' + esc(n.titulo) + "</button>").join(" · ") + "</p>";
-      resto += pistasSeccion(T("app.context_of_related_notes", { nRelatedF: cx.relatedOnes.length, x: (cx.relatedOnes.length + cx.others.length) }), c, false);
+      rest += hintsSection(T("app.context_of_related_notes", { nRelatedF: cx.relatedOnes.length, x: (cx.relatedOnes.length + cx.others.length) }), c, false);
     }
-    if (d.otros.length) resto += pistasSeccion(T("app.other_loose_ends"), d.otros.map((g) => "<p><small class=\"muted\">" + esc(g.textList) + ":</small> " + esc(g.names.join(", ")) + "</p>").join(""), false);
-    h += '<details class="hints-sec hints-rest"><summary>' + T("app.everything_else") + "</summary>" + resto + "</details>";
+    if (d.otros.length) rest += hintsSection(T("app.other_loose_ends"), d.otros.map((g) => "<p><small class=\"muted\">" + esc(g.textList) + ":</small> " + esc(g.names.join(", ")) + "</p>").join(""), false);
+    h += '<details class="hints-sec hints-rest"><summary>' + T("app.everything_else") + "</summary>" + rest + "</details>";
 
-    // Pie: más palabras (una tirada que va al diario) y copiar
+    // Foot: more words (a roll that goes to the journal) and copy
     h += '<div class="hints-foot">';
     for (const i of d.inspiracion) h += '<button type="button" data-hints-more="' + i.atajo + '" data-entry="' + esc(d.entrada) + '" title="' + T("app.roll_more_words") + '" >' + T("app.roll_more", { text: esc(i.texto) }) + "</button>";
     h += '<button type="button" data-hints-copy="' + esc(d.entrada) + '" title="' + T("app.copies_all_of_this_as_plain_text") + '">' + T("app.copy_as_text") + "</button></div>";
     return '<div class="hints-body">' + h + "</div>";
   }
 
-  function pintarPistas(e) {
-    const pl = pintarPlegados(e);
-    let boton = "", cuerpo = "";
+  function renderHints(e) {
+    const pl = renderCollapsed(e);
+    let button = "", body = "";
     if (e.tipo === "jugada" && !e.descartada && !e.previa && !(e.interp && e.interp.pendiente) && (e.lineas || []).some((l) => l.tipo !== "aviso")) {
-      const abierta = !!e.pistas;
-      if (abierta) {
-        try { cuerpo = pintarCuerpoPistas(armarPistas(e)); }
-        catch (err) { cuerpo = '<p class="empty">' + T("app.could_not_put_the_hints_together", { message: esc(err.message) }) + "</p>"; }
+      const openOne = !!e.pistas;
+      if (openOne) {
+        try { body = renderHintsBody(buildHints(e)); }
+        catch (err) { body = '<p class="empty">' + T("app.could_not_put_the_hints_together", { message: esc(err.message) }) + "</p>"; }
       }
-      boton = '<button type="button" class="hints-button" data-hints="' + esc(e.id) + '" aria-expanded="' + abierta + '" title="' + T("app.material_for_interpreting_this_who_is") + '">' +
-        (abierta ? "▾" : "▸") + " " + T("app.hints") + "</button>";
+      button = '<button type="button" class="hints-button" data-hints="' + esc(e.id) + '" aria-expanded="' + openOne + '" title="' + T("app.material_for_interpreting_this_who_is") + '">' +
+        (openOne ? "▾" : "▸") + " " + T("app.hints") + "</button>";
     }
-    boton = botonInterpretar(e) + boton;
-    if (!boton && !pl.botones) return "";
-    return '<div class="hints"><div class="hints-row">' + boton + pl.botones + "</div>" + cuerpo + pl.cuerpos + "</div>";
+    button = interpretButton(e) + button;
+    if (!button && !pl.botones) return "";
+    return '<div class="hints"><div class="hints-row">' + button + pl.botones + "</div>" + body + pl.bodies + "</div>";
   }
 
-  function alternarPistas(id) {
-    const e = App.partida.journalEntry(id);
+  function toggleHints(id) {
+    const e = App.game.journalEntry(id);
     if (!e) return;
     e.pistas = !e.pistas;
-    App.partida.change();
-    repintarDiarioQuieto();
+    App.game.change();
+    repaintJournalStill();
   }
 
-  function textoPistas(id) {
-    const e = App.partida.journalEntry(id);
-    return e ? N.hints.toText(armarPistas(e)) : "";
+  function hintsText(id) {
+    const e = App.game.journalEntry(id);
+    return e ? N.hints.toText(buildHints(e)) : "";
   }
 
-  function copiarTexto(texto, alTerminar) {
+  function copyText(text, onFinish) {
     const manual = () => {
       const t = document.createElement("textarea");
-      t.value = texto; t.style.position = "fixed"; t.style.opacity = "0";
+      t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
       document.body.appendChild(t); t.select();
       let ok = false;
-      try { ok = document.execCommand("copy"); } catch (err) { /* sin permiso */ }
+      try { ok = document.execCommand("copy"); } catch (err) { /* no permission */ }
       t.remove();
-      alTerminar(ok);
+      onFinish(ok);
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(() => alTerminar(true), manual);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => onFinish(true), manual);
     else manual();
   }
 
-  // «Tirar más palabras» desde las pistas: el PNJ (o lo que sea) principal se pasa como parámetro si la tirada lo admite.
-  function pistasTirarMas(idAtajo, idEntrada) {
-    const e = App.partida.journalEntry(idEntrada);
-    const a = App.content.interprete.atajos[idAtajo];
+  // «Roll more words» from the hints: the main NPC (or whatever it is) is passed as a parameter if the roll allows it.
+  function hintsRollMore(shortcutId, entryId) {
+    const e = App.game.journalEntry(entryId);
+    const a = App.content.interprete.atajos[shortcutId];
     if (!e || !a) return;
-    const d = armarPistas(e);
+    const d = buildHints(e);
     const extra = {};
-    const intencion = a.intencion ? intencionDe(a.intencion) : null;
-    if (d.principal && intencion) {
-      for (const [k, def] of Object.entries(intencion.parametros || {})) if (def.mencion && listaDeMarca(def.mencion) === d.principal.lista) extra[k] = d.principal.nombre;
+    const intent = a.intencion ? intentOf(a.intencion) : null;
+    if (d.principal && intent) {
+      for (const [k, def] of Object.entries(intent.parametros || {})) if (def.mencion && listOfMark(def.mencion) === d.principal.lista) extra[k] = d.principal.nombre;
     }
-    lanzarAtajo(idAtajo, extra);
+    launchShortcut(shortcutId, extra);
   }
 
-  // Abre (o cierra) el formulario de nota de una entrada; repinta sin saltar al final y deja el cursor ahí.
-  function abrirEditorNota(id, modo) {
-    App.editorNota = id ? { id, modo } : null;
-    App.envioIA = null;
-    consultaIA.discard();   // el pedido a la IA es del cuadro que estaba abierto
-    repintarDiarioQuieto();
+  // Opens (or closes) the note form of an entry; it repaints without jumping to the end and leaves the cursor there.
+  function openNoteEditor(id, mode) {
+    App.noteEditor = id ? { id, modo: mode } : null;
+    App.aiSend = null;
+    aiQuery.discard();   // the request to the AI belongs to the box that was open
+    repaintJournalStill();
     const t = id && document.querySelector('.journal-note-form[data-entry="' + CSS.escape(id) + '"] textarea');
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollIntoView({ block: "nearest" }); }
   }
 
-  function guardarNotaDiario(f) {
-    const texto = f.texto.value.trim();
+  function saveJournalNote(f) {
+    const text = f.texto.value.trim();
     const id = f.dataset.entry;
-    if (!texto) return;
-    App.editorNota = null;
-    consultaIA.discard();
+    if (!text) return;
+    App.noteEditor = null;
+    aiQuery.discard();
     if (f.dataset.mode === "interpretar") {
-      App.partida.saveMeaning(id, texto);
-      repintarDiarioQuieto();
+      App.game.saveMeaning(id, text);
+      repaintJournalStill();
       return;
     }
     if (f.dataset.mode === "agregar") {
-      // Cuelga de esa entrada, justo debajo (y detrás de las notas que ya tenga).
-      for (const m of N.interpreter.mentions(texto, App.content, App.partida)) App.partida.mention(m.lista, m.nombre);
-      App.partida.annotate({ tipo: "nota", texto, sobre: id, sugerencias: N.interpreter.suggestions(texto, App.content, App.partida).concat(sugerenciaMarcas(texto)) }, id);
-      repintarDiarioQuieto();
+      // It hangs from that entry, right below (and behind the notes it already has).
+      for (const m of N.interpreter.mentions(text, App.content, App.game)) App.game.mention(m.lista, m.nombre);
+      App.game.annotate({ tipo: "nota", texto: text, sobre: id, sugerencias: N.interpreter.suggestions(text, App.content, App.game).concat(marksSuggestion(text)) }, id);
+      repaintJournalStill();
       return;
     }
-    const e = App.partida.journalEntry(id);
-    if (e && e.tipo === "nota" && texto !== e.texto) {
-      for (const m of N.interpreter.mentions(texto, App.content, App.partida)) App.partida.mention(m.lista, m.nombre);
-      App.partida.editNote(id, texto, N.interpreter.suggestions(texto, App.content, App.partida).concat(sugerenciaMarcas(texto)));
-      // La etiqueta se rearma con el texto nuevo (sigue siendo una nota, pero ahora se puede corregir con la frase corregida).
+    const e = App.game.journalEntry(id);
+    if (e && e.tipo === "nota" && text !== e.texto) {
+      for (const m of N.interpreter.mentions(text, App.content, App.game)) App.game.mention(m.lista, m.nombre);
+      App.game.editNote(id, text, N.interpreter.suggestions(text, App.content, App.game).concat(marksSuggestion(text)));
+      // The tag is rebuilt with the new text (it is still a note, but now it can be corrected with the corrected phrase).
       if (e.interp) {
-        const it = interpretar(texto);
+        const it = interpret(text);
         it.intencion = "nota"; it.parametros = {}; it.aprendido = false;
-        e.interp = guardable(it);
-        App.partida.change();
+        e.interp = storable(it);
+        App.game.change();
       }
     }
-    repintarDiarioQuieto();
+    repaintJournalStill();
   }
 
-  // Si la tirada dibujó algo en un plano de mazmorra, se muestra ahí mismo (la más reciente de cada plano, con lo nuevo resaltado);
-  // las anteriores dejan solo un botón para abrirlo.
-  function pintarPlanoEnEntrada(e) {
+  // If the roll drew something on a dungeon plan, it is shown right there (the most recent of each plan, with the new part highlighted);
+  // the earlier ones leave only a button to open it.
+  function renderPlanInEntry(e) {
     if (!e.mazmorra || !N.dungeon) return "";
-    return Object.keys(e.mazmorra.despues || {}).map((id) => pintarPlanoDeEntrada(e, id)).join("");
+    return Object.keys(e.mazmorra.despues || {}).map((id) => renderEntryPlan(e, id)).join("");
   }
-  function pintarPlanoDeEntrada(e, id) {
-    const mapa = N.dungeon.find(App.partida.datos, id);
-    if (!mapa) return "";
-    const ultima = [...App.partida.datos.diario].reverse().find((x) => !x.descartada && x.mazmorra && x.mazmorra.despues && id in x.mazmorra.despues);
-    if (ultima && ultima.id === e.id) {
-      return '<div class="dg-inline"><div class="dg-picture" data-dg-open="' + esc(id) + '" role="button" tabindex="0" title="' + T("app.open_the_plan") + '">' + svgMazmorra(mapa, null, { compacto: true, desde: (e.mazmorra.desde || {})[id], grupo: e.mazmorra.grupo }) + "</div>" +
-        '<p class="dg-foot">' + T("app.tap_the_picture_to_open_the_map", { name: esc(mapa.nombre) }) + "</p></div>";
+  function renderEntryPlan(e, id) {
+    const map = N.dungeon.find(App.game.datos, id);
+    if (!map) return "";
+    const last = [...App.game.datos.diario].reverse().find((x) => !x.descartada && x.mazmorra && x.mazmorra.despues && id in x.mazmorra.despues);
+    if (last && last.id === e.id) {
+      return '<div class="dg-inline"><div class="dg-picture" data-dg-open="' + esc(id) + '" role="button" tabindex="0" title="' + T("app.open_the_plan") + '">' + dungeonSvg(map, null, { compact: true, desde: (e.mazmorra.desde || {})[id], grupo: e.mazmorra.grupo }) + "</div>" +
+        '<p class="dg-foot">' + T("app.tap_the_picture_to_open_the_map", { name: esc(map.nombre) }) + "</p></div>";
     }
-    return '<p class="dg-foot"><button type="button" data-dg="plano" data-id="' + esc(id) + '">' + T("app.see_the_plan_of", { name: esc(mapa.nombre) }) + "</button></p>";
+    return '<p class="dg-foot"><button type="button" data-dg="plano" data-id="' + esc(id) + '">' + T("app.see_the_plan_of", { name: esc(map.nombre) }) + "</button></p>";
   }
 
-  // Vuelve a pintar el diario sin saltar al final (para cuando cambia un plano desde su ventana).
-  function repintarDiarioQuieto() {
+  // Renders the journal again without jumping to the end (for when a plan changes from its window).
+  function repaintJournalStill() {
     const d = $("#journal"), y = d.scrollTop;
-    pintarDiario();
+    renderJournal();
     d.scrollTop = y;
-    App.ubicarUltima = false;
+    App.locateLast = false;
   }
 
-  function pintarDiario() {
+  function renderJournal() {
     const d = $("#journal");
-    const escrito = camposEscritos(d);
-    const entradas = App.partida.datos.diario;
-    d.innerHTML = entradas.length ? entradas.map(htmlEntradaDiario).join("") : N.help.welcomeHtml(App.content.paquetes.length > 0);
-    $(".main").classList.toggle("with-welcome", !entradas.length);   // en celular, más alto mientras se ve (ver estilo.css)
+    const written = writtenFields(d);
+    const entries = App.game.datos.diario;
+    d.innerHTML = entries.length ? entries.map(journalEntryHtml).join("") : N.help.welcomeHtml(App.content.paquetes.length > 0);
+    $(".main").classList.toggle("with-welcome", !entries.length);   // on a phone, taller while it is seen (see style.css)
     if (!App.content.paquetes.length) {
       d.innerHTML += '<div class="d-system notice">' + T("app.there_are_no_active_content_packs_open") + "</div>";
     }
-    devolverEscrito(d, escrito);
-    refrescarBusqueda();
-    const u = medirUltima(d), id = u ? u.dataset.eid : "";
-    if (App.ultimaVista !== id) { App.ultimaVista = id; usarPanel(false); }
-    if (u) mostrarUltima(d, u); else d.scrollTop = 0;   // la bienvenida se lee desde arriba
-    // Apenas termina esto, los cuadros de texto de las otras entradas toman su alto (ver ajustarAlto) y corren de lugar a la
-    // última: en celular se la mide y se la ubica de nuevo.
-    App.ubicarUltima = !!u && enCelular();
-    if (App.ubicarUltima) queueMicrotask(() => {
-      if (App.ubicarUltima && u.isConnected) { medirUltima(d); mostrarUltima(d, u); }
-      App.ubicarUltima = false;
+    restoreTyped(d, written);
+    refreshSearch();
+    const u = measureLast(d), id = u ? u.dataset.eid : "";
+    if (App.lastView !== id) { App.lastView = id; usePanel(false); }
+    if (u) showLast(d, u); else d.scrollTop = 0;   // the welcome is read from the top
+    // As soon as this ends, the text boxes of the other entries take their height (see fitHeight) and shift the
+    // last one: on a phone it is measured and placed again.
+    App.locateLast = !!u && onPhone();
+    if (App.locateLast) queueMicrotask(() => {
+      if (App.locateLast && u.isConnected) { measureLast(d); showLast(d, u); }
+      App.locateLast = false;
     });
   }
 
-  // El mismo ancho que usan los estilos de celular.
-  function enCelular() { return window.matchMedia("(max-width: 760px)").matches; }
+  // The same width used by the phone styles.
+  function onPhone() { return window.matchMedia("(max-width: 760px)").matches; }
 
-  // Lleva el diario al final. En celular, si la última entrada no entra entera, se ve desde el principio.
-  function mostrarUltima(d, u) {
+  // Takes the journal to the end. On a phone, if the last entry does not fit whole, it is seen from its start.
+  function showLast(d, u) {
     d.scrollTop = d.scrollHeight;
-    if (enCelular() && u.offsetHeight > d.clientHeight) d.scrollTop += u.getBoundingClientRect().top - d.getBoundingClientRect().top;
+    if (onPhone() && u.offsetHeight > d.clientHeight) d.scrollTop += u.getBoundingClientRect().top - d.getBoundingClientRect().top;
   }
 
-  // En celular, el diario tiene como mínimo el alto de su última entrada (`--alto-ultima`, ver estilo.css): así el resultado de una
-  // tirada se ve entero. Se vuelve a medir si cambia de tamaño (ej. al desplegar «2 tiradas» o girar el teléfono).
-  function medirUltima(d) {
+  // On a phone, the journal is at least as tall as its last entry (`--last-height`, see style.css): so the result of a
+  // roll is seen whole. It is measured again if its size changes (e.g. when «2 rolls» is unfolded or the phone is rotated).
+  function measureLast(d) {
     const u = Array.from(d.querySelectorAll(":scope > [data-eid]")).pop() || null;
-    const medir = () => { if (!u || u.isConnected) d.style.setProperty("--last-height", (u ? Math.ceil(u.getBoundingClientRect().height) : 0) + "px"); };
-    if (App.vigiaUltima) App.vigiaUltima.disconnect();
-    App.vigiaUltima = u && window.ResizeObserver ? new ResizeObserver(medir) : null;
-    if (App.vigiaUltima) App.vigiaUltima.observe(u);
-    medir();
+    const measureIt = () => { if (!u || u.isConnected) d.style.setProperty("--last-height", (u ? Math.ceil(u.getBoundingClientRect().height) : 0) + "px"); };
+    if (App.lastWatcher) App.lastWatcher.disconnect();
+    App.lastWatcher = u && window.ResizeObserver ? new ResizeObserver(measureIt) : null;
+    if (App.lastWatcher) App.lastWatcher.observe(u);
+    measureIt();
     return u;
   }
 
-  // En celular el panel puede quedar muy bajo para dejarle lugar al diario: al tocarlo recupera su alto, y lo devuelve al tocar
-  // el registro o con la próxima entrada. En pantalla grande no cambia nada (la clase solo se usa en los estilos de celular).
-  function usarPanel(si) { $(".main").classList.toggle("using-panel", si); }
+  // On a phone the panel can end up very short to leave room for the journal: when touched it gets its height back, and it gives it up when
+  // the journal is touched or with the next entry. On a large screen nothing changes (the class is only used in the phone styles).
+  function usePanel(si) { $(".main").classList.toggle("using-panel", si); }
 
-  // Lo que el jugador estaba escribiendo en el diario y todavía no guardó (la nota de un «¿Anotar en…?», el nombre de una
-  // sugerencia, una nota a medio corregir) no se pierde cuando el diario se vuelve a dibujar (ej. hizo una tirada en el
-  // medio). Se guarda cada cuadro cambiado con una clave (mensaje, formulario, campo) y después se le devuelve a su cuadro
-  // nuevo, solo si ese cuadro parte del mismo texto (si lo de abajo cambió, gana lo nuevo).
-  function valorInicial(c) {
+  // What the player was writing in the journal and has not saved yet (the note of a «Write down in…?», the name of a
+  // suggestion, a half-corrected note) is not lost when the journal is drawn again (e.g. they made a roll in
+  // between). Each changed box is saved with a key (message, form, field) and is then given back to its new
+  // box, only if that box starts from the same text (if what is underneath changed, the new one wins).
+  function initialValue(c) {
     if (c.tagName !== "SELECT") return c.defaultValue;
     const o = Array.from(c.options).find((x) => x.defaultSelected) || c.options[0];
     return o ? o.value : "";
   }
-  function clavesDeCampos(raiz) {
-    const vistas = {}, res = [];
-    raiz.querySelectorAll("input, textarea, select").forEach((c) => {
+  function fieldKeys(root) {
+    const seenOnes = {}, res = [];
+    root.querySelectorAll("input, textarea, select").forEach((c) => {
       if (c.type === "button" || c.type === "submit" || c.type === "hidden" || c.type === "file") return;
       const ent = c.closest("[data-eid]"), f = c.closest("form");
-      const datos = (el) => el ? Array.from(el.attributes).filter((a) => a.name.startsWith("data-")).map((a) => a.name + "=" + a.value).join(",") : "";
-      let k = (ent ? ent.dataset.eid : "") + "|" + (f ? f.className + "[" + datos(f) + "]" : "") + "|" + c.tagName + ":" + (c.name || "") + "[" + datos(c) + "]";
-      vistas[k] = (vistas[k] || 0) + 1;
-      res.push([k + "#" + vistas[k], c]);
+      const data = (el) => el ? Array.from(el.attributes).filter((a) => a.name.startsWith("data-")).map((a) => a.name + "=" + a.value).join(",") : "";
+      let k = (ent ? ent.dataset.eid : "") + "|" + (f ? f.className + "[" + data(f) + "]" : "") + "|" + c.tagName + ":" + (c.name || "") + "[" + data(c) + "]";
+      seenOnes[k] = (seenOnes[k] || 0) + 1;
+      res.push([k + "#" + seenOnes[k], c]);
     });
     return res;
   }
-  function camposEscritos(raiz) {
-    const activo = document.activeElement, guardados = {};
-    clavesDeCampos(raiz).forEach(([k, c]) => {
-      const inicial = valorInicial(c);
-      if (c.value === inicial && c !== activo) return;
-      guardados[k] = { valor: c.value, inicial: inicial, foco: c === activo,
-        sel: c === activo && typeof c.selectionStart === "number" ? [c.selectionStart, c.selectionEnd] : null };
+  function writtenFields(root) {
+    const active = document.activeElement, savedOnes = {};
+    fieldKeys(root).forEach(([k, c]) => {
+      const initial = initialValue(c);
+      if (c.value === initial && c !== active) return;
+      savedOnes[k] = { valor: c.value, inicial: initial, foco: c === active,
+        sel: c === active && typeof c.selectionStart === "number" ? [c.selectionStart, c.selectionEnd] : null };
     });
-    return guardados;
+    return savedOnes;
   }
-  function devolverEscrito(raiz, guardados) {
-    if (!Object.keys(guardados).length) return;
-    clavesDeCampos(raiz).forEach(([k, c]) => {
-      const g = guardados[k];
-      if (!g || valorInicial(c) !== g.inicial) return;
+  function restoreTyped(root, savedOnes) {
+    if (!Object.keys(savedOnes).length) return;
+    fieldKeys(root).forEach(([k, c]) => {
+      const g = savedOnes[k];
+      if (!g || initialValue(c) !== g.inicial) return;
       if (c.tagName === "SELECT" && !Array.from(c.options).some((o) => o.value === g.valor)) return;
       c.value = g.valor;
       if (g.foco) {
         c.focus({ preventScroll: true });
-        if (g.sel) try { c.setSelectionRange(g.sel[0], g.sel[1]); } catch (err) { /* campo sin selección */ }
+        if (g.sel) try { c.setSelectionRange(g.sel[0], g.sel[1]); } catch (err) { /* field without a selection */ }
       }
     });
   }
 
-  function htmlEntradaDiario(e) {
-    return pintarEntradaDiario(e).replace(/^<div /, '<div data-eid="' + esc(e.id) + '" ');
+  function journalEntryHtml(e) {
+    return renderJournalEntry(e).replace(/^<div /, '<div data-eid="' + esc(e.id) + '" ');
   }
 
-  // Vuelve a dibujar un solo mensaje del diario, sin mover la lectura (ej. se corrigió en la ficha una nota que salió de ahí).
-  function repintarEntrada(id) {
-    const nodo = id && $("#journal").querySelector('[data-eid="' + CSS.escape(id) + '"]');
-    const e = nodo && App.partida.datos.diario.find((x) => x.id === id);
+  // Draws a single journal message again, without moving the reading position (e.g. a note that came from there was corrected on the sheet).
+  function repaintEntry(id) {
+    const node = id && $("#journal").querySelector('[data-eid="' + CSS.escape(id) + '"]');
+    const e = node && App.game.datos.diario.find((x) => x.id === id);
     if (!e) return;
-    const d = $("#journal"), escrito = camposEscritos(d);
-    nodo.outerHTML = htmlEntradaDiario(e);
-    devolverEscrito(d, escrito);
-    refrescarBusqueda();
-    medirUltima(d);
+    const d = $("#journal"), written = writtenFields(d);
+    node.outerHTML = journalEntryHtml(e);
+    restoreTyped(d, written);
+    refreshSearch();
+    measureLast(d);
   }
 
-  // La pregunta antes de borrar del diario: si de esa entrada salieron notas en fichas o en Contexto, avisa que se van con ella.
-  function preguntaBorrarDiario(id) {
-    const ent = App.partida.journalEntry(id);
+  // The question before deleting from the journal: if notes on sheets or in Context came from that entry, it warns that they go with it.
+  function askDeleteJournal(id) {
+    const ent = App.game.journalEntry(id);
     if (ent && ent.tipo === "escena") return T("app.delete_this_scene_and_everything");
-    const donde = Array.from(new Set(App.partida.journalNotes(new Set([id])).map((x) => x.el ? T("app.the_sheet_of", { visibleName: nombreVisible(x.lista, x.el) }) : T("app.the_note", { title: (x.nota.titulo || T("app.untitled")) }))));
-    return T("app.delete_this_journal_entry") + (donde.length ? "\n" + T("app.the_note_that_came_from_it_in", { where: donde.join(", ") }) : "");
+    const where = Array.from(new Set(App.game.journalNotes(new Set([id])).map((x) => x.el ? T("app.the_sheet_of", { visibleName: visibleName(x.lista, x.el) }) : T("app.the_note", { title: (x.nota.titulo || T("app.untitled")) }))));
+    return T("app.delete_this_journal_entry") + (where.length ? "\n" + T("app.the_note_that_came_from_it_in", { where: where.join(", ") }) : "");
   }
 
-  // Enlace a la parte del diario donde pasó algo. Si ya no está esa entrada, lleva a la escena (o avisa).
-  function enlaceDiario(diarioId, escena, texto) {
-    if (!diarioId && !escena) return "";
-    return '<a href="#" class="see-journal" data-go-journal="' + esc(diarioId || "") + '" data-scene="' + esc(escena || "") + '" title="' + T("app.go_back_to_that_moment_in_the") + '">' + (texto || T("app.see_in_the_journal")) + "</a>";
+  // Link to the part of the journal where something happened. If that entry is gone, it takes you to the scene (or says so).
+  function journalLink(journalId, scene, text) {
+    if (!journalId && !scene) return "";
+    return '<a href="#" class="see-journal" data-go-journal="' + esc(journalId || "") + '" data-scene="' + esc(scene || "") + '" title="' + T("app.go_back_to_that_moment_in_the") + '">' + (text || T("app.see_in_the_journal")) + "</a>";
   }
 
-  function irAlDiario(diarioId, escena) {
-    const diario = App.partida.datos.diario;
-    let ent = diarioId && diario.find((e) => e.id === diarioId);
-    let aviso = "";
-    if (!ent && escena) {
-      ent = diario.find((e) => e.tipo === "escena" && String(e.escena) === String(escena));
-      aviso = ent ? T("app.that_entry_is_no_longer_in_the", { scene: escena }) : "";
+  function goToJournal(journalId, scene) {
+    const journal = App.game.datos.diario;
+    let ent = journalId && journal.find((e) => e.id === journalId);
+    let notice = "";
+    if (!ent && scene) {
+      ent = journal.find((e) => e.tipo === "escena" && String(e.escena) === String(scene));
+      notice = ent ? T("app.that_entry_is_no_longer_in_the", { scene: scene }) : "";
     }
     if (!ent) { alert(T("app.that_part_of_the_journal_no_longer")); return; }
-    cerrarDialogo();
-    const nodo = $("#journal").querySelector('[data-eid="' + CSS.escape(ent.id) + '"]');
-    if (!nodo) return;
-    // Centrada; si no entra entera (ej. con sugerencias abiertas), que se vea su comienzo.
-    App.ubicarUltima = false;
-    nodo.scrollIntoView({ block: nodo.offsetHeight > $("#journal").clientHeight ? "start" : "center" });
-    nodo.classList.add("highlighted");
-    setTimeout(() => nodo.classList.remove("highlighted"), 2500);
-    if (aviso) setTimeout(() => alert(aviso), 50);
+    closeDialog();
+    const node = $("#journal").querySelector('[data-eid="' + CSS.escape(ent.id) + '"]');
+    if (!node) return;
+    // Centered; if it does not fit whole (e.g. with suggestions open), its start should be seen.
+    App.locateLast = false;
+    node.scrollIntoView({ block: node.offsetHeight > $("#journal").clientHeight ? "start" : "center" });
+    node.classList.add("highlighted");
+    setTimeout(() => node.classList.remove("highlighted"), 2500);
+    if (notice) setTimeout(() => alert(notice), 50);
   }
 
-  function paqueteDe(id) {
+  function packOf(id) {
     return App.content.paquetes.find((d) => d.id === id) || null;
   }
 
-  // Nombre para menús y secciones: nombre_corto, o el nombre hasta el primer paréntesis.
-  function nombreCorto(id) {
-    const d = paqueteDe(id);
+  // Name for menus and sections: nombre_corto, or the name up to the first parenthesis.
+  function shortName(id) {
+    const d = packOf(id);
     if (!d) return id;
     return d.nombre_corto || String(d.nombre || d.id).replace(/\s*\(.*$/, "");
   }
 
-  function atributoTitulo(texto) {
-    return texto ? ' title="' + esc(descPlana(texto)) + '"' : "";
+  function titleAttribute(text) {
+    return text ? ' title="' + esc(plainDesc(text)) + '"' : "";
   }
 
-  // En las descripciones, `[[Nombre]]` marca el nombre de otra tabla, botón o tirada: se muestra en color (descHtml)
-  // y, donde solo hay texto (los carteles al pasar el mouse), sin las marcas (descPlana).
-  function descPlana(texto) {
-    return String(texto || "").replace(/\[\[([^\]]+)\]\]/g, "$1");
+  // In the descriptions, `[[Name]]` marks the name of another table, button or roll: it is shown in color (descHtml)
+  // and, where there is only text (the tooltips on hover), without the marks (plainDesc).
+  function plainDesc(text) {
+    return String(text || "").replace(/\[\[([^\]]+)\]\]/g, "$1");
   }
-  function descHtml(texto) {
-    return esc(String(texto || "")).replace(/\[\[([^\]]+)\]\]/g, '<span class="ref-name">$1</span>');
-  }
-
-  // ---------- Buscador del panel ----------
-  // Un solo cuadro arriba del panel: deja ver solo lo que coincide en todas las listas y en las notas de Contexto.
-  // Varias palabras = tienen que estar todas (sin distinguir mayúsculas ni tildes). Las marcas @ # ! del principio se ignoran.
-
-  function palabrasBusqueda() {
-    return U.normalizeText(App.busqueda || "").split(/\s+/).map((p) => p.replace(/^[@#!%]+/, "")).filter(Boolean);
+  function descHtml(text) {
+    return esc(String(text || "")).replace(/\[\[([^\]]+)\]\]/g, '<span class="ref-name">$1</span>');
   }
 
-  function coincideBusqueda(texto, palabras) {
-    const t = U.normalizeText(texto);
-    return palabras.every((p) => t.includes(p));
+  // ---------- Panel search ----------
+  // A single box at the top of the panel: it leaves in view only what matches in all the lists and in the Context notes.
+  // Several words = all of them have to be there (ignoring case and accents). The marks @ # ! at the start are ignored.
+
+  function searchWords() {
+    return U.normalizeText(App.search || "").split(/\s+/).map((p) => p.replace(/^[@#!%]+/, "")).filter(Boolean);
   }
 
-  // Todo el texto de un elemento de lista que vale la pena buscar: nombre con código, notas, campos (ya con el nombre de
-  // lo que apuntan), registro y nombres de los elementos de otras listas que lo apuntan (ej. los PNJs de un lugar).
-  function textoBusquedaItem(lista, it, campos, extra) {
-    const partes = [nombreVisible(lista, it), N.Game.notesText(it)];
-    for (const [ck, cd] of campos) {
+  function matchesSearch(text, words) {
+    const t = U.normalizeText(text);
+    return words.every((p) => t.includes(p));
+  }
+
+  // All the text of a list item worth searching: name with code, notes, fields (already with the name of
+  // what they point to), log and names of the items of other lists that point to it (e.g. the NPCs of a place).
+  function itemSearchText(list, it, fields, extra) {
+    const parts = [visibleName(list, it), N.Game.notesText(it)];
+    for (const [ck, cd] of fields) {
       let v = (it.campos || {})[ck];
       if (cd.tipo === "relaciones") {
         for (const [id, nv] of Object.entries(U.isObject(v) ? v : {})) {
-          for (const l of cd.listas || []) { const o = App.partida.list(l).find((x) => x.id === id); if (o) { partes.push(o.nombre, textoNivel(cd, String(nv))); break; } }
+          for (const l of cd.listas || []) { const o = App.game.list(l).find((x) => x.id === id); if (o) { parts.push(o.nombre, levelText(cd, String(nv))); break; } }
         }
         continue;
       }
       if (v === undefined || v === null || v === "") v = cd.defecto;
       if (v === undefined || v === null || v === "") continue;
       if (cd.tipo === "varios") {
-        for (const x of elegidosVarios(cd, v)) partes.push(x.el.nombre);
+        for (const x of chosenSeveral(cd, v)) parts.push(x.el.nombre);
       } else if (cd.tipo === "lista") {
-        const o = App.partida.list(cd.lista).find((x) => x.id === v);
-        if (o) partes.push(nombreVisible(cd.lista, o));
-      } else if (cd.tipo === "texto") partes.push(v);
-      else { const o = (cd.valores || []).find((x) => x.id === v); partes.push(o ? o.texto : v); }
+        const o = App.game.list(cd.lista).find((x) => x.id === v);
+        if (o) parts.push(visibleName(cd.lista, o));
+      } else if (cd.tipo === "texto") parts.push(v);
+      else { const o = (cd.valores || []).find((x) => x.id === v); parts.push(o ? o.texto : v); }
     }
-    for (const r of it.registro || []) partes.push(r.texto);
-    return partes.concat(extra || []).join(" ");
+    for (const r of it.registro || []) parts.push(r.texto);
+    return parts.concat(extra || []).join(" ");
   }
 
-  // Sección plegable del panel. El navegador recuerda cuáles plegó el jugador.
-  // Con `forzada` (búsqueda activa) se muestra abierta sin tocar lo recordado.
-  function seccionPanel(clave, titulo, contenido, op) {
-    const plegadas = App.prefs.plegadas || {};
-    const plegada = !op.forzada && (clave in plegadas ? plegadas[clave] : !!op.plegada);
-    // Cada sección se puede abrir al lado del registro (⤢), más cómodo con listas largas.
-    (App.secciones = App.secciones || {})[clave] = { titulo, content: contenido };
-    const color = App.coloresPanel && App.coloresPanel[clave];
-    return '<details class="section ' + (op.cls || "") + '" data-section="' + esc(clave) + '" data-folded="' +  !!op.plegada + '"' + (color ? ' style="--sec:' + color + '"' : "") + (op.forzada ? ' data-forced="1"' : "") + (plegada ? "" : " open") + ">" +
-      "<summary" + atributoTitulo(op.titulo) + "><h2>" + titulo + "</h2>" + (op.resumen ? '<span class="summary">' + op.resumen + "</span>" : "") +
+  // Foldable section of the panel. The browser remembers which ones the player folded.
+  // With `forced` (active search) it is shown open without touching what is remembered.
+  function panelSection(key, title, content, op) {
+    const collapsedOnes = App.prefs.plegadas || {};
+    const collapsedOne = !op.forced && (key in collapsedOnes ? collapsedOnes[key] : !!op.collapsedOne);
+    // Each section can be opened next to the journal (⤢), more comfortable with long lists.
+    (App.sections = App.sections || {})[key] = { titulo: title, content: content };
+    const color = App.colorsPanel && App.colorsPanel[key];
+    return '<details class="section ' + (op.cls || "") + '" data-section="' + esc(key) + '" data-folded="' +  !!op.collapsedOne + '"' + (color ? ' style="--sec:' + color + '"' : "") + (op.forced ? ' data-forced="1"' : "") + (collapsedOne ? "" : " open") + ">" +
+      "<summary" + titleAttribute(op.titulo) + "><h2>" + title + "</h2>" + (op.resumen ? '<span class="summary">' + op.resumen + "</span>" : "") +
       (op.mapa ? '<button type="button" class="map-head" data-map="' + esc(op.mapa.lista) + '" data-map-head="1" title="' + T("app.see_the_hexes_on_a_map", { text: esc(op.mapa.texto) }) + '" aria-label="' + esc(op.mapa.texto) + '">🗺</button>' : "") +
       (op.tachados ? (() => {
-        const t = op.tachados, cuantos = t.n === 1 ? T("app.the_crossed_out_one") : T("app.the_crossed_out", { n: t.n });
-        const txt = (t.ocultos ? T("app.show") + " " : T("app.hide") + " ") + cuantos;
-        // Un ojo (abierto: se ven; tachado: están ocultos), dibujado con el color del texto como el + y el ⤢.
-        const ojo = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (t.ocultos ? '<line x1="3" y1="3" x2="21" y2="21"/>' : "") + "</svg>";
-        return '<button type="button" class="crossed-btn' + (t.ocultos ? " hidden" : "") + '" data-crossed-list="' + esc(t.lista) + '" title="' + esc(txt) + '" aria-label="' + esc(txt) + '" aria-pressed="' + t.ocultos + '">' + ojo + "</button>";
+        const t = op.tachados, howMany = t.n === 1 ? T("app.the_crossed_out_one") : T("app.the_crossed_out", { n: t.n });
+        const txt = (t.hiddenOnes ? T("app.show") + " " : T("app.hide") + " ") + howMany;
+        // An eye (open: they are seen; crossed out: they are hidden), drawn in the color of the text like the + and the ⤢.
+        const eye = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (t.hiddenOnes ? '<line x1="3" y1="3" x2="21" y2="21"/>' : "") + "</svg>";
+        return '<button type="button" class="crossed-btn' + (t.hiddenOnes ? " hidden" : "") + '" data-crossed-list="' + esc(t.lista) + '" title="' + esc(txt) + '" aria-label="' + esc(txt) + '" aria-pressed="' + t.hiddenOnes + '">' + eye + "</button>";
       })() : "") +
-      (op.agregar ? '<button type="button" class="add-btn" data-add-list="' + esc(op.agregar) + '" title="' + T("app.add_an_element") + '" aria-label="' + T("app.add_an_element_to", { key: esc(clave) }) + '">+</button>' : "") +
-      '<button type="button" class="expand" data-expand="' + esc(clave) + '" title="' + T("app.open_next_to_the_journal") + '" aria-label="' + T("app.open_next_to_the_journal_2", { key: esc(clave) }) + '">⤢</button></summary>' +
-      contenido + "</details>";
+      (op.agregar ? '<button type="button" class="add-btn" data-add-list="' + esc(op.agregar) + '" title="' + T("app.add_an_element") + '" aria-label="' + T("app.add_an_element_to", { key: esc(key) }) + '">+</button>' : "") +
+      '<button type="button" class="expand" data-expand="' + esc(key) + '" title="' + T("app.open_next_to_the_journal") + '" aria-label="' + T("app.open_next_to_the_journal_2", { key: esc(key) }) + '">⤢</button></summary>' +
+      content + "</details>";
   }
 
-  // ---------- Contexto: notas de la partida ----------
-  // Notas con título y texto libre (situación inicial, trama, cómo va todo, resúmenes de escena). Son del motor, no de un
-  // paquete. Las marcas @/# de las listas de los paquetes activos funcionan como etiquetas dentro del texto.
+  // ---------- Context: notes of the game ----------
+  // Notes with a title and free text (starting situation, plot, how everything is going, scene summaries). They belong to the engine, not to a
+  // pack. The @/# marks of the lists of the active packs work as tags inside the text.
 
-  function etiquetasDe(texto) {
-    return N.interpreter.mentions(String(texto || ""), App.content, App.partida);
+  function tagsOf(text) {
+    return N.interpreter.mentions(String(text || ""), App.content, App.game);
   }
 
-  // Etiquetas de una nota (título y texto), sin repetir: Map clave → { marca, lista, nombre, existe }.
-  function etiquetasNota(n) {
+  // Tags of a note (title and text), without repeating: Map key → { marca, lista, nombre, existe }.
+  function noteTags(n) {
     const res = new Map();
-    for (const m of etiquetasDe(n.titulo).concat(etiquetasDe(App.partida.noteText(n)))) {
+    for (const m of tagsOf(n.titulo).concat(tagsOf(App.game.noteText(n)))) {
       const k = m.lista + "|" + U.normalizeText(m.nombre);
       if (!res.has(k)) res.set(k, m);
     }
     return res;
   }
 
-  // El texto de una nota con las etiquetas resaltadas; las que existen en una lista se pueden abrir.
-  function htmlNota(texto) {
-    texto = String(texto || "");
-    let h = "", ult = 0;
-    for (const m of etiquetasDe(texto)) {
-      h += esc(texto.slice(ult, m.desde));
-      const t = esc(texto.slice(m.desde, m.hasta));
+  // The text of a note with the tags highlighted; those that exist in a list can be opened.
+  function noteHtml(text) {
+    text = String(text || "");
+    let h = "", latest = 0;
+    for (const m of tagsOf(text)) {
+      h += esc(text.slice(latest, m.desde));
+      const t = esc(text.slice(m.desde, m.hasta));
       h += m.exists
         ? '<a href="#" class="mention tag" data-see-tag="' + esc(m.lista) + '" data-id="' + esc(m.exists.id) + '" title="' + T("app.open_the_sheet") + '">' + t + "</a>"
         : '<span class="mention not-noted" title="' + T("app.not_written_down_in_its_list_yet") + '">' + t + "</span>";
-      ult = m.hasta;
+      latest = m.hasta;
     }
-    return (h + esc(texto.slice(ult))).replace(/\n/g, "<br>");
+    return (h + esc(text.slice(latest))).replace(/\n/g, "<br>");
   }
 
-  function extractoNota(n) {
-    const t = App.partida.noteText(n).replace(/\s+/g, " ").trim();
+  function noteExcerpt(n) {
+    const t = App.game.noteText(n).replace(/\s+/g, " ").trim();
     return t.length > 90 ? t.slice(0, 89) + "…" : t;
   }
 
-  function nombreNota(n) {
-    return n.titulo || extractoNota(n).slice(0, 40) || T("app.untitled_2");
+  function noteName(n) {
+    return n.titulo || noteExcerpt(n).slice(0, 40) || T("app.untitled_2");
   }
 
-  function notaCoincide(n, palabras) {
-    return !palabras.length || coincideBusqueda((n.titulo || "") + " " + App.partida.noteText(n), palabras);
+  function noteMatches(n, words) {
+    return !words.length || matchesSearch((n.titulo || "") + " " + App.game.noteText(n), words);
   }
 
-  function pintarSeccionContexto() {
-    const todas = App.partida.contextNotes();
-    const palabras = palabrasBusqueda();
-    const notas = todas.filter((n) => notaCoincide(n, palabras));
-    if (palabras.length && !notas.length) return "";
-    if (palabras.length) App.coincidenciasPanel = (App.coincidenciasPanel || 0) + notas.length;
-    let cont = notas.length
-      ? "<ul>" + notas.map((n) => '<li><button type="button" class="link" data-ctx-open="' + esc(n.id) + '" title="' + T("app.open_in_context_next_to_the_journal") + '">' + esc(nombreNota(n)) + "</button>" +
-        etiquetaEscena(n) +
-        ((extractoNota(n) || premisaDe(n)) && n.titulo ? '<span class="notes">' + esc(extractoNota(n) || premisaDe(n)) + "</span>" : "") + "</li>").join("") + "</ul>"
+  function renderContextSection() {
+    const all = App.game.contextNotes();
+    const words = searchWords();
+    const noteList = all.filter((n) => noteMatches(n, words));
+    if (words.length && !noteList.length) return "";
+    if (words.length) App.panelMatches = (App.panelMatches || 0) + noteList.length;
+    let cont = noteList.length
+      ? "<ul>" + noteList.map((n) => '<li><button type="button" class="link" data-ctx-open="' + esc(n.id) + '" title="' + T("app.open_in_context_next_to_the_journal") + '">' + esc(noteName(n)) + "</button>" +
+        sceneLabel(n) +
+        ((noteExcerpt(n) || premiseOf(n)) && n.titulo ? '<span class="notes">' + esc(noteExcerpt(n) || premiseOf(n)) + "</span>" : "") + "</li>").join("") + "</ul>"
       : '<p class="empty">' + T("app.no_notes_write_down_the_starting") + "</p>";
-    if (!palabras.length) cont += '<form class="ctx-new" autocomplete="off"><div class="row"><input name="titulo" placeholder="' + T("app.new_note_title") + '" aria-label="' + T("app.title_of_the_new_note") + '"><button title="' + T("app.create_the_note_and_open_it_for") + '">+</button></div></form>';
-    return seccionPanel("contexto", T("app.context"), cont, { cls: "context", forzada: !!palabras.length, titulo: T("app.notes_about_the_game_starting"),
-      resumen: palabras.length ? notas.length + "/" + todas.length : notas.length ? String(notas.length) : "" });
+    if (!words.length) cont += '<form class="ctx-new" autocomplete="off"><div class="row"><input name="titulo" placeholder="' + T("app.new_note_title") + '" aria-label="' + T("app.title_of_the_new_note") + '"><button title="' + T("app.create_the_note_and_open_it_for") + '">+</button></div></form>';
+    return panelSection("contexto", T("app.context"), cont, { cls: "context", forced: !!words.length, titulo: T("app.notes_about_the_game_starting"),
+      resumen: words.length ? noteList.length + "/" + all.length : noteList.length ? String(noteList.length) : "" });
   }
 
-  // «Auto tag» en una nota de Contexto: nombres que ya existen en las listas y están escritos sin su símbolo.
-  function marcasContexto(nota, st) {
-    if (!nota.texto || (st.ignoradas || {})[nota.id] === nota.texto) return "";
-    const r = N.interpreter.suggestMarks(nota.texto, App.content, App.partida);
+  // «Auto tag» in a Context note: names that already exist in the lists and are written without their symbol.
+  function contextMarks(note, st) {
+    if (!note.texto || (st.ignoredOnes || {})[note.id] === note.texto) return "";
+    const r = N.interpreter.suggestMarks(note.texto, App.content, App.game);
     if (!r) return "";
     return '<div class="suggestion ctx-mark">' + T("app.mark_in_the_text", { marks: esc(r.marcas.map((m) => m.marca + m.nombre).join(", ")) }) + " " +
-      '<button type="button" class="primary" data-ctx-mark="' + esc(nota.id) + '">' + T("app.mark") + "</button>" +
-      '<button type="button" data-ctx-mark-no="' + esc(nota.id) + '" title="' + T("app.dont_mark") + '">×</button></div>';
+      '<button type="button" class="primary" data-ctx-mark="' + esc(note.id) + '">' + T("app.mark") + "</button>" +
+      '<button type="button" data-ctx-mark-no="' + esc(note.id) + '" title="' + T("app.dont_mark") + '">×</button></div>';
   }
 
-  // Contexto (al lado del registro): la nota elegida, para escribir. Sin índice: las notas se eligen en la sección
-  // Contexto del panel (pedido del jugador, 2026-12-02); «↑ ↓» mueven la nota abierta en esa lista.
-  function dialogoContexto(op) {
-    const st = App.ctx = Object.assign({ sel: null, borrando: null, msg: "" }, App.ctx, op || {});
-    const notas = App.partida.contextNotes();
-    const sel = notas.find((n) => n.id === st.sel) || notas[0] || null;
+  // Context (next to the journal): the chosen note, for writing. Without an index: the notes are chosen in the
+  // Context section of the panel (requested by the player, 2026-12-02); «↑ ↓» move the open note in that list.
+  function contextDialog(op) {
+    const st = App.ctx = Object.assign({ sel: null, deleting: null, msg: "" }, App.ctx, op || {});
+    const noteList = App.game.contextNotes();
+    const sel = noteList.find((n) => n.id === st.sel) || noteList[0] || null;
     st.sel = sel ? sel.id : null;
-    const i = sel ? notas.indexOf(sel) : -1;
+    const i = sel ? noteList.indexOf(sel) : -1;
     let h = '<div class="dlg-context"><h2>' + T("app.context") + "</h2>" +
       '<p class="ctx-bar"><button type="button" class="primary" data-ctx-new>' + T("app.new_note") + "</button>" +
-      (sel && notas.length > 1 ? '<span class="ctx-move"><small class="muted">' + T("app.place_in_the_list") + '</small> <button type="button" data-ctx-move="' + esc(sel.id) + '" data-delta="-1" title="' + T("app.move_this_note_up_in_the_context") + '"' + (i === 0 ? " disabled" : "") + ' aria-label="' + T("app.move_up") + '">↑</button>' +
-        '<button type="button" data-ctx-move="' + esc(sel.id) + '" data-delta="1" title="' + T("app.move_this_note_down_in_the_context") + '"' + (i === notas.length - 1 ? " disabled" : "") + ' aria-label="' + T("app.move_down") + '">↓</button></span>' : "") +
+      (sel && noteList.length > 1 ? '<span class="ctx-move"><small class="muted">' + T("app.place_in_the_list") + '</small> <button type="button" data-ctx-move="' + esc(sel.id) + '" data-delta="-1" title="' + T("app.move_this_note_up_in_the_context") + '"' + (i === 0 ? " disabled" : "") + ' aria-label="' + T("app.move_up") + '">↑</button>' +
+        '<button type="button" data-ctx-move="' + esc(sel.id) + '" data-delta="1" title="' + T("app.move_this_note_down_in_the_context") + '"' + (i === noteList.length - 1 ? " disabled" : "") + ' aria-label="' + T("app.move_down") + '">↓</button></span>' : "") +
       '</p><div class="ctx-body"><div class="ctx-editor">';
     if (sel) {
-      const ets = Array.from(etiquetasNota(sel).values());
-      const escSel = escenaDeNota(sel);
-      const conCuadros = (sel.anotaciones || []).length || (escSel && App.partida.sceneNotes(escSel.numero).length);
-      h += '<form id="context-form" data-id="' + esc(sel.id) + '"' + (escSel ? ' data-scene="' + escSel.numero + '"' : "") + ">" + (escSel ? pintarCabeceraEscena(escSel) : "") +
+      const tags = Array.from(noteTags(sel).values());
+      const sceneSel = noteScene(sel);
+      const withBoxes = (sel.anotaciones || []).length || (sceneSel && App.game.sceneNotes(sceneSel.numero).length);
+      h += '<form id="context-form" data-id="' + esc(sel.id) + '"' + (sceneSel ? ' data-scene="' + sceneSel.numero + '"' : "") + ">" + (sceneSel ? renderSceneHeader(sceneSel) : "") +
         "<label>" + T("app.title") + '<input name="titulo" value="' + esc(sel.titulo) + '" placeholder="' + T("app.e_g_starting_situation") + '"></label>' +
-        (escSel ? "<label>" + T("app.premise") + ' <small class="muted">' + T("app.what_was_expected_when_the_scene_began") + '</small><textarea name="premisa" rows="3" placeholder="' + T("app.what_you_expected_or_what_this_scene") + '">' + esc(escSel.expectativa || "") + "</textarea></label>" : "") +
-        // La nota de una escena no tiene Texto (se escribe con «> texto», que suma cuadros). El que tenía de antes (el
-        // resumen que se hacía al cerrarla) queda guardado en la partida, pero no se muestra ni se usa.
-        (!escSel ? "<label>" + T("app.text") + '<textarea name="texto" rows="' + (conCuadros ? 6 : 14) + '" placeholder="' + T("app.write_freely_use_npc_place_thread_and") + '">' + esc(sel.texto) + "</textarea></label>" : "") +
-        // Solo cambia lo que se le manda a la IA: apagada, no se muestra.
-        (iaPrendida() ? '<label class="several-op" title="' + T("app.if_you_dont_tick_any_the_first") + '"><input type="checkbox" name="siempre"' + (sel.siempre ? " checked" : "") +
+        (sceneSel ? "<label>" + T("app.premise") + ' <small class="muted">' + T("app.what_was_expected_when_the_scene_began") + '</small><textarea name="premisa" rows="3" placeholder="' + T("app.what_you_expected_or_what_this_scene") + '">' + esc(sceneSel.expectativa || "") + "</textarea></label>" : "") +
+        // The note of a scene has no Text (it is written with «> text», which adds boxes). The one it had before (the
+        // summary made when closing it) stays saved in the game, but it is neither shown nor used.
+        (!sceneSel ? "<label>" + T("app.text") + '<textarea name="texto" rows="' + (withBoxes ? 6 : 14) + '" placeholder="' + T("app.write_freely_use_npc_place_thread_and") + '">' + esc(sel.texto) + "</textarea></label>" : "") +
+        // It only changes what is sent to the AI: turned off, it is not shown.
+        (aiOn() ? '<label class="several-op" title="' + T("app.if_you_dont_tick_any_the_first") + '"><input type="checkbox" name="siempre"' + (sel.siempre ? " checked" : "") +
           "><span>" + T("app.always_present") + ' <small class="muted">' + T("app.sent_whole_to_the_ai_with_every") + "</small></span></label>" : "") +
-        pintarCuadrosContexto(sel, escSel) +
+        renderContextBoxes(sel, sceneSel) +
         '<div class="row"><button class="primary">' + T("app.save") + "</button>" +
-        (escSel ? ' <small class="muted">' + T("app.the_note_of_a_scene_is_deleted") + "</small>" : st.borrando === sel.id
+        (sceneSel ? ' <small class="muted">' + T("app.the_note_of_a_scene_is_deleted") + "</small>" : st.deleting === sel.id
           ? " <b>" + T("app.delete_this_note") + '</b> <button type="button" class="danger" data-ctx-delete-ok="' + esc(sel.id) + '">' + T("app.yes_delete") + '</button> <button type="button" data-ctx-delete-no>' + T("app.cancel") + "</button>"
           : ' <button type="button" data-ctx-delete="' + esc(sel.id) + '">' + T("app.delete") + "</button>") +
-        (st.msg ? ' <span class="learned">' + esc(st.msg) + "</span>" : "") + "</div></form>" + marcasContexto(sel, st) +
+        (st.msg ? ' <span class="learned">' + esc(st.msg) + "</span>" : "") + "</div></form>" + contextMarks(sel, st) +
         '<p class="ctx-tags"><small class="muted">' + T("app.tags_read_when_you_save") + "</small> " +
-        (ets.length ? ets.map((m) => m.exists
+        (tags.length ? tags.map((m) => m.exists
           ? '<a href="#" class="mention tag" data-see-tag="' + esc(m.lista) + '" data-id="' + esc(m.exists.id) + '" title="' + T("app.open_the_sheet") + '">' + esc(m.marca + m.nombre) + "</a>"
           : '<span class="mention not-noted">' + esc(m.marca + m.nombre) + '</span> <button type="button" data-ctx-note="' + esc(m.lista) + '" data-name="' + esc(m.nombre) + '" title="' + T("app.add_it_to_the_list") + '">' + T("app.write_down_2") + "</button>").join(" · ")
           : "<small class=\"muted\">" + T("app.none") + "</small>") + "</p>";
@@ -1762,41 +1762,41 @@ window.Narrador = Narrador;
     }
     st.msg = "";
     const selId = st.sel;
-    abrirLateral("contexto:" + (selId || ""), sel ? T("app.context_2", { noteName: nombreNota(sel) }) : T("app.context"), h + "</div></div></div>", () => dialogoContexto({ sel: selId }), () => {
+    abrirLateral("contexto:" + (selId || ""), sel ? T("app.context_2", { noteName: noteName(sel) }) : T("app.context"), h + "</div></div></div>", () => contextDialog({ sel: selId }), () => {
       const t = $("#context-form input[name=titulo]");
-      if (t && st.enfocar) { t.focus(); st.enfocar = false; }
+      if (t && st.focusOn) { t.focus(); st.focusOn = false; }
     });
   }
 
   // «En el diario» de una nota de Contexto: lo que se le sumó desde la ventana de texto («>> Título: texto»,
   // «> Título: texto»), un cuadro editable por vez, del más viejo al más nuevo (se lee de arriba para abajo). Si es la nota de una escena (`escena`),
   // también sus notas «> texto» (son entradas del diario: se corrigen acá, y se borran desde el diario). Se guarda con «Guardar».
-  function pintarCuadrosContexto(nota, escena) {
-    const pos = new Map(App.partida.datos.diario.map((e, i) => [e.id, i]));
+  function renderContextBoxes(nota, escena) {
+    const pos = new Map(App.game.datos.diario.map((e, i) => [e.id, i]));
     const items = (nota.anotaciones || []).map((a) => ({ html: cuadroDiario(a, "actx-", "data-remove-ctx-added", T("app.added_to_this_note")), orden: pos.has(a.diario) ? pos.get(a.diario) : Infinity }));
     if (escena) {
       const avisoNesc = T("app.this_is_a_journal_note_when_you");
-      for (const e of App.partida.sceneNotes(escena.numero)) {
+      for (const e of App.game.sceneNotes(escena.numero)) {
         items.push({ orden: pos.get(e.id), html: '<div class="scene-note"><textarea name="nesc-' + esc(e.id) + '" rows="3" aria-label="' + T("app.scene_note") + '" data-notice="' + esc(avisoNesc) + '">' + esc(e.texto) + "</textarea>" +
-          '<small class="scene-note-foot">' + T("app.scene_note_gt_text", { journalLink: enlaceDiario(e.id, e.escena) }) + "</small></div>" });
+          '<small class="scene-note-foot">' + T("app.scene_note_gt_text", { journalLink: journalLink(e.id, e.escena) }) + "</small></div>" });
       }
       // Lo sumado a una ficha durante la escena (ej. «Nota de Dorvan») y las líneas del Registro (ej. de un lugar): es la
       // misma nota que en la ficha (se corrige en los dos lugares). Sin ×: se borra desde la ficha.
-      for (const { lista, el, a, registro } of App.partida.sceneAnnotations(escena.numero)) {
-        const nombre = nombreVisible(lista, el), que = registro ? T("app.log_of") + " " : T("app.of_2", { of: textoDe(a.de) }) + " ";
+      for (const { lista, el, a, registro } of App.game.sceneAnnotations(escena.numero)) {
+        const nombre = visibleName(lista, el), que = registro ? T("app.log_of") + " " : T("app.of_2", { of: textoDe(a.de) }) + " ";
         items.push({ orden: pos.has(a.diario) ? pos.get(a.diario) : Infinity, html: '<div class="scene-note"><textarea name="' + (registro ? "freg-" : "fanot-") + esc(a.id) + '" data-list="' + esc(lista) + '" data-el="' + esc(el.id) +
           '" rows="3" aria-label="' + esc(que + nombre) + '" data-notice="' + esc(T("app.it_is_also_on_the_sheet_of", { name: nombre })) + '">' + esc(a.texto) + "</textarea>" +
-          '<small class="scene-note-foot">' + T("app.on_its_sheet", { x: esc(que + nombre), messageTables: tablasDeMensaje(a.diario), journalLink: enlaceDiario(a.diario, a.escena) }) + "</small></div>" });
+          '<small class="scene-note-foot">' + T("app.on_its_sheet", { x: esc(que + nombre), messageTables: messageTables(a.diario), journalLink: journalLink(a.diario, a.escena) }) + "</small></div>" });
       }
       // Las tiradas que salen en «En el diario» de una ficha cuya lista lo pide (`diario_en_escena`, ej. los intercambios
       // de un conflicto). Se corrigen como en la ficha: el diario no cambia y la ficha se queda con el texto corregido
       // (desde ahí sale como lo sumado, de arriba).
-      for (const { lista, el, m } of N.hints.journalInScene(App.partida, App.content, escena.numero, conCamposEfectivos)) {
-        const nombre = nombreVisible(lista, el), que = T("app.roll_on", { name: nombre });
+      for (const { lista, el, m } of N.hints.journalInScene(App.game, App.content, escena.numero, withEffectiveFields)) {
+        const nombre = visibleName(lista, el), que = T("app.roll_on", { name: nombre });
         items.push({ orden: pos.get(m.id), html: '<div class="scene-note"><textarea name="ecopia-' + esc(m.id) + '" data-list="' + esc(lista) + '" data-el="' + esc(el.id) +
           '" rows="3" aria-label="' + esc(que) + '" data-notice="' + esc(T("app.it_is_also_on_the_sheet_of_2", { name: nombre })) + '">' +
           esc([m.texto, m.respuesta].filter(Boolean).join(" → ")) + "</textarea>" +
-          '<small class="scene-note-foot">' + T("app.on_its_sheet_2", { what: esc(que), messageTables: tablasDeMensaje(m.id), journalLink: enlaceDiario(m.id, m.escena) }) + "</small></div>" });
+          '<small class="scene-note-foot">' + T("app.on_its_sheet_2", { what: esc(que), messageTables: messageTables(m.id), journalLink: journalLink(m.id, m.escena) }) + "</small></div>" });
       }
     }
     if (!items.length) return "";
@@ -1809,41 +1809,41 @@ window.Narrador = Narrador;
   // De dónde salió un texto anotado en una ficha: `de` es "tirada" o no está (una nota).
   const textoDe = (de) => (de === "tirada" ? T("app.roll_2") : de || T("app.note_4"));
 
-  function escenaDeNota(n) {
-    if (!n || !n.escena || App.partida.sceneNote(n.escena) !== n) return null;
-    return App.partida.datos.escenas.find((s) => s.numero === n.escena) || null;
+  function noteScene(n) {
+    if (!n || !n.escena || App.game.sceneNote(n.escena) !== n) return null;
+    return App.game.datos.escenas.find((s) => s.numero === n.escena) || null;
   }
 
-  function premisaDe(n) {
-    const s = escenaDeNota(n), t = s ? String(s.expectativa || "").replace(/\s+/g, " ").trim() : "";
+  function premiseOf(n) {
+    const s = noteScene(n), t = s ? String(s.expectativa || "").replace(/\s+/g, " ").trim() : "";
     return t.length > 90 ? t.slice(0, 89) + "…" : t;
   }
 
   // Al lado del nombre de una nota: «escena 2 · abierta» si es la nota de una escena (solo «abierta» si ya se llama
   // «Escena 2»); «escena 2» si solo es de esa escena.
-  function etiquetaEscena(n, corta) {
+  function sceneLabel(n, corta) {
     if (!n.escena) return "";
-    const s = escenaDeNota(n), estado = s ? (s.abierta ? T("app.open") : T("app.closed")) : "";
+    const s = noteScene(n), estado = s ? (s.abierta ? T("app.open") : T("app.closed")) : "";
     const yaDice = N.language.everyone("app.scene", { scene: n.escena }).some((t) => U.normalizeText(n.titulo || "") === U.normalizeText(t));
     return ' <small class="muted">' + (yaDice && estado ? estado : (corta ? T("app.sc", { scene: esc(n.escena) }) : T("app.scene_3", { scene: esc(n.escena) })) + (estado ? " · " + estado : "")) + "</small>";
   }
 
   // Arriba de la nota de una escena: cómo empezó, si está abierta, cuándo y «↩ ver en el diario» al comienzo.
-  function pintarCabeceraEscena(s) {
+  function renderSceneHeader(s) {
     const fecha = (iso) => { try { return new Date(iso).toLocaleString(N.language.region(), { dateStyle: "short", timeStyle: "short" }); } catch (_) { return ""; } };
-    const apertura = App.partida.datos.diario.find((x) => x.tipo === "escena" && x.escena === s.numero);
+    const apertura = App.game.datos.diario.find((x) => x.tipo === "escena" && x.escena === s.numero);
     return '<p class="ctx-scene"><small class="muted">' + T("app.scene_2", { number: esc(s.numero) }) + (s.tipo ? " · " + esc(s.tipo) : "") + " · " + (s.abierta ? T("app.open") : T("app.closed")) +
       (s.inicio ? " · " + T("app.began", { date: esc(fecha(s.inicio)) }) : "") + (s.fin ? " · " + T("app.ended", { date: esc(fecha(s.fin)) }) : "") + "</small>" +
-      (apertura ? " " + enlaceDiario(apertura.id, s.numero, T("app.see_in_the_journal")) : "") + "</p>";
+      (apertura ? " " + journalLink(apertura.id, s.numero, T("app.see_in_the_journal")) : "") + "</p>";
   }
 
   // Corrige una nota del diario («> texto») con lo escrito en su cuadro (en Contexto o en una ficha). Vacía o sin
   // cambios, no hace nada (para borrarla, desde el diario). Devuelve si cambió.
   function corregirNotaDiario(n, campo) {
-    const p = App.partida, texto = campo ? campo.value.trim() : "";
+    const p = App.game, texto = campo ? campo.value.trim() : "";
     if (!n || n.tipo !== "nota" || !texto || texto === n.texto) return false;
     for (const m of N.interpreter.mentions(texto, App.content, p)) p.mention(m.lista, m.nombre);
-    p.editNote(n.id, texto, N.interpreter.suggestions(texto, App.content, p).concat(sugerenciaMarcas(texto)));
+    p.editNote(n.id, texto, N.interpreter.suggestions(texto, App.content, p).concat(marksSuggestion(texto)));
     return true;
   }
 
@@ -1853,8 +1853,8 @@ window.Narrador = Narrador;
   // cambiar el texto, si la nota también está en otro lado; `significado`: la interpretación de la tirada de la que salió,
   // si hay que mostrarla (debajo del cuadro, solo para leer).
   function cuadroDiario(a, prefijo, quitar, marca, aviso, significado) {
-    return '<div class="scene-note"><textarea name="' + prefijo + esc(a.id) + '" rows="3" aria-label="' + T("app.note_3", { mark: esc(marca) }) + '"' + (aviso ? ' data-notice="' + esc(aviso) + '"' : "") + ">" + esc(a.texto) + "</textarea>" + htmlSignificado(significado) +
-      '<small class="scene-note-foot">' + (a.escena ? T("app.scene", { scene: esc(a.escena) }) + " · " : "") + esc(marca) + " · " + tablasDeMensaje(a.diario) + enlaceDiario(a.diario, a.escena) +
+    return '<div class="scene-note"><textarea name="' + prefijo + esc(a.id) + '" rows="3" aria-label="' + T("app.note_3", { mark: esc(marca) }) + '"' + (aviso ? ' data-notice="' + esc(aviso) + '"' : "") + ">" + esc(a.texto) + "</textarea>" + meaningHtml(significado) +
+      '<small class="scene-note-foot">' + (a.escena ? T("app.scene", { scene: esc(a.escena) }) + " · " : "") + esc(marca) + " · " + messageTables(a.diario) + journalLink(a.diario, a.escena) +
       ' <button type="button" class="delete" ' + quitar + '="' + esc(a.id) + '" title="' + T("app.delete_this_note_the_journal_message") + '">×</button></small></div>';
   }
 
@@ -1866,7 +1866,7 @@ window.Narrador = Narrador;
   // La interpretación de una tirada se ve debajo de su cuadro, fuera de él: así, al corregir el cuadro, no se copia a la
   // ficha. Vive solo en la entrada del diario, y se cambia ahí.
   function pintarEnDiario(lista, el) {
-    const p = App.partida, diario = p.datos.diario;
+    const p = App.game, diario = p.datos.diario;
     const pos = new Map(diario.map((e, i) => [e.id, i])), porId = new Map(diario.map((e) => [e.id, e]));
     const apariciones = N.hints.appearances(p, App.content, lista, el.id);
     const items = [], vistos = new Set();
@@ -1876,7 +1876,7 @@ window.Narrador = Narrador;
     for (const a of el.anotaciones || []) {
       const e = porId.get(a.diario);
       const significado = e && !e.descartada && !vistos.has(e.id) && (a.de === "tirada" || enSignificado.has(e.id)) ? e.significado : "";
-      items.push({ cuadro: a, significado, orden: e ? pos.get(e.id) : Infinity });
+      items.push({ box: a, significado, orden: e ? pos.get(e.id) : Infinity });
       if (a.diario) vistos.add(a.diario);
     }
     // Lo sumado antes de que existieran los cuadros y que no se pudo separar de las notas (ej. porque se editó).
@@ -1897,23 +1897,23 @@ window.Narrador = Narrador;
     // Las notas del jugador que lo nombran se corrigen acá (cambia el mensaje del diario, como las notas de escena en
     // Contexto); lo demás (tiradas, avisos, lo de Contexto, lo sumado antes de los cuadros) es de solo lectura. Sin ×:
     // salen porque el mensaje lo nombra.
-    const pie = (escena, marca, id) => '<small class="scene-note-foot">' + (escena ? T("app.scene", { scene: esc(escena) }) + " · " : "") + esc(marca) + " · " + tablasDeMensaje(id) + enlaceDiario(id, escena) + "</small>";
+    const pie = (escena, marca, id) => '<small class="scene-note-foot">' + (escena ? T("app.scene", { scene: esc(escena) }) + " · " : "") + esc(marca) + " · " + messageTables(id) + journalLink(id, escena) + "</small>";
     // Lo que no es una nota del jugador (una tirada, un comienzo, lo de Contexto) también se corrige acá, pero el diario
     // no cambia: al guardar, la ficha se queda con una copia corregida (un cuadro «sumado», con su ×; ver «copia-»).
     const avisoCopia = T("app.the_journal_doesnt_change_when_you");
     const lectura = (texto, escena, marca, id, significado) => '<div class="scene-note"><textarea name="copia-' + esc(id) + '" data-scene="' + esc(escena || "") + '" data-from="' + esc(marca) +
-      '" rows="3" aria-label="' + esc(marca) + '" data-notice="' + esc(avisoCopia) + '">' + esc(texto) + "</textarea>" + htmlSignificado(significado) + pie(escena, marca, id) + "</div>";
+      '" rows="3" aria-label="' + esc(marca) + '" data-notice="' + esc(avisoCopia) + '">' + esc(texto) + "</textarea>" + meaningHtml(significado) + pie(escena, marca, id) + "</div>";
     const tipoTexto = (m) => (m.tipo === "nota" ? T("app.note_that_names_it") : m.tipo === "jugada" ? T("app.roll_2") : m.tipo === "escena" ? T("app.beginning") : T("app.context_3", { title: m.titulo }));
     // El cartel de los cuadros que también están en otro lado (sale al cambiar el texto).
     const enEscena = (n) => (n && p.sceneNote(n) ? T("app.the_note_of_scene_context", { n }) : "");
     const avisoAnot = (a) => (enEscena(a.escena) ? T("app.it_is_also_in_when_you_save", { inScene: enEscena(a.escena) }) : "");
     const avisoNota = (e) => (e.deEscena && enEscena(e.escena) ? T("app.it_is_also_in_the_journal_and", { inScene: enEscena(e.escena) }) : T("app.this_is_a_journal_note_when_you_2"));
     const li = (x) => {
-      if (x.cuadro) return '<li class="with-box">' + cuadroDiario(x.cuadro, "anot-", "data-remove-added", x.cuadro.de ? T("app.text_corrected_on_the_sheet", { of: textoDe(x.cuadro.de) }) : T("app.added_to_the_sheet"), avisoAnot(x.cuadro), x.significado) + "</li>";
+      if (x.box) return '<li class="with-box">' + cuadroDiario(x.box, "anot-", "data-remove-added", x.box.de ? T("app.text_corrected_on_the_sheet", { of: textoDe(x.box.de) }) : T("app.added_to_the_sheet"), avisoAnot(x.box), x.significado) + "</li>";
       if (x.viejo) return '<li class="with-box">' + lectura(x.viejo.agregado, x.viejo.escena, T("app.added_note"), x.viejo.id) + "</li>";
       if (x.otra) {
         // Es la misma nota que en la otra ficha (y en la nota de su escena): se corrige acá y cambia en todos lados.
-        const { lista: lo, el: eo, a, registro } = x.otra, nombre = nombreVisible(lo, eo), que = (registro ? T("app.log_of") + " " : T("app.note_of") + " ") + nombre;
+        const { lista: lo, el: eo, a, registro } = x.otra, nombre = visibleName(lo, eo), que = (registro ? T("app.log_of") + " " : T("app.note_of") + " ") + nombre;
         const aviso = T("app.it_is_also_on_the_sheet_of_3", { name: nombre, x: (enEscena(a.escena) ? " " + T("app.and_in", { inScene: enEscena(a.escena) }) : "") });
         return '<li class="with-box"><div class="scene-note"><textarea name="' + (registro ? "freg-" : "fanot-") + esc(a.id) + '" data-list="' + esc(lo) + '" data-el="' + esc(eo.id) +
           '" rows="3" aria-label="' + esc(que) + '" data-notice="' + esc(aviso) + '">' + esc(a.texto) + "</textarea>" + pie(a.escena, T("app.on_its_sheet_3", { what: que }), a.diario) + "</div></li>";
@@ -1930,15 +1930,15 @@ window.Narrador = Narrador;
     const marca = (t) => N.hints.marksIt(p, App.content, t, lista, el.id);
     const esSobre = (x) => {
       if (x.viejo) return true;
-      if (x.cuadro) return !x.cuadro.de || marca(x.cuadro.texto) || marca(x.significado);   // una copia corregida de una tirada sigue la regla de su texto
+      if (x.box) return !x.box.de || marca(x.box.texto) || marca(x.significado);   // una copia corregida de una tirada sigue la regla de su texto
       if (x.otra) return marca(x.otra.a.texto);
       return marca(x.m.tipo === "jugada" ? [x.m.texto, x.m.respuesta, x.m.significado].filter(Boolean).join(" → ") : [x.m.titulo, x.m.texto].filter(Boolean).join(" "));
     };
     const sobre = items.filter(esSobre), nombran = items.filter((x) => !esSobre(x));
     const VISIBLES = 8;
     const corte = Math.max(0, sobre.length - VISIBLES);
-    const resto = sobre.slice(0, corte), cuadrosResto = resto.filter((x) => x.cuadro).length;
-    return '<h3 class="added-title">' + T("app.about", { visibleName: esc(nombreVisible(lista, el)) }) + "</h3>" +
+    const resto = sobre.slice(0, corte), cuadrosResto = resto.filter((x) => x.box).length;
+    return '<h3 class="added-title">' + T("app.about", { visibleName: esc(visibleName(lista, el)) }) + "</h3>" +
       (sobre.length ? "" : '<p class="added-empty muted"><small>' + T("app.nothing_yet_this_is_where_whatever") + "</small></p>") +
       (resto.length ? "<details><summary>" + T("app.see_earlier_one", { nRest: resto.length }) + (cuadrosResto ? " (" + cuadrosResto + (cuadrosResto === 1 ? " " + T("app.added_note") : " " + T("app.added_notes")) + ")" : "") +
         '</summary><ul class="log in-journal">' + resto.map(li).join("") + "</ul></details>" : "") +
@@ -1949,34 +1949,34 @@ window.Narrador = Narrador;
 
   // Las notas de contexto que nombran a un elemento de una lista (para su ficha).
   function pintarNotasQueNombran(lista, el) {
-    const notas = App.partida.contextNotes().filter((n) => Array.from(etiquetasNota(n).values()).some((m) => m.lista === lista && m.exists && m.exists.id === el.id));
+    const notas = App.game.contextNotes().filter((n) => Array.from(noteTags(n).values()).some((m) => m.lista === lista && m.exists && m.exists.id === el.id));
     if (!notas.length) return "";
-    return "<h3>" + T("app.in_context") + '</h3><ul class="ctx-named">' + notas.map((n) => '<li><button type="button" class="link" data-ctx-open="' + esc(n.id) + '">' + esc(nombreNota(n)) + "</button></li>").join("") + "</ul>";
+    return "<h3>" + T("app.in_context") + '</h3><ul class="ctx-named">' + notas.map((n) => '<li><button type="button" class="link" data-ctx-open="' + esc(n.id) + '">' + esc(noteName(n)) + "</button></li>").join("") + "</ul>";
   }
 
   // El paso `contexto` de un procedimiento: ventana con un borrador para corregir y guardar (o omitir).
-  function pedirContexto({ titulo, texto }) {
+  function askContext({ titulo, texto }) {
     return new Promise((resolver) => {
       const d = $("#dialog");
       let hecho = false;
-      const fin = (r) => { if (hecho) return; hecho = true; d.removeEventListener("close", alCerrar); App.pedirCtx = null; resolver(r); };
+      const fin = (r) => { if (hecho) return; hecho = true; d.removeEventListener("close", alCerrar); App.askCtx = null; resolver(r); };
       const alCerrar = () => fin(null);
       const ayuda = T("app.this_draft_gathers_what_was_written");
-      abrirDialogo('<div class="dlg-ctx-ask"><h2>' + T("app.save_in_context") + '</h2><p class="help">' + ayuda + "</p>" +
+      openDialog('<div class="dlg-ctx-ask"><h2>' + T("app.save_in_context") + '</h2><p class="help">' + ayuda + "</p>" +
         '<form id="ctx-ask-form"><label>' + T("app.title") + '<input name="titulo" value="' + esc(titulo) + '"></label>' +
         "<label>" + T("app.text") + '<textarea name="texto" rows="12">' + esc(texto) + '</textarea></label>' +
         '<div class="row"><button class="primary">' + T("app.save_in_context") + '</button> <button type="button" data-ctx-skip>' + T("app.skip") + "</button></div></form></div>",
       () => { const t = $("#ctx-ask-form textarea"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } });
       d.addEventListener("close", alCerrar);
-      App.pedirCtx = { end: fin };
+      App.askCtx = { end: fin };
     });
   }
 
   // Una sección del panel abierta al lado del registro (⤢). Se actualiza sola cuando cambia la partida.
   function expandirSeccion(clave) {
-    if (clave === "contexto") { dialogoContexto(); return; }
+    if (clave === "contexto") { contextDialog(); return; }
     if (clave === "conexiones") { dialogoConexiones(); return; }
-    const s = (App.secciones || {})[clave];
+    const s = (App.sections || {})[clave];
     if (!s) return false;
     const tmp = document.createElement("div");
     tmp.innerHTML = s.titulo;
@@ -1991,7 +1991,7 @@ window.Narrador = Narrador;
   function asignarColoresPanel(c) {
     const claves = [];
     const pids = new Set(Object.values(c.estado.valores).map((d) => d.paquete));
-    for (const pid of pids) { const d = paqueteDe(pid); claves.push(["valores:" + pid, d && d.color]); }
+    for (const pid of pids) { const d = packOf(pid); claves.push(["valores:" + pid, d && d.color]); }
     for (const [k, def] of Object.entries(c.estado.listas)) claves.push(["lista:" + k, def.color]);
     const valido = (x) => typeof x === "string" && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(x);
     const res = {};
@@ -2005,7 +2005,7 @@ window.Narrador = Narrador;
   function pintarAgrupados(lista, def, items, pintar) {
     const cd = (def.campos || {})[def.agrupar] || {};
     const vals = (cd.valores || []).map((v) => U.isObject(v) ? v : { id: String(v), texto: String(v) });
-    const pos = (it) => { const i = vals.findIndex((v) => String(v.id) === valorEfectivo(lista, it.campos, def.agrupar)); return i < 0 ? vals.length : i; };
+    const pos = (it) => { const i = vals.findIndex((v) => String(v.id) === effectiveValue(lista, it.campos, def.agrupar)); return i < 0 ? vals.length : i; };
     const orden = items.map((it, i) => ({ it, i, g: pos(it) })).sort((a, b) => a.g - b.g || a.i - b.i);
     let h = "", ant = null;
     for (const x of orden) {
@@ -2019,14 +2019,14 @@ window.Narrador = Narrador;
     return h;
   }
 
-  function pintarPanel() {
-    const c = App.content, p = App.partida;
-    App.coloresPanel = asignarColoresPanel(c);
-    App.secciones = {};
-    App.coincidenciasPanel = 0;
-    const palabras = palabrasBusqueda(); // con una búsqueda activa solo se ven las secciones con coincidencias
+  function renderPanel() {
+    const c = App.content, p = App.game;
+    App.colorsPanel = asignarColoresPanel(c);
+    App.sections = {};
+    App.panelMatches = 0;
+    const palabras = searchWords(); // con una búsqueda activa solo se ven las secciones con coincidencias
     let h = "";
-    h += pintarSeccionContexto();
+    h += renderContextSection();
     h += pintarSeccionConexiones();
 
     // Los valores, agrupados por el paquete que los declara.
@@ -2041,13 +2041,13 @@ window.Narrador = Narrador;
         const k = def.id, nombre = def.texto || k;
         // Un valor de la mazmorra donde estás, si no hay ninguna o todavía no se tiró: no hay nada que subir o bajar.
         const sin = p.withoutValue(k), no = sin ? " disabled" : "";
-        cont += '<div class="value"><span class="name-value"' + atributoTitulo(def.descripcion) + ">" + esc(nombre) + '</span><div class="counter">' +
+        cont += '<div class="value"><span class="name-value"' + titleAttribute(def.descripcion) + ">" + esc(nombre) + '</span><div class="counter">' +
           '<button data-value="' + esc(k) + '" data-delta="-1" title="' + T("app.lower_2") + '" aria-label="' + T("app.lower", { name: esc(nombre) }) + '"' + no + '>−</button>' +
           '<span class="number">' + esc(sin ? "—" : p.value(k, def)) + "</span>" +
           '<button data-value="' + esc(k) + '" data-delta="1" title="' + T("app.raise_2") + '" aria-label="' + T("app.raise", { name: esc(nombre) }) + '"' + no + '>+</button></div></div>';
       }
-      const d = paqueteDe(pid);
-      h += seccionPanel("valores:" + pid, esc(nombreCorto(pid)), cont, { cls: "values", titulo: d && d.nombre, plegada: defs.every((x) => x.plegado) });
+      const d = packOf(pid);
+      h += panelSection("valores:" + pid, esc(shortName(pid)), cont, { cls: "values", titulo: d && d.nombre, collapsedOne: defs.every((x) => x.plegado) });
     }
 
     for (const [k, def] of Object.entries(c.estado.listas)) {
@@ -2057,8 +2057,8 @@ window.Narrador = Narrador;
       const nTachados = todos.filter((x) => x.cerrado).length;
       const ocultos = !!nTachados && !palabras.length && !!(App.prefs.ocultarTachados || {})[k];
       const items = ocultos ? todos.filter((x) => !x.cerrado) : todos;
-      const campos = camposElegibles(k);
-      const ckPadre = campoPadre(k);
+      const campos = selectableFields(k);
+      const ckPadre = parentField(k);
       // Otras listas que apuntan a esta (ej. los PNJs que tienen a un lugar como «Lugar»): se muestran en cada elemento.
       const apuntan = [];
       for (const [k2, def2] of Object.entries(c.estado.listas)) {
@@ -2070,9 +2070,9 @@ window.Narrador = Narrador;
       // Búsqueda: los que coinciden, más los lugares que los contienen (para que se vea dónde están).
       let visibles = null;
       if (palabras.length) {
-        visibles = new Set(items.filter((it) => coincideBusqueda(textoBusquedaItem(k, it, campos, apuntan.flatMap((a) => nombresQueApuntan(a, it))), palabras)).map((it) => it.id));
+        visibles = new Set(items.filter((it) => matchesSearch(itemSearchText(k, it, campos, apuntan.flatMap((a) => nombresQueApuntan(a, it))), palabras)).map((it) => it.id));
         if (!visibles.size) continue;
-        App.coincidenciasPanel += visibles.size;
+        App.panelMatches += visibles.size;
         if (ckPadre) {
           for (const id of Array.from(visibles)) {
             let el = items.find((x) => x.id === id);
@@ -2087,14 +2087,14 @@ window.Narrador = Narrador;
       }
       // (Los campos de texto libre —ej. «Cómo es»— no se ven en el panel: se editan en la ficha.)
       const pintarItem = (it, visitados) => {
-        const relPanel = campos.filter(([, cd]) => cd.tipo === "relaciones" && cd.panel_con && cd.panel !== false && !it.cerrado).map(([ck, cd]) => relacionPanel(k, it, ck, cd));
-        let li = '<li class="' + (it.cerrado ? "closed" : "") + '"><span class="name" data-edit="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + T("app.edit") + '">' + esc(nombreVisible(k, it)) + "</span>" +
-          campos.filter(([ck, cd]) => cd.tipo === "barra" && cd.panel !== false && !it.cerrado && campoVisible(k, ck, it.campos)).map(([ck, cd]) => barraHtml(k, it, ck, cd)).join("") +
+        const relPanel = campos.filter(([, cd]) => cd.tipo === "relaciones" && cd.panel_con && cd.panel !== false && !it.cerrado).map(([ck, cd]) => panelRelation(k, it, ck, cd));
+        let li = '<li class="' + (it.cerrado ? "closed" : "") + '"><span class="name" data-edit="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + T("app.edit") + '">' + esc(visibleName(k, it)) + "</span>" +
+          campos.filter(([ck, cd]) => cd.tipo === "barra" && cd.panel !== false && !it.cerrado && visibleField(k, ck, it.campos)).map(([ck, cd]) => barHtml(k, it, ck, cd)).join("") +
           relPanel.map((r) => r.sel).join("") +
-          campos.filter(([ck, cd]) => cd.tipo !== "varios" && cd.tipo !== "relaciones" && cd.tipo !== "texto" && cd.tipo !== "barra" && cd.panel !== false && !cd.antes_del_nombre && campoVisible(k, ck, it.campos)).map(([ck, cd]) => {
+          campos.filter(([ck, cd]) => cd.tipo !== "varios" && cd.tipo !== "relaciones" && cd.tipo !== "texto" && cd.tipo !== "barra" && cd.panel !== false && !cd.antes_del_nombre && visibleField(k, ck, it.campos)).map(([ck, cd]) => {
             const v = (it.campos || {})[ck];
             const sinDato = (v === undefined || v === null || v === "") && !cd.defecto;
-            return selectCampo(ck, cd, valorEfectivo(k, it.campos, ck),'class="field' + (sinDato ? " no-data" : "") + '" data-list-field="' + esc(k) + '" data-id="' + esc(it.id) + '" data-field="' + esc(ck) + '"', true, { lista: k, id: it.id }, items.length > 40);
+            return fieldSelect(ck, cd, effectiveValue(k, it.campos, ck),'class="field' + (sinDato ? " no-data" : "") + '" data-list-field="' + esc(k) + '" data-id="' + esc(it.id) + '" data-field="' + esc(ck) + '"', true, { lista: k, id: it.id }, items.length > 40);
           }).join("") +
           (def.registro && def.registro.texto ? '<button class="item-log' + ((it.registro || []).length ? "" : " no-data") + '" data-edit="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + esc(def.registro.texto || T("app.log")) + '">' + ((it.registro || []).length || "+") + " 📖</button>" : "") +
           '<span class="actions"><button data-close="' + esc(k) + '" data-id="' + esc(it.id) + '" title="' + (it.cerrado ? T("app.reopen") : T("app.cross_out_leaves_the_list")) + '">' + (it.cerrado ? "↺" : "✓") + "</button></span>";
@@ -2106,7 +2106,7 @@ window.Narrador = Narrador;
           if (nombres.length) li += '<span class="notes rel" title="' + esc(a.texto) + ": " + esc(nombres.join(", ")) + '">' + esc(a.texto) + ": " + esc(nombres.join(", ")) + "</span>";
         }
         // Capacidad declarada por el paquete (ej. «Puntos de interés: 3/12» en un asentamiento con tamaño).
-        const cap = def.capacidad && !it.cerrado ? App.partida.capacity(k, it, def) : null;
+        const cap = def.capacidad && !it.cerrado ? App.game.capacity(k, it, def) : null;
         if (cap) li += '<span class="notes rel' + (cap.llena ? " full" : "") + '" title="' + esc((def.capacidad.texto || T("app.capacity")) + (cap.llena ? T("app.full_cross_out_a_place_inside_to") : T("app.left", { free: cap.libres }))) + '">' + esc(def.capacidad.texto || T("app.capacity")) + ": " + cap.usados + "/" + cap.max + (cap.llena ? " · llena" : "") + "</span>";
         const hijos =ckPadre ? items.filter((x) => (x.campos || {})[ckPadre] === it.id && !visitados.has(x.id) && (!visibles || visibles.has(x.id))) : [];
         if (hijos.length) {
@@ -2125,12 +2125,12 @@ window.Narrador = Narrador;
       if (!todos.length) cont += '<li class="empty">' + T("app.empty_2") + "</li>";
       cont += "</ul>";
       const abiertos = items.filter((it) => !it.cerrado).length;
-      h += seccionPanel("lista:" + k, esc(def.texto || k) + (def.mencion ? ' <span class="mark">' + esc(def.mencion) + "</span>" : "") + N.help.button("lista:" + k), cont,
-        { cls: "list", forzada: !!visibles, mapa: def.mapa && def.mapa.texto && def.mapa.campo ? { lista: k, texto: def.mapa.texto || T("app.map") } : null, agregar: visibles ? "" : k, titulo: def.descripcion || (def.mencion ? T("app.type_name_in_a_message_to_name", { mention: def.mencion }) : ""),
+      h += panelSection("lista:" + k, esc(def.texto || k) + (def.mencion ? ' <span class="mark">' + esc(def.mencion) + "</span>" : "") + N.help.button("lista:" + k), cont,
+        { cls: "list", forced: !!visibles, mapa: def.mapa && def.mapa.texto && def.mapa.campo ? { lista: k, texto: def.mapa.texto || T("app.map") } : null, agregar: visibles ? "" : k, titulo: def.descripcion || (def.mencion ? T("app.type_name_in_a_message_to_name", { mention: def.mencion }) : ""),
           resumen: visibles ? enLista.length + "/" + items.length : abiertos ? String(abiertos) : "",
-          tachados: nTachados && !visibles ? { lista: k, n: nTachados, ocultos } : null });
+          tachados: nTachados && !visibles ? { lista: k, n: nTachados, hiddenOnes: ocultos } : null });
     }
-    if (palabras.length && !App.coincidenciasPanel) h += '<p class="empty">' + T("app.nothing_matches", { search: esc(App.busqueda.trim()) }) + "</p>";
+    if (palabras.length && !App.panelMatches) h += '<p class="empty">' + T("app.nothing_matches", { search: esc(App.search.trim()) }) + "</p>";
 
     if (c.avisos.length && !palabras.length) {
       h += '<section class="notices"><h2>' + T("app.pack_warnings") + "</h2><p>" + T("app.warning_s", { nNotices: c.avisos.length }) + ' <button data-action="paquetes">' + T("app.see") + "</button></p></section>";
@@ -2138,7 +2138,7 @@ window.Narrador = Narrador;
     $("#panel-body").innerHTML = h;
     // Una sección abierta al lado del registro (⤢) se mantiene al día con los cambios (también con la búsqueda del panel).
     const ex = document.querySelector("#side:not([hidden]) .dlg-section");
-    if (ex && App.secciones[ex.dataset.key] && !ex.closest("#side-content").querySelector("form[data-dirty]")) ex.innerHTML = "<h2>" + App.secciones[ex.dataset.key].titulo + "</h2>" + App.secciones[ex.dataset.key].content;
+    if (ex && App.sections[ex.dataset.key] && !ex.closest("#side-content").querySelector("form[data-dirty]")) ex.innerHTML = "<h2>" + App.sections[ex.dataset.key].titulo + "</h2>" + App.sections[ex.dataset.key].content;
   }
 
   // ---------- Atajos: un menú por paquete, más los fijados en la barra ----------
@@ -2148,16 +2148,16 @@ window.Narrador = Narrador;
   }
 
   function descripcionAtajo(a) {
-    const it = a.intencion ? intencionDe(a.intencion) : null;
+    const it = a.intencion ? intentOf(a.intencion) : null;
     return a.descripcion || (it && (it.descripcion || it.texto)) || "";
   }
 
   // Lo que tira un atajo (sale del procedimiento, ver N.tiradasDe): las tablas y los procedimientos que usa, en orden.
   function tiradasAtajo(a) {
-    const it = a.intencion ? intencionDe(a.intencion) : null;
+    const it = a.intencion ? intentOf(a.intencion) : null;
     const proc = a.procedimiento || (it && it.procedimiento);
     if (!proc) return [];
-    try { return N.rollsOf(App.content, proc, App.partida ? App.partida.datos.opciones : null); } catch (e) { return []; }
+    try { return N.rollsOf(App.content, proc, App.game ? App.game.datos.opciones : null); } catch (e) { return []; }
   }
 
   // Desplegable (cerrado) debajo del atajo; va fuera de su botón para que abrirlo no lo lance.
@@ -2180,7 +2180,7 @@ window.Narrador = Narrador;
     const p = App.content.procedimientos[id];
     if (!p) return;
     let l = [];
-    try { l = N.rollsOf(App.content, id, App.partida ? App.partida.datos.opciones : null); } catch (e) { l = []; }
+    try { l = N.rollsOf(App.content, id, App.game ? App.game.datos.opciones : null); } catch (e) { l = []; }
     const div = document.createElement("div");
     div.className = "strip-sub";
     div.dataset.from = id;
@@ -2228,9 +2228,9 @@ window.Narrador = Narrador;
 
   // Un atajo dentro de un menú. `origen`: en la vista por grupos, de qué paquete viene.
   function itemAtajo(a, i, fijo, origen) {
-    const mover = App.moviendo === i;
+    const mover = App.moving === i;
     return '<div class="item"><button type="button" data-shortcut="' + i + '"><span>' + esc(a.texto) +
-      (origen ? ' <em class="origin">' + esc(nombreCorto(a.paquete)) + "</em>" : "") + "</span><small>" + descHtml(descripcionAtajo(a)) + "</small></button>" +
+      (origen ? ' <em class="origin">' + esc(shortName(a.paquete)) + "</em>" : "") + "</span><small>" + descHtml(descripcionAtajo(a)) + "</small></button>" +
       '<button type="button" class="pin' + (fijo ? " active" : "") + '" data-pin="' + i + '" aria-pressed="' + fijo + '" title="' +
       (fijo ? T("app.remove_from_the_bar") : T("app.pin_to_the_bar_one_click_away")) + '">' + (fijo ? "★" : "☆") + "</button>" +
       '<button type="button" class="pin' + (mover ? " active" : "") + '" data-move="' + i + '" aria-pressed="' + mover + '" title="' + T("app.change_group") + '">⇄</button></div>' + tiradasHtml(a) +
@@ -2252,13 +2252,13 @@ window.Narrador = Narrador;
     return '<div class="move"><label>' + T("app.group") + ' <select data-move-sel="' + i + '" aria-label="' + T("app.group_of", { text: esc(a.texto) }) + '">' + h + "</select></label></div>";
   }
 
-  function pintarAtajos(abierto) {
-    if (abierto === undefined) abierto = App.menuAbierto;
+  function renderShortcuts(abierto) {
+    if (abierto === undefined) abierto = App.menuOpen;
     const atajos = App.content.interprete.atajos;
     const fijas = clavesFijas();
     const fijos = fijas.map((k) => atajos.findIndex((a) => claveAtajo(a) === k)).filter((i) => i >= 0);
     const vista = vistaAtajos();
-    let h = fijos.map((i) => '<button type="button" data-shortcut="' + i + '"' + atributoTitulo(tituloAtajo(atajos[i])) + ">" + esc(atajos[i].texto) + "</button>").join("");
+    let h = fijos.map((i) => '<button type="button" data-shortcut="' + i + '"' + titleAttribute(tituloAtajo(atajos[i])) + ">" + esc(atajos[i].texto) + "</button>").join("");
     const menus = new Map(); // clave del menú → { titulo, tip, indices }
     const meter = (clave, titulo, tip, i) => {
       if (!menus.has(clave)) menus.set(clave, { titulo, tip, indices: [] });
@@ -2266,7 +2266,7 @@ window.Narrador = Narrador;
     };
     atajos.forEach((a, i) => {
       if (vista === "grupos") { const g = grupoDeAtajo(a); meter("g:" + g, g || NOMBRE_OTROS, g ? T("app.group_2", { g }) : T("app.shortcuts_without_a_group"), i); }
-      else { const d = paqueteDe(a.paquete); meter("f:" + a.paquete, nombreCorto(a.paquete), (d && d.nombre) || a.paquete, i); }
+      else { const d = packOf(a.paquete); meter("f:" + a.paquete, shortName(a.paquete), (d && d.nombre) || a.paquete, i); }
     });
     // Por grupos, «Otros» va al final.
     const claves = [...menus.keys()];
@@ -2277,7 +2277,7 @@ window.Narrador = Narrador;
       h += '<details class="menu-shortcuts" data-menu="' + esc(clave) + '"' + (clave === abierto ? " open" : "") + '><summary title="' + esc(m.tip) + '">' + esc(m.titulo) + '</summary><div class="menu">';
       // Filtro del menú: deja solo las opciones con esas palabras (en el nombre, el grupo, la descripción o lo que tira).
       h += '<input type="search" class="menu-filter" data-menu-filter placeholder="' + T("app.filter_e_g_place", { title: esc(m.titulo) }) + '" aria-label="' + T("app.filter_the_options_of", { title: esc(m.titulo) }) +
-        '" autocomplete="off" value="' + esc((App.filtrosMenu || {})[clave] || "") + '">';
+        '" autocomplete="off" value="' + esc((App.menuFilters || {})[clave] || "") + '">';
       // En la vista por fuente, la guía y los tutoriales del paquete están a un clic, arriba de sus opciones.
       if (vista === "fuente" && clave.indexOf("f:") === 0 && N.help.hasHelp(clave.slice(2))) {
         h += '<div class="item-guide"><button type="button" data-help-op="guia" data-help-v="' + esc(clave.slice(2)) + '" title="' + T("app.how_to_use_this_tool_examples_to") + '">' + T("app.guide_and_tutorials_of", { title: esc(m.titulo) }) + "</button></div>";
@@ -2307,7 +2307,7 @@ window.Narrador = Narrador;
         [["fuente", T("app.source"), T("app.one_menu_per_pack")], ["grupos", T("app.groups"), T("app.one_menu_per_group_bringing_together")]].map(([v, t, tip]) =>
           '<button type="button" data-shortcuts-view="' + v + '" class="' + (v === vista ? "active" : "") + '" aria-pressed="' + (v === vista) + '" title="' + tip + '">' + t + "</button>").join("") + "</span>";
       // Lupa: abre un cuadro para buscar una opción de los menús o una tabla por nombre.
-      const bm = App.buscaMenu || {};
+      const bm = App.menuSearch || {};
       h += '<span class="search-menu"><button type="button" data-search-menu class="lens' + (bm.abierto ? " active" : "") + '" aria-pressed="' +  !!bm.abierto +
         '" title="' + T("app.search_for_a_menu_option_or_a") + '" aria-label="' + T("app.search_for_an_option_or_table") + '">🔍</button>' +
         (bm.abierto ? '<input type="search" data-search-menu-field placeholder="' + T("app.search_option_or_table") + '" aria-label="' + T("app.search_option_or_table_2") + '" autocomplete="off" value="' + esc(bm.q || "") + '">' +
@@ -2315,7 +2315,7 @@ window.Narrador = Narrador;
     }
     $("#shortcuts").innerHTML = h;
     for (const c of document.querySelectorAll("#shortcuts [data-menu-filter]")) if (c.value) aplicarFiltroMenu(c);
-    if (App.buscaMenu && App.buscaMenu.enfocar) { App.buscaMenu.enfocar = false; const c = $("#shortcuts [data-search-menu-field]"); if (c) c.focus(); }
+    if (App.menuSearch && App.menuSearch.focusOn) { App.menuSearch.focusOn = false; const c = $("#shortcuts [data-search-menu-field]"); if (c) c.focus(); }
   }
 
   // Texto en el que busca el filtro de un menú: nombre, grupo (el del jugador y el del paquete), descripción
@@ -2339,7 +2339,7 @@ window.Narrador = Narrador;
     const menu = campo.closest(".menu"), det = campo.closest(".menu-shortcuts");
     if (!menu) return;
     const q = campo.value;
-    const filtros = App.filtrosMenu || (App.filtrosMenu = {});
+    const filtros = App.menuFilters || (App.menuFilters = {});
     if (det && det.dataset.menu) { if (q.trim()) filtros[det.dataset.menu] = q; else delete filtros[det.dataset.menu]; }
     let alguna = false, grupo = null, enGrupo = false;
     const cerrarGrupo = () => { if (grupo) grupo.hidden = !enGrupo; };
@@ -2364,7 +2364,7 @@ window.Narrador = Narrador;
     const coincide = (texto) => { const ws = U.normalizeText(texto).split(/[^a-z0-9ñ]+/).filter(Boolean); return palabras.every((p) => ws.some((w) => w.startsWith(p))); };
     const atajos = App.content.interprete.atajos;
     const ops = [];
-    atajos.forEach((a, i) => { if (coincide([a.texto, grupoDeAtajo(a) || ""].join(" "))) ops.push('<li><button type="button" data-shortcut="' + i + '">' + esc(a.texto) + ' <small class="muted">' + T("app.menu", { shortName: esc(nombreCorto(a.paquete)) }) + "</small></button></li>"); });
+    atajos.forEach((a, i) => { if (coincide([a.texto, grupoDeAtajo(a) || ""].join(" "))) ops.push('<li><button type="button" data-shortcut="' + i + '">' + esc(a.texto) + ' <small class="muted">' + T("app.menu", { shortName: esc(shortName(a.paquete)) }) + "</small></button></li>"); });
     const tabs = Object.values(App.content.tablas).filter((t) => coincide([t.nombre, t.grupo || "", ...(t.sinonimos || [])].join(" ")))
       .map((t) => '<li><button type="button" data-roll-table-menu="' + esc(t.id) + '">' + esc(t.nombre) + (t.grupo ? ' <small class="muted">' + T("app.table", { group: esc(t.grupo) }) + "</small>" : ' <small class="muted">' + T("app.table_2") + "</small>") + "</button></li>");
     const todos = ops.concat(tabs);
@@ -2373,37 +2373,37 @@ window.Narrador = Narrador;
   }
 
   function alternarBuscaMenu() {
-    const bm = App.buscaMenu || (App.buscaMenu = { abierto: false, q: "" });
+    const bm = App.menuSearch || (App.menuSearch = { abierto: false, q: "" });
     bm.abierto = !bm.abierto;
     if (!bm.abierto) bm.q = "";
-    bm.enfocar = bm.abierto;
+    bm.focusOn = bm.abierto;
     cerrarMenus();
-    pintarAtajos();
+    renderShortcuts();
   }
 
   // Lanza un atajo como si se hubiera tocado su botón. `extra`: valores de parámetros que se suman a los del atajo
   // (ej. el PNJ sobre el que se tira más palabras desde las «Pistas»).
-  function lanzarAtajo(i, extra) {
+  function launchShortcut(i, extra) {
     lanzarAccion(App.content.interprete.atajos[i], extra);
   }
 
   // Corre algo con forma de atajo ({ texto, intencion | procedimiento, parametros, solo_grupo }): un atajo del menú,
   // una tirada sugerida de una ficha, o lo que se pidió con `$Nombre`.
   function lanzarAccion(a, extra) {
-    if (App.ocupado || !a) return;
+    if (App.busy || !a) return;
     const params = Object.assign({}, a.parametros || {}, extra || {});
-    const intencion = a.intencion ? intencionDe(a.intencion, a.paquete) : null;
+    const intencion = a.intencion ? intentOf(a.intencion, a.paquete) : null;
     if (intencion && !a.procedimiento) {
       // Como si se hubiera escrito: así la tirada queda con su etiqueta editable (ej. elegir el PNJ).
-      const it = interpretar("");
+      const it = interpret("");
       // `texto_jugador`: lo escrito en el cuadro de un grupo de botones (ej. «Me escondo entre los barriles»): queda
       // arriba del resultado, como si se hubiera escrito la pregunta, y con él la tirada sale en la ficha de lo que nombra.
       if (a.texto_jugador) it.texto = String(a.texto_jugador);
       it.intencion = intencion.id;
-      it.parametros = Object.assign(N.interpreter.params(intencion, "", undefined, null, [], App.content, { partida: App.partida }), params);
+      it.parametros = Object.assign(N.interpreter.params(intencion, "", undefined, null, [], App.content, { partida: App.game }), params);
       // `defecto_opcion` en un parámetro: si el atajo no trae valor, arranca con lo que diga esa opción de la partida (ej. la probabilidad de Opciones).
       // El atajo puede cambiar qué opción usa: `defecto_opcion: { probabilidad: "otra_opcion" }` (ej. el «¿Pasa algo?» de una casilla de mar).
-      const ops = App.motor ? App.motor.options() : {};
+      const ops = App.engine ? App.engine.options() : {};
       for (const [k, def] of Object.entries(intencion.parametros || {})) {
         const op = (a.defecto_opcion && a.defecto_opcion[k]) || def.defecto_opcion;
         if (op && !params[k] && ops[op]) it.parametros[k] = ops[op];
@@ -2413,22 +2413,22 @@ window.Narrador = Narrador;
       it.soloGrupo = a.solo_grupo || null;
       it.propuesta = N.interpreter.learnableSummary(it, App.content);
       // Con texto del jugador, como al escribirlo: se ofrece anotar un @PNJ o #lugar nuevo que nombre.
-      it.sugerencias = a.texto_jugador ? N.interpreter.suggestions(it.texto, App.content, App.partida).concat(sugerenciaMarcas(it.texto)) : [];
+      it.sugerencias = a.texto_jugador ? N.interpreter.suggestions(it.texto, App.content, App.game).concat(marksSuggestion(it.texto)) : [];
       // Si hay algo para elegir sin valor por defecto, no se tira todavía: se elige primero.
       // Con `elegir_antes: true` tampoco: los selectores se muestran con el valor que traiga (o el por defecto) ya elegido.
-      const selectores = selectoresDe(intencion);
+      const selectores = selectorsOf(intencion);
       if ((a.elegir_antes && selectores.length) || selectores.some(([k, def]) => def.defecto === undefined && !params[k])) {
         it.pendiente = true;
-        const lineas = [{ tipo: "ayuda", texto: tiraAlElegir(selectores) ? T("app.choose_an_option_from_the_list_and") : T("app.choose_whatever_you_like_and_press") }];
+        const lineas = [{ tipo: "ayuda", texto: rollsOnChoose(selectores) ? T("app.choose_an_option_from_the_list_and") : T("app.choose_whatever_you_like_and_press") }];
         // `aviso`: texto del paquete que acompaña la elección (ej. qué puede cambiar la probabilidad sugerida). Se va con el cartel al tirar.
         if (a.aviso) lineas.push({ tipo: "ayuda", texto: String(a.aviso) });
-        registrar({ tipo: "jugada", texto: "", interpretacion: "", interp: guardable(it), lineas, sugerencias: [] });
+        registrar({ tipo: "jugada", texto: "", interpretacion: "", interp: storable(it), lineas, sugerencias: [] });
         return;
       }
       return ejecutarInterp(it, {});
     }
     const proc = a.procedimiento || N.interpreter.procedure(intencion, params);
-    if (proc) return correr(proc, Object.assign({ texto: "" }, params), { texto: "", interpretacion: a.texto });
+    if (proc) return runSteps(proc, Object.assign({ texto: "" }, params), { texto: "", interpretacion: a.texto });
   }
 
   function alternarFijo(i) {
@@ -2438,16 +2438,16 @@ window.Narrador = Narrador;
     const j = fijas.indexOf(clave);
     if (j >= 0) fijas.splice(j, 1); else fijas.push(clave);
     App.prefs.favoritos = fijas;
-    guardarPreferencias();
-    pintarAtajos();
+    savePreferences();
+    renderShortcuts();
   }
 
   function cambiarVistaAtajos(v) {
     App.prefs.vistaAtajos = v === "grupos" ? "grupos" : "fuente";
-    App.moviendo = null;
-    App.menuAbierto = null;
-    guardarPreferencias();
-    pintarAtajos();
+    App.moving = null;
+    App.menuOpen = null;
+    savePreferences();
+    renderShortcuts();
   }
 
   // Pasa un atajo a otro grupo. `v`: valor del desplegable (g:<nombre> | otros | nuevo | orig).
@@ -2460,15 +2460,15 @@ window.Narrador = Narrador;
     else if (v === "otros") m[k] = "";
     else if (v === "nuevo") {
       const n = (prompt(T("app.name_of_the_new_group")) || "").trim();
-      if (!n) { pintarAtajos(); return; }
+      if (!n) { renderShortcuts(); return; }
       m[k] = n;
     } else if (v.startsWith("g:")) m[k] = v.slice(2);
     // Igual al del paquete: no hace falta guardarlo.
     if (Object.prototype.hasOwnProperty.call(m, k) && m[k] === (a.grupo || "")) delete m[k];
     App.prefs.gruposAtajos = m;
-    App.moviendo = null;
-    guardarPreferencias();
-    pintarAtajos();
+    App.moving = null;
+    savePreferences();
+    renderShortcuts();
   }
 
   function ejeFichas() {
@@ -2480,7 +2480,7 @@ window.Narrador = Narrador;
   }
 
   // Botón de ayuda con los atajos del eje que declare el paquete (ej. la probabilidad).
-  function pintarFichas() {
+  function renderChips() {
     const caja = $("#sheets");
     if (!ejeFichas()) { caja.hidden = true; caja.innerHTML = ""; return; }
     caja.innerHTML = '<button type="button" data-action="ayuda" title="' + T("app.shortcuts_and_conventions") + '">?</button>';
@@ -2495,41 +2495,41 @@ window.Narrador = Narrador;
     return eje ? eje.valores.map((v) => { const a = [].concat(v.atajo || [])[0]; return { id: v.id, texto: v.texto + (a ? " (" + a + ")" : "") }; }) : [];
   }
 
-  function pintarAyudaEntrada() {
+  function renderInputHelp() {
     $("#entry-text").placeholder = T("app.question_or_action_tap_to_see_the");
   }
 
   // ---------- Interpretación ----------
 
   // Con `paquete` (el del botón que la pide), prefiere la intención de ese paquete (ver N.interprete.buscar).
-  function intencionDe(id, paquete) {
+  function intentOf(id, paquete) {
     return N.interpreter.find(App.content, id, paquete) || undefined;
   }
 
-  function listaDeMarca(marca) {
+  function listOfMark(marca) {
     const listas = App.content.estado.listas;
     return Object.keys(listas).find((k) => listas[k].mencion === marca) || null;
   }
 
   // `v`: el valor actual (una mención editable que no está en la lista se ofrece igual).
-  function opcionesParametro(def, v) {
+  function paramOptions(def, v) {
     const c = App.content;
     if (def.mencion && def.editable) {
       // Cada opción con su nombre visible (ej. «0304 · Ohn»), y la de dónde estás (📍) primero. Si dos se llaman
       // igual (varias casillas «Pradera»), el valor es su código, para no confundirlas.
-      const lista = listaDeMarca(def.mencion);
-      const aqui = lista ? App.partida.location(lista) : null;
-      let els = lista ? App.partida.activeItems(lista).slice() : [];
+      const lista = listOfMark(def.mencion);
+      const aqui = lista ? App.game.location(lista) : null;
+      let els = lista ? App.game.activeItems(lista).slice() : [];
       // Con `filtro` ({ campo, valores }, ej. solo los marcadores de subtipo «conflicto»), solo los que lo cumplen.
       if (lista && def.filtro && def.filtro.campo) {
         const ldef = c.estado.listas[lista], vals = (def.filtro.valores || []).map(String);
         els = els.filter((e) => vals.includes(N.packs.fieldValue(ldef, e.campos, def.filtro.campo)));
       }
       if (aqui && els.includes(aqui)) { els.splice(els.indexOf(aqui), 1); els.unshift(aqui); }
-      const ops = els.map((e) => ({ id: App.partida.uniqueName(lista, e), texto: (e === aqui ? "📍 " : "") + nombreVisible(lista, e) }));
+      const ops = els.map((e) => ({ id: App.game.uniqueName(lista, e), texto: (e === aqui ? "📍 " : "") + visibleName(lista, e) }));
       if (v && !ops.some((o) => U.normalizeText(o.id) === U.normalizeText(v))) {
-        const el = lista ? App.partida.find(lista, v) : null;
-        const igual = el ? ops.find((o) => o.id === App.partida.uniqueName(lista, el)) : null;
+        const el = lista ? App.game.find(lista, v) : null;
+        const igual = el ? ops.find((o) => o.id === App.game.uniqueName(lista, el)) : null;
         if (igual) igual.id = v; else ops.unshift({ id: v, texto: v });
       }
       return ops;
@@ -2554,7 +2554,7 @@ window.Narrador = Narrador;
   // <option> de un select. Las que traen `grupo` (ej. las de Palabras por tema) van en <optgroup>,
   // después de las que no tienen. Las que traen `paquete` (las tablas) se agrupan por paquete, en el orden de los
   // paquetes, como la lista para corregir: primero «Paquete» con las sueltas y después «Paquete · tema» por cada tema.
-  function opcionesHtml(ops, v, texto) {
+  function optionsHtml(ops, v, texto) {
     const fila = (o) => '<option value="' + esc(o.id) + '"' + (o.id === v ? " selected" : "") + ">" + esc(texto ? texto(o.texto) : o.texto) + "</option>";
     const grupos = new Map();
     const orden = App.content.paquetes.map((d) => d.id);
@@ -2566,7 +2566,7 @@ window.Narrador = Narrador;
       if (!o.grupo) h += fila(o); else poner(o.grupo, o);
     }
     for (const pid of new Set(conPaquete.map((o) => o.paquete))) {
-      const p = nombreCorto(pid), del = conPaquete.filter((o) => o.paquete === pid);
+      const p = shortName(pid), del = conPaquete.filter((o) => o.paquete === pid);
       for (const o of del) if (!o.grupo) poner(p, o);
       for (const o of del) {
         if (!o.grupo) continue;
@@ -2579,7 +2579,7 @@ window.Narrador = Narrador;
   }
 
   // La opción "sin valor" de un select de parámetro: con `vacio` (ej. "Relación guardada") siempre se ofrece.
-  function opcionVacia(def, v) {
+  function emptyOption(def, v) {
     if (def.vacio) return '<option value=""' + (v ? "" : " selected") + ">" + esc(def.vacio) + "</option>";
     return v ? "" : '<option value="">—</option>';
   }
@@ -2597,9 +2597,9 @@ window.Narrador = Narrador;
     return k < 0 ? { id: valor, grupo: null } : { id: valor.slice(0, k), grupo: valor.slice(k + SEP_GRUPO.length) };
   }
   // El tema de una tirada: el que eligió con el menú o, si no, el de la tabla que tiene elegida.
-  function grupoActual(it) {
+  function currentGroup(it) {
     if (it.soloGrupo) return it.soloGrupo;
-    const intencion = intencionDe(it.intencion);
+    const intencion = intentOf(it.intencion);
     if (!intencion || !atajosDeGrupo(intencion.id).length) return null;
     for (const [k, def] of Object.entries(intencion.parametros || {})) {
       const tabla = def.catalogo && it.parametros[k] ? App.content.tablas[it.parametros[k]] : null;
@@ -2608,11 +2608,11 @@ window.Narrador = Narrador;
     return null;
   }
   // Las tablas de ese tema (para el selector de tabla); sin tema, todas.
-  function filtrarPorGrupo(ops, def, grupo) {
+  function filterByGroup(ops, def, grupo) {
     return grupo && def.catalogo ? ops.filter((o) => o.grupo === grupo) : ops;
   }
   // `sin`: una intención que no se ofrece (ej. la pregunta abierta, al elegir cómo resolverla).
-  function opcionesIntencion(elegida, grupo, sin) {
+  function intentOptions(elegida, grupo, sin) {
     const op = (valor, texto, sel) => '<option value="' + esc(valor) + '"' + (sel ? " selected" : "") + ">" + esc(texto) + "</option>";
     const filas = (i) => {
       const as = atajosDeGrupo(i.id);
@@ -2630,28 +2630,28 @@ window.Narrador = Narrador;
       if (!grupos.has(i.paquete)) grupos.set(i.paquete, []);
       grupos.get(i.paquete).push(i);
     }
-    for (const [pid, l] of grupos) h += '<optgroup label="' + esc(nombreCorto(pid)) + '">' + l.map(filas).join("") + "</optgroup>";
+    for (const [pid, l] of grupos) h += '<optgroup label="' + esc(shortName(pid)) + '">' + l.map(filas).join("") + "</optgroup>";
     return h;
   }
 
   // Los parámetros de una intención que se eligen en un desplegable: [[clave, definición], …].
-  function selectoresDe(intencion) {
-    return Object.entries((intencion && intencion.parametros) || {}).filter(([, def]) => opcionesParametro(def));
+  function selectorsOf(intencion) {
+    return Object.entries((intencion && intencion.parametros) || {}).filter(([, def]) => paramOptions(def));
   }
 
   // Con un único selector y obligatorio (ej. la tabla), se tira apenas se elige; si no, hace falta apretar «Tirar».
-  function tiraAlElegir(selectores) {
+  function rollsOnChoose(selectores) {
     return selectores.length === 1 && !!selectores[0][1].obligatorio;
   }
 
   // Elegir lo que falta en una tirada pendiente y tirar. Con `alCambiar`, solo si el selector es el único y obligatorio.
   function tirarPendiente(id, alCambiar) {
-    if (App.ocupado) return;
-    const e = App.partida.journalEntry(id);
+    if (App.busy) return;
+    const e = App.game.journalEntry(id);
     if (!e || !e.interp || !e.interp.pendiente) return;
     const nuevo = U.clone(e.interp);
-    const intencion = intencionDe(nuevo.intencion);
-    if (alCambiar && !tiraAlElegir(selectoresDe(intencion))) return;
+    const intencion = intentOf(nuevo.intencion);
+    if (alCambiar && !rollsOnChoose(selectorsOf(intencion))) return;
     const caja = document.querySelector('[data-pending="' + CSS.escape(id) + '"]');
     if (!caja) return;
     let falta = null;
@@ -2661,30 +2661,30 @@ window.Narrador = Narrador;
     }
     if (falta) { falta.focus(); return; }
     nuevo.pendiente = false;
-    App.partida.deleteFromJournal(id);
-    ejecutarInterp(nuevo, { forzar: true });
+    App.game.deleteFromJournal(id);
+    ejecutarInterp(nuevo, { force: true });
   }
 
   // `cabecera`: reemplaza el nombre de la intención (ej. el tema de un atajo).
-  function resumenInterpretacion(interp, cabecera) {
-    const it = intencionDe(interp.intencion);
+  function interpretationSummary(interp, cabecera) {
+    const it = intentOf(interp.intencion);
     const partes = [cabecera || (it ? it.texto || it.id : interp.intencion)];
     for (const [k, def] of Object.entries((it && it.parametros) || {})) {
       const v = interp.parametros[k];
       if (v === null || v === undefined || v === "" || def.resto) continue;
-      const ops = opcionesParametro(def);
+      const ops = paramOptions(def);
       const o = ops ? ops.find((x) => x.id === v) : null;
-      partes.push(o ? sinTabla(o.texto) : String(v));
+      partes.push(o ? withoutTable(o.texto) : String(v));
     }
     return partes.join(" · ");
   }
 
-  function interpretar(texto) {
-    return N.interpreter.interpret(texto, App.content, App.partida, { aprendizaje: N.learning });
+  function interpret(texto) {
+    return N.interpreter.interpret(texto, App.content, App.game, { aprendizaje: N.learning });
   }
 
   // Lo que se guarda en el diario para poder corregirlo después.
-  function guardable(it) {
+  function storable(it) {
     return {
       texto: it.texto, textoCompleto: it.textoCompleto || null, base: it.base, clave: it.clave,
       intencion: it.intencion, parametros: Object.assign({}, it.parametros), ejes: Object.assign({}, it.ejes),
@@ -2698,11 +2698,11 @@ window.Narrador = Narrador;
     const corregida = N.interpreter.learnableSummary(final, App.content);
     const propuesta = it.propuesta || N.interpreter.learnableSummary(it, App.content);
     if (JSON.stringify(corregida) === JSON.stringify(propuesta)) return null;
-    return N.learning.register({ texto: it.texto, clave: it.clave, propuesta, corregida, paquetes: App.partida.datos.paquetes.slice() });
+    return N.learning.register({ texto: it.texto, clave: it.clave, propuesta, corregida, paquetes: App.game.datos.paquetes.slice() });
   }
 
   // Aviso en la tirada corregida: se aprendió (o no) y un clic cambia la decisión.
-  function pintarAprendizaje(e) {
+  function renderLearning(e) {
     const a = e.aprendizaje;
     if (!a || e.descartada) return "";
     return a.activo
@@ -2711,7 +2711,7 @@ window.Narrador = Narrador;
   }
 
   function cambiarAprendizaje(id, activar) {
-    const e = App.partida.journalEntry(id);
+    const e = App.game.journalEntry(id);
     if (!e || !e.aprendizaje) return;
     const a = e.aprendizaje;
     if (activar && !a.activo) {
@@ -2721,33 +2721,33 @@ window.Narrador = Narrador;
       N.learning.forget({ ejemplo: a.ejemplo, anterior: a.anterior });
     }
     a.activo = activar;
-    App.partida.change();
-    pintarDiario();
+    App.game.change();
+    renderJournal();
   }
 
   // Modo con confirmación: la interpretación se muestra antes de tirar.
-  function pintarInterpretacion() {
+  function renderInterpretation() {
     const caja = $("#interpretation");
-    if (App.pregunta) return; // la caja la usa una pregunta en curso
+    if (App.question) return; // la caja la usa una pregunta en curso
     const it = App.interp;
     if (!it) { caja.hidden = true; caja.innerHTML = ""; return; }
-    const actual = intencionDe(it.intencion);
+    const actual = intentOf(it.intencion);
     let h = "";
     if (it.contexto) h += '<div class="row">' + T("app.first_it_is_written_down_as_a", { context: esc(it.contexto) }) + "</div>";
-    h += '<div class="row"><span class="tag">' + T("app.i_understood") + '</span><select data-field="intencion">' + opcionesIntencion(it.intencion, grupoActual(it)) + "</select>";
+    h += '<div class="row"><span class="tag">' + T("app.i_understood") + '</span><select data-field="intencion">' + intentOptions(it.intencion, currentGroup(it)) + "</select>";
     for (const [k, def] of Object.entries((actual && actual.parametros) || {})) {
       const v = it.parametros[k];
-      const ops0 = opcionesParametro(def, v);
-      const ops = ops0 ? filtrarPorGrupo(ops0, def, grupoActual(it)) : ops0;
+      const ops0 = paramOptions(def, v);
+      const ops = ops0 ? filterByGroup(ops0, def, currentGroup(it)) : ops0;
       if (ops) {
-        h += '<select data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' + opcionVacia(def, v) + opcionesHtml(ops, v) + "</select>";
+        h += '<select data-param="' + esc(k) + '" title="' + esc(def.texto || k) + '">' + emptyOption(def, v) + optionsHtml(ops, v) + "</select>";
       } else {
         h += '<input data-param="' + esc(k) + '" value="' + esc(v || "") + '" placeholder="' + esc(def.texto || k) + '">';
       }
     }
     if (it.aprendido) h += '<span class="learned">' + T("app.learned") + "</span>";
     h += "</div>";
-    const previa = actual && actual.recordar ? App.partida.previousQuestion(it.base) : null;
+    const previa = actual && actual.recordar ? App.game.previousQuestion(it.base) : null;
     if (previa) {
       h += '<div class="row previous">' + T("app.already_answered_scene", { scene: esc(previa.escena), result: esc(previa.resultado) }) + ' <button type="button" data-use-previous>' + T("app.use_that_answer") + "</button></div>";
     }
@@ -2770,10 +2770,10 @@ window.Narrador = Narrador;
     const { id, grupo } = partirIntencion(valor);
     it.intencion = id;
     it.soloGrupo = grupo;
-    it.parametros = N.interpreter.params(intencionDe(id), it.base, undefined, undefined, it.menciones, App.content, { ejes: it.ejes, partida: App.partida });
-    soltarTablaDeOtroGrupo(intencionDe(id), it.parametros, grupo);
+    it.parametros = N.interpreter.params(intentOf(id), it.base, undefined, undefined, it.menciones, App.content, { ejes: it.ejes, partida: App.game });
+    soltarTablaDeOtroGrupo(intentOf(id), it.parametros, grupo);
     it.aprendido = false;
-    pintarInterpretacion();
+    renderInterpretation();
   }
 
   // ---------- Envío ----------
@@ -2781,12 +2781,12 @@ window.Narrador = Narrador;
   function limpiarEntrada() {
     $("#entry-text").value = "";
     App.interp = null;
-    pintarInterpretacion();
+    renderInterpretation();
   }
 
   // Una pregunta de la bienvenida: es lo mismo que escribirla y enviarla. Si había algo a medio escribir en el cuadro, vuelve.
   function preguntarEjemplo(texto) {
-    if (App.ocupado || !texto) return;
+    if (App.busy || !texto) return;
     const caja = $("#entry-text"), escrito = caja.value;
     caja.value = texto;
     enviar(false);
@@ -2795,19 +2795,19 @@ window.Narrador = Narrador;
 
   // Enter: se interpreta y se tira directo. Ctrl+Enter, el botón Nota o la marca de nota: solo se anota.
   function enviar(comoNota) {
-    if (App.ocupado) return;
+    if (App.busy) return;
     const crudo = $("#entry-text").value.trim();
     if (!crudo) return;
     if (App.prefs.confirmar && !comoNota && App.interp && App.interp.textoCompleto === crudo) { confirmar(); return; }
 
     // «>> Título: texto» → nota de Contexto (se suma a la que tenga el mismo título). No tira nada.
     if (!comoNota && crudo.startsWith(">>")) {
-      const r = App.partida.annotateContext(crudo.slice(2));
+      const r = App.game.annotateContext(crudo.slice(2));
       if (!r) return;
       limpiarEntrada();
       // El texto queda en un cuadro de la nota, enlazado a esta entrada del diario (la que se escribe ahora).
-      App.partida.annotate({ tipo: "contexto", titulo: nombreNota(r.nota), texto: r.agregado, notaId: r.nota.id });
-      pintarDiario();
+      App.game.annotate({ tipo: "contexto", titulo: noteName(r.nota), texto: r.agregado, notaId: r.nota.id });
+      renderJournal();
       return;
     }
     // «$Nombre» → tira en esa tabla o corre esa opción de los menús (ej. «$Buscar lugar»). Ver `buscarComando`.
@@ -2816,7 +2816,7 @@ window.Narrador = Narrador;
       if (!r) { alert(T("app.there_is_no_table_or_menu_option", { raw: crudo.slice(1).trim() })); return; }
       limpiarEntrada();
       if (r.atajo) lanzarAccion(r.atajo);
-      else correr(r.id, { texto: "" }, { texto: crudo, interpretacion: T("app.table_3", { name: r.texto }) });
+      else runSteps(r.id, { texto: "" }, { texto: crudo, interpretacion: T("app.table_3", { name: r.texto }) });
       return;
     }
     // «> Título: texto» → suma el texto a la nota de Contexto con ese título (si no existe, la crea). «> texto» (sin título)
@@ -2827,20 +2827,20 @@ window.Narrador = Narrador;
       if (!cuerpo) return;
       // «> Escena N: texto» (o «Escena actual: texto») es lo mismo que «> texto»: nota de la escena.
       const mEsc = /^([^:\n]{1,60}):\s*(\S[\s\S]*)$/.exec(cuerpo);
-      const escNum = App.partida.currentScene();
+      const escNum = App.game.currentScene();
       const tituloEsc = mEsc ? U.normalizeText(mEsc[1].trim()) : "";
       const comoEscena = [].concat(escNum ? N.language.everyone("app.scene_2", { number: escNum.numero }) : [], N.language.everyone("app.current_scene"), N.language.everyone("app.scene_4"));
       const esEscena = mEsc && comoEscena.some((t) => tituloEsc === U.normalizeText(t));
       if (esEscena) cuerpo = mEsc[2].trim();
       if (!esEscena && /^[^:\n]{1,60}:\s*\S/.test(cuerpo)) {
-        const r = App.partida.annotateContext(cuerpo);
+        const r = App.game.annotateContext(cuerpo);
         if (!r) return;
         limpiarEntrada();
-        App.partida.annotate({ tipo: "contexto", titulo: nombreNota(r.nota), texto: r.agregado, notaId: r.nota.id });
-        pintarDiario();
+        App.game.annotate({ tipo: "contexto", titulo: noteName(r.nota), texto: r.agregado, notaId: r.nota.id });
+        renderJournal();
         return;
       }
-      const escAct = App.partida.currentScene();
+      const escAct = App.game.currentScene();
       if (!escAct || !escAct.abierta) { dialogoSinEscena(cuerpo); return; }
       limpiarEntrada();
       notaDeEscena(cuerpo);
@@ -2852,64 +2852,64 @@ window.Narrador = Narrador;
     // si no existe, sigue como siempre (no crea nada: para crear, marca doble).
     let dbl = !comoNota && /^([^\s\w])\1\s*(\S[\s\S]*)$/.exec(crudo);
     if (!dbl && !comoNota) {
-      const uno = /^([^\s\w])\s*([^:\n]+?)\s*:\s*(\S[\s\S]*)$/.exec(crudo), lu = uno ? listaDeMarca(uno[1]) : null;
-      if (lu && App.partida.find(lu, uno[2])) dbl = [crudo, uno[1], uno[2] + ": " + uno[3]];
+      const uno = /^([^\s\w])\s*([^:\n]+?)\s*:\s*(\S[\s\S]*)$/.exec(crudo), lu = uno ? listOfMark(uno[1]) : null;
+      if (lu && App.game.find(lu, uno[2])) dbl = [crudo, uno[1], uno[2] + ": " + uno[3]];
     }
-    const listaDbl = dbl ? listaDeMarca(dbl[1]) : null;
+    const listaDbl = dbl ? listOfMark(dbl[1]) : null;
     if (listaDbl) {
       const i = dbl[2].indexOf(":"), nombre = (i < 0 ? dbl[2] : dbl[2].slice(0, i)).trim(), notas = i < 0 ? "" : dbl[2].slice(i + 1).trim();
       if (!nombre) return;
-      const existe = App.partida.find(listaDbl, nombre);
+      const existe = App.game.find(listaDbl, nombre);
       limpiarEntrada();
       const rotulo = App.content.estado.listas[listaDbl].texto || listaDbl;
       if (existe) {
         // `notaDe` y `agregado`: de quién es la nota (así «En el diario», en la ficha, no la repite).
         // `aviso`: la línea la escribe el sistema; para «En el diario» de la ficha solo cuentan las palabras del jugador (`agregado`).
-        const ent = App.partida.annotate(Object.assign({ tipo: "nota", texto: T("app.already_in", { caption: rotulo, x: dbl[1], name: existe.nombre }) + (notas ? " " + T("app.note_added") : "."), sobre: null, sugerencias: [], aviso: true },
+        const ent = App.game.annotate(Object.assign({ tipo: "nota", texto: T("app.already_in", { caption: rotulo, x: dbl[1], name: existe.nombre }) + (notas ? " " + T("app.note_added") : "."), sobre: null, sugerencias: [], aviso: true },
           notas ? { notaDe: { lista: listaDbl, id: existe.id }, agregado: notas } : {}));
         // La nota va en un cuadro aparte de la ficha, con «↩ ver en el diario» a este mensaje.
-        if (notas) App.partida.annotateIn(listaDbl, existe.id, { texto: notas, diario: ent.id });
+        if (notas) App.game.annotateIn(listaDbl, existe.id, { texto: notas, diario: ent.id });
       } else {
-        const antes = App.partida.last(listaDbl), nuevo = App.partida.add(listaDbl, { nombre, notas }), en = ligarSiEnMazmorra(listaDbl, nuevo, antes);
-        App.partida.annotate(Object.assign({ tipo: "nota", texto: T("app.written_down_in_on_its_sheet_see", { caption: rotulo, x: dbl[1], name: nombre, x2: (en ? T("app.in_2", { at: en }) : ""), x3: (notas ? " — " + notas : "") }), sobre: null, sugerencias: [], aviso: true }, notas ? { agregado: notas } : {}));
+        const antes = App.game.last(listaDbl), nuevo = App.game.add(listaDbl, { nombre, notas }), en = ligarSiEnMazmorra(listaDbl, nuevo, antes);
+        App.game.annotate(Object.assign({ tipo: "nota", texto: T("app.written_down_in_on_its_sheet_see", { caption: rotulo, x: dbl[1], name: nombre, x2: (en ? T("app.in_2", { at: en }) : ""), x3: (notas ? " — " + notas : "") }), sobre: null, sugerencias: [], aviso: true }, notas ? { agregado: notas } : {}));
       }
-      pintarDiario();
+      renderJournal();
       return;
     }
     const marcada = N.interpreter.noteMark(crudo, App.prefs.marcaNota);
     if (comoNota || marcada !== null) {
       const texto = marcada !== null ? marcada : crudo;
       limpiarEntrada();
-      if (texto) anotarNota(texto, N.interpreter.suggestions(texto, App.content, App.partida).concat(sugerenciaMarcas(texto), sugerenciasMover(texto)));
+      if (texto) anotarNota(texto, N.interpreter.suggestions(texto, App.content, App.game).concat(marksSuggestion(texto), sugerenciasMover(texto)));
       return;
     }
 
     let sep = N.interpreter.separate(crudo, App.content.idioma);
     // Una intención con `entera: true` (ej. «intercambio ¿llego al bote?») se lleva el texto completo: no se separa en nota + pregunta.
     if (sep.contexto) {
-      const ie = intencionDe(interpretar(crudo).intencion);
+      const ie = intentOf(interpret(crudo).intencion);
       if (ie && ie.entera) sep = { contexto: "", pregunta: crudo };
     }
-    const it = interpretar(sep.pregunta);
+    const it = interpret(sep.pregunta);
     it.textoCompleto = crudo;
     it.contexto = sep.contexto;
-    it.sugerencias = N.interpreter.suggestions(crudo, App.content, App.partida).concat(sugerenciaMarcas(it.texto));
+    it.sugerencias = N.interpreter.suggestions(crudo, App.content, App.game).concat(marksSuggestion(it.texto));
     // Una frase sin signos de pregunta que nombra un lugar con registro («Hay una aldea en #1307») es una afirmación, no una pregunta
     // al oráculo: queda en el diario y ofrece sumarla al registro. Para preguntarle al oráculo por ese lugar, usar «?».
-    const intencionIt = intencionDe(it.intencion);
+    const intencionIt = intentOf(it.intencion);
     if (intencionIt && intencionIt.afirmable && !/[?¿]/.test(crudo)) {
       const sr = sugerenciasRegistro(crudo);
       if (sr.length) { limpiarEntrada(); anotarNota(crudo, it.sugerencias.concat(sr, sugerenciasMover(crudo, it.sugerencias)), null, true); return; }   // suelta: no cuelga de la tirada anterior
     }
-    if (App.prefs.confirmar) { App.interp = it; pintarInterpretacion(); return; }
+    if (App.prefs.confirmar) { App.interp = it; renderInterpretation(); return; }
     limpiarEntrada(it);
-    App.textoEnviado = crudo;   // si se cancela una pregunta de la tirada, vuelve al cuadro (ver cancelarPregunta)
+    App.sentText = crudo;   // si se cancela una pregunta de la tirada, vuelve al cuadro (ver cancelarPregunta)
     ejecutarInterp(it, {});
   }
 
   // «Auto tag»: si el texto nombra algo que ya está en las listas sin su símbolo (@ # ! %), propone ponérselo.
-  function sugerenciaMarcas(texto) {
-    const r = N.interpreter.suggestMarks(texto, App.content, App.partida);
+  function marksSuggestion(texto) {
+    const r = N.interpreter.suggestMarks(texto, App.content, App.game);
     return r ? [{ tipo: "marcar", texto: r.texto, marcas: r.marcas }] : [];
   }
 
@@ -2917,7 +2917,7 @@ window.Narrador = Narrador;
   // como texto del avance (ver I.marcadoresMovibles). `ya`: las sugerencias que ya tiene el mensaje (no repite un elemento, ni
   // uno que el procedimiento ya propone anotar). `movio`: los ids que la tirada ya movió sola (ej. un intercambio): esos no.
   function sugerenciasMover(texto, ya, movio) {
-    return N.interpreter.movableTrackers(texto, App.content, App.partida)
+    return N.interpreter.movableTrackers(texto, App.content, App.game)
       .filter((m) => !(ya || []).some((s) => (s.tipo === "mover" || s.tipo === "nota-en") && s.lista === m.lista && s.id === m.id) && !(movio || []).includes(m.id))
       .map((m) => ({ tipo: "mover", lista: m.lista, id: m.id, nombre: m.nombre }));
   }
@@ -2927,25 +2927,25 @@ window.Narrador = Narrador;
     const foto = new Map();
     for (const [k, def] of Object.entries(App.content.estado.listas)) {
       const cks = Object.entries(def.campos || {}).filter(([, cd]) => cd && cd.tipo === "barra" && cd.al_mover && cd.al_mover.nota_como).map(([ck]) => ck);
-      if (cks.length) for (const el of App.partida.list(k)) foto.set(el.id, cks.map((ck) => String((el.campos || {})[ck] || 0)).join("|"));
+      if (cks.length) for (const el of App.game.list(k)) foto.set(el.id, cks.map((ck) => String((el.campos || {})[ck] || 0)).join("|"));
     }
     return foto;
   }
 
   function confirmar() {
     const it = App.interp;
-    if (!it || App.ocupado) return;
+    if (!it || App.busy) return;
     const aprendio = aprenderCorreccion(it, it);
     limpiarEntrada(it);
-    App.textoEnviado = it.textoCompleto || it.texto;
-    ejecutarInterp(it, { aprendio });
+    App.sentText = it.textoCompleto || it.texto;
+    ejecutarInterp(it, { didLearn: aprendio });
   }
 
   // Una afirmación que nombra algo que tiene registro (ej. «Hay una universidad en #Greenhaven») ofrece sumarla a ese registro.
   // Las notas explícitas (//) no hacen nada: no llaman a esto. Si el paquete trae `registro.deducir` (patrones → campos) y la
   // frase nombra un solo elemento, también ofrece marcarlo (ej. «una aldea» → Tamaño: Aldea).
   function sugerenciasRegistro(texto) {
-    const res = [], menciones = N.interpreter.mentions(texto, App.content, App.partida);
+    const res = [], menciones = N.interpreter.mentions(texto, App.content, App.game);
     // El texto del registro: la frase con cada mención reemplazada por el nombre (sin @/#; «#1307» pasa a ser el nombre del lugar).
     let limpio = texto;
     for (const m of menciones.slice().reverse()) limpio = limpio.slice(0, m.desde) + m.nombre + limpio.slice(m.hasta);
@@ -2989,24 +2989,24 @@ window.Narrador = Narrador;
   // interp: la interpretación que dio una nota (cuando no la marcó el jugador): permite corregirla desde la etiqueta.
   // extra: campos que se suman a la entrada (ej. { deEscena: true } para las notas que se ven en la nota de la escena, en Contexto).
   function anotarNota(texto, sugerencias, reemplaza, suelta, aprendio, interp, extra) {
-    for (const m of N.interpreter.mentions(texto, App.content, App.partida)) App.partida.mention(m.lista, m.nombre);
-    if (reemplaza) App.partida.discard(reemplaza);
-    const ancla = suelta ? null : App.partida.lastAnnotatable();
+    for (const m of N.interpreter.mentions(texto, App.content, App.game)) App.game.mention(m.lista, m.nombre);
+    if (reemplaza) App.game.discard(reemplaza);
+    const ancla = suelta ? null : App.game.lastAnnotatable();
     const e = Object.assign({ tipo: "nota", texto, sobre: ancla ? ancla.id : null, sugerencias: (sugerencias || []).slice() }, extra || {});
     if (interp) e.interp = interp;
     if (aprendio) e.aprendizaje = { ejemplo: aprendio.ejemplo, anterior: aprendio.anterior, activo: true };
-    App.partida.annotate(e, reemplaza);
-    pintarDiario();
+    App.game.annotate(e, reemplaza);
+    renderJournal();
   }
 
   function notaDeEscena(cuerpo) {
-    anotarNota(cuerpo, N.interpreter.suggestions(cuerpo, App.content, App.partida).concat(sugerenciaMarcas(cuerpo), sugerenciasMover(cuerpo)), null, false, null, null, { deEscena: true });
+    anotarNota(cuerpo, N.interpreter.suggestions(cuerpo, App.content, App.game).concat(marksSuggestion(cuerpo), sugerenciasMover(cuerpo)), null, false, null, null, { deEscena: true });
   }
 
   // «> texto» sin una escena abierta: cartel con las tres salidas. El texto sigue en el cuadro hasta que se elige.
   function dialogoSinEscena(cuerpo) {
-    App.sinEscena = cuerpo;
-    abrirDialogo("<h2>" + T("app.there_is_no_open_scene") + "</h2><p>" + T("app.gt_text_is_a_note_of_the") + "</p>" +
+    App.noScene = cuerpo;
+    openDialog("<h2>" + T("app.there_is_no_open_scene") + "</h2><p>" + T("app.gt_text_is_a_note_of_the") + "</p>" +
       '<blockquote>' + esc(cuerpo) + '</blockquote>' +
       '<div class="row"><button class="primary" data-no-scene="escena">' + T("app.start_a_scene") + "</button> " +
       '<button data-no-scene="contexto">' + T("app.turn_it_into_a_new_context_note") + "</button> " +
@@ -3015,59 +3015,59 @@ window.Narrador = Narrador;
   }
 
   async function resolverSinEscena(modo, titulo) {
-    const cuerpo = App.sinEscena;
+    const cuerpo = App.noScene;
     if (cuerpo == null) return;
-    App.sinEscena = null;
-    cerrarDialogo();
+    App.noScene = null;
+    closeDialog();
     limpiarEntrada();
     if (modo === "escena") {
       // Se inicia igual que con el botón «Nueva escena» del menú (pregunta qué esperás y corre su procedimiento); la nota entra después.
-      const ns = buscarComando(T("app.new_scene")), antes = App.partida.sceneNumber();
-      if (ns && ns.atajo) await lanzarAccion(ns.atajo); else App.partida.openScene({});
-      const e = App.partida.currentScene();
+      const ns = buscarComando(T("app.new_scene")), antes = App.game.sceneNumber();
+      if (ns && ns.atajo) await lanzarAccion(ns.atajo); else App.game.openScene({});
+      const e = App.game.currentScene();
       if (e && e.abierta && e.numero !== antes) notaDeEscena(cuerpo);
       else { $("#entry-text").value = "> " + cuerpo; $("#entry-text").focus(); } // se canceló: el texto vuelve al cuadro
     }
     else if (modo === "contexto") {
       // Viene del diario: va en un cuadro de la nota nueva (el Texto queda para escribir a mano).
-      const n = App.partida.addContext({ titulo, texto: "" });
-      App.partida.annotateInContext(n.id, { texto: cuerpo, diario: "proximo" });
-      App.partida.annotate({ tipo: "contexto", titulo: nombreNota(n), texto: cuerpo, notaId: n.id });
-      pintarDiario();
-    } else anotarNota(cuerpo, N.interpreter.suggestions(cuerpo, App.content, App.partida).concat(sugerenciaMarcas(cuerpo)));
+      const n = App.game.addContext({ titulo, texto: "" });
+      App.game.annotateInContext(n.id, { texto: cuerpo, diario: "proximo" });
+      App.game.annotate({ tipo: "contexto", titulo: noteName(n), texto: cuerpo, notaId: n.id });
+      renderJournal();
+    } else anotarNota(cuerpo, N.interpreter.suggestions(cuerpo, App.content, App.game).concat(marksSuggestion(cuerpo)));
   }
 
   // Ejecuta una interpretación. opciones: { reemplaza: id de la tirada que se corrige, forzar: tirar aunque ya haya respuesta }.
   async function ejecutarInterp(it, opciones) {
-    const intencion = intencionDe(it.intencion);
+    const intencion = intentOf(it.intencion);
     const sugerencias = it.sugerencias || [];
-    for (const m of it.menciones) App.partida.mention(m.lista, m.nombre);
+    for (const m of it.menciones) App.game.mention(m.lista, m.nombre);
     // Un PNJ nombrado sin @ (o elegido en la etiqueta) también cuenta como el último mencionado.
     for (const [k, def] of Object.entries((intencion && intencion.parametros) || {})) {
-      const lista = def.mencion ? listaDeMarca(def.mencion) : null;
-      if (lista && it.parametros[k]) App.partida.mention(lista, it.parametros[k]);
+      const lista = def.mencion ? listOfMark(def.mencion) : null;
+      if (lista && it.parametros[k]) App.game.mention(lista, it.parametros[k]);
     }
     // Una intención que necesita una tabla («{tabla}» en su procedimiento) pero el texto no nombra ninguna
     // (ej. «Tirar en una tabla por nombre» elegida a mano): se pregunta en cuál. «Tirar de nuevo» no vuelve a preguntar.
     if (intencion && intencion.procedimiento) {
       for (const [k, def] of Object.entries(intencion.parametros || {})) {
         if (!def.catalogo || it.parametros[k] || !String(intencion.procedimiento).includes("{" + k + "}")) continue;
-        App.ocupado = true;
-        const elegida = await preguntarAlJugador({ texto: T("app.which_table_do_i_roll_on"), opciones: [], otra: { ayuda: T("app.choose_the_table"), intencion: intencion.id, parametro: k }, directo: true });
-        App.ocupado = false;
+        App.busy = true;
+        const elegida = await askThePlayer({ texto: T("app.which_table_do_i_roll_on"), opciones: [], otra: { ayuda: T("app.choose_the_table"), intencion: intencion.id, parametro: k }, direct: true });
+        App.busy = false;
         it.parametros[k] = elegida;
       }
     }
     const proc = N.interpreter.procedure(intencion, it.parametros);
     if (!proc) {
-      App.textoEnviado = null;
+      App.sentText = null;
       const texto = opciones.reemplaza ? it.texto : it.textoCompleto || it.texto;
       const regs = sugerenciasRegistro(texto);
       // Sin marca de nota: ofrece sumar al registro y, si lo hace, la frase queda suelta (una afirmación no es un comentario de la tirada anterior).
-      anotarNota(texto, sugerencias.concat(regs, sugerenciasMover(texto, sugerencias)), opciones.reemplaza, regs.length > 0, opciones.aprendio, it.desdeAtajo ? null : guardable(it));
+      anotarNota(texto, sugerencias.concat(regs, sugerenciasMover(texto, sugerencias)), opciones.reemplaza, regs.length > 0, opciones.didLearn, it.desdeAtajo ? null : storable(it));
       return;
     }
-    const previa = intencion.recordar && !opciones.forzar ? App.partida.previousQuestion(it.base) : null;
+    const previa = intencion.recordar && !opciones.force ? App.game.previousQuestion(it.base) : null;
     // Un eje que el texto no dijo (y que el paquete marca con `preguntar`, ej. la probabilidad): se pregunta antes de tirar.
     // La elección queda en la etiqueta, así que «Tirar de nuevo» no vuelve a preguntar.
     if (!previa) {
@@ -3075,21 +3075,21 @@ window.Narrador = Narrador;
         if (!def.eje || !def.preguntar || it.parametros[k]) continue;
         const ops = opcionesDeEje(def.eje);
         if (!ops.length) continue;
-        App.ocupado = true;
-        const elegida = await preguntarAlJugador({ texto: def.texto || k, opciones: ops });
-        App.ocupado = false;
+        App.busy = true;
+        const elegida = await askThePlayer({ texto: def.texto || k, opciones: ops });
+        App.busy = false;
         it.parametros[k] = elegida;
       }
     }
     if (it.contexto && !opciones.reemplaza) {
       anotarNota(it.contexto, sugerenciasRegistro(it.contexto).concat(sugerenciasMover(it.contexto)), null, true);
-      if (App.textoEnviado) App.textoEnviado = it.texto;   // la parte de contexto ya quedó anotada: si se cancela, vuelve solo la pregunta
+      if (App.sentText) App.sentText = it.texto;   // la parte de contexto ya quedó anotada: si se cancela, vuelve solo la pregunta
     }
 
-    const info = { texto: it.texto, interp: guardable(it), sugerencias, reemplaza: opciones.reemplaza, libresPrevios: opciones.libres || null,
-      aprendizaje: opciones.aprendio ? { ejemplo: opciones.aprendio.ejemplo, anterior: opciones.aprendio.anterior, activo: true } : null };
+    const info = { texto: it.texto, interp: storable(it), sugerencias, reemplaza: opciones.reemplaza, previousFree: opciones.libres || null,
+      aprendizaje: opciones.didLearn ? { ejemplo: opciones.didLearn.ejemplo, anterior: opciones.didLearn.anterior, activo: true } : null };
     if (previa) {
-      App.textoEnviado = null;
+      App.sentText = null;
       registrar({ tipo: "jugada", texto: it.texto, interp: info.interp, previa: true, interpretacion: previa.escena ? T("app.already_answered_in_scene", { scene: previa.escena }) : T("app.already_answered_before"),
         lineas: [{ tipo: "narrado", texto: previa.resultado }], sugerencias: sugerencias.slice(), aprendizaje: info.aprendizaje || undefined }, opciones.reemplaza);
       return;
@@ -3098,43 +3098,43 @@ window.Narrador = Narrador;
     // Lo que dice la etiqueta manda sobre «el último mencionado»: si elegiste «Sin PNJ», la tirada no usa el último PNJ.
     const fijos = {};
     for (const [k, def] of Object.entries(intencion.parametros || {})) {
-      const lista = def.mencion && def.ultimo ? listaDeMarca(def.mencion) : null;
+      const lista = def.mencion && def.ultimo ? listOfMark(def.mencion) : null;
       if (lista) fijos[lista] = it.parametros[k] || null;
     }
     if (Object.keys(fijos).length) entrada.__latest = fijos;
     // «Tirar de nuevo»: lo que la tirada anterior marcó para mantener (`conservar_al_repetir`, ej. «Buscar lugar» ya encontrado).
     if (opciones.conservados) entrada.__kept = opciones.conservados;
-    info.interpretacion = resumenInterpretacion(it);
+    info.interpretacion = interpretationSummary(it);
     info.recordar = intencion.recordar ? it.base : null;
-    await correr(proc, entrada, info);
+    await runSteps(proc, entrada, info);
   }
 
   function registrar(entrada, reemplaza) {
-    if (reemplaza) App.partida.discard(reemplaza);
-    const e = App.partida.annotate(entrada, reemplaza);
-    pintarDiario();
+    if (reemplaza) App.game.discard(reemplaza);
+    const e = App.game.annotate(entrada, reemplaza);
+    renderJournal();
     return e;
   }
 
-  async function correr(proc, entrada, info) {
+  async function runSteps(proc, entrada, info) {
     // En una mazmorra generada, «Tras una puerta», «Pasillo»… no tiran: revelan lo que ya estaba (pedido del jugador).
     const av = !info.reemplaza && avanceGenerado(proc);
-    if (av && revelarGrupo(av.mapa, av.grupo.id, info)) { App.textoEnviado = null; pintarInterpretacion(); return; }
-    App.ocupado = true;
+    if (av && revelarGrupo(av.mapa, av.grupo.id, info)) { App.sentText = null; renderInterpretation(); return; }
+    App.busy = true;
     let lineas, sugerencias = (info.sugerencias || []).slice(), error = null, cambioMapa = null, avisosAyuda = [], rastro = null, botones = null, conservados = null, ofertas = [];
     // Al reemplazar una tirada, lo que dibujó en el mapa de mazmorra se saca antes de volver a tirar (así no queda duplicado).
-    if (info.reemplaza) App.partida.discard(info.reemplaza);
-    const marcaMapa = N.dungeon ? N.dungeon.mark(App.partida.datos) : null;
-    App.marcaMapa = marcaMapa;   // lo que dibuje el mapa al crecer en el medio no es de esta tirada (ver dibujarEntradaMazmorra)
+    if (info.reemplaza) App.game.discard(info.reemplaza);
+    const marcaMapa = N.dungeon ? N.dungeon.mark(App.game.datos) : null;
+    App.mapMark = marcaMapa;   // lo que dibuje el mapa al crecer en el medio no es de esta tirada (ver dibujarEntradaMazmorra)
     // Si esta jugada cierra la escena abierta, se anota cuál (el diario ofrece «Reabrir escena» en ese mensaje).
-    const escenaAntes = App.partida.currentScene(), abiertaAntes = !!(escenaAntes && escenaAntes.abierta);
-    App.corriendo = info;   // la tirada en curso (la usa «Otra…» de la pregunta abierta)
+    const escenaAntes = App.game.currentScene(), abiertaAntes = !!(escenaAntes && escenaAntes.abierta);
+    App.running = info;   // la tirada en curso (la usa «Otra…» de la pregunta abierta)
     info.libres = [];       // lo que se escribe en los carteles de texto libre, en orden (para precargarlo al «Tirar de nuevo»)
     const barrasAntes = info.texto ? fotoBarras() : null;   // para no ofrecer «¿Mover…?» de lo que la tirada ya movió
     let movio = [];
     try {
-      const r = await App.motor.execute(proc, entrada);
-      if (marcaMapa) cambioMapa = N.dungeon.difference(marcaMapa, App.partida.datos);
+      const r = await App.engine.execute(proc, entrada);
+      if (marcaMapa) cambioMapa = N.dungeon.difference(marcaMapa, App.game.datos);
       lineas = r.lineas;
       avisosAyuda = r.avisos || [];
       rastro = { tiradas: r.tiradas || [], elegidos: r.elegidos || [] };   // qué salió, para las «Pistas»
@@ -3160,23 +3160,23 @@ window.Narrador = Narrador;
       error = e;
       lineas = [{ tipo: "aviso", texto: T("app.error", { message: e.message }) }];
     }
-    App.ocupado = false;
-    App.pregunta = null;
-    App.corriendo = null;
-    App.marcaMapa = null;
-    App.textoEnviado = null;
+    App.busy = false;
+    App.question = null;
+    App.running = null;
+    App.mapMark = null;
+    App.sentText = null;
     const cierraEscena = abiertaAntes && !error && !escenaAntes.abierta ? escenaAntes.numero : undefined;
     // Con tiradas ofrecidas (paso `ofrecer`, ej. «¿Pasa algo?»), el resultado queda retenido: primero se elige y después se ve todo junto.
     const retenida = !error && ofertas.length ? { ofertas } : undefined;
-    if (retenida) soltarRetenidasAnteriores();
-    const reg = registrar({ retenida, tipo: "jugada", cierraEscena, texto: info.texto || "", interpretacion: info.interpretacion || "", interp: info.interp || null, lineas, sugerencias, movio: movio.length ? movio : undefined, aprendizaje: info.aprendizaje || App.aprendioEnPregunta || undefined, mazmorra: cambioMapa || undefined, libres: info.libres.some(Boolean) ? info.libres.slice() : undefined, rastro: rastro && (rastro.tiradas.length || rastro.elegidos.length) ? rastro : undefined, botones: botones || undefined, conservados: conservados || undefined }, info.reemplaza);
-    App.aprendioEnPregunta = null;
+    if (retenida) releaseEarlierHeld();
+    const reg = registrar({ retenida, tipo: "jugada", cierraEscena, texto: info.texto || "", interpretacion: info.interpretacion || "", interp: info.interp || null, lineas, sugerencias, movio: movio.length ? movio : undefined, aprendizaje: info.aprendizaje || App.learnedInQuestion || undefined, mazmorra: cambioMapa || undefined, libres: info.libres.some(Boolean) ? info.libres.slice() : undefined, rastro: rastro && (rastro.tiradas.length || rastro.elegidos.length) ? rastro : undefined, botones: botones || undefined, conservados: conservados || undefined }, info.reemplaza);
+    App.learnedInQuestion = null;
     if (info.recordar && !error) {
       const narrada = lineas.find((l) => l.tipo === "narrado");
       const mec = lineas.find((l) => l.tipo === "mecanico");
-      App.partida.rememberQuestion(info.recordar, (mec ? mec.texto.split("→").pop().trim() : "") + (narrada ? " — " + narrada.texto : ""), reg.id);
+      App.game.rememberQuestion(info.recordar, (mec ? mec.texto.split("→").pop().trim() : "") + (narrada ? " — " + narrada.texto : ""), reg.id);
     }
-    pintarInterpretacion();
+    renderInterpretation();
     $("#entry-text").focus();
     if (!error) {
       N.help.event("jugada", { procedimiento: proc && proc.id, intencion: info.interp && info.interp.intencion });
@@ -3189,9 +3189,9 @@ window.Narrador = Narrador;
   // Corregir la etiqueta de una tirada del diario: la anterior queda tachada y se vuelve a tirar.
   function reinterpretar(id, campo, valor) {
     // Si había una pregunta sin responder (ej. una pregunta abierta), cambiar la etiqueta la cancela y sigue con lo nuevo.
-    if (App.pregunta) cancelarPregunta();
-    if (App.ocupado) return;
-    const e = App.partida.journalEntry(id);
+    if (App.question) cancelarPregunta();
+    if (App.busy) return;
+    const e = App.game.journalEntry(id);
     if (!e || !e.interp || e.descartada) return;
     const viejo = e.interp;
     let nuevo;
@@ -3199,7 +3199,7 @@ window.Narrador = Narrador;
     else { nuevo = U.clone(viejo); nuevo.parametros[campo] = valor; }
     nuevo.aprendido = false;
     const aprendio = viejo.texto ? aprenderCorreccion(viejo, nuevo) : null; // lo lanzado con un botón no tiene frase de la que aprender
-    ejecutarInterp(nuevo, { reemplaza: id, forzar: true, aprendio });
+    ejecutarInterp(nuevo, { reemplaza: id, force: true, didLearn: aprendio });
   }
 
   // La misma frase, entendida con otra intención (`valor` como en el desplegable de corrección: «id» o «id::tema»).
@@ -3208,14 +3208,14 @@ window.Narrador = Narrador;
     const elegida = partirIntencion(valor);
     nuevo.soloGrupo = elegida.grupo;
     const ejes = Object.assign({}, viejo.ejes);
-    const anterior = intencionDe(viejo.intencion);
+    const anterior = intentOf(viejo.intencion);
     for (const [k, def] of Object.entries((anterior && anterior.parametros) || {})) {
       if (def.eje && viejo.parametros[k]) ejes[def.eje] = viejo.parametros[k];
     }
     nuevo.intencion = elegida.id;
     nuevo.ejes = ejes;
-    nuevo.parametros = N.interpreter.params(intencionDe(elegida.id), viejo.base, undefined, undefined, viejo.menciones, App.content, { ejes, partida: App.partida });
-    soltarTablaDeOtroGrupo(intencionDe(elegida.id), nuevo.parametros, elegida.grupo);
+    nuevo.parametros = N.interpreter.params(intentOf(elegida.id), viejo.base, undefined, undefined, viejo.menciones, App.content, { ejes, partida: App.game });
+    soltarTablaDeOtroGrupo(intentOf(elegida.id), nuevo.parametros, elegida.grupo);
     nuevo.aprendido = false;
     return nuevo;
   }
@@ -3223,40 +3223,40 @@ window.Narrador = Narrador;
   // «Otra…» de la pregunta abierta: se elige de la lista de corrección cómo resolver la frase. Es como corregir la
   // etiqueta: la pregunta se cancela, la frase se tira con lo elegido y se recuerda para frases parecidas.
   function resolverConIntencion(valor) {
-    const info = App.corriendo;
+    const info = App.running;
     if (!valor || !info || !info.interp) return;
     cancelarPregunta();
     const viejo = info.interp;
     const nuevo = interpConIntencion(viejo, valor);
     nuevo.sugerencias = info.sugerencias || [];
     const aprendio = viejo.texto ? aprenderCorreccion(viejo, nuevo) : null;
-    ejecutarInterp(nuevo, { forzar: true, aprendio });
+    ejecutarInterp(nuevo, { force: true, didLearn: aprendio });
   }
 
   function usarPrevia() {
     const it = App.interp;
-    const previa = App.partida.previousQuestion(it.base);
+    const previa = App.game.previousQuestion(it.base);
     if (it.contexto) anotarNota(it.contexto, [], null, true);
     limpiarEntrada(it);
-    registrar({ tipo: "jugada", texto: it.texto, interp: guardable(it), previa: true, interpretacion: previa.escena ? T("app.already_answered_in_scene", { scene: previa.escena }) : T("app.already_answered_before"),
+    registrar({ tipo: "jugada", texto: it.texto, interp: storable(it), previa: true, interpretacion: previa.escena ? T("app.already_answered_in_scene", { scene: previa.escena }) : T("app.already_answered_before"),
       lineas: [{ tipo: "narrado", texto: previa.resultado }], sugerencias: it.sugerencias || [] });
   }
 
   // Un procedimiento le pide algo al jugador: se muestra en la caja de interpretación.
   // Con `directo` (y `otra`) se abre ya la lista de todas las tablas, sin botones previos.
-  function preguntarAlJugador({ texto, opciones, libre, omitir, proponer, otra, directo }) {
+  function askThePlayer({ texto, opciones, libre, omitir, proponer, otra, direct: directo }) {
     return new Promise((resolver) => {
-      const q = App.pregunta = { resolver, texto, libre, omitir, otra, proponer, directo: !!(directo && otra), aprender: {}, opciones: [] };
+      const q = App.question = { resolve: resolver, texto, libre, omitir, otra, proponer, direct: !!(directo && otra), aprender: {}, opciones: [] };
       // Cartel de texto libre: al «Tirar de nuevo», trae escrito lo que se puso en el mismo cartel la vez anterior.
-      const enCurso = libre && App.corriendo && App.corriendo.libres;
+      const enCurso = libre && App.running && App.running.libres;
       if (enCurso) {
-        q.libreN = App.corriendo.libres.length;
-        App.corriendo.libres.push("");
-        q.valor = (App.corriendo.libresPrevios || [])[q.libreN] || "";
+        q.freeN = App.running.libres.length;
+        App.running.libres.push("");
+        q.valor = (App.running.previousFree || [])[q.freeN] || "";
       }
       q.opciones = proponer ? opcionesSugeridas(opciones, proponer) : opciones;
       for (const o of q.opciones) if (o.aprender) q.aprender[o.id] = o.aprender;
-      pintarPregunta(q.directo);
+      pintarPregunta(q.direct);
     });
   }
 
@@ -3271,31 +3271,31 @@ window.Narrador = Narrador;
       const t = c.tablas[id];
       return t ? { id, texto: T("app.table_3", { name: t.nombre }), aprender: { intencion: tablas.intencion, parametros: { [tablas.parametro]: id } } } : null;
     };
-    for (const e of N.learning.similarOnes(N.interpreter.key(proponer.texto, c, App.partida), c)) {
+    for (const e of N.learning.similarOnes(N.interpreter.key(proponer.texto, c, App.game), c)) {
       const co = e.corregida;
       const fija = fijas.find((o) => o.aprender && o.aprender.intencion === co.intencion);
       if (fija) poner(fija);
       else if (tablas && co.intencion === tablas.intencion) poner(deTabla((co.parametros || {})[tablas.parametro]));
     }
-    if (tablas) for (const id of N.interpreter.nearTables(proponer.texto, c, App.partida)) poner(deTabla(id));
+    if (tablas) for (const id of N.interpreter.nearTables(proponer.texto, c, App.game)) poner(deTabla(id));
     for (const o of fijas) poner(o);
     return salida;
   }
 
   // La pregunta en la caja de interpretación. Con «otra», se elige entre todas las tablas.
   function pintarPregunta(modoOtra) {
-    const q = App.pregunta;
+    const q = App.question;
     if (!q) return;
     const caja = $("#interpretation");
     let h = '<div class="row question"><span>' + esc(q.texto) + "</span></div><div class=\"row\">";
     // Con `intenciones`, la lista es la misma que la de corregir la etiqueta (sin la intención que se está tirando).
-    const enCurso = q.otra && q.otra.intenciones && App.corriendo && App.corriendo.interp;
+    const enCurso = q.otra && q.otra.intenciones && App.running && App.running.interp;
     if (modoOtra) {
       h += '<span class="tag">' + esc(q.otra.ayuda || T("app.choose_from_the_list_the_table_you")) + '</span>' +
         (enCurso
-          ? '<select data-other-intent><option value="">' + T("app.choose_how_to_resolve_it") + "</option>" + opcionesIntencion(null, null, enCurso.intencion) + "</select>"
-          : '<select data-other><option value="">' + T("app.choose_a_table") + "</option>" + opcionesHtml(opcionesParametro({ catalogo: true }, ""), "", sinTabla) + "</select>") +
-        (q.directo ? "" : '<button type="button" data-back-to-options>' + T("app.back") + "</button>");
+          ? '<select data-other-intent><option value="">' + T("app.choose_how_to_resolve_it") + "</option>" + intentOptions(null, null, enCurso.intencion) + "</select>"
+          : '<select data-other><option value="">' + T("app.choose_a_table") + "</option>" + optionsHtml(paramOptions({ catalogo: true }, ""), "", withoutTable) + "</select>") +
+        (q.direct ? "" : '<button type="button" data-back-to-options>' + T("app.back") + "</button>");
     } else {
       if (q.libre) h += '<input id="free-answer" class="wide" placeholder="' + T("app.type_here") + '" value="' + esc(q.valor || "") + '"><button type="button" class="primary" data-answer-free>' + T("app.ok") + '</button><button type="button" data-answer="">' + esc(q.omitir || T("app.skip")) + "</button>";
       for (const o of q.opciones) h += '<button type="button" data-answer="' + esc(o.id) + '">' + esc(o.texto) + "</button>";
@@ -3314,36 +3314,36 @@ window.Narrador = Narrador;
     if (!ap) return;
     const c = App.content;
     const r = N.learning.register({
-      texto: q.proponer.texto, clave: N.interpreter.key(q.proponer.texto, c, App.partida), propuesta: null,
-      corregida: { intencion: ap.intencion, parametros: ap.parametros || {} }, paquetes: App.partida.datos.paquetes.slice(),
+      texto: q.proponer.texto, clave: N.interpreter.key(q.proponer.texto, c, App.game), propuesta: null,
+      corregida: { intencion: ap.intencion, parametros: ap.parametros || {} }, paquetes: App.game.datos.paquetes.slice(),
     });
     // La tirada que sale de esta pregunta lleva el aviso «se recordará… / No aprender» (ver correr).
-    App.aprendioEnPregunta = r ? { ejemplo: r.ejemplo, anterior: r.anterior, activo: true } : null;
+    App.learnedInQuestion = r ? { ejemplo: r.ejemplo, anterior: r.anterior, activo: true } : null;
   }
 
   // Cancelar: el procedimiento queda sin terminar (su promesa no se resuelve) y no se anota nada.
   // Si la tirada salió de lo escrito en el cuadro, el texto vuelve al cuadro (si el cuadro está vacío), para corregirlo o reenviarlo.
   function cancelarPregunta() {
-    if (!App.pregunta) return;
-    App.pregunta = null;
-    App.aprendioEnPregunta = null;
-    App.ocupado = false;
-    App.corriendo = null;
+    if (!App.question) return;
+    App.question = null;
+    App.learnedInQuestion = null;
+    App.busy = false;
+    App.running = null;
     $("#interpretation").hidden = true;
     const entrada = $("#entry-text");
-    if (App.textoEnviado && !entrada.value.trim()) entrada.value = App.textoEnviado;
-    App.textoEnviado = null;
+    if (App.sentText && !entrada.value.trim()) entrada.value = App.sentText;
+    App.sentText = null;
     entrada.focus();
   }
 
   // deTexto: la respuesta salió del campo de texto libre (no de un botón).
   function responder(valor, deTexto) {
-    if (!App.pregunta) return;
-    const q = App.pregunta;
-    const r = q.resolver;
-    if (q.libreN !== undefined && App.corriendo && App.corriendo.libres) App.corriendo.libres[q.libreN] = deTexto ? valor : "";
+    if (!App.question) return;
+    const q = App.question;
+    const r = q.resolve;
+    if (q.freeN !== undefined && App.running && App.running.libres) App.running.libres[q.freeN] = deTexto ? valor : "";
     aprenderEleccion(q, valor);
-    App.pregunta = null;
+    App.question = null;
     $("#interpretation").hidden = true;
     r(valor);
   }
@@ -3352,104 +3352,104 @@ window.Narrador = Narrador;
 
   // `boton`: el botón con que se mandó el formulario (para los botones extra de una sugerencia de nota).
   async function aceptarSugerencia(form, boton) {
-    const e = App.partida.journalEntry(form.dataset.entry);
+    const e = App.game.journalEntry(form.dataset.entry);
     const s = e && e.sugerencias ? e.sugerencias[Number(form.dataset.i)] : null;
     if (!s) return;
     if (s.tipo === "nombre") {
       const nuevo = form.texto.value.trim();
       if (!nuevo) { form.texto.focus(); return; }
-      const el = App.partida.list(s.lista).find((x) => x.id === s.id);
-      if (el) { s.nombre = el.nombre; s.texto = nuevo; App.partida.edit(s.lista, el.id, { nombre: nuevo }); App.partida.mention(s.lista, nuevo, el.id); }
+      const el = App.game.list(s.lista).find((x) => x.id === s.id);
+      if (el) { s.nombre = el.nombre; s.texto = nuevo; App.game.edit(s.lista, el.id, { nombre: nuevo }); App.game.mention(s.lista, nuevo, el.id); }
       s.estado = "anotada";
-      App.partida.change();
-      pintarDiario();
+      App.game.change();
+      renderJournal();
       return;
     }
     if (s.tipo === "marcar") {
       e.texto = s.texto;
-      for (const m of s.marcas) App.partida.mention(m.lista, m.nombre);
+      for (const m of s.marcas) App.game.mention(m.lista, m.nombre);
       s.estado = "anotada";
       // En una nota o tirada, un marcador recién marcado («!Hilo») ofrece moverlo con ese mensaje (si la tirada no lo movió ya).
       if ((e.tipo === "nota" && !e.aviso) || e.tipo === "jugada") e.sugerencias = e.sugerencias.concat(sugerenciasMover(e.texto, e.sugerencias, e.movio));
-      App.partida.change();
-      pintarDiario();
+      App.game.change();
+      renderJournal();
       return;
     }
     if (s.tipo === "mover") {
       // Mueve una barra del marcador con su `al_mover` (como el − / + del panel), con el texto del mensaje (el de ahora, por si
       // se corrigió; una tirada, «pregunta → respuesta») como `entrada.<nota_como>`: no pregunta «¿Qué pasó?». Queda hecho;
       // para mover más, el panel o la ficha.
-      const el = App.partida.list(s.lista).find((x) => x.id === s.id);
+      const el = App.game.list(s.lista).find((x) => x.id === s.id);
       const ck = boton && boton.dataset.moveField, delta = boton ? Number(boton.dataset.delta) : 0;
       const cd = el && ck && ((App.content.estado.listas[s.lista] || {}).campos || {})[ck];
       const am = cd && cd.al_mover && App.content.procedimientos[cd.al_mover.procedimiento] ? cd.al_mover : null;
-      if (!am || !delta || App.ocupado) return;
+      if (!am || !delta || App.busy) return;
       const nombre = N.barLabel(App.content, s.lista, el, ck) || cd.texto || ck;
       s.estado = "anotada";
       s.hecho = nombre + (delta > 0 ? " +1" : " −1");
-      App.partida.change();
-      pintarDiario();
+      App.game.change();
+      renderJournal();
       const entrada = Object.assign({ texto: "" }, am.entrada || {}, { lista: s.lista, id: el.id, campo: ck, cuanto: delta });
       // (De la pregunta de una tirada se sacan los atajos que escribió el jugador, ej. el «+» de la probabilidad.)
       const msj = e.tipo === "jugada" && e.texto ? Object.assign({}, e, { texto: N.interpreter.extractShortcuts(e.texto, App.content).texto.trim() }) : e;
-      if (am.nota_como) entrada[am.nota_como] = N.hints.entryText(App.partida, msj);
-      await correr(am.procedimiento, entrada, { texto: "", interpretacion: nombreVisible(s.lista, el) + ": " + s.hecho });
+      if (am.nota_como) entrada[am.nota_como] = N.hints.entryText(App.game, msj);
+      await runSteps(am.procedimiento, entrada, { texto: "", interpretacion: visibleName(s.lista, el) + ": " + s.hecho });
       return;
     }
     if (s.tipo === "campos") {
-      const el = App.partida.list(s.lista).find((x) => x.id === s.id);
-      if (el) App.partida.edit(s.lista, el.id, { campos: Object.assign({}, el.campos, s.campos) });
+      const el = App.game.list(s.lista).find((x) => x.id === s.id);
+      if (el) App.game.edit(s.lista, el.id, { campos: Object.assign({}, el.campos, s.campos) });
       s.estado = "anotada";
-      App.partida.change();
-      pintarDiario();
+      App.game.change();
+      renderJournal();
       return;
     }
     if (s.tipo === "nota-en") {
       const texto = form.notas.value.trim();
-      const el = App.partida.list(s.lista).find((x) => x.id === s.id);
+      const el = App.game.list(s.lista).find((x) => x.id === s.id);
       const def = App.content.estado.listas[s.lista];
       // Si la lista tiene registro, la nota va ahí; si no, en un cuadro aparte de la ficha (con «↩ ver en el diario»).
       const anotar = () => {
         if (!el || !texto) return;
-        if (def && def.registro && def.registro.texto) App.partida.addLog(s.lista, s.id, { texto, origen: "nota", diario: form.dataset.entry });
-        else App.partida.annotateIn(s.lista, el.id, { texto, diario: form.dataset.entry });
+        if (def && def.registro && def.registro.texto) App.game.addLog(s.lista, s.id, { texto, origen: "nota", diario: form.dataset.entry });
+        else App.game.annotateIn(s.lista, el.id, { texto, diario: form.dataset.entry });
       };
       // Un botón extra de la sugerencia (ej. «Anotar y avanzar»): además de anotar, corre su procedimiento sobre el elemento.
       // Con `nota_como`, el texto va dentro de lo que anote el procedimiento (una sola nota, ej. la del avance).
       const b = boton && boton.dataset.sugButton !== undefined && s.botones ? s.botones[Number(boton.dataset.sugButton)] : null;
-      const corre = b && el && !App.ocupado;
+      const corre = b && el && !App.busy;
       const adentro = corre && b.nota_como && texto;
       if (!adentro) anotar();
       s.texto = texto;
       s.estado = "anotada";
       if (b) s.boton = b.texto;
-      App.partida.change();
-      pintarDiario();
+      App.game.change();
+      renderJournal();
       if (!corre) return;
-      const cuantas = () => { const x = App.partida.list(s.lista).find((y) => y.id === s.id) || {}; return (x.anotaciones || []).length + (x.registro || []).length; };
+      const cuantas = () => { const x = App.game.list(s.lista).find((y) => y.id === s.id) || {}; return (x.anotaciones || []).length + (x.registro || []).length; };
       const antes = cuantas();
       const entrada = Object.assign({ texto: "" }, b.entrada || {}, { lista: s.lista, id: el.id });
       if (adentro) entrada[b.nota_como] = texto;
-      await correr(b.procedimiento, entrada, { texto: "", interpretacion: b.texto });
+      await runSteps(b.procedimiento, entrada, { texto: "", interpretacion: b.texto });
       // Si el procedimiento no anotó nada (ej. el hilo ya estaba lleno), lo escrito no se pierde: se anota aparte.
-      if (adentro && cuantas() === antes) { anotar(); App.partida.change(); pintarDiario(); }
+      if (adentro && cuantas() === antes) { anotar(); App.game.change(); renderJournal(); }
       return;
     }
     if (s.tipo === "registro") {
       const texto = form.texto.value.trim();
       if (!texto) { form.texto.focus(); return; }
-      App.partida.addLog(s.lista, s.id, { texto, origen: form.origen ? form.origen.value : "", diario: form.dataset.entry });
+      App.game.addLog(s.lista, s.id, { texto, origen: form.origen ? form.origen.value : "", diario: form.dataset.entry });
       s.estado = "anotada";
-      App.partida.change();
-      pintarDiario();
+      App.game.change();
+      renderJournal();
       return;
     }
     const nombre = form.nombre.value.trim();
     if (!nombre) { form.nombre.focus(); return; }
-    const campos = leerCampos(form, s.lista);
+    const campos = readFields(form, s.lista);
     const notas = form.notas ? form.notas.value.trim() : (s.notas || "");
-    const sobre = s.id ? App.partida.list(s.lista).find((x) => x.id === s.id) : null;
-    const previo = sobre || App.partida.find(s.lista, nombre);
+    const sobre = s.id ? App.game.list(s.lista).find((x) => x.id === s.id) : null;
+    const previo = sobre || App.game.find(s.lista, nombre);
     if (sobre) {
       // Completa el elemento que ya existía (ej. la casilla): nombre, campos y notas nuevos; lo que no se toca se conserva.
       const notaVieja = String(sobre.notas || "");
@@ -3461,46 +3461,46 @@ window.Narrador = Narrador;
       // Si el rasgo cambió, las notas viejas hablaban del anterior: se reemplazan por las nuevas.
       const cambioRasgo = gen && gen.campo_principal && String(sobre.campos[gen.campo_principal] || "") !== String(nuevos[gen.campo_principal] || "");
       const notaBase = cambioRasgo ? "" : notaVieja;
-      App.partida.edit(s.lista, sobre.id, { nombre, campos: nuevos, notas: notas && !notaBase.includes(notas) ? (notaBase ? notaBase + "\n" + notas : notas) : notaBase });
+      App.game.edit(s.lista, sobre.id, { nombre, campos: nuevos, notas: notas && !notaBase.includes(notas) ? (notaBase ? notaBase + "\n" + notas : notas) : notaBase });
     }
-    const antes = App.partida.last(s.lista);
-    const nuevo = !sobre && !previo ? App.partida.add(s.lista, { nombre, notas, campos, diario: form.dataset.entry }) : null;
+    const antes = App.game.last(s.lista);
+    const nuevo = !sobre && !previo ? App.game.add(s.lista, { nombre, notas, campos, diario: form.dataset.entry }) : null;
     // Si estás en una mazmorra, el lugar nuevo queda adentro, en la sala donde estás.
     if (nuevo) { const en = ligarSiEnMazmorra(s.lista, nuevo, antes); if (en) s.enSala = en; }
-    if (!sobre && previo && notas && !N.Game.notesText(previo).includes(notas)) App.partida.annotateIn(s.lista, previo.id, { texto: notas, diario: form.dataset.entry });
+    if (!sobre && previo && notas && !N.Game.notesText(previo).includes(notas)) App.game.annotateIn(s.lista, previo.id, { texto: notas, diario: form.dataset.entry });
     s.notas = notas;
     // Una casilla se menciona por su nombre o, si otra se llama igual (ej. dos «Lago»), por su código.
-    App.partida.mention(s.lista, sobre ? App.partida.uniqueName(s.lista, App.partida.list(s.lista).find((x) => x.id === sobre.id) || sobre) : nombre, (sobre || nuevo || previo).id);
+    App.game.mention(s.lista, sobre ? App.game.uniqueName(s.lista, App.game.list(s.lista).find((x) => x.id === sobre.id) || sobre) : nombre, (sobre || nuevo || previo).id);
     s.nombre = nombre;
     s.campos = campos;
     s.estado = "anotada";
-    App.partida.change();
-    pintarDiario();
+    App.game.change();
+    renderJournal();
   }
 
   function descartarSugerencia(form) {
-    const e = App.partida.journalEntry(form.dataset.entry);
+    const e = App.game.journalEntry(form.dataset.entry);
     const s = e && e.sugerencias ? e.sugerencias[Number(form.dataset.i)] : null;
     if (!s) return;
     s.estado = "descartada";
-    App.partida.change();
-    pintarDiario();
+    App.game.change();
+    renderJournal();
   }
 
   // ---------- Diálogos ----------
 
-  function abrirDialogo(html, alPintar) {
+  function openDialog(html, alPintar) {
     $("#dialog-content").innerHTML = '<button class="close-dialog" data-close-dialog aria-label="' + T("app.close") + '">×</button>' + html;
     const d = $("#dialog");
     if (!d.open) d.showModal();
     if (alPintar) alPintar($("#dialog-content"));
   }
 
-  function cerrarDialogo() { $("#dialog").close(); }
+  function closeDialog() { $("#dialog").close(); }
 
   // Cierra la ventana y pone el texto en el cuadro de entrada (en el cursor); deja marcada la primera palabra a completar.
   function insertarEnEntrada(texto) {
-    cerrarDialogo();
+    closeDialog();
     const e = $("#entry-text");
     const ini = e.selectionStart == null ? e.value.length : e.selectionStart, fin = e.selectionEnd == null ? ini : e.selectionEnd;
     const sep = ini > 0 && !/\s/.test(e.value[ini - 1]) ? " " : "";
@@ -3517,10 +3517,10 @@ window.Narrador = Narrador;
   // Las fichas (y Contexto, el Mapa de relaciones y las secciones ⤢) se abren al lado del registro, no en una ventana:
   // quedan abiertas hasta que el jugador las cierra con ×. «← Atrás» vuelve a la vista anterior.
   // Cada vista de la pila: { clave, titulo, reabrir }. `reabrir()` la vuelve a pintar (devuelve false si ya no existe).
-  App.lat = { pila: [], refrescando: false };
+  App.side = { stack: [], refreshing: false };
 
   function lateralAbierto() { return !$("#side").hidden; }
-  function vistaLateral() { const p = App.lat.pila; return lateralAbierto() ? p[p.length - 1] || null : null; }
+  function vistaLateral() { const p = App.side.stack; return lateralAbierto() ? p[p.length - 1] || null : null; }
 
   // Formularios con cambios sin guardar: si se cambia de vista, se pregunta antes de perderlos.
   function lateralSucio() {
@@ -3531,18 +3531,18 @@ window.Narrador = Narrador;
   }
 
   function abrirLateral(clave, titulo, html, reabrir, alPintar) {
-    const pila = App.lat.pila, top = vistaLateral();
+    const pila = App.side.stack, top = vistaLateral();
     const misma = !!top && top.clave === clave;
-    if (!misma && !App.lat.refrescando && top && !puedeDejarLateral()) return;
+    if (!misma && !App.side.refreshing && top && !puedeDejarLateral()) return;
     if (!lateralAbierto()) pila.length = 0;   // al reabrir después de cerrar, el historial empieza de nuevo
     const c = $("#side-content");
-    const arriba = misma ? c.scrollTop : App.lat.refrescando && top ? top.scroll || 0 : 0;
-    if (top && !misma && !App.lat.refrescando) top.scroll = c.scrollTop;   // para volver atrás al mismo lugar
+    const arriba = misma ? c.scrollTop : App.side.refreshing && top ? top.scroll || 0 : 0;
+    if (top && !misma && !App.side.refreshing) top.scroll = c.scrollTop;   // para volver atrás al mismo lugar
     // Al repintar (o volver atrás), la vista reemplaza a la de arriba aunque haya cambiado (ej. la nota elegida ya no se ve).
-    if (misma || (App.lat.refrescando && top)) Object.assign(top, { clave, titulo, reabrir });
-    else { pila.push({ clave, titulo, reabrir }); if (pila.length > 60) pila.shift(); }
+    if (misma || (App.side.refreshing && top)) Object.assign(top, { clave, titulo, reopen: reabrir });
+    else { pila.push({ clave, titulo, reopen: reabrir }); if (pila.length > 60) pila.shift(); }
     // Una ventana abierta (ej. el mapa, desde donde se pidió la ficha) se cierra, como antes al reemplazarla por la ficha.
-    if (!App.lat.refrescando) cerrarDialogo();
+    if (!App.side.refreshing) closeDialog();
     // Si se repinta la misma vista, lo escrito y no guardado se conserva (y el foco, si estaba en un campo).
     const foco = misma && document.activeElement && c.contains(document.activeElement) && document.activeElement.form ? document.activeElement : null;
     const focoClave = foco && foco.name ? [claveForm(foco.form, c), foco.name] : null;
@@ -3553,10 +3553,10 @@ window.Narrador = Narrador;
     for (const k of abiertas) { const x = Array.from(c.querySelectorAll("details[class]")).find((y) => y.className === k); if (x) x.open = true; }
     for (const g of guardados) {
       const f = Array.from(c.querySelectorAll("form")).find((x) => claveForm(x, c) === g.clave);
-      if (f) { ponerValoresForm(f, g.valores); f.dataset.dirty = "1"; aplicarMostrar(f); }
+      if (f) { ponerValoresForm(f, g.valores); f.dataset.dirty = "1"; applyShow(f); }
     }
     c.scrollTop = arriba;
-    mostrarLateral(true);
+    showSidePanel(true);
     const atras = $("[data-side-back]"), prev = pila[pila.length - 2];
     atras.disabled = !prev;
     atras.title = prev ? T("app.back_to", { title: prev.titulo }) : T("app.there_is_no_previous_sheet");
@@ -3569,7 +3569,7 @@ window.Narrador = Narrador;
     }
   }
 
-  function mostrarLateral(si) {
+  function showSidePanel(si) {
     $("#side").hidden = !si;
     $("#divider").hidden = !si;
     $(".main").classList.toggle("with-side", si);
@@ -3584,44 +3584,44 @@ window.Narrador = Narrador;
 
   function cerrarLateral() {
     if (!lateralAbierto() || !puedeDejarLateral()) return;
-    mostrarLateral(false);
-    App.lat.pila.length = 0;
+    showSidePanel(false);
+    App.side.stack.length = 0;
     $("#side-content").innerHTML = "";
     $("#side-extra").innerHTML = "";
   }
 
   // Vuelve a la vista anterior; las que ya no existen (ej. un elemento borrado) se saltean.
   function atrasLateral(sinPreguntar) {
-    const p = App.lat.pila;
+    const p = App.side.stack;
     if (p.length < 2 || (!sinPreguntar && !puedeDejarLateral())) return;
     p.pop();
     while (p.length) {
-      App.lat.refrescando = true;   // la vista anterior queda arriba de la pila: se repinta, no se agrega
-      App.lat.volviendo = true;
+      App.side.refreshing = true;   // la vista anterior queda arriba de la pila: se repinta, no se agrega
+      App.side.returning = true;
       let ok;
-      try { ok = p[p.length - 1].reabrir(); } finally { App.lat.refrescando = false; App.lat.volviendo = false; }
+      try { ok = p[p.length - 1].reopen(); } finally { App.side.refreshing = false; App.side.returning = false; }
       if (ok !== false) return;
       p.pop();
     }
-    mostrarLateral(false);
+    showSidePanel(false);
   }
 
   // Pinta otra vista en lugar de la de arriba de la pila (sin sumarla al historial).
   function reemplazarLateral(pintar) {
-    App.lat.refrescando = true;
-    try { pintar(); } finally { App.lat.refrescando = false; }
+    App.side.refreshing = true;
+    try { pintar(); } finally { App.side.refreshing = false; }
   }
 
   // Cuando cambia la partida, la vista abierta se repinta (lo escrito y no guardado se conserva).
-  function refrescarLateral() {
+  function refreshSidePanel() {
     const v = vistaLateral();
     if (!v) return;
-    App.lat.refrescando = true;
+    App.side.refreshing = true;
     let ok;
-    try { ok = v.reabrir(); } finally { App.lat.refrescando = false; }
+    try { ok = v.reopen(); } finally { App.side.refreshing = false; }
     if (ok === false) {
       // Lo que mostraba ya no existe (ej. se borró): se vuelve a la anterior o se cierra.
-      if (App.lat.pila.length > 1) atrasLateral(true); else { mostrarLateral(false); App.lat.pila.length = 0; }
+      if (App.side.stack.length > 1) atrasLateral(true); else { showSidePanel(false); App.side.stack.length = 0; }
     }
   }
 
@@ -3671,7 +3671,7 @@ window.Narrador = Narrador;
         if (!arrastre) return;
         arrastre = null;
         d.classList.remove("dragging");
-        guardarPreferencias();
+        savePreferences();
       };
       d.addEventListener("pointerup", soltar);
       d.addEventListener("pointercancel", soltar);
@@ -3688,10 +3688,10 @@ window.Narrador = Narrador;
     // Misma ficha que «Editar», pero vacía: nombre, campos, aliados/enemigos y notas en un solo paso.
     abrirLateral("agregar:" + lista, T("app.add_to", { text: (def.texto || lista) }), "<h2>" + T("app.add_to", { text: esc(def.texto || lista) }) + '</h2><form class="add add-sheet" data-list="' + esc(lista) + '" data-close="1" autocomplete="off">' +
       "<label>" + T("app.name") + '<input name="nombre" required></label>' +
-      camposElegibles(lista).map(([k, d]) => d.tipo === "varios" || d.tipo === "relaciones" ? selectCampo(k, d, undefined, "", false) : "<label" + (campoVisible(lista, k, {}) ? "" : " hidden") + ">" + esc(d.texto || k) + selectCampo(k, d, valorEfectivo(lista, {}, k), mostrarAttr(lista, k, {}), false) + "</label>" + queHaceValores(d)).join("") +
+      selectableFields(lista).map(([k, d]) => d.tipo === "varios" || d.tipo === "relaciones" ? fieldSelect(k, d, undefined, "", false) : "<label" + (visibleField(lista, k, {}) ? "" : " hidden") + ">" + esc(d.texto || k) + fieldSelect(k, d, effectiveValue(lista, {}, k), showAttr(lista, k, {}), false) + "</label>" + whatValuesDo(d)).join("") +
       "<label>" + T("app.notes") + '<textarea name="notas" rows="3"></textarea></label><button class="primary">' + T("app.add") + "</button></form>",
       () => dialogoAgregar(lista),
-      (c) => { const i = c.querySelector("input[name=nombre]"); if (i && !App.lat.refrescando) i.focus(); });
+      (c) => { const i = c.querySelector("input[name=nombre]"); if (i && !App.side.refreshing) i.focus(); });
   }
 
   function dialogoAyuda() {
@@ -3729,21 +3729,21 @@ window.Narrador = Narrador;
       for (const a of claves) h += "<tr class=\"insertable\" data-insert=\"" + esc(a) + "\" title=\"" + T("app.tap_to_put_it_in_the_text") + "\"><td><code>" + esc(a) + "</code></td><td>" + esc(atajos[a].texto) + "</td></tr>";
       h += "</tbody></table>";
     }
-    abrirDialogo(h);
+    openDialog(h);
   }
 
   function dialogoPartidas() {
     const lista = N.Game.listSaved();
     let h = '<div class="dlg-games"><h2>' + T("app.games") + "</h2>";
     const c = N.storage.folder(), conCarpeta = !!(c && c.lista);
-    const lugarAbierta = N.storage.placeOf(App.partida.datos.id);
+    const lugarAbierta = N.storage.placeOf(App.game.datos.id);
     h += '<form id="new-form" class="new-game"><input name="nombre" placeholder="' + T("app.name_of_the_new_game") + '" required>' +
       (conCarpeta ? '<select name="lugar" aria-label="' + T("app.where_the_new_game_is_saved") + '" title="' + T("app.where_the_new_game_is_saved") + '"><option value="chrome"' + (lugarAbierta === "chrome" ? " selected" : "") + ">" + T("app.in_chrome") + '</option><option value="carpeta"' + (lugarAbierta === "carpeta" ? " selected" : "") + ">" + T("app.in_the_folder") + "</option></select>" : "") +
       '<button class="primary">' + T("app.new_game") + "</button></form>";
     h += pintarCarpeta(c);
     h += '<ul class="games">';
     for (const p of lista) {
-      const actual = p.id === App.partida.datos.id;
+      const actual = p.id === App.game.datos.id;
       const fecha = new Date(p.actualizada);
       const cuando = isNaN(fecha) ? "" : " · " + fecha.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
       // Cada partida es una tarjeta de dos renglones: a la izquierda el nombre (entero, o el cuadro para renombrar la
@@ -3766,7 +3766,7 @@ window.Narrador = Narrador;
     }
     if (!lista.length) h += '<li class="blank"><small>' + T("app.there_are_no_saved_games_yet") + "</small></li>";
     h += "</ul>" + pintarPapelera(c) + pintarEspacio(lista) + "</div>";
-    abrirDialogo(h);
+    openDialog(h);
     rellenarCuota();
   }
 
@@ -3803,7 +3803,7 @@ window.Narrador = Narrador;
     let copias = [], error = "";
     try { copias = await N.storage.autoCopies(id); } catch (e) { error = (e && e.message) || String(e); }
     let h = '<div class="dlg-games"><h2>' + T("app.automatic_copies_of", { name: esc(p.nombre) }) + "</h2>";
-    h += "<p>" + T("app.while_they_are_on_a_copy_of", { AUTO_COPY_MINUTES: MINUTOS_COPIA_AUTO }) + "</p>";
+    h += "<p>" + T("app.while_they_are_on_a_copy_of", { AUTO_COPY_MINUTES: AUTO_COPY_MINUTES }) + "</p>";
     h += '<div class="save-folder"><span>' + (p.copiasAutomaticas ? T("app.on_in_this_game") : T("app.off_in_this_game")) + '</span><button type="button" data-auto-copies="' + esc(id) + '" data-yes="' + (p.copiasAutomaticas ? "no" : "si") + '">' + (p.copiasAutomaticas ? T("app.turn_off") : T("app.turn_on")) + "</button></div>";
     if (error) h += '<p class="space-notice">' + T("app.could_not_read_the_copies", { error: esc(error) }) + "</p>";
     else if (!copias.length) h += '<p class="muted">' + T("app.there_are_no_copies_of_this_game") + "</p>";
@@ -3817,13 +3817,13 @@ window.Narrador = Narrador;
       h += "</ul>";
     }
     h += '<p><button type="button" data-back-to-games>' + T("app.back_to_games") + "</button></p></div>";
-    abrirDialogo(h);
+    openDialog(h);
   }
 
   function ponerCopiasAuto(id, si) {
-    if (id === App.partida.datos.id) {
-      if (si) delete App.partida.datos.copiasAutomaticas; else App.partida.datos.copiasAutomaticas = false;
-      App.partida.save();
+    if (id === App.game.datos.id) {
+      if (si) delete App.game.datos.copiasAutomaticas; else App.game.datos.copiasAutomaticas = false;
+      App.game.save();
     } else N.Game.setAutoCopies(id, si);
     dialogoCopiasAuto(id);
   }
@@ -3872,7 +3872,7 @@ window.Narrador = Narrador;
     const c = N.storage.folder();
     if (c && c.lista && N.Game.listSaved().some((p) => p.lugar === "carpeta") &&
       !confirm(T("app.the_games_in_the_folder_will_no", { name: c.nombre }))) return;
-    App.partida.save();
+    App.game.save();
     try { await N.storage.chooseFolder(); }
     catch (e) { if (!e || e.name !== "AbortError") alert(T("app.could_not_use_that_folder", { x: (e && e.message) })); return; }
     // Con la carpeta nueva pueden cambiar las partidas y los datos compartidos: se vuelve a abrir todo.
@@ -3883,8 +3883,8 @@ window.Narrador = Narrador;
   async function darPermisoCarpeta() {
     let r;
     try { r = await N.storage.grantPermission(); } catch (e) { alert(T("app.could_not_open_the_folder", { x: (e && e.message) })); return; }
-    if (r === "conectada") { App.partida.save(); await N.storage.ready(); location.reload(); }
-    else avisoGuardado();
+    if (r === "conectada") { App.game.save(); await N.storage.ready(); location.reload(); }
+    else saveNotice();
   }
 
   async function moverPartida(id, a) {
@@ -3893,14 +3893,14 @@ window.Narrador = Narrador;
     if (!confirm(a === "carpeta"
       ? T("app.move_this_game_to_the_folder_it", { name: c.nombre })
       : T("app.move_this_game_to_chrome_it_is", { name: c.nombre }))) return;
-    if (id === App.partida.datos.id) App.partida.save();
+    if (id === App.game.datos.id) App.game.save();
     try { await N.storage.move(id, a); }
     catch (e) { alert(T("app.could_not_move_it_the_game_is", { x: (e && e.message) })); }
     liberado();
   }
 
   // Al abrir el Narrador, si la última partida está en la carpeta y Chrome no recuerda el permiso.
-  function pedirPermisoCarpeta() {
+  function askFolderPermission() {
     return new Promise((fin) => {
       const c = N.storage.folder();
       let hecho = false;
@@ -3912,11 +3912,11 @@ window.Narrador = Narrador;
       const enEscape = (ev) => { ev.preventDefault(); if (ev.cancelable && alEscape) alEscape(); };
       const alCerrar = () => { if (saliendo) terminar(); else if (alEscape) alEscape(); };
       const terminar = () => { if (!hecho) { hecho = true; d.removeEventListener("cancel", enEscape); d.removeEventListener("close", alCerrar); fin(); } };
-      const salir = () => { saliendo = true; cerrarDialogo(); terminar(); };
+      const salir = () => { saliendo = true; closeDialog(); terminar(); };
       // Primer cartel: pedir el permiso. Cerrarlo sin darlo (×, Esc o «Seguir sin la carpeta») pide confirmación.
       const preguntar = () => {
         alEscape = confirmarSalida;
-        abrirDialogo("<h2>" + T("app.your_game_is_in_a_folder") + "</h2><p>" + T("app.the_last_game_you_used_is_saved", { name: esc(c.nombre) }) +
+        openDialog("<h2>" + T("app.your_game_is_in_a_folder") + "</h2><p>" + T("app.the_last_game_you_used_is_saved", { name: esc(c.nombre) }) +
           "</p>" +
           '<div class="save-folder"><button type="button" class="primary" data-x="si">' + T("app.open_the_folder") + '</button><button type="button" data-x="no">' + T("app.continue_without_the_folder") + "</button></div>", (cont) => {
           cont.querySelector('[data-x="si"]').addEventListener("click", async () => { try { await N.storage.grantPermission(); } catch (e) { /* sigue sin carpeta */ } salir(); });
@@ -3928,7 +3928,7 @@ window.Narrador = Narrador;
       // Segundo cartel: qué pasa si sigue sin la carpeta y cómo volver atrás. Cancelar (o × o Esc) vuelve al primero.
       const confirmarSalida = () => {
         alEscape = preguntar;
-        abrirDialogo("<h2>" + T("app.continue_without_the_folder_2") + "</h2><p>" + T("app.if_you_continue_without_the_folder_you", { name: esc(c.nombre) }) +
+        openDialog("<h2>" + T("app.continue_without_the_folder_2") + "</h2><p>" + T("app.if_you_continue_without_the_folder_you", { name: esc(c.nombre) }) +
           "</p>" +
           "<p>" + T("app.to_see_them_later_tap_games_at") + "</p>" +
           '<div class="save-folder"><button type="button" class="primary" data-x="aceptar">' + T("app.ok") + '</button><button type="button" data-x="cancelar">' + T("app.cancel") + "</button></div>", (cont) => {
@@ -3958,7 +3958,7 @@ window.Narrador = Narrador;
     for (const it of N.Game.space()) {
       const k = it.clave;
       if (k.startsWith("narrador.partida.")) {
-        const id = k.slice("narrador.partida.".length), abierta = id === App.partida.datos.id;
+        const id = k.slice("narrador.partida.".length), abierta = id === App.game.datos.id;
         filas.push({ tam: it.tam, texto: T("app.game_2", { x: (nombres.get(id) || id) }) + (abierta ? " " + T("app.the_open_one") : ""), nota: abierta ? "" : T("app.it_is_deleted_further_up_with_its") });
       } else if (k.startsWith("narrador.papelera.")) {
         const id = k.slice("narrador.papelera.".length);
@@ -4014,10 +4014,10 @@ window.Narrador = Narrador;
       for (const f of filas) h += filaEspacio(f);
       return h + "</ul></details>";
     }
-    const pct = Math.min(100, Math.round(100 * total / LIMITE_ESPACIO)), lleno = App.partida.withoutPlace || pct >= 90;
+    const pct = Math.min(100, Math.round(100 * total / LIMITE_ESPACIO)), lleno = App.game.withoutPlace || pct >= 90;
     let h = '<details id="space-used" class="space-used' + (lleno ? " filled" : "") + '"' + (lleno ? " open" : "") + "><summary>" + T("app.space_used_of_about_5_mb", { sizeText: tamTexto(total), pct }) + "</summary>";
     h += '<div class="space-bar"><span style="width:' + pct + '%"></span></div>';
-    if (App.partida.withoutPlace) h += '<p class="space-notice">' + T("app.the_browser_ran_out_of_room_the") + "</p>";
+    if (App.game.withoutPlace) h += '<p class="space-notice">' + T("app.the_browser_ran_out_of_room_the") + "</p>";
     h += '<ul class="space-list">';
     for (const f of filas) h += filaEspacio(f);
     return h + "</ul></details>";
@@ -4034,7 +4034,7 @@ window.Narrador = Narrador;
   // vuelve a pintar la ventana (con «Espacio usado» abierto si lo estaba).
   function liberado() {
     const abiertos = ["#space-used", "#trash"].filter((s) => { const e = $(s); return !!(e && e.open); });
-    if (App.partida.withoutPlace) App.partida.save();
+    if (App.game.withoutPlace) App.game.save();
     N.storage.retry();
     dialogoPartidas();
     for (const s of abiertos) { const e = $(s); if (e) e.open = true; }
@@ -4042,8 +4042,8 @@ window.Narrador = Narrador;
 
   // Arriba de todo mientras no se esté guardando: sin lugar en la cajita chica del navegador (modo de antes), o
   // un error al escribir en la base de datos de Chrome o en la carpeta.
-  function avisoGuardado() {
-    const e = N.storage.error(), sinLugar = !!(App.partida && App.partida.withoutPlace);
+  function saveNotice() {
+    const e = N.storage.error(), sinLugar = !!(App.game && App.game.withoutPlace);
     let a = $("#no-room-notice");
     if (!e && !sinLugar) { if (a) a.remove(); return; }
     let h;
@@ -4065,7 +4065,7 @@ window.Narrador = Narrador;
   }
 
   function dialogoPaquetes() {
-    const activos = App.partida.datos.paquetes;
+    const activos = App.game.datos.paquetes;
     const todos = Array.from(N.packs.available.values());
     let h = "<h2>" + T("app.content_packs") + "</h2><p>" + T("app.they_are_combined_in_this_order_if") + "</p><ul class=\"packs\">";
     const nombreDe = (id) => { const x = N.packs.available.get(id); return x ? x.datos.nombre_corto || x.datos.nombre || id : id; };
@@ -4104,17 +4104,17 @@ window.Narrador = Narrador;
       "<p><small>" + T("app.in_this_game_a_copy_replaces_the") + "</small></p>";
     const avisos = App.content.avisos.concat(N.packs.errors);
     if (avisos.length) h += "<h3>" + T("app.warnings") + '</h3><ul class="notice-list">' + avisos.map((a) => "<li>" + esc(a) + "</li>").join("") + "</ul>";
-    abrirDialogo(h);
+    openDialog(h);
   }
 
   // El editor trabaja con una copia y escribe en el navegador al guardar; después se rearma el motor de la partida.
   function abrirEditorPaquete(id) {
-    N.editor.open(id, { activeItems: App.partida.datos.paquetes.slice(), onSave: () => { reconstruir(); dialogoPaquetes(); } });
+    N.editor.open(id, { activeItems: App.game.datos.paquetes.slice(), onSave: () => { rebuild(); dialogoPaquetes(); } });
   }
 
   function dialogoOpciones() {
     const ops = Object.values(App.content.opciones);
-    const valores = App.motor.options();
+    const valores = App.engine.options();
     let h = "<h2>" + T("app.game_options") + "</h2>";
     if (!ops.length) h += '<p class="empty">' + T("app.the_active_packs_have_no_options") + "</p>";
     h += '<form id="options-form">';
@@ -4155,13 +4155,13 @@ window.Narrador = Narrador;
     h += "<h2>" + T("app.learned_corrections", { nExamples: ejemplos.length }) + "</h2><p><small>" + T("app.when_you_correct_which_type_of") + "</small></p>";
     if (ejemplos.length) {
       h += '<ul class="packs">' + ejemplos.slice().reverse().slice(0, 50).map((e) => {
-        const it = intencionDe(e.corregida.intencion);
+        const it = intentOf(e.corregida.intencion);
         const tabla = Object.values(e.corregida.parametros || {}).map((v) => { const t = App.content.tablas[v]; return t ? t.nombre : v; }).join(", ");
         return "<li><span>" + N.language.quotes(esc(e.texto)) + " → <b>" + esc(it ? it.texto : e.corregida.intencion) + "</b>" + (tabla ? " · " + esc(tabla) : "") + '</span><button data-forget="' + esc(e.clave) + '" title="' + T("app.forget") + '">×</button></li>';
       }).join("") + "</ul>";
       h += '<p><button data-action="exportar-aprendizaje">' + T("app.export_json") + '</button> <button data-action="olvidar-todo">' + T("app.forget_all") + "</button></p>";
     }
-    abrirDialogo(h);
+    openDialog(h);
   }
 
   // Un renglón de las preferencias, con lugar para el «Guardado ✓» y para el motivo si el valor no sirve.
@@ -4178,7 +4178,7 @@ window.Narrador = Narrador;
   }
 
   // Los textos se leen al abrir la página: para cambiarlos todos hay que recargarla, cuando ya quedó escrito lo pendiente.
-  async function elegirIdioma(id) {
+  async function chooseLanguage(id) {
     if (!puedeDejarLateral()) { $("#choose-language").value = N.language.actual; return; }
     if (!N.language.save(id)) { alert(T("app.could_not_save_the_language_in_this")); return; }
     await N.storage.ready();
@@ -4188,7 +4188,7 @@ window.Narrador = Narrador;
   // Las opciones de la IA, con la guía para preparar LM Studio. Sin js/interpretacion.js no hay nada que elegir.
   function htmlOpcionesIA() {
     if (!N.query.hasAny()) return "";
-    const o = opcionesIA(), D = N.query.DEFAULTS;
+    const o = aiOptions(), D = N.query.DEFAULTS;
     return "<h3>" + T("app.interpret_with_ai") + "</h3><p><small>" + T("app.adds_a_button_to_the_interpretation") +
       "</small></p>" +
       filaPreferencia(T("app.interpret_with_ai_experimental"), '<input type="checkbox" name="iaActiva"' + (o.activa ? " checked" : "") + ">") +
@@ -4218,7 +4218,7 @@ window.Narrador = Narrador;
     }
     if (t.tipo === "simple") return h + '<table class="table"><tbody>' + filaEntradas(t.entradas) + "</tbody></table>";
     // Celdas «por condición» (ej. el oráculo): qué números del dado dan cada resultado (ver N.rangosCelda).
-    const ops = App.motor ? App.motor.options() : {};
+    const ops = App.engine ? App.engine.options() : {};
     const rangosTexto = (rs) => rs.map((r) => r[0] === r[1] ? r[0] : r[0] + "–" + r[1]).join(", ");
     const rangosDe = (c) => c && c.modo === "condicion" ? N.cellRanges(t, c.valores, ops) : null;
     // El `detalle` (ej. «15% sí») solo si sale de la celda: sin tirada no hay nada que mostrar.
@@ -4270,12 +4270,12 @@ window.Narrador = Narrador;
 
   function dialogoTablas(idElegida) {
     const tablas = Object.values(App.content.tablas);
-    if (!tablas.length) return abrirDialogo("<h2>" + T("app.tables") + '</h2><p class="empty">' + T("app.there_are_no_tables_in_the_active") + "</p>");
+    if (!tablas.length) return openDialog("<h2>" + T("app.tables") + '</h2><p class="empty">' + T("app.there_are_no_tables_in_the_active") + "</p>");
     const t = App.content.tablas[idElegida] || tablas[0];
     let h = "<h2>" + T("app.tables") + '</h2><p class="search-table"><input type="search" data-search-table placeholder="' + T("app.search_table_by_name_or_topic") + '" aria-label="' + T("app.search_table") + '" autocomplete="off"></p><div class="tables-found" hidden></div>' +
-      '<p><select data-see-table>' + opcionesHtml(tablas.map((x) => ({ id: x.id, texto: x.nombre, grupo: x.grupo, paquete: x.paquete })), t.id) + "</select> ";
+      '<p><select data-see-table>' + optionsHtml(tablas.map((x) => ({ id: x.id, texto: x.nombre, grupo: x.grupo, paquete: x.paquete })), t.id) + "</select> ";
     h += (t.tipo === "simple" ? '<button data-roll-table="' + esc(t.id) + '">' + T("app.roll_on_this_table") + "</button>" : "") + "</p>";
-    abrirDialogo(h + pintarTabla(t));
+    openDialog(h + pintarTabla(t));
   }
 
   // Tiradas sugeridas en la ficha (`acciones` de la lista, pedido del jugador): botones que corren una intención o un
@@ -4285,16 +4285,16 @@ window.Narrador = Narrador;
   function mazmorrasEn(lista, el) {
     const def = App.content.estado.listas[lista], cond = def && def.mapa && def.mapa.mazmorra;
     if (!cond || !el) return [];
-    const ids = conDescendientes(lista, el.id);
-    return App.partida.list(lista).filter((x) => x.id !== el.id && ids.has(x.id) && !x.cerrado && (cond.valores || []).includes(String((x.campos || {})[cond.campo] || "")));
+    const ids = withDescendants(lista, el.id);
+    return App.game.list(lista).filter((x) => x.id !== el.id && ids.has(x.id) && !x.cerrado && (cond.valores || []).includes(String((x.campos || {})[cond.campo] || "")));
   }
   // `mazmorra` en las expresiones `si` de las acciones: el nombre de la mazmorra que hay dentro («» si no hay), para cambiar «Agregar» por «Cambiar».
-  const nombreMazmorraEn = (lista, el) => { const m = mazmorrasEn(lista, el)[0]; return m ? App.partida.uniqueName(lista, m) : ""; };
+  const nombreMazmorraEn = (lista, el) => { const m = mazmorrasEn(lista, el)[0]; return m ? App.game.uniqueName(lista, m) : ""; };
 
   function accionesFicha(lista, el) {
     const def = App.content.estado.listas[lista];
-    const esUltimo = !!el && (App.partida.last(lista) || {}).id === el.id;
-    const ctx = { el: conCamposEfectivos(lista, el), aqui: App.partida.location(lista) === el, ultimo: esUltimo, mazmorra: nombreMazmorraEn(lista, el) };
+    const esUltimo = !!el && (App.game.last(lista) || {}).id === el.id;
+    const ctx = { el: withEffectiveFields(lista, el), aqui: App.game.location(lista) === el, ultimo: esUltimo, mazmorra: nombreMazmorraEn(lista, el) };
     return ((def && def.acciones) || []).map((a, i) => [a, i]).filter(([a]) => {
       if (!a.si) return true;
       try { return !!N.expressions.evaluate(a.si, ctx); } catch (e) { return false; }
@@ -4316,7 +4316,7 @@ window.Narrador = Narrador;
     // El título lo pone la lista (`acciones_titulo`, ej. «Tiradas sugeridas»); si no, «Acciones» (no todos los botones tiran algo).
     const def = App.content.estado.listas[lista];
     return '<h3>' + esc((def && def.acciones_titulo) || T("app.actions")) + '</h3><div class="sheet-actions-box"><p class="sheet-actions">' + l.map(([a, i, pr]) =>
-      '<button type="button"' + (pr ? ' class="primary"' : "") + ' data-sheet-action="' + i + '" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '" title="' + esc(descPlana(a.descripcion)) + '">' + esc(a.texto) + "</button>").join(" ") + "</p>" +
+      '<button type="button"' + (pr ? ' class="primary"' : "") + ' data-sheet-action="' + i + '" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '" title="' + esc(plainDesc(a.descripcion)) + '">' + esc(a.texto) + "</button>").join(" ") + "</p>" +
       (conNota ? '<textarea class="action-note" rows="2" data-action-note placeholder="' + esc(typeof conNota === "string" ? conNota : T("app.note_optional")) + '" aria-label="' + T("app.note_for_the_button") + '"></textarea>' : "") + "</div>" +
       queHaceCadaUno(l.map(([a]) => a));
   }
@@ -4326,26 +4326,26 @@ window.Narrador = Narrador;
   function queHaceCadaUno(botones) {
     const l = botones.filter((b) => b && b.descripcion);
     if (!l.length) return "";
-    return '<details class="what-it-does"' + (App.queHaceAbierto ? " open" : "") + "><summary>" + T("app.what_each_one_does") + "</summary><ul>" +
+    return '<details class="what-it-does"' + (App.whatItDoesOpen ? " open" : "") + "><summary>" + T("app.what_each_one_does") + "</summary><ul>" +
       l.map((b) => "<li><b>" + esc(b.texto || b.procedimiento || "") + "</b>: " + descHtml(b.descripcion) + "</li>").join("") + "</ul></details>";
   }
   document.addEventListener("toggle", (e) => {
-    if (e.target && e.target.classList && e.target.classList.contains("what-it-does")) App.queHaceAbierto = e.target.open;
+    if (e.target && e.target.classList && e.target.classList.contains("what-it-does")) App.whatItDoesOpen = e.target.open;
   }, true);
   // El elemento pasa a ser «el último mencionado» de su lista y, si la intención tiene un parámetro de esa lista, va ahí
   // (así la etiqueta lo muestra); a un procedimiento le llega como `entrada.<como>` (si la acción declara `como`).
   // `nota`: lo escrito en el cuadro de debajo de los botones (solo llega a las acciones con `con_nota`).
   function lanzarAccionFicha(lista, el, a, nota) {
-    const nombre = App.partida.uniqueName(lista, el);
-    App.partida.mention(lista, nombre, el.id);
+    const nombre = App.game.uniqueName(lista, el);
+    App.game.mention(lista, nombre, el.id);
     // `ficha_lista` y `ficha_id`: de qué ficha se lanzó (ej. un PNJ creado desde un lugar puede quedar anotado ahí).
     const extra = { ficha_lista: lista, ficha_id: el.id };
     if (a.con_nota && nota && nota.trim()) extra.nota = nota.trim();
     const mz = nombreMazmorraEn(lista, el);
     if (mz) extra.mazmorra = mz;   // el procedimiento sabe cuál es (ej. «Cambiar mazmorra»)
-    const intencion = a.intencion && !a.procedimiento ? intencionDe(a.intencion, a.paquete) : null;
+    const intencion = a.intencion && !a.procedimiento ? intentOf(a.intencion, a.paquete) : null;
     if (intencion) {
-      for (const [k, def] of Object.entries(intencion.parametros || {})) if (def.mencion && listaDeMarca(def.mencion) === lista) extra[k] = nombre;
+      for (const [k, def] of Object.entries(intencion.parametros || {})) if (def.mencion && listOfMark(def.mencion) === lista) extra[k] = nombre;
     } else if (a.como) { extra[a.como] = nombre; extra[a.como + "_id"] = el.id; }   // el id sirve si hay dos con el mismo nombre
     lanzarAccion(Object.assign({}, a, { parametros: Object.assign({}, a.entrada || {}, a.parametros || {}) }), extra);
   }
@@ -4357,12 +4357,12 @@ window.Narrador = Narrador;
   function alAgregar(lista, el) {
     const aa = (App.content.estado.listas[lista] || {}).al_agregar;
     if (!el || !U.isObject(aa) || !App.content.procedimientos[aa.procedimiento]) return;
-    if (aa.si) { try { if (!N.expressions.evaluate(aa.si, { el: conCamposEfectivos(lista, el) })) return; } catch (e) { return; } }
-    const nombre = App.partida.uniqueName(lista, el);
-    App.partida.mention(lista, nombre, el.id);
+    if (aa.si) { try { if (!N.expressions.evaluate(aa.si, { el: withEffectiveFields(lista, el) })) return; } catch (e) { return; } }
+    const nombre = App.game.uniqueName(lista, el);
+    App.game.mention(lista, nombre, el.id);
     const entrada = { texto: "", lista, id: el.id, nombre };
     if (aa.como) { entrada[aa.como] = nombre; entrada[aa.como + "_id"] = el.id; }
-    correr(aa.procedimiento, entrada, { texto: "", interpretacion: "" });
+    runSteps(aa.procedimiento, entrada, { texto: "", interpretacion: "" });
   }
 
   // Buscador de la ventana Tablas: las tablas cuyo nombre, tema (grupo) o sinónimos tienen una palabra que empieza así.
@@ -4396,7 +4396,7 @@ window.Narrador = Narrador;
   function infoAsentamiento(lista, el) {
     const def = App.content.estado.listas[lista], cfg = def && def.mapa && def.mapa.asentamiento;
     if (!cfg || !N.settlement || !el) return null;
-    const campos = conCamposEfectivos(lista, el).campos;
+    const campos = withEffectiveFields(lista, el).campos;
     const tamano = String(campos[cfg.campo || "tamano"] || "");
     if (!tamano || !(cfg.tamanos || {})[tamano]) return null;
     return { cfg, def, tamano, terreno: String(campos[cfg.terreno || "terreno"] || "") };
@@ -4405,37 +4405,37 @@ window.Narrador = Narrador;
   // Los puntos de interés de un asentamiento: los lugares de su misma lista cuyo campo «dentro» (el de `capacidad.dentro`) lo nombra.
   function puntosDeAsentamiento(lista, el, inf) {
     const dentro = (inf.def.capacidad && inf.def.capacidad.dentro) || "dentro";
-    const todos = App.partida.list(lista).filter((x) => x.id !== el.id && String((x.campos || {})[dentro] || "") === el.id);
-    return { dentro, vivos: todos.filter((x) => !x.cerrado), tachados: todos.filter((x) => x.cerrado) };
+    const todos = App.game.list(lista).filter((x) => x.id !== el.id && String((x.campos || {})[dentro] || "") === el.id);
+    return { dentro, liveOnes: todos.filter((x) => !x.cerrado), tachados: todos.filter((x) => x.cerrado) };
   }
 
   // Pone al día los espacios del plano de un asentamiento (a cada punto de interés que no tenía le da un espacio libre al azar;
   // los borrados, tachados o que se fueron a otro lado liberan el suyo) y devuelve { inf, plano, pt, sinLugar }, o null si no tiene plano.
   function espaciosDeAsentamiento(lista, el) {
-    const inf = infoAsentamiento(lista, el), plano = inf && N.settlement.ofPlace(App.partida.datos, el.id);
+    const inf = infoAsentamiento(lista, el), plano = inf && N.settlement.ofPlace(App.game.datos, el.id);
     if (!plano) return null;
     const pt = puntosDeAsentamiento(lista, el, inf);
-    const r = N.settlement.sync(plano, pt.vivos.map((x) => x.id), pt.tachados.map((x) => x.id));
-    if (r.cambio) App.partida.save();
+    const r = N.settlement.sync(plano, pt.liveOnes.map((x) => x.id), pt.tachados.map((x) => x.id));
+    if (r.cambio) App.game.save();
     return { inf, plano, pt, withoutPlace: r.withoutPlace };
   }
 
   // Después de cada cambio de la partida: los puntos de interés nuevos toman su espacio y los que ya no están lo dejan.
-  function sincronizarPlanos() {
+  function syncPlans() {
     // Los planos interiores de los lugares que se borraron (los tachados lo conservan).
-    const mz = App.partida && App.partida.datos.mazmorras;
+    const mz = App.game && App.game.datos.mazmorras;
     if (mz && N.interior && App.content) {
-      const ids = new Set(Object.keys(App.content.estado.listas).flatMap((lk) => App.partida.list(lk).map((x) => x.id)));
-      for (const m of mz.mapas.filter((x) => x.interior && !x.base && x.lugar && !ids.has(x.lugar))) N.interior.remove(App.partida.datos, m.lugar);
+      const ids = new Set(Object.keys(App.content.estado.listas).flatMap((lk) => App.game.list(lk).map((x) => x.id)));
+      for (const m of mz.mapas.filter((x) => x.interior && !x.base && x.lugar && !ids.has(x.lugar))) N.interior.remove(App.game.datos, m.lugar);
       // Los puntos de interés que se borraron dejan su sala.
-      if (N.dungeon.forgetPoints(App.partida.datos, (id) => ids.has(id))) App.partida.save();
+      if (N.dungeon.forgetPoints(App.game.datos, (id) => ids.has(id))) App.game.save();
     }
-    const st = App.partida && App.partida.datos.asentamientos;
+    const st = App.game && App.game.datos.asentamientos;
     if (!st || !Array.isArray(st.planos) || !st.planos.length || !App.content) return;
     for (const pl of st.planos.slice()) {
       for (const [lk, def] of Object.entries(App.content.estado.listas)) {
         if (!def.mapa || !def.mapa.asentamiento) continue;
-        const el = App.partida.list(lk).find((x) => x.id === pl.lugar);
+        const el = App.game.list(lk).find((x) => x.id === pl.lugar);
         if (el) { espaciosDeAsentamiento(lk, el); break; }
       }
     }
@@ -4443,7 +4443,7 @@ window.Narrador = Narrador;
 
   // Si el plano quedó de otro tamaño o con otra cantidad de espacios que lo que admite el asentamiento ahora: un aviso (si no, "").
   function avisoPlanoAsentamiento(lista, el, inf, plano) {
-    const cap = inf.def.capacidad ? App.partida.capacity(lista, el, inf.def) : null;
+    const cap = inf.def.capacidad ? App.game.capacity(lista, el, inf.def) : null;
     const nEsp = N.settlement.spaceNumbers(plano).length;
     const otroTam = plano.tamano && plano.tamano !== inf.tamano, otraCant = cap && cap.max !== nEsp;
     if (!otroTam && !otraCant) return "";
@@ -4454,16 +4454,16 @@ window.Narrador = Narrador;
   function pintarEspacioFicha(lista, el) {
     const def = App.content.estado.listas[lista], cap = def && def.capacidad;
     if (!cap || !N.settlement || !el) return "";
-    const padreId = String((el.campos || {})[cap.dentro || "dentro"] || ""), padre = padreId && App.partida.list(lista).find((x) => x.id === padreId);
+    const padreId = String((el.campos || {})[cap.dentro || "dentro"] || ""), padre = padreId && App.game.list(lista).find((x) => x.id === padreId);
     const es = padre && espaciosDeAsentamiento(lista, padre);
     if (!es) return "";
-    const AS = N.settlement, titulo = "<h3>" + T("app.space_on_the_plan_of", { visibleName: esc(nombreVisible(lista, padre)) }) + "</h3>";
+    const AS = N.settlement, titulo = "<h3>" + T("app.space_on_the_plan_of", { visibleName: esc(visibleName(lista, padre)) }) + "</h3>";
     if (el.cerrado) return titulo + '<p class="muted"><small>' + T("app.crossed_out_it_takes_up_no_space") + "</small></p>";
     const mio = AS.spaceOf(es.plano, el.id), ocupa = {};
-    for (const x of es.pt.vivos) { const n = AS.spaceOf(es.plano, x.id); if (n) ocupa[n] = x; }
+    for (const x of es.pt.liveOnes) { const n = AS.spaceOf(es.plano, x.id); if (n) ocupa[n] = x; }
     const opciones = (mio ? "" : '<option value="" selected>' + T("app.no_space_the_plan_is_full") + "</option>") + AS.spaceNumbers(es.plano).map((n) => {
       const o = ocupa[n];
-      const txt = T("app.space", { n }) + (!o ? " " + T("app.free") : o.id === el.id ? " " + T("app.here") : " " + T("app.they_swap", { visibleName: nombreVisible(lista, o) }));
+      const txt = T("app.space", { n }) + (!o ? " " + T("app.free") : o.id === el.id ? " " + T("app.here") : " " + T("app.they_swap", { visibleName: visibleName(lista, o) }));
       return '<option value="' + n + '"' + (n === mio ? " selected" : "") + ">" + esc(txt) + "</option>";
     }).join("");
     return titulo + '<p class="muted"><small>' + T("app.it_takes_up_a_space_on_the") + '</small></p><p><select data-st-space-of="' + esc(el.id) + '" data-list="' + esc(lista) + '" data-parent="' + esc(padre.id) + '" aria-label="' + T("app.space_on_the_plan") + '">' + opciones + "</select> " +
@@ -4477,14 +4477,14 @@ window.Narrador = Narrador;
     const titulo = inf.cfg.texto || T("app.settlement_plan");
     let estado = T("app.it_has_no_plan_yet_it_is");
     if (plano) {
-      const nEsp = N.settlement.spaceNumbers(plano).length, nOcup = es.pt.vivos.length - es.withoutPlace.length, aviso = avisoPlanoAsentamiento(lista, el, inf, plano);
+      const nEsp = N.settlement.spaceNumbers(plano).length, nOcup = es.pt.liveOnes.length - es.withoutPlace.length, aviso = avisoPlanoAsentamiento(lista, el, inf, plano);
       estado = T("app.it_already_has_a_plan_of_space", { nTaken: nOcup, nSpaces: nEsp }) +
-        (es.withoutPlace.length ? " " + T("app.left_out_for_lack_of_room", { withoutPlace: es.withoutPlace.map((id) => { const x = es.pt.vivos.find((v) => v.id === id); return esc(x ? nombreVisible(lista, x) : id); }).join(", ") }) : "") +
+        (es.withoutPlace.length ? " " + T("app.left_out_for_lack_of_room", { withoutPlace: es.withoutPlace.map((id) => { const x = es.pt.liveOnes.find((v) => v.id === id); return esc(x ? visibleName(lista, x) : id); }).join(", ") }) : "") +
         (aviso ? '</p><p class="notice">' + esc(aviso) : "");
     }
     return pintarEspacioFicha(lista, el) + "<h3>" + esc(titulo) + "</h3><p>" + estado + "</p>" +
       '<p><button type="button" data-st="' + (plano ? "abrir" : "generar") + '" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '"' +
-      atributoTitulo(plano ? T("app.opens_the_drawing_of_the_settlement") : T("app.draws_the_settlement_according_to_its")) + ">" +
+      titleAttribute(plano ? T("app.opens_the_drawing_of_the_settlement") : T("app.draws_the_settlement_according_to_its")) + ">" +
       (plano ? T("app.open_the_plan_2") : T("app.generate_plan")) + "</button></p>";
   }
 
@@ -4492,20 +4492,20 @@ window.Narrador = Narrador;
     const inf = infoAsentamiento(lista, el);
     if (!inf) return null;
     const AS = N.settlement;
-    const cap = inf.def.capacidad ? App.partida.capacity(lista, el, inf.def) : null;
+    const cap = inf.def.capacidad ? App.game.capacity(lista, el, inf.def) : null;
     const plano = AS.generate(AS.params(inf.cfg, inf.tamano, inf.terreno), cap ? cap.max : 0);
     plano.tamano = inf.tamano;
     plano.terreno = inf.terreno;
     // Las fichas del jugador pasan al plano nuevo (si el plano es más chico, las que quedaban afuera van al borde).
-    const viejo = AS.ofPlace(App.partida.datos, el.id);
+    const viejo = AS.ofPlace(App.game.datos, el.id);
     if (viejo && (viejo.fichas || []).length) {
       const den = (v) => Math.min(plano.lado - 0.5, Math.max(0.5, v));
       plano.fichas = viejo.fichas.map((q) => Object.assign({}, q, { x: den(q.x), y: den(q.y) }));
       plano.fsig = viejo.fsig;
     }
-    AS.save(App.partida.datos, el.id, plano);
+    AS.save(App.game.datos, el.id, plano);
     espaciosDeAsentamiento(lista, el);   // los puntos de interés que ya estaban anotados se ubican en los espacios nuevos
-    App.partida.save();
+    App.game.save();
     return plano;
   }
 
@@ -4524,7 +4524,7 @@ window.Narrador = Narrador;
   // puntos de interés), salvo los que están dentro de una mazmorra o de otro interior (esos son una sala de ese plano).
   function puedeTenerInterior(lista, el) {
     const ci = configInteriores(lista);
-    return !!(ci && N.interior && el && !padreConPlano(lista, el) && ci.def.campos && ci.def.campos[ci.cfg.campo] && campoVisible(lista, ci.cfg.campo, conCamposEfectivos(lista, el).campos));
+    return !!(ci && N.interior && el && !padreConPlano(lista, el) && ci.def.campos && ci.def.campos[ci.cfg.campo] && visibleField(lista, ci.cfg.campo, withEffectiveFields(lista, el).campos));
   }
   // El asentamiento donde está un punto de interés (subiendo por «dentro de» hasta uno con tamaño), su plano y el edificio que ocupa.
   function edificioDe(lista, el) {
@@ -4532,62 +4532,62 @@ window.Narrador = Narrador;
     let padre = el, info = null;
     for (let i = 0; i < 6 && padre; i++) {
       const pid = String((padre.campos || {})[dentro] || "");
-      padre = pid ? App.partida.list(lista).find((x) => x.id === pid) : null;
+      padre = pid ? App.game.list(lista).find((x) => x.id === pid) : null;
       if (padre && (info = infoAsentamiento(lista, padre))) break;
     }
     if (!info) return { tamano: "" };
-    const plano = N.settlement.ofPlace(App.partida.datos, padre.id), n = plano && N.settlement.spaceOf(plano, el.id);
+    const plano = N.settlement.ofPlace(App.game.datos, padre.id), n = plano && N.settlement.spaceOf(plano, el.id);
     const e = n && (plano.edificios || []).find((x) => x.destacado && x.espacio === n);
-    return { tamano: info.tamano, plano, edificio: e || null };
+    return { tamano: info.tamano, plano, building: e || null };
   }
 
   function pintarInteriorFicha(lista, el) {
     if (!puedeTenerInterior(lista, el)) return "";
-    const r = N.interior.ofPlace(App.partida.datos, el.id);
+    const r = N.interior.ofPlace(App.game.datos, el.id);
     if (!r) return "<h3>" + T("app.floor_plan") + "</h3><p>" + T("app.it_has_none_yet_it_is_optional") + '</p><p><button type="button" data-int="generar" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '"' +
-      atributoTitulo(T("app.divides_the_building_into_rooms")) + ">" + T("app.generate_floor_plan") + "</button></p>";
+      titleAttribute(T("app.divides_the_building_into_rooms")) + ">" + T("app.generate_floor_plan") + "</button></p>";
     return "<h3>" + T("app.floor_plan") + "</h3><p>" + esc(r.resumen || "") + '</p><p><button type="button" data-int="abrir" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '">' + T("app.open_the_floor_plan") + "</button> " +
-      '<button type="button" data-int="otro" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '"' + atributoTitulo(T("app.rolls_another_interior_the_current_one")) + ">" + T("app.another_interior") + "</button></p>";
+      '<button type="button" data-int="otro" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '"' + titleAttribute(T("app.rolls_another_interior_the_current_one")) + ">" + T("app.another_interior") + "</button></p>";
   }
 
   // Genera el interior (oculto, salvo la habitación de entrada) y anota en el diario lo de la entrada. Para cada habitación se corre
   // el procedimiento del paquete (nombre, cómo es, quién hay): lo de las demás va al diario al revelarlas.
   async function generarInterior(lista, el) {
-    const ci = configInteriores(lista), I = N.interior, datos = App.partida.datos;
-    if (!ci || !I || App.ocupado) return null;
-    const campos = conCamposEfectivos(lista, el).campos;
+    const ci = configInteriores(lista), I = N.interior, datos = App.game.datos;
+    if (!ci || !I || App.busy) return null;
+    const campos = withEffectiveFields(lista, el).campos;
     const tipo = String(campos[ci.cfg.campo] || "") || N.packs.valueFromNotes(ci.def, ci.cfg.campo, el.notas);
-    const ed = edificioDe(lista, el), e = ed.edificio;
+    const ed = edificioDe(lista, el), e = ed.building;
     I.remove(datos, el.id);
-    const res = I.generate(datos, { nombre: nombreVisible(lista, el), lugar: el.id, cfg: ci.cfg, tipo, tamano: ed.tamano, w: e ? e.w : 1, h: e ? e.h : 1, front: e ? I.front(ed.plano, e) : 2 });
+    const res = I.generate(datos, { nombre: visibleName(lista, el), lugar: el.id, cfg: ci.cfg, tipo, tamano: ed.tamano, w: e ? e.w : 1, h: e ? e.h : 1, front: e ? I.front(ed.plano, e) : 2 });
     if (!res) return null;
-    const raiz = res.raiz, gen = raiz.gen, ui = App.motor.ui;
+    const raiz = res.raiz, gen = raiz.gen, ui = App.engine.ui;
     const nHab = res.rooms.length;
     raiz.resumen = (tipo ? textoValorCampo(ci.def, ci.cfg.campo, tipo) + " · " : "") + nHab + (nHab === 1 ? " " + T("app.room") : " " + T("app.rooms")) + (res.pisos > 1 ? " " + T("app.on_floors", { floors: res.pisos }) : "");
     let entrada = null;
-    App.ocupado = true;
-    App.motor.ui = Object.assign({}, ui, { question: async () => null, context: async () => null });
+    App.busy = true;
+    App.engine.ui = Object.assign({}, ui, { question: async () => null, context: async () => null });
     try {
       for (const h of res.rooms) {
         if (!ci.cfg.procedimiento || !App.content.procedimientos[ci.cfg.procedimiento]) break;
-        const r = await App.motor.execute(ci.cfg.procedimiento, { habitacion: h.nombre, medidas: h.medidas, entrada: h.entrada, lugar: nombreVisible(lista, el), ficha_lista: lista, ficha_id: el.id });
+        const r = await App.engine.execute(ci.cfg.procedimiento, { habitacion: h.nombre, medidas: h.medidas, entrada: h.entrada, lugar: visibleName(lista, el), ficha_lista: lista, ficha_id: el.id });
         const x = { lineas: (r.lineas || []).filter((l) => l.tipo !== "ayuda"), rastro: { tiradas: r.tiradas || [], elegidos: r.elegidos || [] }, sugerencias: r.sugerencias || [] };
         if (h.g) Object.assign(gen.grupos[h.g - 1], x); else entrada = x;
       }
-    } finally { App.motor.ui = ui; App.ocupado = false; }
-    const lineas = [{ tipo: "mecanico", texto: T("app.floor_plan_of_you_come_in_through", { visibleName: nombreVisible(lista, el), summary: raiz.resumen }) }]
+    } finally { App.engine.ui = ui; App.busy = false; }
+    const lineas = [{ tipo: "mecanico", texto: T("app.floor_plan_of_you_come_in_through", { visibleName: visibleName(lista, el), summary: raiz.resumen }) }]
       .concat(entrada ? entrada.lineas : []);
-    registrar({ tipo: "jugada", texto: "", interpretacion: T("app.enter_3", { visibleName: nombreVisible(lista, el) }), lineas, sugerencias: entrada ? entrada.sugerencias : [], rastro: entrada ? entrada.rastro : undefined, revelado: true,
+    registrar({ tipo: "jugada", texto: "", interpretacion: T("app.enter_3", { visibleName: visibleName(lista, el) }), lineas, sugerencias: entrada ? entrada.sugerencias : [], rastro: entrada ? entrada.rastro : undefined, revelado: true,
       mazmorra: { actualAntes: raiz.id, creados: [], pasos: {}, despues: { [raiz.id]: raiz.cambios || 0 }, desde: {} } });
-    App.partida.save();
+    App.game.save();
     return raiz;
   }
 
   function abrirInterior(lista, el) {
-    const r = N.interior.ofPlace(App.partida.datos, el.id);
+    const r = N.interior.ofPlace(App.game.datos, el.id);
     if (!r) return false;
-    N.dungeon.state(App.partida.datos).actual = r.id;
-    App.mz = Object.assign(App.mz || {}, { zoomManual: false });
+    N.dungeon.state(App.game.datos).actual = r.id;
+    App.dg = Object.assign(App.dg || {}, { manualZoom: false });
     dialogoMazmorra({ sel: null });
     return true;
   }
@@ -4598,8 +4598,8 @@ window.Narrador = Narrador;
     if (!puedeTenerInterior(lista, el)) { dialogoEditar(lista, el.id); return; }
     if (abrirInterior(lista, el)) return;
     const np = planoAs.noPreguntar = planoAs.noPreguntar || {};
-    if (np[el.id] || !confirm(T("app.generate_the_floor_plan_of_ok_it", { visibleName: nombreVisible(lista, el) }))) {
-      if (!np[el.id]) { np[el.id] = true; App.partida.save(); }
+    if (np[el.id] || !confirm(T("app.generate_the_floor_plan_of_ok_it", { visibleName: visibleName(lista, el) }))) {
+      if (!np[el.id]) { np[el.id] = true; App.game.save(); }
       dialogoEditar(lista, el.id);
       return;
     }
@@ -4609,37 +4609,37 @@ window.Narrador = Narrador;
   const AYUDA_FICHAS = T("app.tokens_can_always_be_dragged_to_delete");
 
   function dialogoAsentamiento(lista, id, op) {
-    const el = App.partida.list(lista).find((x) => x.id === id), inf = infoAsentamiento(lista, el);
-    const st = App.as = Object.assign({ zoom: null }, App.as && App.as.id === id ? App.as : {}, { id, lista, msg: "" }, op || {});
-    const plano = inf && N.settlement.ofPlace(App.partida.datos, id);
-    const reabrir = () => { if (App.partida.list(lista).some((x) => x.id === id)) dialogoAsentamiento(lista, id); else return false; };
+    const el = App.game.list(lista).find((x) => x.id === id), inf = infoAsentamiento(lista, el);
+    const st = App.st = Object.assign({ zoom: null }, App.st && App.st.id === id ? App.st : {}, { id, lista, msg: "" }, op || {});
+    const plano = inf && N.settlement.ofPlace(App.game.datos, id);
+    const reabrir = () => { if (App.game.list(lista).some((x) => x.id === id)) dialogoAsentamiento(lista, id); else return false; };
     if (!inf || !plano) { abrirLateral("asentamiento:" + id, T("app.plan"), '<div class="dlg-settlement"><h2>' + T("app.settlement_plan") + '</h2><p class="empty">' + T("app.this_place_has_no_plan") + "</p></div>", reabrir); return; }
-    const nombre = nombreVisible(lista, el);
+    const nombre = visibleName(lista, el);
     const tamTxt = textoValorCampo(inf.def, inf.cfg.campo || "tamano", inf.tamano);
     const es = espaciosDeAsentamiento(lista, el), AS = N.settlement;
     const ocupan = {};
-    for (const x of es.pt.vivos) { const n = AS.spaceOf(plano, x.id); if (n) ocupan[n] = nombreVisible(lista, x); }
+    for (const x of es.pt.liveOnes) { const n = AS.spaceOf(plano, x.id); if (n) ocupan[n] = visibleName(lista, x); }
     const nEsp = AS.spaceNumbers(plano).length, nOcup = Object.keys(ocupan).length;
     const sub = T("app.of_space_taken_by_points_of_interest", { sizeTxt: tamTxt, nTaken: nOcup, nSpaces: nEsp });
     const aviso = avisoPlanoAsentamiento(lista, el, inf, plano);
     const colores = Object.assign({}, inf.cfg.colores || {}, ((inf.cfg.terrenos || {})[plano.terreno] || {}).colores || {});
     const W = plano.lado * N.settlement.C, z = st.zoom || 1;
-    const P = st.paneles = st.paneles || {};
+    const P = st.panels = st.panels || {};
     const h = '<div class="dlg-settlement with-canvas"><div class="map-head"><h2>' + esc(nombre) + '</h2><span class="muted">' + esc(sub) + "</span>" +
       '<span class="dg-group"><button type="button" data-st="otro" data-list="' + esc(lista) + '" data-id="' + esc(id) + '" title="' + T("app.rolls_a_new_plan_for_this_settlement") + '">' + T("app.another_plan") + "</button></span>" +
       '<span class="dg-group map-zoom"><button type="button" data-st="zoom" data-step="menos" title="' + T("app.zoom_out") + '" aria-label="' + T("app.zoom_out") + '">−</button> <span class="dg-zoom-txt">' + Math.round(z * 100) + '%</span> <button type="button" data-st="zoom" data-step="mas" title="' + T("app.zoom_in") + '" aria-label="' + T("app.zoom_in") + '">+</button> <button type="button" data-st="zoom" data-step="ajustar" title="' + T("app.show_the_whole_plan") + '">' + T("app.fit") + "</button></span></div>" +
       '<div class="map-panel" data-st-box="fichas"' + (P.fichas ? "" : " hidden") + ">" + panelFichasHtml('data-st="ficha-nueva"', T("app.in_the_square")) + "</div>" +
-      '<div class="map-panel" data-st-box="piezas"' + (P.piezas ? "" : " hidden") + ">" + panelPiezasAsHtml() + "</div>" +
+      '<div class="map-panel" data-st-box="piezas"' + (P.pieces ? "" : " hidden") + ">" + panelPiezasAsHtml() + "</div>" +
       '<div class="map-panel" data-st-box="ayuda"' + (P.ayuda ? "" : " hidden") + '><p class="help">' + esc(((inf.cfg.ayuda || "") + " " + AYUDA_FICHAS).trim()) + "</p></div>" +
-      '<div class="map-panel" data-st-box="notas"' + (P.notas ? "" : " hidden") + ">" + (es.pt.vivos.length
-        ? es.pt.vivos.map((x) => '<p class="st-pt-note"><b>' + esc(nombreVisible(lista, x)) + '</b><textarea class="dg-player-note" rows="2" data-st-note="' + esc(x.id) + '" data-list="' + esc(lista) + '" aria-label="' + T("app.notes_on", { visibleName: esc(nombreVisible(lista, x)) }) + '" placeholder="' + T("app.notes_on_2", { visibleName: esc(nombreVisible(lista, x)) }) + '">' + esc(x.notas || "") + "</textarea></p>").join("")
+      '<div class="map-panel" data-st-box="notas"' + (P.notas ? "" : " hidden") + ">" + (es.pt.liveOnes.length
+        ? es.pt.liveOnes.map((x) => '<p class="st-pt-note"><b>' + esc(visibleName(lista, x)) + '</b><textarea class="dg-player-note" rows="2" data-st-note="' + esc(x.id) + '" data-list="' + esc(lista) + '" aria-label="' + T("app.notes_on", { visibleName: esc(visibleName(lista, x)) }) + '" placeholder="' + T("app.notes_on_2", { visibleName: esc(visibleName(lista, x)) }) + '">' + esc(x.notas || "") + "</textarea></p>").join("")
         : '<p class="empty">' + T("app.there_are_no_points_of_interest_yet") + "</p>") + "</div>" +
       (aviso ? '<p class="notice">' + esc(aviso) + "</p>" : "") +
-      (st.pieza ? '<p class="dg-msg dg-place" role="status">' + (st.pieza.p.tipo === "terreno" ? T("app.tap_or_drag_on_the_plan_to") + " " : st.pieza.p.tipo === "elegir" ? T("app.tap_a_building_to_select_it") + " " : st.pieza.p.tipo === "quitar" ? T("app.tap_the_building_you_want_to_remove") + " " : T("app.tap_the_plan_where_this_goes") + " ") + "<b>" + esc(st.pieza.nombre) + '</b>. <button type="button" data-st="pieza-no">' + (st.pieza.p.tipo === "terreno" || st.pieza.p.tipo === "quitar" || st.pieza.p.tipo === "elegir" ? T("app.done") : T("app.cancel")) + "</button></p>" : "") +
+      (st.piece ? '<p class="dg-msg dg-place" role="status">' + (st.piece.p.tipo === "terreno" ? T("app.tap_or_drag_on_the_plan_to") + " " : st.piece.p.tipo === "elegir" ? T("app.tap_a_building_to_select_it") + " " : st.piece.p.tipo === "quitar" ? T("app.tap_the_building_you_want_to_remove") + " " : T("app.tap_the_plan_where_this_goes") + " ") + "<b>" + esc(st.piece.nombre) + '</b>. <button type="button" data-st="pieza-no">' + (st.piece.p.tipo === "terreno" || st.piece.p.tipo === "quitar" || st.piece.p.tipo === "elegir" ? T("app.done") : T("app.cancel")) + "</button></p>" : "") +
       (st.msg ? '<p class="dg-msg" role="status">' + esc(st.msg) + "</p>" : "") +
       controlesObjetoAs(plano, st) +
       // Las fichas del jugador van encima del dibujo (dentro del mismo svg, para que se muevan y escalen con él).
-      '<div class="st-canvas' + (st.pieza ? " st-placing" + (st.pieza.p.tipo === "terreno" ? " st-painting" : "") : "") + '">' + AS.svg(plano, { colores, titulo: nombre, subtitle: tamTxt, ancho: W * z, espacios: ocupan, highlight: st.highlight || 0 }).replace(/<\/svg>$/, marcoObjetoAs(plano, st.osel) + svgFichas(plano.fichas, AS.C, st.fsel) + "</svg>") + "</div></div>";
+      '<div class="st-canvas' + (st.piece ? " st-placing" + (st.piece.p.tipo === "terreno" ? " st-painting" : "") : "") + '">' + AS.svg(plano, { colores, titulo: nombre, subtitle: tamTxt, ancho: W * z, espacios: ocupan, highlight: st.highlight || 0 }).replace(/<\/svg>$/, marcoObjetoAs(plano, st.osel) + svgFichas(plano.fichas, AS.C, st.fsel) + "</svg>") + "</div></div>";
     const previo = $(".st-canvas"), pos = previo ? [previo.scrollLeft, previo.scrollTop] : null;
     abrirLateral("asentamiento:" + id, T("app.plan_2", { name: nombre }), h, reabrir, () => {
       $("#side-extra").innerHTML = [["fichas", T("app.tokens"), T("app.add_and_delete_player_tokens")], ["piezas", T("app.pieces"), T("app.paint_the_terrain_and_place_houses")], ["notas", T("app.notes"), T("app.notes_on_each_point_of_interest")], ["ayuda", T("app.help"), T("app.how_to_use_the_plan")]]
@@ -4654,13 +4654,13 @@ window.Narrador = Narrador;
   // después se eligen para moverlas o cambiarles el tamaño. Los nombres del terreno son los tipos de cuadrado que sabe dibujar el plano.
   function piezasAsentamiento() {
     return [
-      [T("app.terrain"), [[".", T("app.grass")], ["=", T("app.street")], ["o", T("app.square")], ["~", T("app.water")], ["T", T("app.woods")], ["t", T("app.tree")], ["r", T("app.rock")], ["c", T("app.pond")]].map(([letra, n]) => ({ nombre: n, boton: n, p: { tipo: "terreno", letra } }))],
+      [T("app.terrain"), [[".", T("app.grass")], ["=", T("app.street")], ["o", T("app.square")], ["~", T("app.water")], ["T", T("app.woods")], ["t", T("app.tree")], ["r", T("app.rock")], ["c", T("app.pond")]].map(([letra, n]) => ({ nombre: n, boton: n, p: { tipo: "terreno", isLetter: letra } }))],
       [T("app.buildings"), [["casa", T("app.house")], ["carpa", T("app.tent")], ["espacio", T("app.point_of_interest")], ["cultivo", T("app.crops")], ["muelle", T("app.dock")]].map(([tipo, n]) => ({ nombre: n, boton: n, p: { tipo } }))],
       [T("app.tools"), [{ nombre: T("app.select"), boton: T("app.select_move_or_resize"), p: { tipo: "elegir" } }, { nombre: T("app.remove"), boton: T("app.remove"), p: { tipo: "quitar" } }]],
     ];
   }
   function panelPiezasAsHtml() {
-    const arm = App.as && App.as.pieza, hist = App.asHist && App.as && App.asHist[App.as.id];
+    const arm = App.st && App.st.piece, hist = App.settlementHistory && App.st && App.settlementHistory[App.st.id];
     return '<div class="dg-pieces">' + piezasAsentamiento().map(([grupo, ps], g) => '<p class="dg-bar"><b>' + esc(grupo) + "</b> " +
       ps.map((pz, i) => '<button type="button" data-st="pieza" data-g="' + g + '" data-i="' + i + '" aria-pressed="' + (arm && arm.nombre === pz.nombre ? "true" : "false") + '">' + esc(pz.boton) + "</button>").join(" ") + "</p>").join("") +
       '<p class="dg-bar"><button type="button" data-st="deshacer" title="' + T("app.undoes_the_last_thing_you_placed") + '"' + (hist && hist.length ? "" : " disabled") + ">" + T("app.undo") + "</button></p>" +
@@ -4695,12 +4695,12 @@ window.Narrador = Narrador;
     return [Math.floor(q.x / N.settlement.C), Math.floor(q.y / N.settlement.C)];
   }
   function pasoAsentamiento(plano) {
-    const h = (App.asHist = App.asHist || {}), pila = (h[App.as.id] = h[App.as.id] || []);
+    const h = (App.settlementHistory = App.settlementHistory || {}), pila = (h[App.st.id] = h[App.st.id] || []);
     pila.push(N.settlement.snapshot(plano));
     if (pila.length > 30) pila.shift();
   }
   function usarPiezaAs(ev) {
-    const AS = N.settlement, st = App.as, pl = st && AS.ofPlace(App.partida.datos, st.id), pz = st && st.pieza, c = celdaAsentamiento(ev);
+    const AS = N.settlement, st = App.st, pl = st && AS.ofPlace(App.game.datos, st.id), pz = st && st.piece, c = celdaAsentamiento(ev);
     if (!pl || !pz || !c) return;
     const [x, y] = c, repintar = (op) => dialogoAsentamiento(st.lista, st.id, op);
     if (pz.p.tipo === "elegir") { const ref = AS.objectAt(pl, x, y); repintar({ osel: ref, msg: ref ? "" : T("app.there_is_no_building_there") }); return; }
@@ -4708,15 +4708,15 @@ window.Narrador = Narrador;
       const ref = AS.objectAt(pl, x, y);
       if (!ref) { repintar({ msg: T("app.there_is_no_building_there") }); return; }
       const nom = nombreObjetoAs(ref, AS.object(pl, ref));
-      pasoAsentamiento(pl); AS.removeObject(pl, ref); App.partida.save();
+      pasoAsentamiento(pl); AS.removeObject(pl, ref); App.game.save();
       repintar({ osel: null, msg: T("app.removed", { nm2: nom.toLowerCase() }) });
       return;
     }
     pasoAsentamiento(pl);
     const r = AS.place(pl, pz.p, x, y);
-    if (r.error) { App.asHist[st.id].pop(); repintar({ msg: r.error }); return; }
-    App.partida.save();
-    repintar({ pieza: null, osel: r.ref, msg: T("app.done_use_the_buttons_above_the_plan", { name: pz.nombre.toLowerCase() }) });
+    if (r.error) { App.settlementHistory[st.id].pop(); repintar({ msg: r.error }); return; }
+    App.game.save();
+    repintar({ piece: null, osel: r.ref, msg: T("app.done_use_the_buttons_above_the_plan", { name: pz.nombre.toLowerCase() }) });
   }
 
   // El texto de un valor de un campo con opciones (ej. «pueblo» → «Pueblo»); si no está entre las opciones, el valor tal cual.
@@ -4728,16 +4728,16 @@ window.Narrador = Narrador;
 
   function ajustarAsentamiento() {
     const l = $(".st-canvas"), sv = l && l.querySelector("svg");
-    if (!sv || !App.as) return;
+    if (!sv || !App.st) return;
     const vb = sv.viewBox.baseVal;
     const z = Math.min(2, Math.max(0.2, Math.min((l.clientWidth - 4) / vb.width, (l.clientHeight - 4) / vb.height)));
-    dialogoAsentamiento(App.as.lista, App.as.id, { zoom: z });
+    dialogoAsentamiento(App.st.lista, App.st.id, { zoom: z });
   }
 
   function pintarPlanoMazmorraFicha(lista, el) {
     const def = App.content.estado.listas[lista], cond = def && def.mapa && def.mapa.mazmorra;
     if (!cond || !N.dungeon || !(cond.valores || []).includes(String((el.campos || {})[cond.campo] || ""))) return "";
-    const m = N.dungeon.ofPlace(App.partida.datos, el, false);
+    const m = N.dungeon.ofPlace(App.game.datos, el, false);
     const n = m ? m.elementos.length : 0;
     return "<h3>" + T("app.dungeon_plan") + "</h3><p>" + (n ? T("app.room_s_corridor_s_or_staircase_s", { n }) : T("app.nothing_has_been_drawn_yet")) + " " + T("app.room_and_corridor_rolls_are_drawn_here") + "</p>" +
       '<p><button type="button" data-dg="ficha" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '">' + T("app.open_the_plan_3") + "</button></p>";
@@ -4754,14 +4754,14 @@ window.Narrador = Narrador;
   // El plano de entrada de un lugar de afuera: el de su mazmorra (según `mapa.mazmorra`) o su plano interior. null si no tiene.
   function planoDePadre(lista, padre) {
     if (!padre || !N.dungeon) return null;
-    const datos = App.partida.datos, def = App.content.estado.listas[lista], cond = def && def.mapa && def.mapa.mazmorra;
-    const esMz = cond && (cond.valores || []).includes(String(conCamposEfectivos(lista, padre).campos[cond.campo] || ""));
+    const datos = App.game.datos, def = App.content.estado.listas[lista], cond = def && def.mapa && def.mapa.mazmorra;
+    const esMz = cond && (cond.valores || []).includes(String(withEffectiveFields(lista, padre).campos[cond.campo] || ""));
     return N.dungeon.planOfPlace(datos, padre.id) || (esMz ? N.dungeon.ofPlace(datos, padre, false) : null);
   }
   // El lugar de afuera (el de «dentro») de un elemento, y su plano, si lo tiene: { padre, plano } o null.
   function padreConPlano(lista, el) {
     const cfg = configPuntosMz(lista);
-    const pid = cfg && el ? String((el.campos || {})[cfg.dentro] || "") : "", padre = pid && App.partida.list(lista).find((x) => x.id === pid);
+    const pid = cfg && el ? String((el.campos || {})[cfg.dentro] || "") : "", padre = pid && App.game.list(lista).find((x) => x.id === pid);
     const plano = padre && planoDePadre(lista, padre);
     return plano ? { parentItem: padre, plano } : null;
   }
@@ -4769,7 +4769,7 @@ window.Narrador = Narrador;
   // ella): queda dentro de la mazmorra, con los datos de `mapa.mazmorra.puntos`, y ligado a donde «Estás acá». Si ya trae
   // otro tipo u otro «dentro», no se toca. Devuelve «S2 de «Cueva»» (para el aviso) o "".
   function ligarSiEnMazmorra(lista, el, antes) {
-    const cfg = configPuntosMz(lista), MZ = N.dungeon, datos = App.partida.datos;
+    const cfg = configPuntosMz(lista), MZ = N.dungeon, datos = App.game.datos;
     if (!cfg || !el || !antes || antes.id === el.id) return "";
     const ligado = MZ.pointOf(datos, antes.id);
     const raiz = MZ.root(datos, planoDePadre(lista, antes) || (ligado && ligado.mapa));
@@ -4777,7 +4777,7 @@ window.Narrador = Narrador;
     if (!aquiId || !raiz.lugar) return "";
     const campos = el.campos || {}, libre = (k, v) => !String(campos[k] || "") || String(campos[k]) === String(v);
     if (!Object.entries(cfg.campos).every(([k, v]) => libre(k, v)) || !libre(cfg.dentro, raiz.lugar)) return "";
-    App.partida.edit(lista, el.id, { campos: Object.assign({}, campos, cfg.campos, { [cfg.dentro]: raiz.lugar }) });
+    App.game.edit(lista, el.id, { campos: Object.assign({}, campos, cfg.campos, { [cfg.dentro]: raiz.lugar }) });
     MZ.linkPoint(datos, el.id, mapa.id, aquiId);
     const e = mapa.elementos.find((x) => x.id === aquiId);
     return (e ? e.etiqueta : "") + " " + T("app.of_3", { name: raiz.nombre.replace(/ · .*$/, "") });
@@ -4786,15 +4786,15 @@ window.Narrador = Narrador;
   function puntosDelElemento(e) {
     const ids = (e && e.puntos) || [], r = [];
     if (!ids.length) return r;
-    for (const lk of Object.keys(App.content.estado.listas)) for (const x of App.partida.list(lk)) if (ids.includes(x.id) && !x.cerrado) r.push({ lista: lk, el: x });
+    for (const lk of Object.keys(App.content.estado.listas)) for (const x of App.game.list(lk)) if (ids.includes(x.id) && !x.cerrado) r.push({ lista: lk, el: x });
     return r;
   }
   // En la ficha de un punto de interés dentro de una mazmorra: en qué sala está, y para cambiarla.
   function pintarSalaFicha(lista, el) {
     const pp = padreConPlano(lista, el);
     if (!pp) return "";
-    const MZ = N.dungeon, datos = App.partida.datos, raiz = MZ.root(datos, pp.plano), interior = !!raiz.interior;
-    const titulo = "<h3>" + (interior ? T("app.room_2") : T("app.room_3")) + " " + T("app.on_the_plan_of", { visibleName: esc(nombreVisible(lista, pp.parentItem)) }) + "</h3>";
+    const MZ = N.dungeon, datos = App.game.datos, raiz = MZ.root(datos, pp.plano), interior = !!raiz.interior;
+    const titulo = "<h3>" + (interior ? T("app.room_2") : T("app.room_3")) + " " + T("app.on_the_plan_of", { visibleName: esc(visibleName(lista, pp.parentItem)) }) + "</h3>";
     const p = MZ.pointOf(datos, el.id), mio = p && MZ.root(datos, p.mapa) === raiz ? p.mapa.id + "|" + p.el.id : "";
     const niveles = MZ.levels(datos, raiz), varios = niveles.length > 1;
     const nombreNivel = (n) => interior ? N.interior.floorName(n) : MZ.levelName(n);
@@ -4816,14 +4816,14 @@ window.Narrador = Narrador;
   // apunta a este (Lugares → «Dentro de», PNJs → «Lugar», etc.). Cada uno es un link a su ficha.
   function pintarContenidoFicha(lista, el) {
     const defLista = App.content.estado.listas[lista];
-    const cap = defLista && defLista.capacidad ? App.partida.capacity(lista, el, defLista) : null;
+    const cap = defLista && defLista.capacidad ? App.game.capacity(lista, el, defLista) : null;
     const capHtml = cap ? "<h3>" + T("app.of_4", { text: esc(defLista.capacidad.texto || T("app.capacity")), used: cap.usados, max: cap.max }) + "</h3><p class=\"muted\"><small>" +
       (cap.llena ? T("app.it_is_full_to_add_another_first") : T("app.left_the_ones_you_cross_out_no", { free: cap.libres })) + "</small></p>" : "";
     const grupos = [];
     for (const [lk, def] of Object.entries(App.content.estado.listas)) {
       for (const [campo, d] of Object.entries(def.campos || {})) {
         if (d.lista !== lista) continue;
-        const items = App.partida.list(lk).filter((x) => {
+        const items = App.game.list(lk).filter((x) => {
           if (lk === lista && x.id === el.id) return false;
           const v = (x.campos || {})[campo];
           return Array.isArray(v) ? v.includes(el.id) : v === el.id;
@@ -4832,24 +4832,24 @@ window.Narrador = Narrador;
       }
     }
     if (!grupos.length) return capHtml;
-    return capHtml + "<h3>" + T("app.inside", { visibleName: esc(nombreVisible(lista, el)) }) + "</h3>" + grupos.map((g) =>
+    return capHtml + "<h3>" + T("app.inside", { visibleName: esc(visibleName(lista, el)) }) + "</h3>" + grupos.map((g) =>
       '<p class="muted"><small>' + esc(textoLista(g.lk)) + " · " + esc(g.texto) + "</small></p><ul>" +
-      g.items.map((x) => '<li><a href="#" class="mention tag" data-see-tag="' + esc(g.lk) + '" data-id="' + esc(x.id) + '" title="' + T("app.open_the_sheet") + '">' + esc(nombreVisible(g.lk, x)) + "</a></li>").join("") + "</ul>").join("");
+      g.items.map((x) => '<li><a href="#" class="mention tag" data-see-tag="' + esc(g.lk) + '" data-id="' + esc(x.id) + '" title="' + T("app.open_the_sheet") + '">' + esc(visibleName(g.lk, x)) + "</a></li>").join("") + "</ul>").join("");
   }
 
   function dialogoEditar(lista, id) {
-    const el = App.partida.list(lista).find((x) => x.id === id);
+    const el = App.game.list(lista).find((x) => x.id === id);
     if (!el) return false;
     const def = App.content.estado.listas[lista];
     if (!def) return false;
     const reg0 = def.registro;
     const reg = reg0 && reg0.texto ? reg0 : null;
-    const nombre = nombreVisible(lista, el);
-    const msg = App.lat.msgFicha === lista + ":" + id ? '<p class="sheet-msg" role="status">' + T("app.saved") + "</p>" : "";
-    App.lat.msgFicha = null;
-    abrirLateral("ficha:" + lista + ":" + id, nombre, '<h2 class="sheet-title' + (el.cerrado ? " closed" : "") + '"><span class="name">' + esc(nombre) + '</span> <small class="muted">' + esc(def.texto || lista) + (el.cerrado ? " · " + T("app.crossed_out_3") : "") + "</small></h2>" + msg + (el.escena || el.diario ? '<p class="muted"><small>' + T("app.appeared_in_scene", { scene: esc(el.escena || "?"), journalLink: enlaceDiario(el.diario, el.escena) }) + "</small></p>" : "") + '<form id="edit-form" data-list="' + esc(lista) + '" data-id="' + esc(id) + '">' +
+    const nombre = visibleName(lista, el);
+    const msg = App.side.sheetMsg === lista + ":" + id ? '<p class="sheet-msg" role="status">' + T("app.saved") + "</p>" : "";
+    App.side.sheetMsg = null;
+    abrirLateral("ficha:" + lista + ":" + id, nombre, '<h2 class="sheet-title' + (el.cerrado ? " closed" : "") + '"><span class="name">' + esc(nombre) + '</span> <small class="muted">' + esc(def.texto || lista) + (el.cerrado ? " · " + T("app.crossed_out_3") : "") + "</small></h2>" + msg + (el.escena || el.diario ? '<p class="muted"><small>' + T("app.appeared_in_scene", { scene: esc(el.escena || "?"), journalLink: journalLink(el.diario, el.escena) }) + "</small></p>" : "") + '<form id="edit-form" data-list="' + esc(lista) + '" data-id="' + esc(id) + '">' +
       "<label>" + T("app.name") + '<input name="nombre" value="' + esc(el.nombre) + '" required></label>' +
-      camposElegibles(lista).map(([k, d]) => d.tipo === "varios" || d.tipo === "relaciones" ? selectCampo(k, d, (el.campos || {})[k], "", false, { lista, id }) : "<label" + (campoVisible(lista, k, el.campos) ? "" : " hidden") + ">" + esc(d.texto || k) + selectCampo(k, d, valorEfectivo(lista, el.campos, k), mostrarAttr(lista, k, el.campos), false, { lista, id }) + "</label>" + queHaceValores(d)).join("") +
+      selectableFields(lista).map(([k, d]) => d.tipo === "varios" || d.tipo === "relaciones" ? fieldSelect(k, d, (el.campos || {})[k], "", false, { lista, id }) : "<label" + (visibleField(lista, k, el.campos) ? "" : " hidden") + ">" + esc(d.texto || k) + fieldSelect(k, d, effectiveValue(lista, el.campos, k), showAttr(lista, k, el.campos), false, { lista, id }) + "</label>" + whatValuesDo(d)).join("") +
       "<label>" + T("app.notes") + '<textarea name="notas" rows="3">' + esc(el.notas) + "</textarea></label>" +
       pintarEnDiario(lista, el) +
       '<button class="primary">' + T("app.save") + '</button> <button type="button" data-remove-item>' + T("app.delete_for_good") + "</button></form>" +
@@ -4867,7 +4867,7 @@ window.Narrador = Narrador;
     const pre = U.isObject(antes[k]) ? antes[k] : {}, act = U.isObject(despues[k]) ? despues[k] : {};
     const def0 = String(d.defecto || "");
     const ids = Array.from(new Set(Object.keys(pre).concat(Object.keys(act))));
-    const yo = App.partida.list(lista).find((x) => x.id === id) || {};
+    const yo = App.game.list(lista).find((x) => x.id === id) || {};
     for (const l of d.listas || []) {
       const dl = (defs[l] && defs[l].campos) || {};
       const ck = dl[k] && dl[k].tipo === "relaciones" && (dl[k].listas || []).includes(lista) ? k
@@ -4875,13 +4875,13 @@ window.Narrador = Narrador;
       if (!ck) continue;
       const d0 = String(dl[ck].defecto || "");
       for (const nid of ids) {
-        const viejo = nivelRelacion(d, pre, nid), nuevo = nivelRelacion(d, act, nid);
+        const viejo = relationLevel(d, pre, nid), nuevo = relationLevel(d, act, nid);
         if (viejo === nuevo) continue;
-        const t = App.partida.list(l).find((x) => x.id === nid);
+        const t = App.game.list(l).find((x) => x.id === nid);
         if (!t || (l === lista && nid === id) || (nuevo !== def0 && t.cerrado)) continue;
-        const actual = nivelRelacion(dl[ck], (t.campos || {})[ck], id);
+        const actual = relationLevel(dl[ck], (t.campos || {})[ck], id);
         if (actual === nuevo || (nuevo === def0 && actual !== viejo) || (soloUnLado && actual !== d0)) continue;
-        res.push({ lista: l, id: nid, campo: ck, accion: "fijar", valor: nuevo, nivel: textoNivel(dl[ck], nuevo), texto: dl[ck].texto || ck, nombre: nombreVisible(l, t), origen: id, nombreOrigen: nombreVisible(lista, yo) });
+        res.push({ lista: l, id: nid, campo: ck, accion: "fijar", valor: nuevo, nivel: levelText(dl[ck], nuevo), texto: dl[ck].texto || ck, nombre: visibleName(l, t), origen: id, originName: visibleName(lista, yo) });
       }
     }
     return res;
@@ -4903,12 +4903,12 @@ window.Narrador = Narrador;
         if (!ck && d.conexion) ck = Object.keys(dl).find((x) => dl[x].tipo === "varios" && (dl[x].listas || []).includes(lista) && dl[x].conexion && dl[x].conexion.tipo === d.conexion.tipo) || null;
         if (!ck) continue;
         for (const [nid, accion] of cambios) {
-          const t = App.partida.list(l).find((x) => x.id === nid);
+          const t = App.game.list(l).find((x) => x.id === nid);
           if (!t || (accion === "agregar" && t.cerrado) || (l === lista && nid === id)) continue;
           const ya = (t.campos || {})[ck];
           const esta = Array.isArray(ya) && ya.includes(id);
           if ((accion === "agregar") === esta) continue;   // del otro lado ya coincide
-          res.push({ lista: l, id: nid, campo: ck, accion, texto: dl[ck].texto || ck, nombre: nombreVisible(l, t), origen: id, nombreOrigen: nombreVisible(lista, App.partida.list(lista).find((x) => x.id === id) || {}) });
+          res.push({ lista: l, id: nid, campo: ck, accion, texto: dl[ck].texto || ck, nombre: visibleName(l, t), origen: id, originName: visibleName(lista, App.game.list(lista).find((x) => x.id === id) || {}) });
         }
       }
     }
@@ -4919,7 +4919,7 @@ window.Narrador = Narrador;
   function desparejados() {
     const res = [];
     for (const lk of Object.keys(App.content.estado.listas)) {
-      for (const e of App.partida.list(lk)) {
+      for (const e of App.game.list(lk)) {
         if (e.cerrado) continue;
         res.push(...reciprocosPosibles(lk, e.id, {}, e.campos || {}, true));
       }
@@ -4929,19 +4929,19 @@ window.Narrador = Narrador;
 
   function dialogoRevisarEmparejados() {
     const recip = desparejados();
-    if (!recip.length) { abrirDialogo("<h2>" + T("app.check_matching_relationships") + '</h2><p class="help">' + T("app.everything_matches_there_are_no_one") + '</p><button type="button" data-close-dialog>' + T("app.close") + "</button>"); return; }
-    abrirDialogo("<h2>" + T("app.check_matching_relationships") + '</h2><form id="reciprocal-form" data-list="" data-id="">' +
+    if (!recip.length) { openDialog("<h2>" + T("app.check_matching_relationships") + '</h2><p class="help">' + T("app.everything_matches_there_are_no_one") + '</p><button type="button" data-close-dialog>' + T("app.close") + "</button>"); return; }
+    openDialog("<h2>" + T("app.check_matching_relationships") + '</h2><form id="reciprocal-form" data-list="" data-id="">' +
       '<p class="help">' + T("app.these_relationships_are_only_on_one") + "</p>" +
       recip.map((r) => '<label class="several-op"><input type="checkbox" name="recip" checked value="' + esc(JSON.stringify([r.lista, r.id, r.campo, r.accion, r.origen, r.valor])) + '"> ' +
-        T("app.on_the_sheet_of", { name: esc(r.nombre) }) + " " + (r.accion === "fijar" ? T("app.mark_as_in", { originName: esc(r.nombreOrigen), level: esc(r.nivel), text: esc(r.texto) })
-          : T("app.add_to_2", { originName: esc(r.nombreOrigen), text: esc(r.texto) })) + "</label>").join("") +
+        T("app.on_the_sheet_of", { name: esc(r.nombre) }) + " " + (r.accion === "fijar" ? T("app.mark_as_in", { originName: esc(r.originName), level: esc(r.nivel), text: esc(r.texto) })
+          : T("app.add_to_2", { originName: esc(r.originName), text: esc(r.texto) })) + "</label>").join("") +
       '<div class="row"><button class="primary">' + T("app.update") + '</button> <button type="button" data-close-dialog>' + T("app.leave_it_as_it_is") + "</button></div></form>");
   }
 
   function dialogoReciprocos(lista, id, recip) {
-    const el = App.partida.list(lista).find((x) => x.id === id);
-    const yo = el ? nombreVisible(lista, el) : T("app.this_element");
-    abrirDialogo("<h2>" + T("app.apply_the_change_to_the_other_sheet") + '</h2><form id="reciprocal-form" data-list="' + esc(lista) + '" data-id="' + esc(id) + '">' +
+    const el = App.game.list(lista).find((x) => x.id === id);
+    const yo = el ? visibleName(lista, el) : T("app.this_element");
+    openDialog("<h2>" + T("app.apply_the_change_to_the_other_sheet") + '</h2><form id="reciprocal-form" data-list="' + esc(lista) + '" data-id="' + esc(id) + '">' +
       '<p class="help">' + T("app.you_changed_the_relationships_or", { self: esc(yo) }) + "</p>" +
       recip.map((r) => '<label class="several-op"><input type="checkbox" name="recip" checked value="' + esc(JSON.stringify([r.lista, r.id, r.campo, r.accion, null, r.valor])) + '"> ' +
         T("app.on_the_sheet_of", { name: esc(r.nombre) }) + " " + (r.accion === "fijar" ? T("app.mark_as_in_2", { self: esc(yo), level: esc(r.nivel), text: esc(r.texto) }) : r.accion === "agregar" ? T("app.add_to_3", { self: esc(yo), text: esc(r.texto) }) : T("app.remove_from", { self: esc(yo), text: esc(r.texto) })) + "</label>").join("") +
@@ -4959,33 +4959,33 @@ window.Narrador = Narrador;
   function claveRef(r) { return r.lista + ":" + r.id; }
   function leerRef(t) { const i = String(t || "").indexOf(":"); return i < 0 ? null : { lista: t.slice(0, i), id: t.slice(i + 1) }; }
   function nombreRef(r) {
-    const el = CX.item(App.partida, r);
-    return el ? nombreVisible(r.lista, el) : T("app.deleted");
+    const el = CX.item(App.game, r);
+    return el ? visibleName(r.lista, el) : T("app.deleted");
   }
   function textoLista(l) { const d = App.content.estado.listas[l]; return (d && d.texto) || l; }
   function colorLista(l) { return COLORES_LISTA[Math.max(0, Object.keys(App.content.estado.listas).indexOf(l)) % COLORES_LISTA.length]; }
-  function puntos(f) { return "●".repeat(f) + "○".repeat(CX.MAX_STRENGTH - f); }
+  function points(f) { return "●".repeat(f) + "○".repeat(CX.MAX_STRENGTH - f); }
 
-  function todasConexiones() { return CX.all(App.partida, App.content); }
+  function todasConexiones() { return CX.all(App.game, App.content); }
 
   // Todos los elementos que se pueden conectar, agrupados por lista, como <option value="lista:id">.
   function opcionesElementos(seleccionado, excluir) {
     let h = "";
     for (const [lk, def] of Object.entries(App.content.estado.listas)) {
-      const items = App.partida.list(lk).filter((e) => !e.cerrado && !(excluir && excluir.lista === lk && excluir.id === e.id));
+      const items = App.game.list(lk).filter((e) => !e.cerrado && !(excluir && excluir.lista === lk && excluir.id === e.id));
       if (!items.length) continue;
-      h += '<optgroup label="' + esc(def.texto || lk) + '">' + items.map((e) => '<option value="' + esc(lk + ":" + e.id) + '"' + (lk + ":" + e.id === seleccionado ? " selected" : "") + ">" + esc(nombreVisible(lk, e)) + "</option>").join("") + "</optgroup>";
+      h += '<optgroup label="' + esc(def.texto || lk) + '">' + items.map((e) => '<option value="' + esc(lk + ":" + e.id) + '"' + (lk + ":" + e.id === seleccionado ? " selected" : "") + ">" + esc(visibleName(lk, e)) + "</option>").join("") + "</optgroup>";
     }
     return h;
   }
 
   function pintarSeccionConexiones() {
-    if (palabrasBusqueda().length) return "";
+    if (searchWords().length) return "";
     const todas = todasConexiones();
     const cont = '<p class="help">' + (todas.length ? T("app.connection_s_between_elements", { nAll: todas.length }) : T("app.there_are_no_connections_yet")) + " " + T("app.they_are_made_on_the_map_or") + "</p>" +
       '<button type="button" data-cn="abrir" title="' + T("app.see_the_mind_map_connect_elements_and") + '">' + T("app.open_the_relationship_map") + "</button> " +
       '<button type="button" data-cn="emparejar" title="' + T("app.looks_for_one_sided_relationships") + '">' + T("app.check_matching_relationships") + "</button>";
-    return seccionPanel("conexiones", T("app.connections"), cont, { cls: "conexiones", plegada: true, resumen: todas.length ? String(todas.length) : "",
+    return panelSection("conexiones", T("app.connections"), cont, { cls: "conexiones", collapsedOne: true, resumen: todas.length ? String(todas.length) : "",
       titulo: T("app.mind_map_which_elements_are_related") });
   }
 
@@ -4994,7 +4994,7 @@ window.Narrador = Narrador;
     const nodo = { lista, id: el.id };
     const vec = CX.neighbors(todasConexiones(), nodo, nombreRef);
     return "<h3>" + T("app.connections") + "</h3>" + (vec.length
-      ? '<ul class="cn-sheet">' + vec.slice(0, 8).map((v) => '<li><span class="cn-points" title="' + esc(CX.STRENGTH_NAMES[v.conexion.fuerza]) + '">' + puntos(v.conexion.fuerza) + "</span> " + esc(nombreRef(v.con)) +
+      ? '<ul class="cn-sheet">' + vec.slice(0, 8).map((v) => '<li><span class="cn-points" title="' + esc(CX.STRENGTH_NAMES[v.conexion.fuerza]) + '">' + points(v.conexion.fuerza) + "</span> " + esc(nombreRef(v.con)) +
         (v.conexion.tipo ? ' <small class="muted">' + esc(v.conexion.tipo) + "</small>" : "") + "</li>").join("") + (vec.length > 8 ? '<li class="muted">' + T("app.and_more", { x: (vec.length - 8) }) + "</li>" : "") + "</ul>"
       : '<p class="empty">' + T("app.no_connections_yet") + "</p>") +
       '<p><button type="button" data-cn="abrir" data-list="' + esc(lista) + '" data-id="' + esc(el.id) + '">' + T("app.open_the_relationship_map") + "</button></p>";
@@ -5004,7 +5004,7 @@ window.Narrador = Narrador;
   function disponerCentro(centro, todas, prof) {
     const W = 760, H = 560, cx = W / 2, cy = H / 2;
     const pos = new Map();
-    pos.set(claveRef(centro), { ref: centro, x: cx, y: cy, centro: true });
+    pos.set(claveRef(centro), { ref: centro, x: cx, y: cy, center: true });
     const v1 = CX.neighbors(todas, centro, nombreRef).slice(0, 18);
     const n = v1.length;
     v1.forEach((v, i) => {
@@ -5013,7 +5013,7 @@ window.Narrador = Narrador;
     });
     if (prof >= 2) {
       let total = 0;
-      for (const p of Array.from(pos.values()).filter((q) => !q.centro)) {
+      for (const p of Array.from(pos.values()).filter((q) => !q.center)) {
         const hijos = CX.neighbors(todas, p.ref, nombreRef).filter((v) => !pos.has(claveRef(v.con))).slice(0, 5);
         hijos.forEach((v, j) => {
           if (total >= 24 || pos.has(claveRef(v.con))) return;
@@ -5092,7 +5092,7 @@ window.Narrador = Narrador;
     let mejor = null;
     for (const [k, n] of cuenta) if (!mejor || n > mejor.n) mejor = { k, n };
     if (mejor) return leerRef(mejor.k);
-    for (const lk of Object.keys(App.content.estado.listas)) { const e = App.partida.list(lk).find((x) => !x.cerrado); if (e) return { lista: lk, id: e.id }; }
+    for (const lk of Object.keys(App.content.estado.listas)) { const e = App.game.list(lk).find((x) => !x.cerrado); if (e) return { lista: lk, id: e.id }; }
     return null;
   }
 
@@ -5103,17 +5103,17 @@ window.Narrador = Narrador;
   // Estilo del dibujo del plano: «piedra» (paredes de bloques) o «cueva» (borde irregular, rayado por fuera). Lo dice el paquete en
   // `mapa.mazmorra.estilos: { campo, valores: { valor del campo: estilo }, defecto }`, según la ficha del lugar del plano; sin eso, piedra.
   function estiloMazmorra(mapa) {
-    if (N.interior && N.interior.is(App.partida.datos, mapa)) return "interior";   // el plano interior de un punto de interés
+    if (N.interior && N.interior.is(App.game.datos, mapa)) return "interior";   // el plano interior de un punto de interés
     const l = lugarDeMazmorra(mapa), def = l && App.content.estado.listas[l.lista];
     const cfg = def && def.mapa && def.mapa.mazmorra && def.mapa.mazmorra.estilos;
     if (!cfg) return "piedra";
-    const v = l.el ? String(conCamposEfectivos(l.lista, l.el).campos[cfg.campo] || "") : "";
+    const v = l.el ? String(withEffectiveFields(l.lista, l.el).campos[cfg.campo] || "") : "";
     return ((cfg.valores || {})[v] || cfg.defecto) === "cueva" ? "cueva" : "piedra";
   }
 
   // Metros por cuadrado: 3 en las mazmorras; en el plano interior de un punto de interés, lo que dice el paquete (ej. 1,5).
   function escalaMazmorra(mapa) {
-    const r = mapa && N.dungeon.root(App.partida.datos, mapa);
+    const r = mapa && N.dungeon.root(App.game.datos, mapa);
     return (r && r.interior && Number(r.interior.escala)) || 3;
   }
   const metrosMz = (n, esc) => N.language.decimal(Math.round(n * esc * 10) / 10);
@@ -5142,12 +5142,12 @@ window.Narrador = Narrador;
   function tableroFichas(t) {
     const enAs = t ? !!t.closest(".st-canvas") : !!$(".st-canvas");
     if (enAs) {
-      const pl = App.as && N.settlement.ofPlace(App.partida.datos, App.as.id);
-      return pl ? { mapa: pl, C: N.settlement.C, st: App.as, repintar: (op) => dialogoAsentamiento(App.as.lista, App.as.id, op) } : null;
+      const pl = App.st && N.settlement.ofPlace(App.game.datos, App.st.id);
+      return pl ? { mapa: pl, C: N.settlement.C, st: App.st, repaint: (op) => dialogoAsentamiento(App.st.lista, App.st.id, op) } : null;
     }
     if (t ? !t.closest(".dg-canvas") : !$(".dg-canvas")) return null;
-    const mp = N.dungeon.current(App.partida.datos);
-    return mp ? { mapa: mp, C: MZ_C, st: App.mz = App.mz || {}, repintar: (op) => dialogoMazmorra(op) } : null;
+    const mp = N.dungeon.current(App.game.datos);
+    return mp ? { mapa: mp, C: MZ_C, st: App.dg = App.dg || {}, repaint: (op) => dialogoMazmorra(op) } : null;
   }
 
   // Piezas que el jugador coloca a mano en el plano de la mazmorra (pedido del jugador, 2026-12-13): lo mismo que puede salir en las
@@ -5163,7 +5163,7 @@ window.Narrador = Narrador;
     ];
   }
   function panelPiezasMzHtml(interior) {
-    const arm = App.mz && App.mz.pieza;
+    const arm = App.dg && App.dg.piece;
     return '<div class="dg-pieces">' + piezasMazmorra(interior).map(([grupo, ps], g) => '<p class="dg-bar"><b>' + esc(grupo) + "</b> " +
       ps.map((pz, i) => '<button type="button" data-dg="pieza" data-g="' + g + '" data-i="' + i + '" aria-pressed="' + (arm && arm.nombre === pz.nombre ? "true" : "false") + '">' + esc(pz.boton) + "</button>").join(" ") + "</p>").join("") +
       '<details class="what-it-does"><summary>' + T("app.how_it_works") + '</summary><p class="help">' + T("app.choose_a_piece_and_tap_the_plan") + "</p></details></div>";
@@ -5171,7 +5171,7 @@ window.Narrador = Narrador;
 
   // Tocar el plano con una pieza elegida: la pone en el cuadrado tocado; `lado` es el borde de ese cuadrado más cerca del toque.
   function colocarPiezaMz(ev, svg) {
-    const MZ = N.dungeon, datos = App.partida.datos, mp = MZ.current(datos), pz = App.mz.pieza;
+    const MZ = N.dungeon, datos = App.game.datos, mp = MZ.current(datos), pz = App.dg.piece;
     if (!mp || !pz || !svg.getScreenCTM()) return;
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
@@ -5183,36 +5183,36 @@ window.Narrador = Narrador;
     if (sal) { x = sal.x; y = sal.y; }
     const r = MZ.placePiece(datos, mp, pz.p, x, y, lado);
     if (r.error) { dialogoMazmorra({ msg: r.error }); return; }
-    App.partida.save();
-    App.mz.ajusteMapa = mp.id; App.mz.ajusteCant = MZ.view(datos, mp).elementos.length;   // sin reajustar el zoom: la vista queda donde estaba
-    if (r.el) dialogoMazmorra({ pieza: null, sel: r.el.id, libre: true, msg: T("app.done_use_the_buttons_below_to_move", { name: pz.nombre.toLowerCase(), label: r.el.etiqueta }) + (r.el.aviso ? " " + T("app.it", { notice: r.el.aviso.replace(/^se /, "") }) : "") });
-    else dialogoMazmorra({ pieza: null, msg: T("app.done_it_can_be_undone", { name: pz.nombre.toLowerCase(), x: (r.exit ? T("app.the_next_roll_starts_from_there") : "") }) });
-    repintarDiarioQuieto();
+    App.game.save();
+    App.dg.mapAdjust = mp.id; App.dg.countAdjust = MZ.view(datos, mp).elementos.length;   // sin reajustar el zoom: la vista queda donde estaba
+    if (r.el) dialogoMazmorra({ piece: null, sel: r.el.id, libre: true, msg: T("app.done_use_the_buttons_below_to_move", { name: pz.nombre.toLowerCase(), label: r.el.etiqueta }) + (r.el.aviso ? " " + T("app.it", { notice: r.el.aviso.replace(/^se /, "") }) : "") });
+    else dialogoMazmorra({ piece: null, msg: T("app.done_it_can_be_undone", { name: pz.nombre.toLowerCase(), x: (r.exit ? T("app.the_next_roll_starts_from_there") : "") }) });
+    repaintJournalStill();
   }
 
   // El panel «Fichas» de un plano: color y tamaño de la ficha nueva, el botón para agregarla (`boton`: sus atributos data-) y el tacho.
   function panelFichasHtml(boton, donde) {
-    const MZ = N.dungeon, z = App.mz || {};
+    const MZ = N.dungeon, z = App.dg || {};
     return '<p class="dg-bar dg-tokens"><label>' + T("app.color") + ' <select data-dg-token-color aria-label="' + T("app.color_of_the_new_token") + '">' + MZ.COLORS.map((c) => '<option value="' + c.id + '"' + (c.id === (z.fcolor || "rojo") ? " selected" : "") + ">" + c.nombre + "</option>").join("") + "</select></label> " +
       "<label>" + T("app.size_2") + ' <select data-dg-token-size aria-label="' + T("app.size_of_the_new_token") + '">' + MZ.SIZES.map((t) => '<option value="' + t.id + '"' + (t.id === (Number(z.ftam) || 2) ? " selected" : "") + ">" + t.nombre + "</option>").join("") + "</select></label> " +
       '<button type="button" ' + boton + ' title="' + T("app.places_a_token_then_drag_it_wherever", { where: donde }) + '">' + T("app.add_token") + "</button> " +
       '<span class="dg-bin" title="' + T("app.drag_a_token_here_to_delete_it") + '">' + T("app.trash_2") + "</span></p>";
   }
 
-  function svgMazmorra(mapa, sel, op) {
+  function dungeonSvg(mapa, sel, op) {
     op = op || {};
     const MZ = N.dungeon, DIR = MZ.DIR, C = MZ_C, idGrilla = "dg-grid" + (++mzSeq);
     const estilo = estiloMazmorra(mapa);   // «piedra», «cueva» (según el tipo de la ficha, lo dice el paquete) o «interior»
     const escM = escalaMazmorra(mapa);
-    const aqui = op.compacto ? null : MZ.here(App.partida.datos, mapa);   // dónde está el jugador (solo en el plano grande)
-    mapa = MZ.view(App.partida.datos, mapa);   // en una mazmorra generada, sin lo que todavía no exploraste (o apagado, con «Revelar»)
+    const aqui = op.compact ? null : MZ.here(App.game.datos, mapa);   // dónde está el jugador (solo en el plano grande)
+    mapa = MZ.view(App.game.datos, mapa);   // en una mazmorra generada, sin lo que todavía no exploraste (o apagado, con «Revelar»)
     const nuevo = (el) => (op.desde && el.id >= op.desde) || (op.grupo && el.g === op.grupo) ? " dg-new" : "";
     const apagado = (el) => (el.off ? " dg-dimmed" : "");
     // Con una pieza elegida para colocar (panel «Piezas»), más margen alrededor: lugar libre donde tocar.
-    const lim = MZ.limits(mapa), m = op.compacto ? 1 : App.mz && App.mz.pieza ? 6 : 2;
-    const atEl = (id) => (op.compacto ? "" : ' data-dg-el="' + id + '" tabindex="0"');
+    const lim = MZ.limits(mapa), m = op.compact ? 1 : App.dg && App.dg.piece ? 6 : 2;
+    const atEl = (id) => (op.compact ? "" : ' data-dg-el="' + id + '" tabindex="0"');
     const x0 = (lim.x0 - m) * C, y0 = (lim.y0 - m) * C, w = (lim.x1 - lim.x0 + 1 + 2 * m) * C, h = (lim.y1 - lim.y0 + 1 + 2 * m) * C;
-    const zoom = (App.mz && App.mz.zoom) || 1;
+    const zoom = (App.dg && App.dg.zoom) || 1;
     const f = (n) => n.toFixed(1);
     // Convierte coordenadas locales de una sala (u a lo ancho, v hacia el fondo) a puntos del dibujo.
     const local = (el, bx, by, bw, bh) => (u, v) => {
@@ -5258,7 +5258,7 @@ window.Narrador = Narrador;
       if (!cerrada) out.push(ps[ps.length - 1]);
       return out;
     };
-    let s = '<svg class="dg-map dg-' + estilo + (op.compacto ? " dg-small" : "") + '" viewBox="' + [x0, y0, w, h].map(f).join(" ") + '"' + (op.compacto ? "" : ' width="' + Math.round(w * zoom) + '" height="' + Math.round(h * zoom) + '"') + ' role="img" aria-label="' + T("app.plan_of_the_dungeon", { name: esc(mapa.nombre) }) + '">';
+    let s = '<svg class="dg-map dg-' + estilo + (op.compact ? " dg-small" : "") + '" viewBox="' + [x0, y0, w, h].map(f).join(" ") + '"' + (op.compact ? "" : ' width="' + Math.round(w * zoom) + '" height="' + Math.round(h * zoom) + '"') + ' role="img" aria-label="' + T("app.plan_of_the_dungeon", { name: esc(mapa.nombre) }) + '">';
     s += '<defs><pattern id="' + idGrilla + '" width="' + C + '" height="' + C + '" patternUnits="userSpaceOnUse"><rect width="' + C + '" height="' + C + '" class="dg-tile"/><path d="M ' + C + " 0 L 0 0 0 " + C + '" class="dg-line"/></pattern>' +
       (cueva ? '<pattern id="' + idRayado + '" width="24" height="24" patternUnits="userSpaceOnUse"><path class="dg-stripe" d="M1 8 L8 2 M3 11 L11 4 M6 13 L12 8 M15 1 L17 10 M18 1 L20 9 M21 2 L23 10 M2 17 L11 15 M3 20 L12 18 M4 23 L13 21 M15 14 L22 21 M14 18 L19 23 M18 13 L23 18"/></pattern>' : "") + "</defs>";
     s += '<rect class="dg-bg" x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(w) + '" height="' + f(h) + '"/>';
@@ -5271,9 +5271,9 @@ window.Narrador = Narrador;
     for (const q of mapa.puertas) abiertos.add(P([borde(q.x, q.y, (q.d + 2) % 4)]));
     // Los puntos de interés ligados (un pasillo de varios tramos los guarda en el primero): en dorado, con sus nombres al pasar el mouse.
     const puntosCache = new Map(), puntos = (el) => {
-      if (op.compacto) return [];
+      if (op.compact) return [];
       const r = MZ.firstSegment(mapa, el);
-      if (!puntosCache.has(r.id)) puntosCache.set(r.id, puntosDelElemento(r).map((p) => nombreVisible(p.lista, p.el)));
+      if (!puntosCache.has(r.id)) puntosCache.set(r.id, puntosDelElemento(r).map((p) => visibleName(p.lista, p.el)));
       return puntosCache.get(r.id);
     };
     const tituloPuntos = (el) => { const n = puntos(el); return n.length ? " · " + T("app.point_of_interest_2", { x: (n.length > 1 ? "s" : ""), n: n.join(", ") }) : ""; };
@@ -5435,7 +5435,7 @@ window.Narrador = Narrador;
     // Escaleras: un tramo derecho con peldaños de lado a lado
     // ↑ si sube de nivel, ↓ si baja (la de llegada, al revés de la que se cruzó); sin flecha si no cambia de nivel.
     const flechaEscalera = (el) => {
-      const s = el.sentido || (el.conecta && (() => { const o = MZ.find(App.partida.datos, el.conecta.mapa); return o ? ((o.nivel || 0) < (mapa.nivel || 0) ? "baja" : "sube") : null; })());
+      const s = el.sentido || (el.conecta && (() => { const o = MZ.find(App.game.datos, el.conecta.mapa); return o ? ((o.nivel || 0) < (mapa.nivel || 0) ? "baja" : "sube") : null; })());
       return s === "sube" ? " ↑" : s === "baja" ? " ↓" : "";
     };
     for (const el of mapa.elementos.filter((e) => e.tipo === "escalera")) {
@@ -5456,11 +5456,11 @@ window.Narrador = Narrador;
       return '<rect class="' + clase + '" x="' + f(cx - ww / 2) + '" y="' + f(cy - hh / 2) + '" width="' + f(ww) + '" height="' + f(hh) + '" rx="1.5"/>';
     };
     // Cada puerta se puede elegir (pedido del jugador, 2026-12-13): un recuadro invisible más grande que la hoja, para tocarla fácil.
-    const psel = !op.compacto && App.mz && App.mz.psel;
+    const psel = !op.compact && App.dg && App.dg.psel;
     for (const q of mapa.puertas) {
       if (q.abertura) continue;   // (una abertura es un paso sin puerta)
       const hoja = marca(q.x, q.y, (q.d + 2) % 4, "dg-door" + (q.secreta ? " dg-secret" : "") + apagado(q));
-      if (op.compacto) { s += hoja; continue; }
+      if (op.compact) { s += hoja; continue; }
       const k = q.x + "," + q.y + "," + q.d, [bx, by] = borde(q.x, q.y, (q.d + 2) % 4), horiz = DIR[q.d][1] !== 0, tw = horiz ? C * 0.8 : C * 0.5, th = horiz ? C * 0.5 : C * 0.8;
       s += '<g data-dg-door="' + k + '" tabindex="0" class="dg-door-g' + (psel === k ? " dg-sel" : "") + '"><title>' + (q.secreta ? T("app.secret_door") : T("app.door")) + " " + T("app.tap_to_select_it") + "</title>" + hoja +
         '<rect class="dg-door-touch" x="' + f(bx - tw / 2) + '" y="' + f(by - th / 2) + '" width="' + f(tw) + '" height="' + f(th) + '"/></g>';
@@ -5470,12 +5470,12 @@ window.Narrador = Narrador;
       const actual = q.x === mapa.cursor.x && q.y === mapa.cursor.y;
       const v = DIR[q.d], cx = (q.x + 0.5) * C - v[0] * C / 2, cy = (q.y + 0.5) * C - v[1] * C / 2;
       const tt = (q.secreta ? T("app.secret_passage_2") + " " : "") + (q.grupo ? T("app.unexplored_tap_to_see_what_is_there") + (actual ? " " + T("app.the_next_one_the_buttons_will_use") : "") : actual ? T("app.the_next_roll_carries_on_through_here") : T("app.unexplored_exit_click_so_that_the_next"));
-      s += '<g' + (op.compacto ? "" : ' data-dg-exit="' + q.id + '" tabindex="0"') + ' class="dg-exit' + (actual ? " dg-current" : "") + (q.secreta ? " dg-secret" : "") + '"><title>' + esc(tt) + "</title>" +
+      s += '<g' + (op.compact ? "" : ' data-dg-exit="' + q.id + '" tabindex="0"') + ' class="dg-exit' + (actual ? " dg-current" : "") + (q.secreta ? " dg-secret" : "") + '"><title>' + esc(tt) + "</title>" +
         '<circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + (actual ? 10 : 8) + '"/>' +
         '<text x="' + f(cx) + '" y="' + f(cy) + '" text-anchor="middle" dominant-baseline="central">' + ["▲", "▶", "▼", "◀"][q.d] + "</text></g>";
     }
     // Fichas del jugador (encima de todo).
-    s += svgFichas(mapa.fichas, C, App.mz && App.mz.fsel, op.compacto);
+    s += svgFichas(mapa.fichas, C, App.dg && App.dg.fsel, op.compact);
     const calle = estilo === "interior" && mapa.puertas.find((q) => q.calle);   // en un plano interior, la entrada es la puerta de la calle
     if (calle) { const v = DIR[calle.d], [ex, ey] = borde(calle.x, calle.y, (calle.d + 2) % 4); s += '<text class="dg-entry" x="' + f(ex + v[0] * C * 0.9) + '" y="' + f(ey + v[1] * C * 0.7 + 4) + '" text-anchor="middle">' + T("app.entrance") + "</text>"; }
     else if (!mapa.base && estilo !== "interior") s += '<text class="dg-entry" x="' + f(0.5 * C) + '" y="' + f(-0.12 * C - WV - (cueva ? HV : 0) - 3) + '" text-anchor="middle">' + T("app.entrance") + "</text>";
@@ -5486,7 +5486,7 @@ window.Narrador = Narrador;
   function ajustarMazmorra() {
     const l = $(".dg-canvas"), sv = l && l.querySelector("svg");
     if (!sv) return;
-    const vb = sv.viewBox.baseVal, z = (App.mz && App.mz.zoom) || 1;
+    const vb = sv.viewBox.baseVal, z = (App.dg && App.dg.zoom) || 1;
     const ajustado = Math.min(1.5, Math.max(0.3, Math.min((l.clientWidth - 4) / vb.width, (l.clientHeight - 4) / vb.height)));
     if (Math.abs(ajustado - z) > 0.01) dialogoMazmorra({ zoom: ajustado });
   }
@@ -5494,12 +5494,12 @@ window.Narrador = Narrador;
   // El lugar de una lista con `mapa.mazmorra` al que pertenece este plano (sin atarlo: solo mira). Si el plano no está atado
   // a ninguno (ej. «Mapa nuevo»), `el` es null y las condiciones de los botones ven un lugar de mentira de ese tipo.
   function lugarDeMazmorra(mapa) {
-    mapa = N.dungeon.root(App.partida.datos, mapa);   // los otros niveles usan el lugar del plano de entrada
+    mapa = N.dungeon.root(App.game.datos, mapa);   // los otros niveles usan el lugar del plano de entrada
     for (const [lista, def] of Object.entries(App.content.estado.listas)) {
       const cond = def.mapa && def.mapa.mazmorra;
       if (!cond || !(cond.valores || []).length) continue;
-      const esMz = (x) => (cond.valores || []).includes(String(conCamposEfectivos(lista, x).campos[cond.campo] || ""));
-      const els = App.partida.list(lista);
+      const esMz = (x) => (cond.valores || []).includes(String(withEffectiveFields(lista, x).campos[cond.campo] || ""));
+      const els = App.game.list(lista);
       const el = mapa.lugar ? els.find((x) => x.id === mapa.lugar) : els.find((x) => esMz(x) && U.normalizeText(x.nombre) === U.normalizeText(mapa.nombre));
       return { lista, el: el || null, filtro: el || { id: "", nombre: mapa.nombre, campos: { [cond.campo]: cond.valores[0] } } };
     }
@@ -5507,11 +5507,11 @@ window.Narrador = Narrador;
   }
   // Línea bajo el nombre del plano: tipo y tamaño de la mazmorra, de la ficha de su lugar (campo del tipo y notas «Mazmorra: tipo. Tamaño»).
   function resumenMazmorra(mapa) {
-    const raiz = N.dungeon.root(App.partida.datos, mapa);
+    const raiz = N.dungeon.root(App.game.datos, mapa);
     if (raiz && raiz.resumen) return '<p class="dg-summary muted">' + esc(raiz.resumen) + "</p>";
     const l = lugarDeMazmorra(mapa), el = l && l.el;
     if (!el) return "";
-    const def = App.content.estado.listas[l.lista], campos = conCamposEfectivos(l.lista, el).campos || {};
+    const def = App.content.estado.listas[l.lista], campos = withEffectiveFields(l.lista, el).campos || {};
     const cd = def && def.campos && def.campos.mz_tipo, id = String(campos.mz_tipo || "");
     const v = cd && (cd.valores || []).find((x) => x.id === id);
     const tipo = id && v ? v.texto : "";
@@ -5523,7 +5523,7 @@ window.Narrador = Narrador;
   // ---- Mazmorra generada entera (ver N.mazmorra.generar) ----
   // Qué dice el paquete para generar la mazmorra de este plano (`mapa.mazmorra.generar` de su lista), o null.
   function configGenerar(mapa) {
-    if (N.interior && N.interior.is(App.partida.datos, mapa)) return null;   // un plano interior ya nace generado
+    if (N.interior && N.interior.is(App.game.datos, mapa)) return null;   // un plano interior ya nace generado
     const l = mapa && lugarDeMazmorra(mapa), def = l && App.content.estado.listas[l.lista];
     const g = def && def.mapa && def.mapa.mazmorra && def.mapa.mazmorra.generar;
     return g && g.procedimiento && App.content.procedimientos[g.procedimiento] ? g : null;
@@ -5532,18 +5532,18 @@ window.Narrador = Narrador;
   // «Generar»: corre el procedimiento del paquete (el tamaño: cuántas salas) y arma todo lo que falta, oculto. Desde cada salida
   // se corre el procedimiento que dice `desde` según de qué sale (sala, pasillo, escalera). Al diario va solo el tamaño.
   async function generarMazmorra(mapa) {
-    const MZ = N.dungeon, datos = App.partida.datos, cfg = configGenerar(mapa), st = MZ.state(datos);
-    if (!cfg || App.ocupado || MZ.generatedOne(datos, mapa)) return;
-    const raiz = MZ.root(datos, mapa), estabaEn = st.actual, ui = App.motor.ui;
-    App.ocupado = true;
-    App.motor.currentPlan = true;
+    const MZ = N.dungeon, datos = App.game.datos, cfg = configGenerar(mapa), st = MZ.state(datos);
+    if (!cfg || App.busy || MZ.generatedOne(datos, mapa)) return;
+    const raiz = MZ.root(datos, mapa), estabaEn = st.actual, ui = App.engine.ui;
+    App.busy = true;
+    App.engine.currentPlan = true;
     // Mientras se genera no se le pregunta nada al jugador (las tiradas de mazmorra no preguntan; si alguna lo hiciera, no sale).
-    App.motor.ui = Object.assign({}, ui, { question: async () => null, context: async () => null });
+    App.engine.ui = Object.assign({}, ui, { question: async () => null, context: async () => null });
     dialogoMazmorra({ msg: T("app.generating_the_dungeon") });
     let ini = null, res = null, error = null;
     try {
       st.actual = raiz.id;
-      ini = await App.motor.execute(cfg.procedimiento, {});
+      ini = await App.engine.execute(cfg.procedimiento, {});
       const r0 = ini.resultado || {}, tipo = r0.mz_tipo || "";
       const desde = cfg.desde || {}, porDefecto = desde.sala || Object.values(desde)[0];
       res = await MZ.generate(datos, raiz, {
@@ -5552,18 +5552,18 @@ window.Narrador = Narrador;
         restore: (f) => { datos.valores = JSON.parse(f); },
         run: async (m, salida) => {
           const de = m.elementos.find((e) => e.id === salida.de);
-          const r = await App.motor.execute((de && desde[de.tipo]) || porDefecto, tipo ? { mz_tipo: tipo } : {});
+          const r = await App.engine.execute((de && desde[de.tipo]) || porDefecto, tipo ? { mz_tipo: tipo } : {});
           return { lineas: r.lineas, rastro: { tiradas: r.tiradas || [], elegidos: r.elegidos || [] }, sugerencias: r.sugerencias || [], ofertas: r.ofertas || [] };
         },
       });
     } catch (e) { error = e; }
-    finally { App.motor.currentPlan = false; App.motor.ui = ui; App.ocupado = false; }
+    finally { App.engine.currentPlan = false; App.engine.ui = ui; App.busy = false; }
     if (MZ.find(datos, estabaEn) && MZ.root(datos, MZ.find(datos, estabaEn)) === MZ.root(datos, MZ.find(datos, raiz.id))) st.actual = estabaEn;
     const lineas = (ini ? ini.lineas : []).slice();
     if (error) lineas.push({ tipo: "aviso", texto: T("app.error", { message: error.message }) });
     else if (res) lineas.push({ tipo: "mecanico", texto: T("app.dungeon_generated") + " " + (res.grupos ? res.salas + (res.salas === 1 ? " " + T("app.new_room") : " " + T("app.new_rooms")) + (res.niveles > 1 ? " " + T("app.on_levels", { levels: res.niveles }) : "") + T("app.hidden_until_you_explore_them_tap_an") : T("app.there_were_no_unexplored_exits_left")) });
     registrar({ tipo: "jugada", texto: "", interpretacion: T("app.generate", { name: raiz.nombre }), lineas, revelado: true });
-    App.partida.save();
+    App.game.save();
     dialogoMazmorra({ sel: null, msg: error ? T("app.could_not_generate", { message: error.message }) : "" });
     ajustarMazmorra();
   }
@@ -5571,7 +5571,7 @@ window.Narrador = Narrador;
   // Avanzar en una mazmorra generada: se revela lo que había en esa salida y al diario va lo que hubiera dado la tirada
   // (con el plano chico, lo revelado resaltado). `info`: la jugada que lo pidió (texto, interpretación), si la hay.
   function revelarGrupo(mapa, gid, info) {
-    const MZ = N.dungeon, datos = App.partida.datos, actualAntes = MZ.state(datos).actual;
+    const MZ = N.dungeon, datos = App.game.datos, actualAntes = MZ.state(datos).actual;
     const r = MZ.reveal(datos, mapa, gid);
     if (!r) return false;
     const despues = {};
@@ -5580,13 +5580,13 @@ window.Narrador = Narrador;
     const nombres = els.some((e) => e.tipo !== "escalera") ? els.filter((e) => e.tipo !== "escalera").map((e) => e.etiqueta) : [T("app.stairs")];
     // Lo que la tirada hubiera dejado para elegir (ej. «¿Pasa algo?» al entrar): se elige ahora, al llegar, y recién ahí se ve todo.
     const ofertas = r.grupo.ofertas && r.grupo.ofertas.length ? r.grupo.ofertas : null;
-    if (ofertas) soltarRetenidasAnteriores();
+    if (ofertas) releaseEarlierHeld();
     registrar({ tipo: "jugada", revelado: true, retenida: ofertas ? { ofertas } : undefined, texto: (info && info.texto) || "", interp: (info && info.interp) || null,
       interpretacion: (info && info.interpretacion) || T("app.explore", { x: (nombres.join(", ") || T("app.what_comes_next")) }),
       lineas: (r.grupo.lineas || []).slice(), sugerencias: (r.grupo.sugerencias || []).slice(), rastro: r.grupo.rastro || undefined,
       mazmorra: { actualAntes, creados: [], pasos: {}, despues, desde: {}, grupo: gid } });
-    App.partida.save();
-    if (App.lat && $(".dlg-dungeon")) dialogoMazmorra({ sel: null });
+    App.game.save();
+    if (App.side && $(".dlg-dungeon")) dialogoMazmorra({ sel: null });
     return true;
   }
 
@@ -5594,12 +5594,12 @@ window.Narrador = Narrador;
   // Devuelve el plano y el grupo que hay que revelar en vez de tirar, o null.
   function avanceGenerado(proc) {
     const MZ = N.dungeon;
-    if (!MZ || !proc || !App.motor) return null;
-    const mp = App.motor.dungeonMap(false), cfg = mp && configGenerar(mp);
-    if (!cfg || !MZ.generatedOne(App.partida.datos, mp)) return null;
+    if (!MZ || !proc || !App.engine) return null;
+    const mp = App.engine.dungeonMap(false), cfg = mp && configGenerar(mp);
+    if (!cfg || !MZ.generatedOne(App.game.datos, mp)) return null;
     const procs = Object.values(cfg.desde || {}).concat(cfg.avanzar || []);
     if (!procs.includes(proc)) return null;
-    const gr = MZ.groupToAdvance(App.partida.datos, mp);
+    const gr = MZ.groupToAdvance(App.game.datos, mp);
     return gr ? { mapa: mp, grupo: gr } : null;
   }
 
@@ -5608,13 +5608,13 @@ window.Narrador = Narrador;
     const l = lugarDeMazmorra(mapa), acc = l ? accionesFicha(l.lista, l.filtro) : [];
     if (!acc.length) return "";
     return '<div class="dg-actions"><p class="map-actions">' + acc.map(([a, i, pr]) =>
-      '<button type="button"' + (pr ? ' class="primary"' : "") + ' data-dg-action="' + i + '"' + atributoTitulo(a.descripcion || "") + ">" + esc(a.texto) + "</button>").join(" ") + "</p>" +
+      '<button type="button"' + (pr ? ' class="primary"' : "") + ' data-dg-action="' + i + '"' + titleAttribute(a.descripcion || "") + ">" + esc(a.texto) + "</button>").join(" ") + "</p>" +
       queHaceCadaUno(acc.map(([a]) => a)) + "</div>";
   }
 
   function dialogoMazmorra(op) {
-    const MZ = N.dungeon, datos = App.partida.datos, st = MZ.state(datos);
-    App.mz = Object.assign({ sel: null, msg: "", zoom: 1 }, App.mz, { msg: "" }, op || {});
+    const MZ = N.dungeon, datos = App.game.datos, st = MZ.state(datos);
+    App.dg = Object.assign({ sel: null, msg: "", zoom: 1 }, App.dg, { msg: "" }, op || {});
     const mapa = MZ.current(datos);
     if (!mapa) {
       abrirLateral("mazmorra:", T("app.dungeon_map"), '<div class="dlg-dungeon"><h2>' + T("app.dungeon_map") + '</h2><p class="empty">' + T("app.no_dungeon_has_been_drawn_yet_roll") + "</p></div>", () => dialogoMazmorra({}));
@@ -5623,21 +5623,21 @@ window.Narrador = Narrador;
     // Al lado del registro. Al repintarse muestra el plano actual (una tirada puede dibujar en otro); con «Atrás», vuelve a este.
     const mapaId = mapa.id;
     const reabrir = () => {
-      if (App.lat.volviendo) { if (!MZ.find(datos, mapaId)) return false; MZ.state(datos).actual = mapaId; }
+      if (App.side.returning) { if (!MZ.find(datos, mapaId)) return false; MZ.state(datos).actual = mapaId; }
       dialogoMazmorra({});
     };
     const vis = MZ.view(datos, mapa), gen = MZ.generatedOne(datos, mapa), cfgGen = !gen && configGenerar(mapa);
-    const sel = vis.elementos.some((e) => e.id === App.mz.sel) ? App.mz.sel : null;
+    const sel = vis.elementos.some((e) => e.id === App.dg.sel) ? App.dg.sel : null;
     const aquiId = MZ.here(datos, mapa);
     const el = sel ? vis.elementos.find((e) => e.id === sel) : null;
     // Una puerta elegida en el plano (App.mz.psel = "x,y,d"): qué une y, con el candado abierto, correrla, hacerla secreta o quitarla.
-    const pq = !el && App.mz.psel ? (() => { const [x, y, d] = App.mz.psel.split(",").map(Number); return vis.puertas.find((q) => !q.abertura && q.x === x && q.y === y && q.d === d) || null; })() : null;
+    const pq = !el && App.dg.psel ? (() => { const [x, y, d] = App.dg.psel.split(",").map(Number); return vis.puertas.find((q) => !q.abertura && q.x === x && q.y === y && q.d === d) || null; })() : null;
     const fichaPuerta = () => {
-      const lados = MZ.doorSides(vis, pq).filter(Boolean), k = 'data-pos="' + App.mz.psel + '"';
+      const lados = MZ.doorSides(vis, pq).filter(Boolean), k = 'data-pos="' + App.dg.psel + '"';
       const une = lados.length === 2 ? " " + T("app.between_and", { x: lados[0].etiqueta, x2: lados[1].etiqueta }) : lados.length ? " " + T("app.of_5", { x: lados[0].etiqueta }) + (pq.calle ? T("app.to_the_street") : T("app.to_the_outside")) : "";
       const flechas = MZ.DIR[pq.d][0] !== 0 ? [["▲", 0, -1, T("app.up")], ["▼", 0, 1, T("app.down")]] : [["◀", -1, 0, T("app.to_the_left")], ["▶", 1, 0, T("app.to_the_right")]];
       return '<div class="dg-token"><b>' + (pq.secreta ? T("app.secret_door") : T("app.door")) + "</b>" + esc(une) + "." +
-        (!App.mz.libre ? ' <small class="muted">' + T("app.open_the_padlock_to_slide_it_change") + "</small>"
+        (!App.dg.libre ? ' <small class="muted">' + T("app.open_the_padlock_to_slide_it_change") + "</small>"
           : '<p class="dg-move">' + T("app.slide") + " " + flechas.map(([t, dx, dy, tt]) => '<button type="button" data-dg="puerta-mover" ' + k + ' data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.one_square_along_the_same_wall", { tt }) + '" aria-label="' + T("app.slide_the_door", { tt }) + '">' + t + "</button>").join("") +
             ' <button type="button" data-dg="puerta-secreta" ' + k + ' data-yes="' + (pq.secreta ? "" : "1") + '">' + (pq.secreta ? T("app.stop_it_being_secret") : T("app.make_it_secret")) + "</button>" +
             (lados.length === 2 ? ' <button type="button" data-dg="puerta-quitar" ' + k + ' data-open="1" title="' + T("app.leaves_an_open_passage_without_a_door") + '">' + T("app.no_door_open_passage") + "</button>" : "") +
@@ -5665,7 +5665,7 @@ window.Narrador = Narrador;
     // Los puntos de interés de esa sala, pasillo o escalera, con su ficha.
     const puntosHtml = (e) => {
       const ps = puntosDelElemento(mapa.elementos.find((x) => x.id === primero(e).id) || primero(e));
-      return ps.length ? '<p class="dg-points">' + (ps.length > 1 ? T("app.points_of_interest") + " " : T("app.point_of_interest_3") + " ") + ps.map((p) => "<b>" + esc(nombreVisible(p.lista, p.el)) + '</b> <button type="button" data-edit="' + esc(p.lista) + '" data-id="' + esc(p.el.id) + '">' + T("app.open_sheet") + "</button>").join(" · ") + "</p>" : "";
+      return ps.length ? '<p class="dg-points">' + (ps.length > 1 ? T("app.points_of_interest") + " " : T("app.point_of_interest_3") + " ") + ps.map((p) => "<b>" + esc(visibleName(p.lista, p.el)) + '</b> <button type="button" data-edit="' + esc(p.lista) + '" data-id="' + esc(p.el.id) + '">' + T("app.open_sheet") + "</button>").join(" · ") + "</p>" : "";
     };
     // Un espacio para las notas del jugador en cada sala, pasillo o escalera (un pasillo de varios tramos tiene una sola).
     const cajaNota = (e) => {
@@ -5687,7 +5687,7 @@ window.Narrador = Narrador;
       ? '<ul class="dg-list">' + vis.elementos.filter((e) => primero(e) === e || e.id === sel).map((e) => '<li><button type="button" class="link' + (e.id === sel ? " selected" : "") + '" data-dg-el="' + e.id + '">' + esc(e.etiqueta) + "</button> " + esc(nombreTipo[e.tipo] + (detalle(e) ? ": " + detalle(e) : "")) + (e.id === aquiId || e === aquiRaiz ? ' <span class="dg-here-list">· ' + T("app.you_are_here_2") + "</span>" : "") + (e.superpone ? ' <span class="dg-notice">' + T("app.overlaps_2") + "</span>" : "") + "</li>").join("") + "</ul>"
       : '<p class="empty">' + T("app.nothing_has_been_drawn_yet_roll_a") + "</p>";
     const niveles = MZ.levels(datos, mapa).filter((x) => x === mapa || MZ.view(datos, x).elementos.length), hayNivel = (dir) => niveles.some((x) => (x.nivel || 0) === (mapa.nivel || 0) + dir);
-    const P = App.mz.paneles = App.mz.paneles || {};
+    const P = App.dg.panels = App.dg.panels || {};
     const panel = (cual, html) => '<div class="map-panel" data-dg-box="' + cual + '"' + (P[cual] ? "" : " hidden") + ">" + html + "</div>";
     const nombreNivel = (n) => interior ? N.interior.floorName(n) : MZ.levelName(n);
     const cfgInt = interior ? configInteriores() : null;
@@ -5697,20 +5697,20 @@ window.Narrador = Narrador;
       (gen ? '<span class="dg-group"><button type="button" data-dg="ver" aria-pressed="' + (gen.ver ? "true" : "false") + '" title="' + (gen.ver ? T("app.hides_again_what_you_havent_explored") : T("app.shows_the_whole_dungeon_even_what_you")) + '">' + (gen.ver ? T("app.hide") : T("app.reveal")) + "</button></span>"
         : cfgGen ? '<span class="dg-group"><button type="button" data-dg="generar" title="' + T("app.builds_the_whole_dungeon_at_once") + '">' + T("app.generate_2") + "</button></span>" : "") +
       '<span class="dg-group"><button type="button" data-dg="deshacer" title="' + T("app.removes_the_last_thing_placed_and") + '"' + (mapa.historial.length ? "" : " disabled") + ">" + T("app.undo") + "</button> " +
-      '<button type="button" data-dg="candado" aria-pressed="' + (App.mz.libre ? "true" : "false") + '" title="' + (App.mz.libre ? T("app.rooms_and_doors_can_be_dragged_tap") : T("app.rooms_and_doors_are_locked_dragging")) + '">' + (App.mz.libre ? T("app.move_4") : T("app.locked")) + "</button></span>" +
-      '<span class="dg-group map-zoom"><button type="button" data-dg="zoom" data-step="menos" title="' + T("app.zoom_out") + '" aria-label="' + T("app.zoom_out") + '">−</button> <button type="button" class="dg-zoom-txt" data-dg="zoom" data-step="uno" title="' + T("app.normal_size_100_centered_on_where_you") + '" aria-label="' + T("app.normal_size_centered_on_where_you_are") + '">' + Math.round(((App.mz.zoom) || 1) * 100) + '%</button> <button type="button" data-dg="zoom" data-step="mas" title="' + T("app.zoom_in") + '" aria-label="' + T("app.zoom_in") + '">+</button> <button type="button" data-dg="zoom" data-step="ajustar" title="' + T("app.show_the_whole_plan") + '">' + T("app.fit") + "</button></span></div>" +
+      '<button type="button" data-dg="candado" aria-pressed="' + (App.dg.libre ? "true" : "false") + '" title="' + (App.dg.libre ? T("app.rooms_and_doors_can_be_dragged_tap") : T("app.rooms_and_doors_are_locked_dragging")) + '">' + (App.dg.libre ? T("app.move_4") : T("app.locked")) + "</button></span>" +
+      '<span class="dg-group map-zoom"><button type="button" data-dg="zoom" data-step="menos" title="' + T("app.zoom_out") + '" aria-label="' + T("app.zoom_out") + '">−</button> <button type="button" class="dg-zoom-txt" data-dg="zoom" data-step="uno" title="' + T("app.normal_size_100_centered_on_where_you") + '" aria-label="' + T("app.normal_size_centered_on_where_you_are") + '">' + Math.round(((App.dg.zoom) || 1) * 100) + '%</button> <button type="button" data-dg="zoom" data-step="mas" title="' + T("app.zoom_in") + '" aria-label="' + T("app.zoom_in") + '">+</button> <button type="button" data-dg="zoom" data-step="ajustar" title="' + T("app.show_the_whole_plan") + '">' + T("app.fit") + "</button></span></div>" +
       panel("fichas", panelFichasHtml('data-dg="ficha-nueva"', T("app.at_the_starting_point"))) +
       panel("piezas", panelPiezasMzHtml(interior)) +
       panel("elementos", lista) +
       panel("opciones", '<p><button type="button" data-dg="nuevo" title="' + T("app.starts_an_empty_map_for_example_for") + '">' + T("app.new_map") + '</button> <small class="muted">' + T("app.starts_an_empty_plan_for_another") + "</small></p>") +
       panel("ayuda", interior ? '<p class="help">' + esc((cfgInt && cfgInt.cfg.ayuda) || T("app.each_square_is_m", { mt: mt(1) })) + "</p>" : '<p class="help">' + T("app.each_square_is_3_m_generate_builds", { SHEETS_HELP: AYUDA_FICHAS }) + '</p>') +
-      (App.mz.pieza ? '<p class="dg-msg dg-place" role="status">' + T("app.tap_the_plan_where_this_goes_2", { name: esc(App.mz.pieza.nombre) }) + ' <button type="button" data-dg="pieza-no">' + T("app.cancel") + "</button></p>" : "") +
-      (App.mz.msg ? '<p class="dg-msg" role="status">' + esc(App.mz.msg) + "</p>" : "") +
-      '<div class="dg-canvas' + (App.mz.libre ? " dg-free" : "") + (App.mz.pieza ? " dg-placing" : "") + '">' + svgMazmorra(mapa, sel) + '</div><div class="dg-side map-info"><h3>' + esc(mapa.nombre) + "</h3>" + resumenMazmorra(mapa) + pintarAccionesMazmorra(mapa) +
+      (App.dg.piece ? '<p class="dg-msg dg-place" role="status">' + T("app.tap_the_plan_where_this_goes_2", { name: esc(App.dg.piece.nombre) }) + ' <button type="button" data-dg="pieza-no">' + T("app.cancel") + "</button></p>" : "") +
+      (App.dg.msg ? '<p class="dg-msg" role="status">' + esc(App.dg.msg) + "</p>" : "") +
+      '<div class="dg-canvas' + (App.dg.libre ? " dg-free" : "") + (App.dg.piece ? " dg-placing" : "") + '">' + dungeonSvg(mapa, sel) + '</div><div class="dg-side map-info"><h3>' + esc(mapa.nombre) + "</h3>" + resumenMazmorra(mapa) + pintarAccionesMazmorra(mapa) +
       // Sin nada elegido se muestra lo de donde estás (así se ve el contenido apenas entrás a una sala o un pasillo).
       (pq ? fichaPuerta() : "") +
       (!el && !pq && aquiRaiz ? '<div class="dg-token"><b>' + esc(aquiRaiz.etiqueta) + "</b> " + esc(nombreTipo[aquiRaiz.tipo] + (detalle(aquiRaiz) ? ": " + detalle(aquiRaiz) : "")) + notasDe(aquiRaiz) + puntosHtml(aquiRaiz) + cajaNota(aquiRaiz) + "</div>" : "") +
-      (el ? '<div class="dg-token"><b>' + esc(el.etiqueta) + "</b> " + esc(nombreTipo[el.tipo] + (detalle(el) ? ": " + detalle(el) : "")) + notasDe(el) + puntosHtml(el) + cajaNota(el) + (!App.mz.libre ? "" : '<p class="dg-move">' + T("app.move_5") + " " + [["◀", -1, 0, T("app.to_the_left")], ["▲", 0, -1, T("app.up")], ["▼", 0, 1, T("app.down")], ["▶", 1, 0, T("app.to_the_right")]].map(([t, dx, dy, tt]) => '<button type="button" data-dg="mover" data-id="' + el.id + '" data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.one_square_with_its_exits", { tt }) + '" aria-label="' + T("app.move_3", { tt }) + '">' + t + "</button>").join("") + ' <button type="button" data-dg="girar" data-id="' + el.id + '" title="' + T("app.turn_90_to_the_right") + '">' + T("app.turn") + "</button>" + botonesTamano(el) + ' <button type="button" data-dg="borrar" data-id="' + el.id + '">' + T("app.remove_from_the_map") + "</button></p>") +
+      (el ? '<div class="dg-token"><b>' + esc(el.etiqueta) + "</b> " + esc(nombreTipo[el.tipo] + (detalle(el) ? ": " + detalle(el) : "")) + notasDe(el) + puntosHtml(el) + cajaNota(el) + (!App.dg.libre ? "" : '<p class="dg-move">' + T("app.move_5") + " " + [["◀", -1, 0, T("app.to_the_left")], ["▲", 0, -1, T("app.up")], ["▼", 0, 1, T("app.down")], ["▶", 1, 0, T("app.to_the_right")]].map(([t, dx, dy, tt]) => '<button type="button" data-dg="mover" data-id="' + el.id + '" data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.one_square_with_its_exits", { tt }) + '" aria-label="' + T("app.move_3", { tt }) + '">' + t + "</button>").join("") + ' <button type="button" data-dg="girar" data-id="' + el.id + '" title="' + T("app.turn_90_to_the_right") + '">' + T("app.turn") + "</button>" + botonesTamano(el) + ' <button type="button" data-dg="borrar" data-id="' + el.id + '">' + T("app.remove_from_the_map") + "</button></p>") +
 "</div>" : "") +
       "</div></div>";
     // Al redibujar, lo que se veía queda en el mismo lugar aunque el dibujo crezca hacia arriba o a la izquierda (otro margen, algo nuevo).
@@ -5721,7 +5721,7 @@ window.Narrador = Narrador;
       $("#side-extra").innerHTML = [["fichas", T("app.tokens"), T("app.add_and_delete_player_tokens")], ["piezas", T("app.pieces"), T("app.place_rooms_corridors_stairs_doors_and")], ["elementos", T("app.elements", { nItems: vis.elementos.length }), T("app.list_of_rooms_corridors_and_stairs")], ["opciones", T("app.options"), T("app.new_map")], ["ayuda", T("app.help"), T("app.how_to_use_the_plan")]]
         .map(([c, t, tt]) => '<button type="button" data-dg-panel="' + c + '" aria-pressed="' + (P[c] ? "true" : "false") + '" title="' + tt + '">' + t + "</button>").join("");
     });
-    const nuevo = $(".dg-canvas"), svN = nuevo && nuevo.querySelector("svg"), vbN = svN && svN.viewBox.baseVal, zN = App.mz.zoom || 1;
+    const nuevo = $(".dg-canvas"), svN = nuevo && nuevo.querySelector("svg"), vbN = svN && svN.viewBox.baseVal, zN = App.dg.zoom || 1;
     if (nuevo) { nuevo.dataset.zoom = zN; nuevo.dataset.map = mapa.id; }
     if (nuevo && pos) {
       const corre = vbN && pos[2] !== null && pos[4] === zN && pos[5] === mapa.id;
@@ -5730,25 +5730,25 @@ window.Narrador = Narrador;
     }
     // Al abrir un plano (o cuando le salen más salas) se ajusta solo para que se vea entero, salvo que hayas puesto el zoom a mano.
     const cant = vis.elementos.length;
-    if (!App.mz.zoomManual && (App.mz.ajusteMapa !== mapa.id || App.mz.ajusteCant !== cant)) { App.mz.ajusteMapa = mapa.id; App.mz.ajusteCant = cant; ajustarMazmorra(); }
+    if (!App.dg.manualZoom && (App.dg.mapAdjust !== mapa.id || App.dg.countAdjust !== cant)) { App.dg.mapAdjust = mapa.id; App.dg.countAdjust = cant; ajustarMazmorra(); }
   }
 
   function dialogoConexiones(op) {
-    const st = App.cx = Object.assign({ centro: null, modo: "centro", depth: 1, filtroLista: "", filtroTipo: "", resultado: null, msg: "" }, App.cx, op || {});
+    const st = App.cx = Object.assign({ center: null, modo: "centro", depth: 1, listFilter: "", typeFilter: "", resultado: null, msg: "" }, App.cx, op || {});
     const todas = todasConexiones();
-    if (!st.centro || !CX.item(App.partida, st.centro)) st.centro = elementoPorDefecto(todas);
-    if (!st.centro) {
+    if (!st.center || !CX.item(App.game, st.center)) st.center = elementoPorDefecto(todas);
+    if (!st.center) {
       abrirLateral("relaciones:", T("app.relationship_map"), '<div class="dlg-connections"><h2>' + T("app.relationship_map") + '</h2><p class="empty">' + T("app.there_are_no_npcs_places_threads_or") + "</p></div>", () => dialogoConexiones());
       return;
     }
-    const centro = st.centro;
+    const centro = st.center;
     const vec = CX.neighbors(todas, centro, nombreRef);
     const dis = st.modo === "todo" && todas.length ? disponerTodo(todas) : disponerCentro(centro, todas, st.depth);
     const tiposUsados = Array.from(new Set(vec.map((v) => v.conexion.tipo).filter(Boolean)));
     const listasUsadas = Array.from(new Set(vec.map((v) => v.con.lista)));
-    if (st.filtroLista && !listasUsadas.includes(st.filtroLista)) st.filtroLista = "";
-    if (st.filtroTipo && !tiposUsados.includes(st.filtroTipo)) st.filtroTipo = "";
-    const filtrados = vec.filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
+    if (st.listFilter && !listasUsadas.includes(st.listFilter)) st.listFilter = "";
+    if (st.typeFilter && !tiposUsados.includes(st.typeFilter)) st.typeFilter = "";
+    const filtrados = vec.filter((v) => (!st.listFilter || v.con.lista === st.listFilter) && (!st.typeFilter || v.conexion.tipo === st.typeFilter));
     const sel = (valor, actual) => (valor === actual ? " selected" : "");
     const opcionesFuerza = (f) => [1, 2, 3, 4, 5].map((x) => '<option value="' + x + '"' + (x === f ? " selected" : "") + ">" + x + " · " + CX.STRENGTH_NAMES[x] + "</option>").join("");
 
@@ -5764,8 +5764,8 @@ window.Narrador = Narrador;
 
     // Vecinos ordenados por intensidad.
     if (vec.length) {
-      h += '<p class="cn-filters"><label>' + T("app.list") + ' <select data-cn-filter-list><option value="">' + T("app.all") + "</option>" + listasUsadas.map((l) => '<option value="' + esc(l) + '"' + sel(l, st.filtroLista) + ">" + esc(textoLista(l)) + "</option>").join("") + "</select></label> " +
-        "<label>" + T("app.type_2") + ' <select data-cn-filter-type><option value="">' + T("app.all_2") + "</option>" + tiposUsados.map((t) => '<option value="' + esc(t) + '"' + sel(t, st.filtroTipo) + ">" + esc(t) + "</option>").join("") + "</select></label></p>";
+      h += '<p class="cn-filters"><label>' + T("app.list") + ' <select data-cn-filter-list><option value="">' + T("app.all") + "</option>" + listasUsadas.map((l) => '<option value="' + esc(l) + '"' + sel(l, st.listFilter) + ">" + esc(textoLista(l)) + "</option>").join("") + "</select></label> " +
+        "<label>" + T("app.type_2") + ' <select data-cn-filter-type><option value="">' + T("app.all_2") + "</option>" + tiposUsados.map((t) => '<option value="' + esc(t) + '"' + sel(t, st.typeFilter) + ">" + esc(t) + "</option>").join("") + "</select></label></p>";
       h += '<ul class="cn-neighbors">' + filtrados.map((v) => {
         const c = v.conexion;
         const par = ' data-to="' + esc(claveRef(c.a)) + '" data-b="' + esc(claveRef(c.b)) + '"';
@@ -5796,17 +5796,17 @@ window.Narrador = Narrador;
     h += "</div>" + (st.msg ? '<p class="learned">' + esc(st.msg) + "</p>" : "") + "</div></div></div>";
     st.msg = "";
     const centroVista = Object.assign({}, centro);
-    abrirLateral("relaciones:" + claveRef(centro), T("app.relationships", { refName: nombreRef(centro) }), h, () => dialogoConexiones({ centro: centroVista }));
+    abrirLateral("relaciones:" + claveRef(centro), T("app.relationships", { refName: nombreRef(centro) }), h, () => dialogoConexiones({ center: centroVista }));
   }
 
   function elegirPorConexion() {
     const st = App.cx;
-    const vec = CX.neighbors(todasConexiones(), st.centro, nombreRef).filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
+    const vec = CX.neighbors(todasConexiones(), st.center, nombreRef).filter((v) => (!st.listFilter || v.con.lista === st.listFilter) && (!st.typeFilter || v.conexion.tipo === st.typeFilter));
     const r = CX.choose(vec);
     if (!r) return;
     const nombre = nombreRef(r.elegido.con);
     st.resultado = { nombre, tirada: r.tirada, total: r.total, candidates: r.candidates.map((c) => ({ nombre: nombreRef(c.neighbor.con), desde: c.desde, hasta: c.hasta, prob: c.probabilidad, elegido: c === r.candidates.find((x) => x.neighbor === r.elegido) })) };
-    App.partida.annotate({ tipo: "sistema", texto: T("app.connections_of_was_picked_roll_of_by", { refName: nombreRef(st.centro), name: nombre, roll: r.tirada, total: r.total }) });
+    App.game.annotate({ tipo: "sistema", texto: T("app.connections_of_was_picked_roll_of_by", { refName: nombreRef(st.center), name: nombre, roll: r.tirada, total: r.total }) });
   }
 
   // Cambia la intensidad o el tipo de una conexión (la deriva de una ficha queda fijada a mano).
@@ -5815,7 +5815,7 @@ window.Narrador = Narrador;
     if (!ra || !rb) return;
     const actual = todasConexiones().find((c) => CX.pairKey(c.a, c.b) === CX.pairKey(ra, rb));
     if (!actual) return;
-    CX.save(App.partida, Object.assign({ a: ra, b: rb, fuerza: actual.fuerza, tipo: actual.tipo }, cambios));
+    CX.save(App.game, Object.assign({ a: ra, b: rb, fuerza: actual.fuerza, tipo: actual.tipo }, cambios));
   }
 
   // ---------- Mapa de hexágonos ----------
@@ -5830,7 +5830,7 @@ window.Narrador = Narrador;
   function bajaHex(n, cfg) { const impar = Math.abs(n % 2) === 1; return cfg.desplazadas === "pares" ? !impar : impar; }
 
   function configMapa(lista) {
-    const todos = App.partida.datos.mapas = App.partida.datos.mapas || {};
+    const todos = App.game.datos.mapas = App.game.datos.mapas || {};
     // Siempre el mismo objeto: quien lo guardó (ej. al generar, que espera y mientras tanto el mapa se repinta) sigue escribiendo en el de la partida.
     const cfg = todos[lista] = todos[lista] || {};
     if (!cfg.orientacion) cfg.orientacion = "plano";
@@ -5862,7 +5862,7 @@ window.Narrador = Narrador;
   function celdasMapa(lista) {
     const campo = App.content.estado.listas[lista].mapa.campo;
     const celdas = new Map(), sinLeer = [];
-    for (const it of App.partida.list(lista)) {
+    for (const it of App.game.list(lista)) {
       const bruto = (it.campos || {})[campo];
       if (it.cerrado || !bruto) continue;
       const cod = leerCodigo(bruto);
@@ -5871,7 +5871,7 @@ window.Narrador = Narrador;
       if (!celdas.has(k)) celdas.set(k, Object.assign(cod, { items: [] }));
       celdas.get(k).items.push(it);
     }
-    return { celdas, sinLeer };
+    return { celdas, unread: sinLeer };
   }
 
   // ¿Se sabe algo de esta casilla? Con «lo que sé» (color_por) vacío hay niebla: la casilla se ve gris y sin título.
@@ -5927,7 +5927,7 @@ window.Narrador = Narrador;
     l.scrollLeft = cx * W * z - mx; l.scrollTop = cy * H * z - my;
     $("#zoom-txt").textContent = Math.round(z * 100) + "%";
     configMapa(lista).zoom = z;
-    App.partida.save();
+    App.game.save();
   }
 
   function zoomDelMapa(lista) { return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, configMapa(lista).zoom || 1)); }
@@ -5960,9 +5960,9 @@ window.Narrador = Narrador;
   function alternarPanelMapa(cual) {
     const m = $("#side-content .dlg-map");
     if (!m) return;
-    const recuerdo = (App.lat.mapas || {})[m.dataset.list];
+    const recuerdo = (App.side.mapas || {})[m.dataset.list];
     if (!recuerdo) return;
-    const paneles = recuerdo.paneles = recuerdo.paneles || {};
+    const paneles = recuerdo.panels = recuerdo.panels || {};
     paneles[cual] = !paneles[cual];
     pintarPanelesMapa(m, paneles);
   }
@@ -5973,15 +5973,15 @@ window.Narrador = Narrador;
     // Al lado del registro: al repintarse (cambió la partida, o «Atrás») conserva la casilla elegida y el desplazamiento.
     const claveVista = "mapa:" + lista, tituloVista = def.mapa.texto || T("app.map");
     // (Si se vuelve con «Atrás» desde otra vista, lo recuerda `App.lat.mapas`.)
-    App.lat.mapas = App.lat.mapas || {};
-    const recuerdo = App.lat.mapas[lista] = App.lat.mapas[lista] || {};
+    App.side.mapas = App.side.mapas || {};
+    const recuerdo = App.side.mapas[lista] = App.side.mapas[lista] || {};
     const previo = $("#side-content .dlg-map[data-list='" + CSS.escape(lista) + "']");
-    if (sel === undefined && App.lat.refrescando) sel = (previo && previo.dataset.sel) || recuerdo.sel;
-    const lienzoPrevio = App.lat.refrescando && previo && previo.querySelector(".map-canvas");
-    const scrollPrevio = lienzoPrevio ? [lienzoPrevio.scrollLeft, lienzoPrevio.scrollTop] : App.lat.refrescando ? recuerdo.scroll : null;
+    if (sel === undefined && App.side.refreshing) sel = (previo && previo.dataset.sel) || recuerdo.sel;
+    const lienzoPrevio = App.side.refreshing && previo && previo.querySelector(".map-canvas");
+    const scrollPrevio = lienzoPrevio ? [lienzoPrevio.scrollLeft, lienzoPrevio.scrollTop] : App.side.refreshing ? recuerdo.scroll : null;
     const reabrir = () => dialogoMapa(lista);
     const cfg = configMapa(lista), punta = cfg.orientacion === "punta";
-    const { celdas, sinLeer } = celdasMapa(lista);
+    const { celdas, unread: sinLeer } = celdasMapa(lista);
     const niebla = hayNieblaMapa(def, cfg), zoom = zoomDelMapa(lista);
     const guia = def.mapa.guia_rapida;
     const titulo = '<h2>' + esc(def.mapa.texto || T("app.map")) + N.help.button("mapa:" + lista) +
@@ -6024,8 +6024,8 @@ window.Narrador = Narrador;
     const marcasDe = (celda) => {
       if (!marcas.length || !celda) return [];
       const todos = new Set();
-      for (const it of celda.items) for (const id of conDescendientes(lista, it.id)) todos.add(id);
-      const els = App.partida.list(lista).filter((x) => todos.has(x.id) && !x.cerrado);
+      for (const it of celda.items) for (const id of withDescendants(lista, it.id)) todos.add(id);
+      const els = App.game.list(lista).filter((x) => todos.has(x.id) && !x.cerrado);
       return marcas.map((m) => ({ m, els: els.filter((x) => (m.valores || []).includes(String((x.campos || {})[m.campo] || ""))) })).filter((x) => x.els.length);
     };
     // Dibujo de una marca (`marca.svg`: lista de { d, c } = trazo en una grilla de 24×24 y su color), con contorno oscuro para que se lea.
@@ -6093,7 +6093,7 @@ window.Narrador = Narrador;
       (hayNiebla ? '<span><i style="background:var(--muted);opacity:.4"></i>' + T("app.unknown_2") + "</span>" : "") +
       Array.from(marcasVistas).map(([ic, v]) => (trazosMarca(v.m) ? '<span><svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:middle">' + trazosMarca(v.m) + "</svg> " + esc(v.t) + "</span>" : '<span><b class="hx-legend-mark"' + (v.c ? ' style="background:' + esc(v.c) + '"' : "") + ">" + esc(ic) + "</b> " + esc(v.t) + "</span>")).join("") +
       (estados.length ? "<span><small>" + T("app.stronger_color_you_know_more_about_the") + "</small></span>" : "") + "</p>";
-    const paneles = recuerdo.paneles = recuerdo.paneles || {};
+    const paneles = recuerdo.panels = recuerdo.panels || {};
     const panel = (cual, html) => '<div class="map-panel" data-panel="' + cual + '"' + (paneles[cual] ? "" : " hidden") + ">" + html + "</div>";
     // `con-lienzo`: el mapa se estira para ocupar el alto que dejan libre el título y la ficha de la casilla.
     abrirLateral(claveVista, tituloVista, '<div class="dlg-map with-canvas" data-list="' + esc(lista) + '" data-width="' + ancho + '" data-here="' + aquiK + '">' +
@@ -6135,7 +6135,7 @@ window.Narrador = Narrador;
   function pintarLote(lista, cfg) {
     const l = cfg.ultimoLote;
     if (!l) return "";
-    const n = App.partida.list(lista).filter((x) => x.generado === l.id).length;
+    const n = App.game.list(lista).filter((x) => x.generado === l.id).length;
     // La confirmación es propia (no un aviso del navegador, que se puede bloquear sin que se note).
     if (l.confirmando) {
       return '<p class="map-batch map-confirm"><b>' + T("app.delete_3", { x: (n ? T("app.the_hexes_from_the_last_generation", { n }) : T("app.the_generated_map")) }) + "</b> " +
@@ -6155,7 +6155,7 @@ window.Narrador = Narrador;
     const estados = ((cEstado && cEstado.valores) || []);
     const niveles = g.niveles || [];
     const num = (n, texto, valor, min, max) => '<label class="gen-num">' + texto + '<input type="number" name="' + n + '" value="' + valor + '" min="' + min + '" max="' + max + '" required></label>';
-    abrirDialogo('<div class="dlg-map" data-list="' + esc(lista) + '"><h2>' + T("app.generate_a_map_2", { button: N.help.button("generador:" + lista) }) + "</h2>" +
+    openDialog('<div class="dlg-map" data-list="' + esc(lista) + '"><h2>' + T("app.generate_a_map_2", { button: N.help.button("generador:" + lista) }) + "</h2>" +
       '<form id="map-generate-form" data-list="' + esc(lista) + '">' +
       '<p class="gen-help">' + T("app.this_creates_hexes_with_a_column_row") +
       "</p>" +
@@ -6186,7 +6186,7 @@ window.Narrador = Narrador;
     // La costa no es una región de tierra: sale sola junto al mar (abajo).
     if (g.mar && g.mar.costa && Array.isArray(o.terrenos) && o.terrenos.some((t) => t !== g.mar.costa)) o.terrenos = o.terrenos.filter((t) => t !== g.mar.costa);
     cfg.tam = { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas };
-    if (o.nivel === "nada") { cfg.ultimoLote = { id: U.newId(), tamAntes, generacionAntes }; cfg.generacion = { nivel: "nada", area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] }; App.partida.change(); return { creadas: 0, notables: 0, conservadas: 0, mar: 0, rios: 0 }; }
+    if (o.nivel === "nada") { cfg.ultimoLote = { id: U.newId(), tamAntes, generacionAntes }; cfg.generacion = { nivel: "nada", area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] }; App.game.change(); return { createdOnes: 0, notables: 0, kept: 0, mar: 0, rios: 0 }; }
     const ancho = Math.max(2, cifras(o.c0, o.c0 + o.cols - 1, o.f0, o.f0 + o.filas - 1));
     const existentes = celdasMapa(lista).celdas, esquina = { c0: o.c0, f0: o.f0 };
     const alto = Math.sqrt(3) * HEX;
@@ -6276,13 +6276,13 @@ window.Narrador = Narrador;
           sig.rio = n; visto.add(sig.k); camino.push(sig); actual = sig;
         }
         if (camino.length < 2) { origen.rio = 0; continue; }   // un «río» de una casilla no sirve
-        const rio = { n, camino, detalle: "" };
+        const rio = { n, path: camino, detalle: "" };
         // Sin mar, el río que llegó al borde queda «abierto»: cuando el mapa crezca por ahí, sigue en la misma dirección.
         if (!mares.length && actual === meta) {
           const d = Math.hypot(meta.x - origen.x, meta.y - origen.y) || 1;
           riosAbiertos.push({ n, punta: actual.c + "," + actual.f, dx: (meta.x - origen.x) / d, dy: (meta.y - origen.y) / d });
         }
-        if (g.rio.procedimiento && o.nivel === "completo") rio.detalle = detalleDe(await App.motor.execute(g.rio.procedimiento, { nivel: o.nivel }));
+        if (g.rio.procedimiento && o.nivel === "completo") rio.detalle = detalleDe(await App.engine.execute(g.rio.procedimiento, { nivel: o.nivel }));
         rios.push(rio);
       }
     }
@@ -6297,15 +6297,15 @@ window.Narrador = Narrador;
       if (r.item) nuevos.push(r.item);
       if (r.dentro) { nuevos.push(...r.dentro); mazmorras += r.dentro.length; }
     }
-    App.partida.addMany(lista, nuevos);
+    App.game.addMany(lista, nuevos);
     cfg.ultimoLote = { id: lote, tamAntes, generacionAntes };
     // Cómo se generó, para seguir igual cuando el mapa crece al moverte al borde.
     cfg.generacion = { nivel: o.nivel, regiones: o.regiones, frecuencia: o.frecuencia, estado: o.estado || "", terrenos: o.terrenos.slice(), mazmorras: o.mazmorras || 0,
       rios: o.rios || 0, riosAbiertos, proximoRio: rios.length + 1,
       area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] };
     if (typeof o.asentamientos === "number") cfg.generacion.asentamientos = o.asentamientos;
-    App.partida.change();
-    return { creadas: nuevos.length - mazmorras, notables, conservadas, mar: nMar, rios: rios.length, mazmorras };
+    App.game.change();
+    return { createdOnes: nuevos.length - mazmorras, notables, kept: conservadas, mar: nMar, rios: rios.length, mazmorras };
   }
 
   // Una casilla del generador: `h` = { c, f, terreno, mar, rio }. Devuelve { item, notable } (item null si no se anota).
@@ -6323,7 +6323,7 @@ window.Narrador = Narrador;
     campos[g.campo_terreno] = h.terreno;
     let titulo = textoTerreno(h.terreno), notas = "", notable = false, principal = h.terreno;
     if (o.nivel !== "terreno") {
-      const r = await App.motor.execute(g.procedimiento, { terreno: h.terreno, nivel: o.nivel });
+      const r = await App.engine.execute(g.procedimiento, { terreno: h.terreno, nivel: o.nivel });
       const res = r.resultado || {};
       notable = !!res.notable && (o.frecuencia >= 1 || U.random(1000) / 1000 <= o.frecuencia);
       // Asentamientos con cantidad propia (`asentamiento.opciones` y una probabilidad elegida): los que da la tabla no
@@ -6337,13 +6337,13 @@ window.Narrador = Narrador;
       }
       if (propios && o.asentamientos > 0 && (o.asentamientos >= 1 || U.random(1000) / 1000 <= o.asentamientos)) {
         notable = true; titulo = ga.texto || T("app.settlement"); principal = ga.tipo; notas = "";
-        if (o.nivel === "completo" && g.detalle) notas = detalleDe(await App.motor.execute(g.detalle, { terreno: h.terreno, tipo: ga.tipo }));
+        if (o.nivel === "completo" && g.detalle) notas = detalleDe(await App.engine.execute(g.detalle, { terreno: h.terreno, tipo: ga.tipo }));
       }
       const rio = h.rio ? (rios || []).find((x) => x.n === h.rio) : null;
       if (rio) {
         const nombreRio = (g.rio.texto || T("app.river")) + " " + rio.n;
         if (notable) notas = (notas ? notas + " · " : "") + T("app.crossed_by", { riverName: nombreRio });
-        else { titulo = nombreRio; notable = true; principal = g.rio.tipo || principal; notas = rio.camino[0] === h ? rio.detalle : ""; }
+        else { titulo = nombreRio; notable = true; principal = g.rio.tipo || principal; notas = rio.path[0] === h ? rio.detalle : ""; }
       }
     }
     if (o.nivel === "notable" && !notable) return { item: null, notable: false };
@@ -6353,13 +6353,13 @@ window.Narrador = Narrador;
     const item = { nombre: titulo, notas, campos, extra: { generado: lote } };
     // Mazmorras (`generador.mazmorras`): en las casillas que la soportan (`si`, con `el` = la casilla nueva), con la
     // probabilidad elegida, se corre `procedimiento` (devuelve { nombre, notas }) y queda anotada «dentro de» la casilla con los `campos` fijos que declara (ej. tipo = mazmorra).
-    const gm = g.mazmorras, padre = campoPadre(lista);
+    const gm = g.mazmorras, padre = parentField(lista);
     let dentro = null;
     if (gm && gm.procedimiento && padre && o.mazmorras > 0 && (o.mazmorras >= 1 || U.random(1000) / 1000 <= o.mazmorras)) {
       let sirve = true;
-      if (gm.si) { try { sirve = !!N.expressions.evaluate(gm.si, { el: conCamposEfectivos(lista, { nombre: titulo, notas, campos }) }); } catch (e) { sirve = false; } }
+      if (gm.si) { try { sirve = !!N.expressions.evaluate(gm.si, { el: withEffectiveFields(lista, { nombre: titulo, notas, campos }) }); } catch (e) { sirve = false; } }
       if (sirve) {
-        const res = ((await App.motor.execute(gm.procedimiento, { terreno: h.terreno })).resultado) || {};
+        const res = ((await App.engine.execute(gm.procedimiento, { terreno: h.terreno })).resultado) || {};
         item.extra.id = U.newId();
         const idMz = U.newId();
         // Lo demás que devuelve el procedimiento, si es un campo de la lista (ej. el tipo de mazmorra), también se anota.
@@ -6367,7 +6367,7 @@ window.Narrador = Narrador;
         for (const [k, v] of Object.entries(res)) if (k !== "nombre" && k !== "notas" && defL && defL.campos && defL.campos[k] && v !== null && v !== undefined && v !== "") extra[k] = v;
         dentro = [{ nombre: res.nombre || T("app.dungeon"), notas: res.notas || "", campos: Object.assign({}, gm.campos || {}, extra, { [padre]: item.extra.id }), extra: { generado: lote, id: idMz } }];
         // Como en «Agregar mazmorra»: el plano ya tiene su primera zona (la entrada), atado a esta mazmorra.
-        if (gm.entrada && N.dungeon) await dibujarEntradaMazmorra(gm.entrada, res.nombre || T("app.dungeon"), idMz, lote, h.terreno, extra);
+        if (gm.entrada && N.dungeon) await drawDungeonEntry(gm.entrada, res.nombre || T("app.dungeon"), idMz, lote, h.terreno, extra);
       }
     }
     return { item, notable, dentro };
@@ -6377,15 +6377,15 @@ window.Narrador = Narrador;
   // de entrada del paquete (`generador.mazmorras.entrada`), que dibuja la primera zona. No cambia el plano que el jugador tenía abierto.
   // Si pasa en medio de una tirada (el mapa crece al entrar en una casilla), ese plano no es de la tirada: no sale en su mensaje.
   // `campos` (opcional): los campos que devolvió el procedimiento de la mazmorra (ej. su tipo); llegan como parte de `entrada`.
-  async function dibujarEntradaMazmorra(proc, nombre, lugarId, lote, terreno, campos) {
-    const MZ = N.dungeon, datos = App.partida.datos, st = MZ.state(datos), antes = { actual: st.actual, visto: st.visto };
+  async function drawDungeonEntry(proc, nombre, lugarId, lote, terreno, campos) {
+    const MZ = N.dungeon, datos = App.game.datos, st = MZ.state(datos), antes = { actual: st.actual, visto: st.visto };
     const marcaAntes = MZ.mark(datos);
     const mapa = MZ.createNew(datos, nombre, lugarId);
     mapa.generado = lote;
-    App.motor.fixedMap = mapa;
-    try { await App.motor.execute(proc, Object.assign({}, campos || {}, { terreno })); }
+    App.engine.fixedMap = mapa;
+    try { await App.engine.execute(proc, Object.assign({}, campos || {}, { terreno })); }
     catch (e) { console.warn("No se pudo dibujar la entrada de la mazmorra:", e); }
-    finally { App.motor.fixedMap = null; st.actual = antes.actual; st.visto = antes.visto; MZ.absorb(App.marcaMapa, marcaAntes, datos); }
+    finally { App.engine.fixedMap = null; st.actual = antes.actual; st.visto = antes.visto; MZ.absorb(App.mapMark, marcaAntes, datos); }
   }
 
   // El mapa crece (pedido del jugador: seguir explorando al llegar al límite): al moverte a una casilla cuyas vecinas
@@ -6434,7 +6434,7 @@ window.Narrador = Narrador;
     let c0 = t.c0, f0 = t.f0, c1 = t.c0 + t.cols - 1, f1 = t.f0 + t.filas - 1;
     for (const [vc, vf] of faltan) { c0 = Math.min(c0, vc); f0 = Math.min(f0, vf); c1 = Math.max(c1, vc); f1 = Math.max(f1, vf); }
     cfg.tam = { c0, f0, cols: c1 - c0 + 1, filas: f1 - f0 + 1 };
-    if (o.nivel === "nada") { App.partida.change(); return 0; }
+    if (o.nivel === "nada") { App.game.change(); return 0; }
     const lote = U.newId(), nuevos = [];
     // Regiones: cuanto más grandes las elegidas, más seguido una casilla nueva copia el terreno de una de al lado.
     const pCopia = { chicas: 2 / 3, medianas: 0.8, grandes: 0.9, mezcladas: 0 }[o.regiones];
@@ -6472,8 +6472,8 @@ window.Narrador = Narrador;
       if (r.dentro) nuevos.push(...r.dentro);
     }
     gen.extendidas = [...hechas];
-    if (nuevos.length) App.partida.addMany(lista, nuevos);
-    else App.partida.change();
+    if (nuevos.length) App.game.addMany(lista, nuevos);
+    else App.game.change();
     return nuevos.length;
   }
 
@@ -6486,7 +6486,7 @@ window.Narrador = Narrador;
     const g = def.mapa.generador;
     const abiertos = (gen.riosAbiertos || []).map((r) => Object.assign({}, r));
     const usados = new Map();
-    const usar = (n, origen, detalle) => { if (!usados.has(n)) usados.set(n, { n, camino: [origen || null], detalle: detalle || "" }); };
+    const usar = (n, origen, detalle) => { if (!usados.has(n)) usados.set(n, { n, path: [origen || null], detalle: detalle || "" }); };
     const esAgua = (key) => { const h = nuevas.get(key); if (h) return h.mar; const cel = celdas.get(key); return !!(cel && esMar(cel)); };
     const avanzar = (rio) => {
       for (let paso = 0; paso < 200 && !rio.fin; paso++) {
@@ -6516,7 +6516,7 @@ window.Narrador = Narrador;
       let prox = gen.proximoRio;
       if (!prox) {   // mapas viejos: el siguiente número después de los ríos que ya tienen nombre
         const re = new RegExp("^" + (g.rio.texto || T("app.river")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " (\\d+)$");
-        prox = 1 + App.partida.list(lista).reduce((m, x) => { const r = re.exec(x.nombre || ""); return r ? Math.max(m, Number(r[1])) : m; }, 0);
+        prox = 1 + App.game.list(lista).reduce((m, x) => { const r = re.exec(x.nombre || ""); return r ? Math.max(m, Number(r[1])) : m; }, 0);
       }
       for (const h of nuevas.values()) {
         if (h.mar || h.rio || (altos && !nac.includes(h.terreno)) || U.random(1000) / 1000 > p) continue;
@@ -6525,7 +6525,7 @@ window.Narrador = Narrador;
         if (!dx && !dy) { const ang = (U.random(360) * Math.PI) / 180; dx = Math.cos(ang); dy = Math.sin(ang); }
         const d = Math.hypot(dx, dy), n = prox++;
         h.rio = n;
-        usar(n, h, g.rio.procedimiento && o.nivel === "completo" ? detalleDe(await App.motor.execute(g.rio.procedimiento, { nivel: o.nivel })) : "");
+        usar(n, h, g.rio.procedimiento && o.nivel === "completo" ? detalleDe(await App.engine.execute(g.rio.procedimiento, { nivel: o.nivel })) : "");
         const rio = { n, punta: h.k, dx: dx / d, dy: dy / d };
         abiertos.push(rio);
         avanzar(rio);
@@ -6555,13 +6555,13 @@ window.Narrador = Narrador;
     if (celda) {
       // El lugar de llegada pasa a ser «el último mencionado» (así «Exploro» usa su terreno) y, si el paquete lo pide, queda al menos como visitado.
       // Si otra casilla se llama igual (ej. varias «Asentamiento» sin nombre), se menciona por su código para no confundirlas.
-      App.partida.mention(lista, App.partida.uniqueName(lista, celda.items[0]), celda.items[0].id);
+      App.game.mention(lista, App.game.uniqueName(lista, celda.items[0]), celda.items[0].id);
       const ck = def.mapa.color_por, llegar = def.mapa.al_llegar, vs = ((def.campos[ck] || {}).valores || []).map((v) => v.id);
       for (const it of celda.items) {
         if (ck && llegar && vs.indexOf(String((it.campos || {})[ck] || "")) < vs.indexOf(llegar)) it.campos = Object.assign({}, it.campos, { [ck]: llegar });
       }
     }
-    App.partida.change();
+    App.game.change();
     return nuevas;
   }
 
@@ -6593,10 +6593,10 @@ window.Narrador = Narrador;
 
   // El paso «ubicar» de un procedimiento (ej. «Entrar en la casilla #0304»): te mueve a la casilla de ese elemento.
   // Un elemento sin código (una posada) te ubica en la casilla donde está («dentro de»).
-  async function ubicarDesdeMotor(lista, el) {
+  async function locateFromEngine(lista, el) {
     const def = App.content.estado.listas[lista];
     if (!def || !def.mapa) return;
-    const padre = campoPadre(lista);
+    const padre = parentField(lista);
     let x = el;
     const vistos = new Set();
     while (x && !vistos.has(x.id)) {
@@ -6608,7 +6608,7 @@ window.Narrador = Narrador;
       }
       vistos.add(x.id);
       const id = padre ? (x.campos || {})[padre] : null;
-      x = id ? App.partida.list(lista).find((e) => e.id === id) : null;
+      x = id ? App.game.list(lista).find((e) => e.id === id) : null;
     }
   }
 
@@ -6653,7 +6653,7 @@ window.Narrador = Narrador;
       if (!it) titulo = g.mar.texto || titulo;
       msg = T("app.at_sea_no_feature_is_rolled_it", { terrainText: textoTerreno(terreno).toLowerCase() });
     } else if (principal === terreno) {
-      const r = await App.motor.execute(g.procedimiento, { terreno, nivel: "completo" });
+      const r = await App.engine.execute(g.procedimiento, { terreno, nivel: "completo" });
       const res = r.resultado || {};
       if (res.notable) {
         titulo = res.titulo || titulo;
@@ -6662,7 +6662,7 @@ window.Narrador = Narrador;
         msg = T("app.rolled", { title: titulo });
       } else msg = T("app.nothing_notable_came_up_in_this_hex", { terrainText: textoTerreno(terreno).toLowerCase() });
     } else if (g.detalle) {
-      const d = detalleDe(await App.motor.execute(g.detalle, { terreno, tipo: principal }));
+      const d = detalleDe(await App.engine.execute(g.detalle, { terreno, tipo: principal }));
       if (d) { notas = [notas, d].filter(Boolean).join(" · "); msg = T("app.the_details_of_were_rolled", { title: titulo }); }
       else msg = T("app.has_no_detail_tables", { title: titulo });
     }
@@ -6670,11 +6670,11 @@ window.Narrador = Narrador;
     campos[g.campo_terreno] = terrenoDelRasgo(def, campos) || terreno;
     const a = g.asentamiento;
     if (a && principal === a.tipo && (!campos[a.campo_tamano] || campos[a.campo_tamano] === a.defecto)) campos[a.campo_tamano] = tamanoAsentamiento(g, titulo + " " + notas);
-    if (it) App.partida.edit(lista, it.id, { nombre: titulo, notas, campos });
+    if (it) App.game.edit(lista, it.id, { nombre: titulo, notas, campos });
     else {
       const [c, f] = k.split(",").map(Number), ancho = Number(($(".dlg-map") || { dataset: {} }).dataset.width) || 2;
       campos[def.mapa.campo] = codigoCasilla(c, f, ancho);
-      App.partida.add(lista, { nombre: titulo, notas, campos });
+      App.game.add(lista, { nombre: titulo, notas, campos });
     }
     if (a && principal === a.tipo && campos[a.campo_tamano]) msg += " " + T("app.size_4", { x: (((def.campos[a.campo_tamano] || {}).valores || []).find((v) => v.id === campos[a.campo_tamano]) || { texto: campos[a.campo_tamano] }).texto.toLowerCase() });
     return msg;
@@ -6707,14 +6707,14 @@ window.Narrador = Narrador;
 
   // Partidas anteriores a esa regla: el generador titulaba la casilla con el rasgo («Pantano») pero le dejaba el terreno de
   // fondo («Pradera»). Al abrir la partida se corrigen esas casillas (solo las generadas cuyo título es ese rasgo).
-  function alinearTerrenosMapa() {
+  function alignMapTerrains() {
     let n = 0;
     for (const [lista, def] of Object.entries(App.content.estado.listas || {})) {
       const g = def.mapa && def.mapa.generador;
-      if (!g || !g.campo_terreno || !App.partida.datos.listas[lista]) continue;
+      if (!g || !g.campo_terreno || !App.game.datos.listas[lista]) continue;
       n += reclasificarRasgosMapa(lista, def, g);
       n += quitarCostaTierraAdentro(lista, def, g);
-      for (const it of App.partida.list(lista)) {
+      for (const it of App.game.list(lista)) {
         const t = it.generado && terrenoDelRasgo(def, it.campos);
         if (t && it.campos[g.campo_terreno] !== t && rasgoPrincipal(g, it.nombre) === t) { it.campos[g.campo_terreno] = t; n++; }
         // Casillas sin terreno cuyo rasgo sí es un terreno (ej. las de mar, de antes de que el mar fuera un terreno):
@@ -6723,7 +6723,7 @@ window.Narrador = Narrador;
         if (tv) { it.campos[g.campo_terreno] = tv; n++; }
       }
     }
-    if (n) App.partida.save();
+    if (n) App.game.save();
     return n;
   }
 
@@ -6778,7 +6778,7 @@ window.Narrador = Narrador;
     const cfg = configMapa(lista), costa = g.mar && g.mar.costa;
     if (cfg.costa_revisada) return 0;
     cfg.costa_revisada = true;
-    App.partida.save();   // la marca queda guardada aunque no cambie nada (así no se pisa una costa puesta a mano después)
+    App.game.save();   // la marca queda guardada aunque no cambie nada (así no se pisa una costa puesta a mano después)
     if (!costa || !g.campo_terreno) return 0;
     const ct = g.campo_terreno, cp = g.campo_principal, mar = terrenoMar(def);
     const valores = (def.campos[ct] || {}).valores || [], ids = valores.map((v) => v.id).filter(Boolean);
@@ -6855,7 +6855,7 @@ window.Narrador = Narrador;
     const cod = codigoCasilla(c, f, ancho);
     const niebla = hayNieblaMapa(def, cfg);
     cont.dataset.sel = k;
-    if (App.lat.mapas && App.lat.mapas[lista]) App.lat.mapas[lista].sel = k;   // para volver con «Atrás» a la misma casilla
+    if (App.side.mapas && App.side.mapas[lista]) App.side.mapas[lista].sel = k;   // para volver con «Atrás» a la misma casilla
     for (const g of document.querySelectorAll(".dlg-map .hx")) g.classList.toggle("sel", g.dataset.hx === k);
     const aqui = cont.dataset.here === k;
     const botonAqui = aqui ? '<span class="map-here">' + T("app.you_are_here_3") + "</span>" : '<button type="button" data-move-me="' + k + '" title="' + T("app.set_your_location_to_this_hex") + '">' + T("app.move_here") + "</button>";
@@ -6879,7 +6879,7 @@ window.Narrador = Narrador;
       // Acciones del paquete que valen en cualquier casilla (ej. «Entrar en la casilla»): se ven igual que en una casilla anotada,
       // pero antes se tira y anota la casilla (con el terreno elegido) y después se corre la acción.
       // Las condiciones se evalúan como si la casilla ya existiera (con su código y el terreno de las vecinas, y lo demás por defecto).
-      const ctxVacia = gen && valsTerreno.length ? { el: conCamposEfectivos(lista, { campos: { [def.mapa.campo]: cod, [gen.campo_terreno]: terrenoVecinas } }), aqui, conocida: true, mazmorra: "" } : null;
+      const ctxVacia = gen && valsTerreno.length ? { el: withEffectiveFields(lista, { campos: { [def.mapa.campo]: cod, [gen.campo_terreno]: terrenoVecinas } }), aqui, conocida: true, mazmorra: "" } : null;
       let accionesVacia = ctxVacia ? (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i]).filter(([a]) => a.donde === "todas" && (!a.si || (() => {
           try { return !!N.expressions.evaluate(a.si, ctxVacia); } catch (e) { return false; }
         })())) : [];
@@ -6888,7 +6888,7 @@ window.Narrador = Narrador;
       else accionesVacia = accionesVacia.slice(0, 1);
       const nota = " " + T("app.on_a_hex_that_is_not_written");
       const naranjaVacia = destacadasCasilla(accionesVacia.map(([a]) => a), ctxVacia);
-      h += fila(accionesVacia.map(([a, i], n) => '<button type="button"' + (naranjaVacia[n] ? ' class="primary"' : "") + ' data-complete-action="' + i + '" data-terrain="' + esc(terrenoVecinas) + '"' + atributoTitulo((a.descripcion || "") + nota) + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(otros));
+      h += fila(accionesVacia.map(([a, i], n) => '<button type="button"' + (naranjaVacia[n] ? ' class="primary"' : "") + ' data-complete-action="' + i + '" data-terrain="' + esc(terrenoVecinas) + '"' + titleAttribute((a.descripcion || "") + nota) + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(otros));
       if (accionesVacia.length) h += queHaceCadaUno([{ texto: T("app.roll_this_hex"), descripcion: T("app.rolls_what_is_in_the_hex_taking") }]
           .concat(accionesVacia.map(([a]) => Object.assign({}, a, { descripcion: (a.descripcion || "") + nota }))));
     } else {
@@ -6914,15 +6914,15 @@ window.Narrador = Narrador;
           break;
         }
         const estado = cc && (cc.valores || []).find((v) => v.id === actual);
-        const dentro = Array.from(conDescendientes(lista, it.id)).filter((id) => id !== it.id).map((id) => App.partida.list(lista).find((x) => x.id === id)).filter(Boolean);
+        const dentro = Array.from(withDescendants(lista, it.id)).filter((id) => id !== it.id).map((id) => App.game.list(lista).find((x) => x.id === id)).filter(Boolean);
         const abrir = '<button type="button" data-edit="' + esc(lista) + '" data-id="' + esc(it.id) + '">' + T("app.open_sheet") + "</button>";
         // Título, «Dentro: …» y (si hay varios lugares en la casilla) su «Abrir ficha», en la misma línea.
-        h += '<div class="map-info-head"><h3>' + esc(nombreVisible(lista, it)) + (estado && estado.id ? " <small>· " + esc(estado.texto) + "</small>" : "") + "</h3>" +
+        h += '<div class="map-info-head"><h3>' + esc(visibleName(lista, it)) + (estado && estado.id ? " <small>· " + esc(estado.texto) + "</small>" : "") + "</h3>" +
           (dentro.length ? '<small class="map-inside">' + T("app.inside_2", { inside: dentro.map((x) => esc(x.nombre)).join(", ") }) + "</small>" : "") +
           (varios ? (def.mapa.descubrir ? "" : selector) + abrir : "") + "</div>" +
           (N.Game.notesText(it) ? "<p>" + esc(N.Game.notesText(it)) + "</p>" : "") +
           // Los campos de texto que se ven en la ficha (ej. «Cómo es»), salvo el código, que ya va en el título.
-          Object.entries(def.campos || {}).filter(([ck, cd]) => cd.tipo === "texto" && !cd.antes_del_nombre && String((it.campos || {})[ck] || "").trim() && campoVisible(lista, ck, it.campos))
+          Object.entries(def.campos || {}).filter(([ck, cd]) => cd.tipo === "texto" && !cd.antes_del_nombre && String((it.campos || {})[ck] || "").trim() && visibleField(lista, ck, it.campos))
             .map(([ck, cd]) => "<p><small><b>" + esc(cd.texto || ck) + ":</b> " + esc(String(it.campos[ck])) + "</small></p>").join("") +
           ((it.registro || []).length ? '<ul class="log">' + it.registro.slice(-4).map((r) => "<li>" + esc(r.texto) + "</li>").join("") + "</ul>" : "");
         // «📍 Moverme acá / Estás acá» siempre al final de la fila.
@@ -6931,17 +6931,17 @@ window.Narrador = Narrador;
       // Lo que el paquete propone hacer en una casilla (`mapa.al_llegar_acciones`): por defecto solo donde estás; con
       // `donde: "todas"`, en cualquier casilla elegida. `si` filtra con `el` (lo que hay en la casilla), `aqui` (¿estás acá?)
       // y `conocida` (¿sabés qué hay?, con niebla).
-      const ctxA = { el: conCamposEfectivos(lista, celda.items[0]), aqui, conocida: !niebla || nivelVisto(def, cfg, k, celda.items[0]) === "todo", mazmorra: nombreMazmorraEn(lista, celda.items[0]) };
+      const ctxA = { el: withEffectiveFields(lista, celda.items[0]), aqui, conocida: !niebla || nivelVisto(def, cfg, k, celda.items[0]) === "todo", mazmorra: nombreMazmorraEn(lista, celda.items[0]) };
       // «Entrar en la mazmorra»: abre la ficha de la mazmorra de esta casilla y su plano (solo en casillas que conocés del todo).
       // Va en naranja según `mapa.mazmorra.principal` (true/false o condición); si el paquete no lo dice, cuando estás en la casilla.
       const pmz = def.mapa.mazmorra && def.mapa.mazmorra.principal !== undefined ? def.mapa.mazmorra.principal : "aqui";
       const mzNaranja = esPrincipal({ principal: pmz }, ctxA);
       const entrarMz = ctxA.conocida ? celda.items.flatMap((it) => mazmorrasEn(lista, it)).map((x, _i, todas) =>
-        '<button type="button"' + (mzNaranja ? ' class="primary"' : "") + ' data-enter-dg="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.opens_the_sheet_of_the_dungeon_and") + '">' + T("app.enter_4") + " " + (todas.length > 1 ? N.language.quotes(esc(nombreVisible(lista, x))) : T("app.the_dungeon")) + "</button>") : [];
+        '<button type="button"' + (mzNaranja ? ' class="primary"' : "") + ' data-enter-dg="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.opens_the_sheet_of_the_dungeon_and") + '">' + T("app.enter_4") + " " + (todas.length > 1 ? N.language.quotes(esc(visibleName(lista, x))) : T("app.the_dungeon")) + "</button>") : [];
       const acciones = (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i])
         .filter(([a]) => (aqui || a.donde === "todas") && (!a.si || (() => { try { return !!N.expressions.evaluate(a.si, ctxA); } catch (e) { return false; } })()));
       const naranja = destacadasCasilla(acciones.map(([a]) => a), ctxA);
-      h += fila(acciones.map(([a, i], n) => '<button type="button"' + (naranja[n] ? ' class="primary"' : "") + ' data-map-action="' + i + '"' + atributoTitulo(a.descripcion || "") + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(entrarMz, extras));
+      h += fila(acciones.map(([a, i], n) => '<button type="button"' + (naranja[n] ? ' class="primary"' : "") + ' data-map-action="' + i + '"' + titleAttribute(a.descripcion || "") + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(entrarMz, extras));
       if (acciones.length) h +=
         // «Moverme acá» es del motor, pero se confunde con las acciones del paquete: va primero en la explicación.
         queHaceCadaUno((aqui ? [] : [{ texto: T("app.move_here"), descripcion: T("app.puts_your_on_this_hex_without_rolling") }]).concat(acciones.map(([a]) => a)));
@@ -6955,11 +6955,11 @@ window.Narrador = Narrador;
     const textoOrigen = (id) => { const o = origenes.find((x) => x.id === id); return o ? o.texto : ""; };
     // Cada línea es un cuadro editable, como lo sumado a la ficha: va con el formulario de la ficha (atributo `form`) y se
     // guarda con su «Guardar». Si es de una escena, también está en la nota de esa escena (cartel al cambiarla).
-    const p = App.partida;
+    const p = App.game;
     const lineas = (el.registro || []).map((r) => {
       const aviso = r.escena && p.sceneNote(r.escena) ? ' data-notice="' + esc(T("app.it_is_also_in_the_note_of", { scene: r.escena })) + '"' : "";
       return '<li class="with-box"><div class="scene-note"><textarea form="edit-form" name="reg-' + esc(r.id) + '" rows="2" aria-label="' + T("app.log_line") + '"' + aviso + ">" + esc(r.texto) + "</textarea>" +
-        '<small class="scene-note-foot">' + [r.escena ? T("app.scene", { scene: esc(r.escena) }) : "", esc(textoOrigen(r.origen))].filter(Boolean).join(" · ") + (r.escena || r.origen ? " · " : "") + enlaceDiario(r.diario, r.escena) +
+        '<small class="scene-note-foot">' + [r.escena ? T("app.scene", { scene: esc(r.escena) }) : "", esc(textoOrigen(r.origen))].filter(Boolean).join(" · ") + (r.escena || r.origen ? " · " : "") + journalLink(r.diario, r.escena) +
         ' <button type="button" class="delete" data-remove-log="' + esc(r.id) + '" title="' + T("app.delete_this_line") + '">×</button></small></div></li>';
     }).join("");
     return '<h3>' + esc(reg.texto || T("app.log")) + "</h3>" +
@@ -6990,7 +6990,7 @@ window.Narrador = Narrador;
       p.datos.id = U.newId();
       p.datos.nombre += " " + T("app.copy");
     }
-    usarPartida(p);
+    useGame(p);
   }
 
   // ---------- Comando $ (tablas y opciones de los menús por nombre) ----------
@@ -7043,7 +7043,7 @@ window.Narrador = Narrador;
     if (AC.el) AC.el.hidden = true;
     AC.campo = null;
     AC.items = [];
-    AC.soloTab = false;
+    AC.onlyTab = false;
   }
 
   // «>> Título» y «> Título»: ofrece los títulos de las notas de Contexto. Con «>» solo se elige con Tab o clic
@@ -7055,7 +7055,7 @@ window.Narrador = Narrador;
     const q = U.normalizeText(m[3].trim());
     if (m[1] === ">" && m[2] && !q) return false; // «> » a secas: ya eligió la escena, no reabrir la lista
     const hallados = [];
-    for (const n of App.partida.contextNotes()) {
+    for (const n of App.game.contextNotes()) {
       const t = String(n.titulo || "").trim();
       if (!t) continue;
       const nt = U.normalizeText(t);
@@ -7063,7 +7063,7 @@ window.Narrador = Narrador;
       if (orden >= 0) hallados.push({ t, orden });
     }
     // «>» solo: además de los Contextos, la escena abierta («> Escena N: texto» = «> texto»).
-    const esc0 = m[1] === ">" ? App.partida.currentScene() : null;
+    const esc0 = m[1] === ">" ? App.game.currentScene() : null;
     const tEsc = esc0 && esc0.abierta ? T("app.scene_2", { number: esc0.numero }) : "";
     if (tEsc) {
       const nt = U.normalizeText(tEsc);
@@ -7074,7 +7074,7 @@ window.Narrador = Narrador;
     hallados.sort((a, b) => a.orden - b.orden);
     AC.campo = campo; AC.desde = 0; AC.items = hallados.map((h) => h.t); AC.tipos = hallados.map((h) => h.escena ? T("app.scene_note_2") : "contexto"); AC.idx = 0;
     AC.valores = null;
-    AC.ini = m[1].length + m[2].length; AC.suf = ": "; AC.marca = m[1]; AC.soloTab = m[1] === ">";
+    AC.startAt = m[1].length + m[2].length; AC.suf = ": "; AC.marca = m[1]; AC.onlyTab = m[1] === ">";
     acPintar();
     return true;
   }
@@ -7088,18 +7088,18 @@ window.Narrador = Narrador;
     const claves = Object.keys(atajos).filter((k) => k.startsWith(w)).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 15);
     if (!claves.length || (claves.length === 1 && claves[0] === w)) return false;
     AC.campo = campo; AC.desde = pos - w.length; AC.items = claves; AC.tipos = claves.map((k) => atajos[k].texto); AC.idx = 0;
-    AC.ini = pos - w.length; AC.suf = " "; AC.marca = ""; AC.soloTab = true;
+    AC.startAt = pos - w.length; AC.suf = " "; AC.marca = ""; AC.onlyTab = true;
     acPintar();
     return true;
   }
 
   // Mira el texto antes del cursor: si hay una marca (@, #…) sin cerrar, propone los nombres que empiezan así.
   function acActualizar(campo) {
-    if (!App.content || !App.partida || campo.selectionStart !== campo.selectionEnd) return acCerrar();
+    if (!App.content || !App.game || campo.selectionStart !== campo.selectionEnd) return acCerrar();
     const marcas = {};
     for (const [k, d] of Object.entries(App.content.estado.listas)) if (d.mencion) marcas[d.mencion] = k;
     const pos = campo.selectionStart, texto = campo.value;
-    AC.ini = AC.suf = AC.marca = undefined; AC.soloTab = false; AC.valores = null; AC.cerrados = null;
+    AC.startAt = AC.suf = AC.marca = undefined; AC.onlyTab = false; AC.valores = null; AC.closedOnes = null;
     if (acContextos(campo, texto, pos)) return;
     // «$Nombre» al principio del mensaje: tablas y opciones de los menús (el nombre puede tener espacios).
     if (campo.id === "entry-text" && texto.startsWith("$") && pos >= 1 && !texto.slice(0, pos).includes("\n")) {
@@ -7120,8 +7120,8 @@ window.Narrador = Narrador;
     if (/^\s/.test(consulta)) return acCerrar();
     const lista = marcas[texto[i]], q = U.normalizeText(consulta);
     const hallados = [];
-    for (const el of App.partida.list(lista)) {
-      const nombres = [el.nombre].concat(App.partida.aliasesOf ? App.partida.aliasesOf(lista, el) : []).map((n) => U.normalizeText(String(n)));
+    for (const el of App.game.list(lista)) {
+      const nombres = [el.nombre].concat(App.game.aliasesOf ? App.game.aliasesOf(lista, el) : []).map((n) => U.normalizeText(String(n)));
       const empieza = nombres.some((n) => n.startsWith(q));
       const contiene = !empieza && nombres.some((n) => n.split(/\s+/).some((p) => p.startsWith(q)));
       if (empieza || contiene) hallados.push({ nombre: el.nombre, orden: (el.cerrado ? 2 : 0) + (empieza ? 0 : 1), cerrado: !!el.cerrado });
@@ -7130,7 +7130,7 @@ window.Narrador = Narrador;
     if (!hallados.length || (hallados.length === 1 && U.normalizeText(hallados[0].nombre) === q)) return acCerrar();
     hallados.sort((a, b) => a.orden - b.orden);
     AC.campo = campo; AC.desde = i; AC.items = hallados.map((h) => h.nombre); AC.idx = 0;
-    AC.cerrados = hallados.map((h) => h.cerrado);
+    AC.closedOnes = hallados.map((h) => h.cerrado);
     acPintar();
   }
 
@@ -7152,7 +7152,7 @@ window.Narrador = Narrador;
     const casa = AC.campo.closest("dialog[open]") || document.body;
     if (AC.el.parentNode !== casa) casa.appendChild(AC.el);
     const marca = AC.marca !== undefined ? AC.marca : AC.campo.value[AC.desde];
-    AC.el.innerHTML = AC.items.map((n, k) => '<div role="option" data-i="' + k + '" class="' + (k === AC.idx ? "selected" : "") + (AC.cerrados && AC.cerrados[k] ? ' closed" title="' + T("app.crossed_out") : "") + '"><span class="mark">' + esc(marca) + "</span>" + esc(n) + (AC.tipos && AC.tipos[k] ? ' <small class="muted">' + esc(AC.tipos[k]) + "</small>" : "") + "</div>").join("");
+    AC.el.innerHTML = AC.items.map((n, k) => '<div role="option" data-i="' + k + '" class="' + (k === AC.idx ? "selected" : "") + (AC.closedOnes && AC.closedOnes[k] ? ' closed" title="' + T("app.crossed_out") : "") + '"><span class="mark">' + esc(marca) + "</span>" + esc(n) + (AC.tipos && AC.tipos[k] ? ' <small class="muted">' + esc(AC.tipos[k]) + "</small>" : "") + "</div>").join("");
     AC.el.hidden = false;
     const r = AC.campo.getBoundingClientRect();
     AC.el.style.left = Math.max(4, r.left) + "px";
@@ -7167,7 +7167,7 @@ window.Narrador = Narrador;
     const campo = AC.campo, nombre = AC.items[AC.idx];
     if (!campo || nombre === undefined) return acCerrar();
     const pos = campo.selectionStart;
-    const ini = AC.ini !== undefined ? AC.ini : AC.desde + 1;
+    const ini = AC.startAt !== undefined ? AC.startAt : AC.desde + 1;
     let suf = AC.suf !== undefined ? AC.suf : " ";
     let ins = AC.valores ? AC.valores[AC.idx] : nombre;
     if (ins === "") { ins = " "; suf = ""; } // «Escena N»: queda «> » (nota de la escena)
@@ -7184,7 +7184,7 @@ window.Narrador = Narrador;
     document.addEventListener("keydown", (ev) => {
       if (!AC.items.length || ev.target !== AC.campo) return;
       const k = ev.key;
-      if (AC.soloTab && k === "Enter") return; // «> texto» y los atajos de ejes: Enter envía igual
+      if (AC.onlyTab && k === "Enter") return; // «> texto» y los atajos de ejes: Enter envía igual
       if (k === "ArrowDown" || k === "ArrowUp") AC.idx = (AC.idx + (k === "ArrowDown" ? 1 : AC.items.length - 1)) % AC.items.length;
       else if (k === "Enter" || k === "Tab") { acElegir(); }
       else if (k === "Escape") acCerrar();
@@ -7198,7 +7198,7 @@ window.Narrador = Narrador;
       else if (ev.target.matches("[data-search-table]")) pintarTablasHalladas(ev.target);
       else if (ev.target.matches("[data-menu-filter]")) aplicarFiltroMenu(ev.target);
       else if (ev.target.matches("[data-search-menu-field]")) {
-        App.buscaMenu.q = ev.target.value;
+        App.menuSearch.q = ev.target.value;
         const caja = $("#shortcuts [data-menu-found]");
         if (caja) { caja.hidden = !ev.target.value.trim(); caja.innerHTML = htmlHalladasMenu(ev.target.value); }
       }
@@ -7291,7 +7291,7 @@ window.Narrador = Narrador;
     piezas[0].scrollIntoView({ block: "center" });
   }
   // Después de que el diario se vuelve a dibujar: la misma búsqueda, en la misma coincidencia, sin mover la lectura.
-  function refrescarBusqueda() {
+  function refreshSearch() {
     if (!BUSQ.texto.trim()) return;
     pintarBusqueda();
     irABusqueda(Math.min(BUSQ.actual, BUSQ.marcas.length - 1), false);
@@ -7333,11 +7333,11 @@ window.Narrador = Narrador;
 
   // ---------- Eventos ----------
 
-  function conectarEventos() {
+  function connectEvents() {
     conectarBusqueda();
     conectarAutocompletar();
     conectarDivisores();
-    conectarPreferencias();
+    connectPreferences();
     ponerAnchoPanel();
     const entrada = $("#entry-text");
 
@@ -7411,7 +7411,7 @@ window.Narrador = Narrador;
       if (s.value !== "__otro__") { if (caja) caja.hidden = true; s.dataset.before = s.value; return; }
       if (caja) { caja.hidden = false; caja.focus(); return; }
       const lista = s.dataset.listField, d = lista && (((App.content.estado.listas[lista] || {}).campos || {})[s.dataset.field]);
-      const v = d ? valorLibre(d, prompt((d.texto || T("app.value")) + (d.libre === "numero" ? " " + T("app.a_number_greater_than_0", { x: (Number(d.max) > 0 ? T("app.up_to_2", { Number: Number(d.max) }) : "") }) : ":"), "")) : null;
+      const v = d ? freeValue(d, prompt((d.texto || T("app.value")) + (d.libre === "numero" ? " " + T("app.a_number_greater_than_0", { x: (Number(d.max) > 0 ? T("app.up_to_2", { Number: Number(d.max) }) : "") }) : ":"), "")) : null;
       if (v === null) { s.value = s.dataset.before || ""; ev.stopImmediatePropagation(); return; }
       if (![...s.options].some((o) => o.value === v)) s.add(new Option(v, v), s.options[s.options.length - 1]);
       s.value = v;
@@ -7426,10 +7426,10 @@ window.Narrador = Narrador;
     entrada.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); enviar(true); }
       else if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); enviar(false); }
-      if (ev.key === "Escape" && App.interp) { App.interp = null; pintarInterpretacion(); }
+      if (ev.key === "Escape" && App.interp) { App.interp = null; renderInterpretation(); }
     });
     entrada.addEventListener("input", () => {
-      if (App.interp && App.interp.textoCompleto !== entrada.value.trim()) { App.interp = null; pintarInterpretacion(); }
+      if (App.interp && App.interp.textoCompleto !== entrada.value.trim()) { App.interp = null; renderInterpretation(); }
     });
 
     const caja = $("#interpretation");
@@ -7437,7 +7437,7 @@ window.Narrador = Narrador;
       const t = ev.target;
       if (t.dataset.otherIntent !== undefined) { resolverConIntencion(t.value); return; } // «Otra…» de la pregunta abierta
       if (t.dataset.other !== undefined) { // «Otra»: la tabla elegida de la lista completa
-        const q = App.pregunta;
+        const q = App.question;
         if (q && t.value) {
           q.aprender[t.value] = { intencion: q.otra.intencion, parametros: { [q.otra.parametro]: t.value } };
           responder(t.value);
@@ -7466,7 +7466,7 @@ window.Narrador = Narrador;
     // Enter no hace nada (falta elegir el botón: ej. la probabilidad del intercambio).
     $("#journal").addEventListener("input", (ev) => {
       const k = ev.target.dataset && ev.target.dataset.textButtons;
-      if (k !== undefined) (App.textosBotones = App.textosBotones || {})[k] = ev.target.value;
+      if (k !== undefined) (App.buttonTexts = App.buttonTexts || {})[k] = ev.target.value;
     });
     $("#journal").addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && ev.target.dataset && ev.target.dataset.textButtons !== undefined) ev.preventDefault();
@@ -7479,11 +7479,11 @@ window.Narrador = Narrador;
       const k = ev.target.dataset && ev.target.dataset.menu;
       const filtro = ev.target.querySelector("[data-menu-filter]");
       if (ev.target.open) {
-        App.menuAbierto = k || null; cerrarMenus(ev.target);
+        App.menuOpen = k || null; cerrarMenus(ev.target);
         // Con mouse, el filtro queda listo para escribir (en pantallas táctiles no, para no abrir el teclado).
         if (filtro && window.matchMedia && window.matchMedia("(pointer: fine)").matches) filtro.focus({ preventScroll: true });
       } else {
-        if (k && App.menuAbierto === k) { App.menuAbierto = null; App.moviendo = null; }
+        if (k && App.menuOpen === k) { App.menuOpen = null; App.moving = null; }
         // Al cerrarse, el filtro se vacía: al volver a abrirlo se ven todas las opciones.
         if (filtro && filtro.value) { filtro.value = ""; aplicarFiltroMenu(filtro); }
       }
@@ -7503,11 +7503,11 @@ window.Narrador = Narrador;
     let esperaBusqueda = null;
     buscar.addEventListener("input", () => {
       clearTimeout(esperaBusqueda);
-      esperaBusqueda = setTimeout(() => { App.busqueda = buscar.value; pintarPanel(); }, 120);
+      esperaBusqueda = setTimeout(() => { App.search = buscar.value; renderPanel(); }, 120);
     });
 
     // Secciones del panel: recordar solo las que el jugador dejó distinto de como vienen.
-    for (const [zona, si] of [["#panel", true], [".play", false]]) for (const ev of ["click", "touchmove"]) $(zona).addEventListener(ev, () => usarPanel(si), { passive: true });
+    for (const [zona, si] of [["#panel", true], [".play", false]]) for (const ev of ["click", "touchmove"]) $(zona).addEventListener(ev, () => usePanel(si), { passive: true });
     $("#panel").addEventListener("toggle", (ev) => {
       const s = ev.target.dataset || {};
       if (!s.section || s.forced) return; // las abiertas por la búsqueda no cuentan como una elección del jugador
@@ -7515,7 +7515,7 @@ window.Narrador = Narrador;
       const plegada = !ev.target.open;
       if (plegada === (s.folded === "true")) delete plegadas[s.section]; else plegadas[s.section] = plegada;
       App.prefs.plegadas = plegadas;
-      guardarPreferencias();
+      savePreferences();
     }, true);
 
     // Completa las opciones de un desplegable «perezoso» (ver selectCampo) justo antes de usarlo.
@@ -7523,10 +7523,10 @@ window.Narrador = Narrador;
       const s = ev.target;
       if (!s || !s.dataset || !s.dataset.lazy) return;
       const lista = s.dataset.listField, def = App.content.estado.listas[lista], cd = def && def.campos[s.dataset.field];
-      const el = cd && App.partida.list(lista).find((x) => x.id === s.dataset.id);
+      const el = cd && App.game.list(lista).find((x) => x.id === s.dataset.id);
       if (!el) return;
       const tmp = document.createElement("div");
-      tmp.innerHTML = selectCampo(s.dataset.field, cd, (el.campos || {})[s.dataset.field], "", true, { lista, id: el.id }, false);
+      tmp.innerHTML = fieldSelect(s.dataset.field, cd, (el.campos || {})[s.dataset.field], "", true, { lista, id: el.id }, false);
       s.innerHTML = tmp.querySelector("select").innerHTML;
       delete s.dataset.lazy;
     };
@@ -7535,7 +7535,7 @@ window.Narrador = Narrador;
       // Cualquier campo del formulario puede ser del que otros dependen (ej. «Tipo»), tenga o no condición propio.
       if (t && t.name && t.name.indexOf("campo-") === 0) {
         if (t.dataset && t.dataset.infer) t.dataset.touched = "1"; // elegido a mano: ya no sigue a los otros campos
-        const f = t.closest("form"); if (f) aplicarMostrar(f);
+        const f = t.closest("form"); if (f) applyShow(f);
       }
     });
     document.addEventListener("mousedown", llenarPerezoso, true);
@@ -7549,14 +7549,14 @@ window.Narrador = Narrador;
     document.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || ev.pointerType === "touch") return;
       const l = ev.target.closest && ev.target.closest(".dg-canvas, .map-canvas, .st-canvas");
-      if (!l || (l.classList.contains("st-painting")) || ev.target.closest(".dg-canvas [data-dg-token], .st-canvas [data-dg-token]") || (App.mz && App.mz.libre && ev.target.closest(".dg-canvas [data-dg-el], .dg-canvas [data-dg-exit], .dg-canvas [data-dg-door]"))) return;
-      pan = { l, x: ev.clientX, y: ev.clientY, sl: l.scrollLeft, st: l.scrollTop, mov: false };
+      if (!l || (l.classList.contains("st-painting")) || ev.target.closest(".dg-canvas [data-dg-token], .st-canvas [data-dg-token]") || (App.dg && App.dg.libre && ev.target.closest(".dg-canvas [data-dg-el], .dg-canvas [data-dg-exit], .dg-canvas [data-dg-door]"))) return;
+      pan = { l, x: ev.clientX, y: ev.clientY, sl: l.scrollLeft, st: l.scrollTop, moved: false };
     });
     document.addEventListener("pointermove", (ev) => {
       if (!pan) return;
       const dx = ev.clientX - pan.x, dy = ev.clientY - pan.y;
-      if (!pan.mov && Math.hypot(dx, dy) < 6) return;
-      pan.mov = true;
+      if (!pan.moved && Math.hypot(dx, dy) < 6) return;
+      pan.moved = true;
       pan.l.classList.add("dragging");
       pan.l.scrollLeft = pan.sl - dx;
       pan.l.scrollTop = pan.st - dy;
@@ -7565,7 +7565,7 @@ window.Narrador = Narrador;
     const soltarPan = () => {
       if (!pan) return;
       pan.l.classList.remove("dragging");
-      if (pan.mov) { App.panArrastro = true; setTimeout(() => { App.panArrastro = false; }, 50); }
+      if (pan.moved) { App.panDragged = true; setTimeout(() => { App.panDragged = false; }, 50); }
       pan = null;
     };
     document.addEventListener("pointerup", soltarPan);
@@ -7574,12 +7574,12 @@ window.Narrador = Narrador;
     // Zoom con la rueda del mouse (o el pellizco del touchpad), centrado en donde está el puntero.
     document.addEventListener("wheel", (ev) => {
       const la = ev.target.closest && ev.target.closest(".st-canvas");
-      if (la && App.as) {
+      if (la && App.st) {
         ev.preventDefault();
-        const z = App.as.zoom || 1, nz = Math.min(3, Math.max(0.2, z * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
+        const z = App.st.zoom || 1, nz = Math.min(3, Math.max(0.2, z * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
         if (nz === z) return;
         const r = la.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, px = mx + la.scrollLeft, py = my + la.scrollTop;
-        dialogoAsentamiento(App.as.lista, App.as.id, { zoom: nz });
+        dialogoAsentamiento(App.st.lista, App.st.id, { zoom: nz });
         const n = $(".st-canvas");
         if (n) { n.scrollLeft = px * (nz / z) - mx; n.scrollTop = py * (nz / z) - my; }
         return;
@@ -7587,11 +7587,11 @@ window.Narrador = Narrador;
       const l = ev.target.closest && ev.target.closest(".dg-canvas");
       if (!l) return;
       ev.preventDefault();
-      const z = (App.mz && App.mz.zoom) || 1, nz = Math.min(3, Math.max(0.3, z * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
+      const z = (App.dg && App.dg.zoom) || 1, nz = Math.min(3, Math.max(0.3, z * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
       if (nz === z) return;
       const r = l.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
       const px = mx + l.scrollLeft, py = my + l.scrollTop;
-      dialogoMazmorra({ zoom: nz, zoomManual: true });
+      dialogoMazmorra({ zoom: nz, manualZoom: true });
       const n = $(".dg-canvas");
       if (n) { n.scrollLeft = px * (nz / z) - mx; n.scrollTop = py * (nz / z) - my; }
     }, { passive: false });
@@ -7599,46 +7599,46 @@ window.Narrador = Narrador;
     // Pintar el terreno del asentamiento (panel «Piezas»): tocando o arrastrando sobre los cuadrados (con el dedo también).
     let asPinta = null;
     const pintarAs = (ev) => {
-      const AS = N.settlement, pl = App.as && AS.ofPlace(App.partida.datos, App.as.id), c = celdaAsentamiento(ev);
-      if (!pl || !c || c.join() === asPinta.ultima) return;
-      asPinta.ultima = c.join();
-      if (!AS.render(pl, c[0], c[1], App.as.pieza.p.letra)) return;
+      const AS = N.settlement, pl = App.st && AS.ofPlace(App.game.datos, App.st.id), c = celdaAsentamiento(ev);
+      if (!pl || !c || c.join() === asPinta.last) return;
+      asPinta.last = c.join();
+      if (!AS.render(pl, c[0], c[1], App.st.piece.p.isLetter)) return;
       asPinta.cambio = true;
-      dialogoAsentamiento(App.as.lista, App.as.id, {});
+      dialogoAsentamiento(App.st.lista, App.st.id, {});
     };
     document.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== 0 || !(App.as && App.as.pieza && App.as.pieza.p.tipo === "terreno") || !ev.target.closest || !ev.target.closest(".st-canvas") || ev.target.closest("[data-dg-token]")) return;
-      const pl = N.settlement.ofPlace(App.partida.datos, App.as.id);
+      if (ev.button !== 0 || !(App.st && App.st.piece && App.st.piece.p.tipo === "terreno") || !ev.target.closest || !ev.target.closest(".st-canvas") || ev.target.closest("[data-dg-token]")) return;
+      const pl = N.settlement.ofPlace(App.game.datos, App.st.id);
       if (!pl) return;
       pasoAsentamiento(pl);
-      asPinta = { ultima: "", cambio: false };
+      asPinta = { last: "", cambio: false };
       ev.preventDefault();
       pintarAs(ev);
     });
     document.addEventListener("pointermove", (ev) => { if (asPinta) { ev.preventDefault(); pintarAs(ev); } });
     const soltarPinta = () => {
       if (!asPinta) return;
-      if (asPinta.cambio) App.partida.save(); else if (App.asHist && App.asHist[App.as.id]) App.asHist[App.as.id].pop();
+      if (asPinta.cambio) App.game.save(); else if (App.settlementHistory && App.settlementHistory[App.st.id]) App.settlementHistory[App.st.id].pop();
       asPinta = null;
-      if (App.as) dialogoAsentamiento(App.as.lista, App.as.id, {});   // (repinta el botón «Deshacer» del panel)
+      if (App.st) dialogoAsentamiento(App.st.lista, App.st.id, {});   // (repinta el botón «Deshacer» del panel)
     };
     document.addEventListener("pointerup", soltarPinta);
     document.addEventListener("pointercancel", soltarPinta);
 
     let mzArr = null;
     document.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== 0 || !(App.mz && App.mz.libre)) return;
+      if (ev.button !== 0 || !(App.dg && App.dg.libre)) return;
       const t = ev.target.closest(".dg-canvas [data-dg-el], .dg-canvas [data-dg-exit], .dg-canvas [data-dg-door]");
       const svg = t && t.closest("svg");
       if (!svg || !svg.getScreenCTM()) return;
       const aSvg = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
-      mzArr = { t, aSvg, ini: aSvg(ev), mov: false, dx: 0, dy: 0 };
+      mzArr = { t, toSvg: aSvg, startAt: aSvg(ev), moved: false, dx: 0, dy: 0 };
     });
     document.addEventListener("pointermove", (ev) => {
       if (!mzArr) return;
-      const p = mzArr.aSvg(ev), dx = p.x - mzArr.ini.x, dy = p.y - mzArr.ini.y;
-      if (!mzArr.mov && Math.hypot(dx, dy) < 8) return;
-      mzArr.mov = true; mzArr.dx = dx; mzArr.dy = dy;
+      const p = mzArr.toSvg(ev), dx = p.x - mzArr.startAt.x, dy = p.y - mzArr.startAt.y;
+      if (!mzArr.moved && Math.hypot(dx, dy) < 8) return;
+      mzArr.moved = true; mzArr.dx = dx; mzArr.dy = dy;
       mzArr.t.setAttribute("transform", "translate(" + dx.toFixed(1) + "," + dy.toFixed(1) + ")");
       if (mzArr.t.dataset.dgEl !== undefined) for (const tx of mzArr.t.closest("svg").querySelectorAll('[data-dg-txt="' + mzArr.t.dataset.dgEl + '"]')) tx.setAttribute("transform", mzArr.t.getAttribute("transform"));
       ev.preventDefault();
@@ -7647,10 +7647,10 @@ window.Narrador = Narrador;
       if (!mzArr) return;
       const a = mzArr;
       mzArr = null;
-      if (!a.mov) return;
-      App.mzArrastro = true;
-      setTimeout(() => { App.mzArrastro = false; }, 50);   // el clic que sigue a soltar no debe seleccionar
-      const MZ = N.dungeon, mp = MZ.current(App.partida.datos);
+      if (!a.moved) return;
+      App.dgDragged = true;
+      setTimeout(() => { App.dgDragged = false; }, 50);   // el clic que sigue a soltar no debe seleccionar
+      const MZ = N.dungeon, mp = MZ.current(App.game.datos);
       const cx = Math.round(a.dx / MZ_C), cy = Math.round(a.dy / MZ_C);
       let msg = "", sel = null;
       if (mp && (cx || cy)) {
@@ -7659,19 +7659,19 @@ window.Narrador = Narrador;
           const [px, py, pd] = a.t.dataset.dgDoor.split(",").map(Number), vert = MZ.DIR[pd][0] !== 0;
           const q = MZ.moveDoor(mp, px, py, pd, vert ? 0 : cx, vert ? cy : 0);
           msg = q ? T("app.door_moved_it_can_be_undone") : T("app.the_door_has_to_stay_on_the");
-          App.partida.save();
+          App.game.save();
           dialogoMazmorra({ msg, sel: null, psel: q ? q.x + "," + q.y + "," + q.d : a.t.dataset.dgDoor });
-          repintarDiarioQuieto();
+          repaintJournalStill();
           return;
         }
         else {
           const q = mp.salidas.find((z) => z.id === Number(a.t.dataset.dgExit));
           msg = q && MZ.moveExit(mp, q.id, q.x + cx, q.y + cy) ? T("app.door_moved") : T("app.the_door_has_to_stay_on_its");
         }
-        App.partida.save();
+        App.game.save();
       }
       dialogoMazmorra({ msg, sel });
-      repintarDiarioQuieto();
+      repaintJournalStill();
     };
     document.addEventListener("pointerup", soltarMz);
     document.addEventListener("pointercancel", soltarMz);
@@ -7685,14 +7685,14 @@ window.Narrador = Narrador;
       const svg = t && t.closest("svg");
       if (!svg || !svg.getScreenCTM()) return;
       const aSvg = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
-      fiArr = { t, aSvg, ini: aSvg(ev), mov: false, dx: 0, dy: 0 };
+      fiArr = { t, toSvg: aSvg, startAt: aSvg(ev), moved: false, dx: 0, dy: 0 };
     });
     const sobreTacho = (ev) => { const e = document.elementFromPoint(ev.clientX, ev.clientY); return !!(e && e.closest && e.closest(".dg-bin")); };
     document.addEventListener("pointermove", (ev) => {
       if (!fiArr) return;
-      const p = fiArr.aSvg(ev), dx = p.x - fiArr.ini.x, dy = p.y - fiArr.ini.y;
-      if (!fiArr.mov && Math.hypot(dx, dy) < 5) return;
-      fiArr.mov = true; fiArr.dx = dx; fiArr.dy = dy;
+      const p = fiArr.toSvg(ev), dx = p.x - fiArr.startAt.x, dy = p.y - fiArr.startAt.y;
+      if (!fiArr.moved && Math.hypot(dx, dy) < 5) return;
+      fiArr.moved = true; fiArr.dx = dx; fiArr.dy = dy;
       fiArr.t.setAttribute("transform", "translate(" + dx.toFixed(1) + "," + dy.toFixed(1) + ")");
       const tacho = $(".dg-bin");
       if (tacho) tacho.classList.toggle("dg-bin-over", sobreTacho(ev));
@@ -7704,19 +7704,19 @@ window.Narrador = Narrador;
       fiArr = null;
       const tacho = $(".dg-bin");
       if (tacho) tacho.classList.remove("dg-bin-over");
-      if (!a.mov) return;
-      App.mzArrastro = true;
-      setTimeout(() => { App.mzArrastro = false; }, 50);
+      if (!a.moved) return;
+      App.dgDragged = true;
+      setTimeout(() => { App.dgDragged = false; }, 50);
       const MZ = N.dungeon, tb = tableroFichas(a.t), mp = tb && tb.mapa, id = Number(a.t.dataset.dgToken), f = mp && (mp.fichas || []).find((q) => q.id === id);
       if (!tb) return;
       let msg = "", fsel = tb.st.fsel;
       if (f) {
         if (ev.type === "pointerup" && sobreTacho(ev)) { MZ.removeSheet(mp, id); if (fsel === id) fsel = null; msg = T("app.token_deleted"); }
         else { MZ.moveSheet(mp, id, f.x + a.dx / tb.C, f.y + a.dy / tb.C); fsel = id; }
-        App.partida.save();
+        App.game.save();
       }
-      tb.repintar({ msg, fsel });
-      repintarDiarioQuieto();
+      tb.repaint({ msg, fsel });
+      repaintJournalStill();
     };
     document.addEventListener("pointerup", soltarFicha);
     document.addEventListener("pointercancel", soltarFicha);
@@ -7725,7 +7725,7 @@ window.Narrador = Narrador;
       const tb = tableroFichas();
       if (!tb || tb.st.fsel == null) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
-      if (N.dungeon.removeSheet(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.partida.save(); tb.repintar({ fsel: null, msg: T("app.token_deleted") }); repintarDiarioQuieto(); }
+      if (N.dungeon.removeSheet(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.game.save(); tb.repaint({ fsel: null, msg: T("app.token_deleted") }); repaintJournalStill(); }
     });
     // Flechas del teclado: mueven la ficha elegida un cuadrado (con Mayús, medio).
     document.addEventListener("keydown", (ev) => {
@@ -7739,9 +7739,9 @@ window.Narrador = Narrador;
       ev.preventDefault();
       const paso = ev.shiftKey ? 0.5 : 1;
       MZ.moveSheet(tb.mapa, f.id, f.x + flecha[0] * paso, f.y + flecha[1] * paso);
-      App.partida.save();
-      tb.repintar({});
-      repintarDiarioQuieto();
+      App.game.save();
+      tb.repaint({});
+      repaintJournalStill();
     });
     // Atajos del teclado en los planos (mazmorra y asentamiento): Ctrl+Z deshace; Supr quita lo elegido y las flechas lo
     // mueven. Hacen lo mismo que tocar el botón que se ve: si no está (nada elegido, o el candado cerrado), no hacen nada.
@@ -7770,31 +7770,31 @@ window.Narrador = Narrador;
       const t = ev.target;
       if (!t || !t.matches) return;
       if (t.matches("[data-st-space-of]")) {   // mover un punto de interés a otro espacio del plano
-        const padre = App.partida.list(t.dataset.list).find((x) => x.id === t.dataset.parent), n = Number(t.value);
+        const padre = App.game.list(t.dataset.list).find((x) => x.id === t.dataset.parent), n = Number(t.value);
         const es = padre && n && espaciosDeAsentamiento(t.dataset.list, padre);
-        if (es && N.settlement.move(es.plano, t.dataset.stSpaceOf, n, es.pt.vivos.map((x) => x.id))) { App.as = Object.assign(App.as || {}, { highlight: n }); App.partida.change(); }
+        if (es && N.settlement.move(es.plano, t.dataset.stSpaceOf, n, es.pt.liveOnes.map((x) => x.id))) { App.st = Object.assign(App.st || {}, { highlight: n }); App.game.change(); }
         return;
       }
       if (t.matches("[data-dg-point-of]")) {   // ligar un punto de interés a otra sala del plano de su mazmorra
         const [m, e] = t.value ? t.value.split("|") : [null, null];
-        if (N.dungeon.linkPoint(App.partida.datos, t.dataset.dgPointOf, m, e)) App.partida.change();
+        if (N.dungeon.linkPoint(App.game.datos, t.dataset.dgPointOf, m, e)) App.game.change();
         return;
       }
       if (t.matches("[data-dg-note]")) {   // notas del jugador en una sala o pasillo del plano
-        const mp = N.dungeon.find(App.partida.datos, t.dataset.map), ne = mp && mp.elementos.find((x) => String(x.id) === t.dataset.dgNote);
-        if (ne) { if (t.value.trim()) ne.nota = t.value; else delete ne.nota; App.partida.change(); }
+        const mp = N.dungeon.find(App.game.datos, t.dataset.map), ne = mp && mp.elementos.find((x) => String(x.id) === t.dataset.dgNote);
+        if (ne) { if (t.value.trim()) ne.nota = t.value; else delete ne.nota; App.game.change(); }
         return;
       }
       if (t.matches("[data-st-note]")) {   // notas de un punto de interés, desde el plano del asentamiento
-        App.partida.edit(t.dataset.list, t.dataset.stNote, { notas: t.value.trim() });
+        App.game.edit(t.dataset.list, t.dataset.stNote, { notas: t.value.trim() });
         return;
       }
-      if (t.matches("[data-dg-token-color]")) (App.mz = App.mz || {}).fcolor = t.value;
-      else if (t.matches("[data-dg-token-size]")) (App.mz = App.mz || {}).ftam = Number(t.value);
+      if (t.matches("[data-dg-token-color]")) (App.dg = App.dg || {}).fcolor = t.value;
+      else if (t.matches("[data-dg-token-size]")) (App.dg = App.dg || {}).ftam = Number(t.value);
     });
 
     document.addEventListener("click", (ev) => {
-      if (App.panArrastro) return;
+      if (App.panDragged) return;
       if (!ev.target.closest(".menu-shortcuts")) cerrarMenus();
       const hx = ev.target.closest("[data-hx]");
       if (hx) {
@@ -7804,50 +7804,50 @@ window.Narrador = Narrador;
       }
       const mzFoto = ev.target.closest("[data-dg-open]");
       if (mzFoto) {
-        const st = N.dungeon.state(App.partida.datos);
-        if (N.dungeon.find(App.partida.datos, mzFoto.dataset.dgOpen)) { st.actual = mzFoto.dataset.dgOpen; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
+        const st = N.dungeon.state(App.game.datos);
+        if (N.dungeon.find(App.game.datos, mzFoto.dataset.dgOpen)) { st.actual = mzFoto.dataset.dgOpen; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
         return;
       }
       const mzFi = ev.target.closest(".dg-canvas [data-dg-token], .st-canvas [data-dg-token]");
-      if (mzFi) { const tb = tableroFichas(mzFi); if (tb && !App.mzArrastro) tb.repintar({ fsel: Number(mzFi.dataset.dgToken) }); return; }
-      const mzPon = App.mz && App.mz.pieza && !App.mzArrastro && ev.target.closest(".dg-canvas"), mzPonSvg = mzPon && mzPon.querySelector("svg");
+      if (mzFi) { const tb = tableroFichas(mzFi); if (tb && !App.dgDragged) tb.repaint({ fsel: Number(mzFi.dataset.dgToken) }); return; }
+      const mzPon = App.dg && App.dg.piece && !App.dgDragged && ev.target.closest(".dg-canvas"), mzPonSvg = mzPon && mzPon.querySelector("svg");
       if (mzPonSvg) { colocarPiezaMz(ev, mzPonSvg); return; }
-      if (App.as && App.as.pieza && ev.target.closest(".st-canvas")) { if (App.as.pieza.p.tipo !== "terreno") usarPiezaAs(ev); return; }   // (el terreno se pinta al apretar)
+      if (App.st && App.st.piece && ev.target.closest(".st-canvas")) { if (App.st.piece.p.tipo !== "terreno") usarPiezaAs(ev); return; }   // (el terreno se pinta al apretar)
       const mzPu = ev.target.closest(".dg-canvas [data-dg-door]");
-      if (mzPu) { if (!App.mzArrastro) dialogoMazmorra({ sel: null, psel: App.mz && App.mz.psel === mzPu.dataset.dgDoor ? null : mzPu.dataset.dgDoor }); return; }
+      if (mzPu) { if (!App.dgDragged) dialogoMazmorra({ sel: null, psel: App.dg && App.dg.psel === mzPu.dataset.dgDoor ? null : mzPu.dataset.dgDoor }); return; }
       const mzSvg = ev.target.closest("[data-dg-el], [data-dg-exit]");
-      if (mzSvg && App.mzArrastro) return;
+      if (mzSvg && App.dgDragged) return;
       if (mzSvg) {
         if (mzSvg.dataset.dgExit !== undefined) {
-          const mp = N.dungeon.current(App.partida.datos), sid = mzSvg.dataset.dgExit;
-          if (mp && /^g\d+$/.test(sid)) { if (!App.ocupado) revelarGrupo(mp, Number(sid.slice(1)), null); }
-          else if (mp && N.dungeon.chooseOrigin(mp, Number(sid))) { App.partida.save(); dialogoMazmorra({ msg: T("app.the_next_roll_will_start_from_that") }); }
+          const mp = N.dungeon.current(App.game.datos), sid = mzSvg.dataset.dgExit;
+          if (mp && /^g\d+$/.test(sid)) { if (!App.busy) revelarGrupo(mp, Number(sid.slice(1)), null); }
+          else if (mp && N.dungeon.chooseOrigin(mp, Number(sid))) { App.game.save(); dialogoMazmorra({ msg: T("app.the_next_roll_will_start_from_that") }); }
         }
         else {
           // En el dibujo (con el candado cerrado), tocar algo ya visto también dice que estás ahí; en la lista, solo lo elige.
-          const MZ = N.dungeon, mp = MZ.current(App.partida.datos), id = Number(mzSvg.dataset.dgEl), el = mp && mp.elementos.find((e) => e.id === id);
+          const MZ = N.dungeon, mp = MZ.current(App.game.datos), id = Number(mzSvg.dataset.dgEl), el = mp && mp.elementos.find((e) => e.id === id);
           let msg = "";
-          if (el && mzSvg.closest(".dg-canvas") && !(App.mz && App.mz.libre) && MZ.here(App.partida.datos, mp) !== id && MZ.setHere(App.partida.datos, mp, id)) { App.partida.save(); msg = T("app.you_are_in", { label: el.etiqueta }); }
+          if (el && mzSvg.closest(".dg-canvas") && !(App.dg && App.dg.libre) && MZ.here(App.game.datos, mp) !== id && MZ.setHere(App.game.datos, mp, id)) { App.game.save(); msg = T("app.you_are_in", { label: el.etiqueta }); }
           dialogoMazmorra(msg ? { sel: id, psel: null, msg } : { sel: id, psel: null });
         }
         return;
       }
       const nodoCx = ev.target.closest("[data-cn-node]");
-      if (nodoCx) { dialogoConexiones({ centro: leerRef(nodoCx.dataset.cnNode), resultado: null }); return; }
+      if (nodoCx) { dialogoConexiones({ center: leerRef(nodoCx.dataset.cnNode), resultado: null }); return; }
       const et = ev.target.closest("[data-see-tag]");
       if (et) { ev.preventDefault(); dialogoEditar(et.dataset.seeTag, et.dataset.id); return; }
       const esp = ev.target.closest && ev.target.closest(".st-taken[data-st-space]");
-      if (esp && App.as) {   // un punto de interés en el plano: abre su ficha
-        const pl = N.settlement.ofPlace(App.partida.datos, App.as.id), pid = pl && pl.espacios && pl.espacios[esp.dataset.stSpace];
-        const pel = pid && App.partida.list(App.as.lista).find((x) => x.id === pid);
-        if (pel) { ev.preventDefault(); clicPuntoDeInteres(App.as.lista, pel, pl); return; }
+      if (esp && App.st) {   // un punto de interés en el plano: abre su ficha
+        const pl = N.settlement.ofPlace(App.game.datos, App.st.id), pid = pl && pl.espacios && pl.espacios[esp.dataset.stSpace];
+        const pel = pid && App.game.list(App.st.lista).find((x) => x.id === pid);
+        if (pel) { ev.preventDefault(); clicPuntoDeInteres(App.st.lista, pel, pl); return; }
       }
       const ab = ev.target.closest("[data-open-table]");
       if (ab) { ev.preventDefault(); cerrarMenus(); dialogoTablas(ab.dataset.openTable); return; }
       const vp = ev.target.closest("[data-see-proc]");
       if (vp) { ev.preventDefault(); alternarTiraProc(vp); return; }
       const vd = ev.target.closest("[data-go-journal]");
-      if (vd) { ev.preventDefault(); irAlDiario(vd.dataset.goJournal, vd.dataset.scene); return; }
+      if (vd) { ev.preventDefault(); goToJournal(vd.dataset.goJournal, vd.dataset.scene); return; }
       const ins = ev.target.closest("tr[data-insert]");
       if (ins && !ev.target.closest("a, button")) { insertarEnEntrada(ins.dataset.insert); return; }
       const b = ev.target.closest("button, [data-edit]");
@@ -7855,7 +7855,7 @@ window.Narrador = Narrador;
       const d = b.dataset;
       if (d.stPanel !== undefined) {
         ev.preventDefault();
-        const P = (App.as = App.as || {}).paneles = (App.as.paneles || {});
+        const P = (App.st = App.st || {}).panels = (App.st.panels || {});
         P[d.stPanel] = !P[d.stPanel];
         b.setAttribute("aria-pressed", P[d.stPanel] ? "true" : "false");
         const caja = document.querySelector('[data-st-box="' + d.stPanel + '"]');
@@ -7864,9 +7864,9 @@ window.Narrador = Narrador;
       }
       if (d.int !== undefined) {   // plano interior de un punto de interés (botones de su ficha)
         ev.preventDefault();
-        const el = App.partida.list(d.list).find((x) => x.id === d.id);
-        if (!el || App.ocupado) return;
-        if (d.int === "otro" && !confirm(T("app.roll_another_interior_for_the_current", { visibleName: nombreVisible(d.list, el) }))) return;
+        const el = App.game.list(d.list).find((x) => x.id === d.id);
+        if (!el || App.busy) return;
+        if (d.int === "otro" && !confirm(T("app.roll_another_interior_for_the_current", { visibleName: visibleName(d.list, el) }))) return;
         if (d.int === "abrir") { abrirInterior(d.list, el); return; }
         (async () => { if (!puedeDejarLateral()) return; if (await generarInterior(d.list, el)) abrirInterior(d.list, el); })();
         return;
@@ -7874,55 +7874,55 @@ window.Narrador = Narrador;
       if (d.st !== undefined) {
         ev.preventDefault();
         if (d.st === "zoom") {
-          if (!App.as) return;
+          if (!App.st) return;
           if (d.step === "ajustar") { ajustarAsentamiento(); return; }
-          const z = App.as.zoom || 1;
-          dialogoAsentamiento(App.as.lista, App.as.id, { zoom: Math.min(3, Math.max(0.2, d.step === "mas" ? z * 1.25 : z / 1.25)) });
+          const z = App.st.zoom || 1;
+          dialogoAsentamiento(App.st.lista, App.st.id, { zoom: Math.min(3, Math.max(0.2, d.step === "mas" ? z * 1.25 : z / 1.25)) });
           return;
         }
         if (d.st === "ficha-nueva") {
-          const pl = App.as && N.settlement.ofPlace(App.partida.datos, App.as.id);
+          const pl = App.st && N.settlement.ofPlace(App.game.datos, App.st.id);
           if (!pl) return;
           const pz = pl.plaza || [Math.floor(pl.lado / 2), Math.floor(pl.lado / 2)];
-          const fi = N.dungeon.addSheet(pl, (App.mz && App.mz.fcolor) || "rojo", (App.mz && App.mz.ftam) || 2, { x: pz[0], y: pz[1] });
-          App.partida.save();
-          dialogoAsentamiento(App.as.lista, App.as.id, { fsel: fi.id, msg: T("app.token_added_in_the_square_drag_it") });
+          const fi = N.dungeon.addSheet(pl, (App.dg && App.dg.fcolor) || "rojo", (App.dg && App.dg.ftam) || 2, { x: pz[0], y: pz[1] });
+          App.game.save();
+          dialogoAsentamiento(App.st.lista, App.st.id, { fsel: fi.id, msg: T("app.token_added_in_the_square_drag_it") });
           return;
         }
         // Piezas puestas a mano (panel «Piezas»).
-        const asPl = App.as && N.settlement.ofPlace(App.partida.datos, App.as.id), AS = N.settlement, asRe = (op) => dialogoAsentamiento(App.as.lista, App.as.id, op);
+        const asPl = App.st && N.settlement.ofPlace(App.game.datos, App.st.id), AS = N.settlement, asRe = (op) => dialogoAsentamiento(App.st.lista, App.st.id, op);
         if (d.st === "pieza") {
           const pz = (piezasAsentamiento()[Number(d.g)] || [])[1][Number(d.i)];
-          asRe({ pieza: pz && !(App.as.pieza && App.as.pieza.nombre === pz.nombre) ? pz : null });
+          asRe({ piece: pz && !(App.st.piece && App.st.piece.nombre === pz.nombre) ? pz : null });
           return;
         }
-        if (d.st === "pieza-no") { asRe({ pieza: null }); return; }
+        if (d.st === "pieza-no") { asRe({ piece: null }); return; }
         if (d.st === "olisto") { asRe({ osel: null }); return; }
         if (d.st === "deshacer") {
-          const pila = App.asHist && App.asHist[App.as.id];
-          if (asPl && pila && pila.length) { AS.returnTo(asPl, pila.pop()); App.partida.save(); asRe({ osel: null, msg: T("app.the_last_change_was_undone") }); }
+          const pila = App.settlementHistory && App.settlementHistory[App.st.id];
+          if (asPl && pila && pila.length) { AS.returnTo(asPl, pila.pop()); App.game.save(); asRe({ osel: null, msg: T("app.the_last_change_was_undone") }); }
           return;
         }
         if (d.st === "omover" || d.st === "otamano" || d.st === "oquitar") {
-          const ref = App.as.osel;
+          const ref = App.st.osel;
           if (!asPl || !AS.object(asPl, ref)) return;
           pasoAsentamiento(asPl);
           const ok = d.st === "omover" ? AS.moveObject(asPl, ref, Number(d.dx), Number(d.dy)) : d.st === "otamano" ? AS.resizeObject(asPl, ref, d.axis, Number(d.change)) : AS.removeObject(asPl, ref);
-          if (!ok) { App.asHist[App.as.id].pop(); asRe({ msg: d.st === "omover" ? T("app.it_cant_go_off_the_plan") : T("app.not_possible_it_cant_be_smaller_than") }); return; }
-          App.partida.save();
+          if (!ok) { App.settlementHistory[App.st.id].pop(); asRe({ msg: d.st === "omover" ? T("app.it_cant_go_off_the_plan") : T("app.not_possible_it_cant_be_smaller_than") }); return; }
+          App.game.save();
           asRe(d.st === "oquitar" ? { osel: null, msg: T("app.removed_it_can_be_undone_from_pieces") } : {});
           return;
         }
-        const el = App.partida.list(d.list).find((x) => x.id === d.id);
+        const el = App.game.list(d.list).find((x) => x.id === d.id);
         if (!el) return;
-        if (d.st === "otro" && !confirm(T("app.roll_another_plan_for_the_current_one", { visibleName: nombreVisible(d.list, el) }))) return;
+        if (d.st === "otro" && !confirm(T("app.roll_another_plan_for_the_current_one", { visibleName: visibleName(d.list, el) }))) return;
         if (d.st === "generar" || d.st === "otro") generarPlanoAsentamiento(d.list, el);
         dialogoAsentamiento(d.list, d.id, d.st === "otro" ? { highlight: 0 } : { zoom: null, highlight: Number(d.space) || 0 });
         return;
       }
       if (d.dgPanel !== undefined) {
         ev.preventDefault();
-        const P = App.mz.paneles = App.mz.paneles || {};
+        const P = App.dg.panels = App.dg.panels || {};
         P[d.dgPanel] = !P[d.dgPanel];
         b.setAttribute("aria-pressed", P[d.dgPanel] ? "true" : "false");
         const caja = document.querySelector('[data-dg-box="' + d.dgPanel + '"]');
@@ -7931,70 +7931,70 @@ window.Narrador = Narrador;
       }
       if (d.dg !== undefined) {
         ev.preventDefault();
-        const MZ = N.dungeon, datos = App.partida.datos, mp = MZ.current(datos);
+        const MZ = N.dungeon, datos = App.game.datos, mp = MZ.current(datos);
         if (d.dg === "abrir") { dialogoMazmorra({ libre: false }); ajustarMazmorra(); }
         else if (d.dg === "plano") { const st = MZ.state(datos); if (MZ.find(datos, d.id)) { st.actual = d.id; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); } }
         else if (d.dg === "ver-punto") {   // desde la ficha de un punto de interés: el plano con su sala elegida
           const p = MZ.pointOf(datos, d.id);
-          if (p) { MZ.state(datos).actual = p.mapa.id; App.partida.save(); dialogoMazmorra({ sel: p.el.id, libre: false }); }
+          if (p) { MZ.state(datos).actual = p.mapa.id; App.game.save(); dialogoMazmorra({ sel: p.el.id, libre: false }); }
         }
         else if (d.dg === "ficha") {
-          const el = App.partida.list(d.list).find((x) => x.id === d.id);
-          if (el) { const m = MZ.ofPlace(datos, el, true); const st = MZ.state(datos); st.actual = m.id; st.visto = el.id; App.partida.save(); dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
+          const el = App.game.list(d.list).find((x) => x.id === d.id);
+          if (el) { const m = MZ.ofPlace(datos, el, true); const st = MZ.state(datos); st.actual = m.id; st.visto = el.id; App.game.save(); dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
         }
         else if (d.dg === "nivel") {
           const dest = mp && MZ.levels(datos, mp).find((x) => (x.nivel || 0) === (mp.nivel || 0) + Number(d.dir));
           // Cambiar de nivel no toca el zoom: se marca el nivel como ya ajustado para que no se reajuste solo.
-          if (dest) { MZ.state(datos).actual = dest.id; App.partida.save(); dialogoMazmorra({ sel: null, ajusteMapa: dest.id, ajusteCant: MZ.view(datos, dest).elementos.length }); }
+          if (dest) { MZ.state(datos).actual = dest.id; App.game.save(); dialogoMazmorra({ sel: null, mapAdjust: dest.id, countAdjust: MZ.view(datos, dest).elementos.length }); }
         }
-        else if (d.dg === "deshacer") { const ok = mp && MZ.undo(mp); App.partida.save(); dialogoMazmorra({ sel: null, msg: ok ? T("app.the_last_placement_was_undone") : T("app.there_is_nothing_to_undo") }); repintarDiarioQuieto(); }
+        else if (d.dg === "deshacer") { const ok = mp && MZ.undo(mp); App.game.save(); dialogoMazmorra({ sel: null, msg: ok ? T("app.the_last_placement_was_undone") : T("app.there_is_nothing_to_undo") }); repaintJournalStill(); }
         else if (d.dg === "puerta-mover" || d.dg === "puerta-secreta" || d.dg === "puerta-quitar") {
           const [px, py, pd] = String(d.pos).split(",").map(Number);
           if (d.dg === "puerta-mover") {
             const q = mp && MZ.moveDoor(mp, px, py, pd, Number(d.dx), Number(d.dy));
-            if (q) App.partida.save();
+            if (q) App.game.save();
             dialogoMazmorra(q ? { psel: q.x + "," + q.y + "," + q.d } : { msg: T("app.the_door_has_to_stay_on_the") });
-          } else if (d.dg === "puerta-secreta") { if (mp && MZ.secretDoor(mp, px, py, pd, !!d.yes)) App.partida.save(); dialogoMazmorra({}); }
-          else { if (mp && MZ.removeDoor(mp, px, py, pd, !!d.open)) App.partida.save(); dialogoMazmorra({ psel: null, msg: d.open ? T("app.an_open_passage_was_left_without_a") : T("app.door_removed_it_can_be_undone") }); }
-          repintarDiarioQuieto();
+          } else if (d.dg === "puerta-secreta") { if (mp && MZ.secretDoor(mp, px, py, pd, !!d.yes)) App.game.save(); dialogoMazmorra({}); }
+          else { if (mp && MZ.removeDoor(mp, px, py, pd, !!d.open)) App.game.save(); dialogoMazmorra({ psel: null, msg: d.open ? T("app.an_open_passage_was_left_without_a") : T("app.door_removed_it_can_be_undone") }); }
+          repaintJournalStill();
         }
-        else if (d.dg === "borrar") { if (mp && MZ.remove(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({ sel: null, msg: T("app.removed_from_the_map_it_can_be") }); repintarDiarioQuieto(); }
-        else if (d.dg === "mover") { if (mp && MZ.move(mp, Number(d.id), Number(d.dx), Number(d.dy))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
-        else if (d.dg === "girar") { if (mp && MZ.rotate(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
+        else if (d.dg === "borrar") { if (mp && MZ.remove(mp, Number(d.id))) App.game.save(); dialogoMazmorra({ sel: null, msg: T("app.removed_from_the_map_it_can_be") }); repaintJournalStill(); }
+        else if (d.dg === "mover") { if (mp && MZ.move(mp, Number(d.id), Number(d.dx), Number(d.dy))) App.game.save(); dialogoMazmorra({}); repaintJournalStill(); }
+        else if (d.dg === "girar") { if (mp && MZ.rotate(mp, Number(d.id))) App.game.save(); dialogoMazmorra({}); repaintJournalStill(); }
         else if (d.dg === "tamano") {
           const ok = mp && MZ.resize(mp, Number(d.id), d.axis, Number(d.change));
-          if (ok) App.partida.save();
+          if (ok) App.game.save();
           dialogoMazmorra({ msg: ok ? "" : T("app.it_cant_be_made_any_smaller") });
-          repintarDiarioQuieto();
+          repaintJournalStill();
         }
         else if (d.dg === "pieza") {
           const pz = ((piezasMazmorra(mp && N.interior && N.interior.is(datos, mp))[Number(d.g)] || [])[1] || [])[Number(d.i)];
-          dialogoMazmorra({ pieza: pz && !(App.mz.pieza && App.mz.pieza.nombre === pz.nombre) ? pz : null });
+          dialogoMazmorra({ piece: pz && !(App.dg.piece && App.dg.piece.nombre === pz.nombre) ? pz : null });
         }
-        else if (d.dg === "pieza-no") dialogoMazmorra({ pieza: null });
-        else if (d.dg === "ficha-nueva") { if (mp) { const fi = MZ.addSheet(mp, App.mz.fcolor || "rojo", App.mz.ftam || 2); App.partida.save(); dialogoMazmorra({ fsel: fi.id, msg: T("app.token_added_drag_it_wherever_you_like") }); repintarDiarioQuieto(); } }
-        else if (d.dg === "nuevo") { MZ.createNew(datos, ""); App.partida.save(); dialogoMazmorra({ sel: null, msg: T("app.new_empty_map_the_next_room_or") }); }
+        else if (d.dg === "pieza-no") dialogoMazmorra({ piece: null });
+        else if (d.dg === "ficha-nueva") { if (mp) { const fi = MZ.addSheet(mp, App.dg.fcolor || "rojo", App.dg.ftam || 2); App.game.save(); dialogoMazmorra({ fsel: fi.id, msg: T("app.token_added_drag_it_wherever_you_like") }); repaintJournalStill(); } }
+        else if (d.dg === "nuevo") { MZ.createNew(datos, ""); App.game.save(); dialogoMazmorra({ sel: null, msg: T("app.new_empty_map_the_next_room_or") }); }
         else if (d.dg === "zoom" && d.step === "uno") {
           // 100 % y centrado en «Estás acá» (si este nivel no lo tiene, en el medio del plano).
-          dialogoMazmorra({ zoom: 1, zoomManual: true });
+          dialogoMazmorra({ zoom: 1, manualZoom: true });
           const n = $(".dg-canvas"), sv = n && n.querySelector("svg");
           const obj = n && (n.querySelector(".dg-here") || sv);
           if (obj) { const r = obj.getBoundingClientRect(), rn = n.getBoundingClientRect(); n.scrollLeft = n.scrollLeft + (r.left + r.width / 2 - rn.left) - n.clientWidth / 2; n.scrollTop = n.scrollTop + (r.top + r.height / 2 - rn.top) - n.clientHeight / 2; }
         }
-        else if (d.dg === "zoom" && d.step === "ajustar") { App.mz.zoomManual = false; ajustarMazmorra(); }
-        else if (d.dg === "candado") dialogoMazmorra({ libre: !App.mz.libre });
+        else if (d.dg === "zoom" && d.step === "ajustar") { App.dg.manualZoom = false; ajustarMazmorra(); }
+        else if (d.dg === "candado") dialogoMazmorra({ libre: !App.dg.libre });
         else if (d.dg === "generar") { if (mp) generarMazmorra(mp); }
-        else if (d.dg === "ver") { const gen = mp && MZ.generatedOne(datos, mp); if (gen) { gen.ver = !gen.ver; App.partida.save(); dialogoMazmorra({ sel: null, msg: gen.ver ? T("app.the_whole_dungeon_is_shown_what_you") : T("app.what_you_havent_explored_is_hidden") }); repintarDiarioQuieto(); } }
-        else if (d.dg === "zoom") { const z = (App.mz && App.mz.zoom) || 1; dialogoMazmorra({ zoomManual: true, zoom: Math.min(3, Math.max(0.3, d.step === "mas" ? z * 1.25 : z / 1.25)) }); }
+        else if (d.dg === "ver") { const gen = mp && MZ.generatedOne(datos, mp); if (gen) { gen.ver = !gen.ver; App.game.save(); dialogoMazmorra({ sel: null, msg: gen.ver ? T("app.the_whole_dungeon_is_shown_what_you") : T("app.what_you_havent_explored_is_hidden") }); repaintJournalStill(); } }
+        else if (d.dg === "zoom") { const z = (App.dg && App.dg.zoom) || 1; dialogoMazmorra({ manualZoom: true, zoom: Math.min(3, Math.max(0.3, d.step === "mas" ? z * 1.25 : z / 1.25)) }); }
         return;
       }
       if (d.cn !== undefined) {
         ev.preventDefault();
         if (d.cn === "emparejar") dialogoRevisarEmparejados();
-        else if (d.cn === "abrir") dialogoConexiones(d.list ? { centro: { lista: d.list, id: d.id }, resultado: null } : { resultado: null });
-        else if (d.cn === "centrar") dialogoConexiones({ centro: { lista: d.list, id: d.id }, resultado: null });
-        else if (d.cn === "ficha") { if (App.cx && App.cx.centro) dialogoEditar(App.cx.centro.lista, App.cx.centro.id); }
-        else if (d.cn === "borrar") { CX.remove(App.partida, d.id); dialogoConexiones({ resultado: null, msg: T("app.connection_removed") }); }
+        else if (d.cn === "abrir") dialogoConexiones(d.list ? { center: { lista: d.list, id: d.id }, resultado: null } : { resultado: null });
+        else if (d.cn === "centrar") dialogoConexiones({ center: { lista: d.list, id: d.id }, resultado: null });
+        else if (d.cn === "ficha") { if (App.cx && App.cx.center) dialogoEditar(App.cx.center.lista, App.cx.center.id); }
+        else if (d.cn === "borrar") { CX.remove(App.game, d.id); dialogoConexiones({ resultado: null, msg: T("app.connection_removed") }); }
         else if (d.cn === "elegir") { elegirPorConexion(); dialogoConexiones(); }
         return;
       }
@@ -8006,34 +8006,34 @@ window.Narrador = Narrador;
         const o = Object.assign({}, App.prefs.ocultarTachados);
         if (o[d.crossedList]) delete o[d.crossedList]; else o[d.crossedList] = true;
         App.prefs.ocultarTachados = o;
-        guardarPreferencias();
-        pintarPanel();
+        savePreferences();
+        renderPanel();
       }
       else if (d.expand !== undefined) { ev.preventDefault(); expandirSeccion(d.expand); } // dentro de un <summary>: que no pliegue
-      else if (d.ctxOpen !== undefined) dialogoContexto({ sel: d.ctxOpen, borrando: null });
-      else if (d.ctxNew !== undefined) { const n = App.partida.addContext({ titulo: "", texto: "" }); dialogoContexto({ sel: n.id, borrando: null, enfocar: true }); }
-      else if (d.ctxMove !== undefined) { App.partida.moveContext(d.ctxMove, Number(d.delta)); dialogoContexto(); }
-      else if (d.ctxDelete !== undefined) dialogoContexto({ borrando: d.ctxDelete });
-      else if (d.ctxDeleteNo !== undefined) dialogoContexto({ borrando: null });
-      else if (d.ctxDeleteOk !== undefined) { App.partida.deleteContext(d.ctxDeleteOk); dialogoContexto({ sel: null, borrando: null }); }
+      else if (d.ctxOpen !== undefined) contextDialog({ sel: d.ctxOpen, deleting: null });
+      else if (d.ctxNew !== undefined) { const n = App.game.addContext({ titulo: "", texto: "" }); contextDialog({ sel: n.id, deleting: null, focusOn: true }); }
+      else if (d.ctxMove !== undefined) { App.game.moveContext(d.ctxMove, Number(d.delta)); contextDialog(); }
+      else if (d.ctxDelete !== undefined) contextDialog({ deleting: d.ctxDelete });
+      else if (d.ctxDeleteNo !== undefined) contextDialog({ deleting: null });
+      else if (d.ctxDeleteOk !== undefined) { App.game.deleteContext(d.ctxDeleteOk); contextDialog({ sel: null, deleting: null }); }
       else if (d.ctxMark !== undefined) {
-        const n = App.partida.contextNotes().find((x) => x.id === d.ctxMark);
-        const r = n ? N.interpreter.suggestMarks(n.texto, App.content, App.partida) : null;
+        const n = App.game.contextNotes().find((x) => x.id === d.ctxMark);
+        const r = n ? N.interpreter.suggestMarks(n.texto, App.content, App.game) : null;
         if (r) {
           const antes = n.texto;
-          App.partida.editContext(n.id, { texto: r.texto });
-          for (const m of r.marcas) App.partida.mention(m.lista, m.nombre);
+          App.game.editContext(n.id, { texto: r.texto });
+          for (const m of r.marcas) App.game.mention(m.lista, m.nombre);
           // Si el registro tiene esa misma nota, también queda con los símbolos.
-          const ent = App.partida.datos.diario.slice().reverse().find((x) => x.tipo === "contexto" && x.notaId === n.id && x.texto === antes);
-          if (ent) { ent.texto = r.texto; App.partida.change(); pintarDiario(); }
+          const ent = App.game.datos.diario.slice().reverse().find((x) => x.tipo === "contexto" && x.notaId === n.id && x.texto === antes);
+          if (ent) { ent.texto = r.texto; App.game.change(); renderJournal(); }
         }
-        dialogoContexto({ msg: T("app.symbols_added_2") });
+        contextDialog({ msg: T("app.symbols_added_2") });
       }
-      else if (d.ctxMarkNo !== undefined) { const n = App.partida.contextNotes().find((x) => x.id === d.ctxMarkNo); App.ctx.ignoradas = Object.assign({}, App.ctx.ignoradas, { [d.ctxMarkNo]: n ? n.texto : "" }); dialogoContexto(); }
-      else if (d.ctxNote !== undefined) { App.partida.add(d.ctxNote, { nombre: d.name }); dialogoContexto(); }
-      else if (d.ctxSkip !== undefined) { if (App.pedirCtx) App.pedirCtx.end(null); cerrarDialogo(); }
+      else if (d.ctxMarkNo !== undefined) { const n = App.game.contextNotes().find((x) => x.id === d.ctxMarkNo); App.ctx.ignoredOnes = Object.assign({}, App.ctx.ignoredOnes, { [d.ctxMarkNo]: n ? n.texto : "" }); contextDialog(); }
+      else if (d.ctxNote !== undefined) { App.game.add(d.ctxNote, { nombre: d.name }); contextDialog(); }
+      else if (d.ctxSkip !== undefined) { if (App.askCtx) App.askCtx.end(null); closeDialog(); }
       else if (d.confirm !== undefined) confirmar();
-      else if (d.cancel !== undefined) { App.interp = null; pintarInterpretacion(); entrada.focus(); }
+      else if (d.cancel !== undefined) { App.interp = null; renderInterpretation(); entrada.focus(); }
       else if (d.usePrevious !== undefined) usarPrevia();
       else if (d.cancelQuestion !== undefined) cancelarPregunta();
       else if (d.otherTable !== undefined) pintarPregunta(true);
@@ -8042,61 +8042,61 @@ window.Narrador = Narrador;
       else if (d.answerFree !== undefined) responder(($("#free-answer").value || "").trim(), true);
       else if (b.id === "send-note") enviar(true);
       else if (d.pin !== undefined) alternarFijo(Number(d.pin));
-      else if (d.move !== undefined) { App.moviendo = App.moviendo === Number(d.move) ? null : Number(d.move); pintarAtajos(); }
+      else if (d.move !== undefined) { App.moving = App.moving === Number(d.move) ? null : Number(d.move); renderShortcuts(); }
       else if (d.shortcutsView !== undefined) cambiarVistaAtajos(d.shortcutsView);
       else if (d.withdraw !== undefined) {
-        const e = App.partida.journalEntry(d.withdraw);
-        if (e && e.interp && !App.ocupado) ejecutarInterp(U.clone(e.interp), { reemplaza: e.id, forzar: true });
+        const e = App.game.journalEntry(d.withdraw);
+        if (e && e.interp && !App.busy) ejecutarInterp(U.clone(e.interp), { reemplaza: e.id, force: true });
       }
       else if (d.learn !== undefined) cambiarAprendizaje(d.learn, d.value === "1");
-      else if (d.editNote !== undefined) abrirEditorNota(d.editNote, "editar");
-      else if (d.noteAbout !== undefined) abrirEditorNota(d.noteAbout, "agregar");
-      else if (d.interpret !== undefined) abrirEditorNota(d.interpret, "interpretar");
-      else if (d.ai !== undefined) accionIA(d.ai, d.id);
+      else if (d.editNote !== undefined) openNoteEditor(d.editNote, "editar");
+      else if (d.noteAbout !== undefined) openNoteEditor(d.noteAbout, "agregar");
+      else if (d.interpret !== undefined) openNoteEditor(d.interpret, "interpretar");
+      else if (d.ai !== undefined) aiAction(d.ai, d.id);
       else if (d.deleteMeaning !== undefined) {
-        if (confirm(T("app.delete_this_interpretation_the_roll"))) { App.partida.deleteMeaning(d.deleteMeaning); repintarDiarioQuieto(); }
+        if (confirm(T("app.delete_this_interpretation_the_roll"))) { App.game.deleteMeaning(d.deleteMeaning); repaintJournalStill(); }
       }
-      else if (d.reopenScene !== undefined) { App.partida.reopenScene(Number(d.reopenScene)); pintarDiario(); }
+      else if (d.reopenScene !== undefined) { App.game.reopenScene(Number(d.reopenScene)); renderJournal(); }
       else if (d.entryButton !== undefined) {
-        const e = App.partida.journalEntry(d.entryButton);
+        const e = App.game.journalEntry(d.entryButton);
         const g = e && e.botones ? e.botones[Number(d.g)] : null;
         const bt = g && g.botones ? g.botones[Number(d.b)] : null;
         if (bt) {
           // Con el nombre de hoy de cada elemento nombrado (por si se renombró después de dejar el botón).
           const parametros = Object.assign({}, bt.parametros);
           for (const [k, r] of Object.entries(bt.refs || {})) {
-            const el = App.partida.list(r.lista).find((x) => x.id === r.id);
-            if (el) parametros[k] = App.partida.uniqueName(r.lista, el);
+            const el = App.game.list(r.lista).find((x) => x.id === r.id);
+            if (el) parametros[k] = App.game.uniqueName(r.lista, el);
           }
           // Lo escrito en el cuadro del grupo (`con_texto`), si hay: va arriba del resultado, como lo que hace el jugador.
           const clave = d.entryButton + ":" + d.g;
           const campo = g.con_texto ? b.closest(".result-buttons").querySelector("[data-text-buttons]") : null;
-          const textoJugador = ((campo ? campo.value : (App.textosBotones || {})[clave]) || "").trim();
-          if (App.textosBotones) delete App.textosBotones[clave];
+          const textoJugador = ((campo ? campo.value : (App.buttonTexts || {})[clave]) || "").trim();
+          if (App.buttonTexts) delete App.buttonTexts[clave];
           lanzarAccion(Object.assign({}, bt, { parametros, texto_jugador: textoJugador || undefined }));
         }
       }
-      else if (d.hints !== undefined) alternarPistas(d.hints);
-      else if (d.fold !== undefined) alternarPlegado(d.fold, Number(d.g));
+      else if (d.hints !== undefined) toggleHints(d.hints);
+      else if (d.fold !== undefined) toggleCollapsed(d.fold, Number(d.g));
       else if (d.hintsCopy !== undefined) {
-        copiarTexto(textoPistas(d.hintsCopy), (ok) => { b.textContent = ok ? T("app.copied") : T("app.could_not_copy"); setTimeout(() => { b.textContent = T("app.copy_as_text"); }, 1800); });
+        copyText(hintsText(d.hintsCopy), (ok) => { b.textContent = ok ? T("app.copied") : T("app.could_not_copy"); setTimeout(() => { b.textContent = T("app.copy_as_text"); }, 1800); });
       }
-      else if (d.hintsMore !== undefined) pistasTirarMas(Number(d.hintsMore), d.entry);
-      else if (d.cancelNote !== undefined) abrirEditorNota(null);
+      else if (d.hintsMore !== undefined) hintsRollMore(Number(d.hintsMore), d.entry);
+      else if (d.cancelNote !== undefined) openNoteEditor(null);
       else if (d.roll !== undefined) tirarPendiente(d.roll, false);
-      else if (d.drop !== undefined) soltarRetenida(d.drop);
+      else if (d.drop !== undefined) releaseHeld(d.drop);
       else if (d.reroll !== undefined) {
         // Otra tirada en la misma tabla, debajo; la anterior queda en el diario.
         // Pedido del jugador (2026-12-16): si la tirada dibujó en el plano de una mazmorra (una sala, un pasillo…), no se tira
         // otra desde lo nuevo (era abrir la puerta siguiente): se saca lo que dibujó y se vuelve a tirar desde el mismo lugar;
         // la anterior queda tachada, como al corregir la etiqueta.
-        const e = App.partida.journalEntry(d.reroll);
-        if (e && e.interp && !App.ocupado) {
+        const e = App.game.journalEntry(d.reroll);
+        if (e && e.interp && !App.busy) {
           const it = U.clone(e.interp);
           it.contexto = null; // la nota previa ya está en el diario: no repetirla
-          const enPlano = !!(e.mazmorra && N.dungeon && N.dungeon.undoable(App.partida.datos, e.mazmorra));
+          const enPlano = !!(e.mazmorra && N.dungeon && N.dungeon.undoable(App.game.datos, e.mazmorra));
           // Lo escrito en los carteles de texto vuelve precargado, y lo que la tirada marcó para mantener se mantiene.
-          ejecutarInterp(it, { forzar: true, libres: e.libres || null, conservados: e.conservados || null, reemplaza: enPlano ? e.id : undefined });
+          ejecutarInterp(it, { force: true, libres: e.libres || null, conservados: e.conservados || null, reemplaza: enPlano ? e.id : undefined });
         }
       }
       else if (d.discardSuggestion !== undefined) descartarSugerencia(b.closest("form"));
@@ -8104,32 +8104,32 @@ window.Narrador = Narrador;
       else if (d.searchMenu !== undefined) alternarBuscaMenu();
       else if (d.rollTableMenu !== undefined) {
         const t = App.content.tablas[d.rollTableMenu];
-        if (t && !App.ocupado) {
-          if (App.buscaMenu) { App.buscaMenu.abierto = false; App.buscaMenu.q = ""; pintarAtajos(); }
-          correr(t.id, { texto: "" }, { texto: "$" + t.nombre, interpretacion: T("app.table_3", { name: t.nombre }) });
+        if (t && !App.busy) {
+          if (App.menuSearch) { App.menuSearch.abierto = false; App.menuSearch.q = ""; renderShortcuts(); }
+          runSteps(t.id, { texto: "" }, { texto: "$" + t.nombre, interpretacion: T("app.table_3", { name: t.nombre }) });
         }
       }
       else if (d.shortcut !== undefined) {
         cerrarMenus();
-        if (App.buscaMenu && App.buscaMenu.abierto) { App.buscaMenu.abierto = false; App.buscaMenu.q = ""; pintarAtajos(); }
-        lanzarAtajo(Number(d.shortcut));
+        if (App.menuSearch && App.menuSearch.abierto) { App.menuSearch.abierto = false; App.menuSearch.q = ""; renderShortcuts(); }
+        launchShortcut(Number(d.shortcut));
       }
-      else if (d.bar !== undefined) moverBarra(d.bar, d.id, d.field, Number(d.delta));
+      else if (d.bar !== undefined) moveBar(d.bar, d.id, d.field, Number(d.delta));
       else if (d.value !== undefined) {
         const def = App.content.estado.valores[d.value];
-        App.partida.setValue(d.value, App.partida.value(d.value, def) + Number(d.delta), def);
+        App.game.setValue(d.value, App.game.value(d.value, def) + Number(d.delta), def);
       }
       else if (d.close !== undefined) {
-        const el = App.partida.list(d.close).find((x) => x.id === d.id);
-        App.partida.edit(d.close, d.id, { cerrado: !el.cerrado });
+        const el = App.game.list(d.close).find((x) => x.id === d.id);
+        App.game.edit(d.close, d.id, { cerrado: !el.cerrado });
       }
       else if (d.edit !== undefined) dialogoEditar(d.edit, d.id);
-      else if (d.delete !== undefined) { if (confirm(preguntaBorrarDiario(d.delete))) { App.partida.deleteFromJournal(d.delete); pintarDiario(); } }
+      else if (d.delete !== undefined) { if (confirm(askDeleteJournal(d.delete))) { App.game.deleteFromJournal(d.delete); renderJournal(); } }
       else if (d.noScene !== undefined) {
-        if (d.noScene === "contexto") abrirDialogo("<h2>" + T("app.new_context_note") + '</h2><form class="no-scene-ctx"><label>' + T("app.title_of_the_context_note") + '<input name="titulo" required autocomplete="off"></label><blockquote>' + esc(App.sinEscena) + '</blockquote><div class="row"><button class="primary">' + T("app.create") + '</button> <button type="button" data-close-dialog>' + T("app.cancel") + "</button></div></form>", (c) => c.querySelector("input").focus());
+        if (d.noScene === "contexto") openDialog("<h2>" + T("app.new_context_note") + '</h2><form class="no-scene-ctx"><label>' + T("app.title_of_the_context_note") + '<input name="titulo" required autocomplete="off"></label><blockquote>' + esc(App.noScene) + '</blockquote><div class="row"><button class="primary">' + T("app.create") + '</button> <button type="button" data-close-dialog>' + T("app.cancel") + "</button></div></form>", (c) => c.querySelector("input").focus());
         else resolverSinEscena(d.noScene);
       }
-      else if (d.closeDialog !== undefined) cerrarDialogo();
+      else if (d.closeDialog !== undefined) closeDialog();
       else if (d.welcome !== undefined) preguntarEjemplo(N.help.welcome.preguntas[Number(d.welcome)]);
       else if (d.action === "partidas") dialogoPartidas();
       else if (d.action === "paquetes") dialogoPaquetes();
@@ -8138,8 +8138,8 @@ window.Narrador = Narrador;
       else if (d.action === "ayuda") dialogoAyuda();
       else if (d.action === "guias") N.help.dialog();
       else if (d.action === "exportar") {
-        const n = App.partida.datos.nombre.replace(/[^\p{L}\p{N}_-]+/gu, "-");
-        descargar("the-adventure-table-" + n + "-" + new Date().toISOString().slice(0, 10) + ".json", App.partida.exportGame());
+        const n = App.game.datos.nombre.replace(/[^\p{L}\p{N}_-]+/gu, "-");
+        descargar("the-adventure-table-" + n + "-" + new Date().toISOString().slice(0, 10) + ".json", App.game.exportGame());
       }
       else if (d.action === "exportar-aprendizaje") descargar("the-adventure-table-correcciones-" + (N.language.partida === "es" ? "" : N.language.partida + "-") + new Date().toISOString().slice(0, 10) + ".json", N.learning.exportGame());
       else if (d.action === "olvidar-todo") { if (confirm(T("app.forget_all_the_learned_corrections"))) { N.learning.deleteAll(); dialogoOpciones(); } }
@@ -8147,12 +8147,12 @@ window.Narrador = Narrador;
       else if (d.action === "importar-partida") elegirArchivo((t) => importarPartida(t));
       else if (d.action === "importar-paquete") elegirArchivo((t) => {
         const p = N.packs.importPack(t);
-        if (!App.partida.datos.paquetes.includes(p.id)) App.partida.datos.paquetes.push(p.id);
-        App.partida.save();
-        reconstruir();
+        if (!App.game.datos.paquetes.includes(p.id)) App.game.datos.paquetes.push(p.id);
+        App.game.save();
+        rebuild();
         dialogoPaquetes();
       });
-      else if (d.openGame) { usarPartida(N.Game.open(d.openGame)); cerrarDialogo(); }
+      else if (d.openGame) { useGame(N.Game.open(d.openGame)); closeDialog(); }
       else if (d.gameBackup) { const t = N.storage.read("narrador.respaldo." + d.gameBackup); if (t) descargar("narrador-copia-de-antes-" + d.gameBackup + ".json", t); }
       else if (d.deleteGame) {
         if (confirm(T("app.send_this_game_to_the_trash_you"))) { N.Game.remove(d.deleteGame); liberado(); }
@@ -8191,30 +8191,30 @@ window.Narrador = Narrador;
       else if (d.restorePack) {
         if (confirm(T("app.discard_your_version_of_and_go_back", { restorePack: d.restorePack }))) {
           N.packs.restore(d.restorePack);
-          reconstruir();
+          rebuild();
           dialogoPaquetes();
         }
       }
       else if (d.up || d.down) {
-        const l = App.partida.datos.paquetes, id = d.up || d.down, i = l.indexOf(id), j = d.up ? i + 1 : i - 1; // la lista guardada va al revés de lo que se ve
-        if (i >= 0 && j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; App.partida.save(); reconstruir(); dialogoPaquetes(); }
+        const l = App.game.datos.paquetes, id = d.up || d.down, i = l.indexOf(id), j = d.up ? i + 1 : i - 1; // la lista guardada va al revés de lo que se ve
+        if (i >= 0 && j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; App.game.save(); rebuild(); dialogoPaquetes(); }
       }
       else if (d.deletePack) {
         if (confirm(T("app.remove_the_pack_from_this_browser", { deletePack: d.deletePack }))) {
           const reemplazaba = (N.packs.available.get(d.deletePack) || { datos: {} }).datos.reemplaza;
           N.packs.deleteImported(d.deletePack);
           // Que la partida no quede apuntando a un paquete que ya no está: vuelve al que la copia reemplazaba.
-          const l = App.partida.datos.paquetes, i = l.indexOf(d.deletePack);
+          const l = App.game.datos.paquetes, i = l.indexOf(d.deletePack);
           if (i >= 0) {
             if (reemplazaba && N.packs.available.has(reemplazaba) && !l.includes(reemplazaba)) l[i] = reemplazaba; else l.splice(i, 1);
-            App.partida.save();
+            App.game.save();
           }
-          reconstruir();
+          rebuild();
           dialogoPaquetes();
         }
       }
-      else if (d.reset !== undefined) { App.partida.datos.opciones = {}; App.partida.save(); dialogoOpciones(); }
-      else if (d.rollTable) { cerrarDialogo(); correr(d.rollTable, { texto: "" }, { texto: "", interpretacion: T("app.table_roll") }); }
+      else if (d.reset !== undefined) { App.game.datos.opciones = {}; App.game.save(); dialogoOpciones(); }
+      else if (d.rollTable) { closeDialog(); runSteps(d.rollTable, { texto: "" }, { texto: "", interpretacion: T("app.table_roll") }); }
       else if (d.map !== undefined) {
         if (d.mapHead) ev.preventDefault();   // en el título de la sección: que no la pliegue
         const cfgM = configMapa(d.map);
@@ -8225,76 +8225,76 @@ window.Narrador = Narrador;
       else if (d.generateMap !== undefined) dialogoGenerarMapa(d.generateMap);
       else if (d.complete !== undefined) {
         const m = b.closest(".dlg-map");
-        if (!m || App.ocupado) return;
+        if (!m || App.busy) return;
         const terr = $("#map-info select[data-map-terrain]"), lista = m.dataset.list;
-        App.ocupado = true;
+        App.busy = true;
         completarCasilla(lista, d.complete, d.item, terr ? terr.value : d.terrain || null)
-          .then((msg) => { App.ocupado = false; dialogoMapa(lista, d.complete, msg); })
-          .catch((e) => { App.ocupado = false; alert(T("app.could_not_complete_the_hex", { message: e.message })); });
+          .then((msg) => { App.busy = false; dialogoMapa(lista, d.complete, msg); })
+          .catch((e) => { App.busy = false; alert(T("app.could_not_complete_the_hex", { message: e.message })); });
       }
       else if (d.completeAction !== undefined) {
         // «Tirar y entrar» en una casilla sin anotar: se completa la casilla y se corre la acción del paquete sobre ella.
         const m = b.closest(".dlg-map");
-        if (!m || App.ocupado) return;
+        if (!m || App.busy) return;
         const lista = m.dataset.list, k = m.dataset.sel, def = App.content.estado.listas[lista];
         const a = (def.mapa.al_llegar_acciones || [])[Number(d.completeAction)];
         const terr = $("#map-info select[data-map-terrain]");
         if (!a || !a.procedimiento) return;
-        App.ocupado = true;
+        App.busy = true;
         completarCasilla(lista, k, null, terr ? terr.value : d.terrain || null)
           .then((msg) => {
-            App.ocupado = false;
+            App.busy = false;
             const celda = celdasMapa(lista).celdas.get(k);
             if (!celda) { dialogoMapa(lista, k, msg); return; }
-            App.partida.mention(lista, App.partida.uniqueName(lista, celda.items[0]), celda.items[0].id);
-            cerrarDialogo();
-            correr(a.procedimiento, Object.assign({ texto: "" }, a.entrada || {}), { texto: "", interpretacion: a.texto || "" });
+            App.game.mention(lista, App.game.uniqueName(lista, celda.items[0]), celda.items[0].id);
+            closeDialog();
+            runSteps(a.procedimiento, Object.assign({ texto: "" }, a.entrada || {}), { texto: "", interpretacion: a.texto || "" });
           })
-          .catch((e) => { App.ocupado = false; alert(T("app.could_not_complete_the_hex", { message: e.message })); });
+          .catch((e) => { App.busy = false; alert(T("app.could_not_complete_the_hex", { message: e.message })); });
       }
       else if (d.zoom !== undefined) { const m = b.closest(".dlg-map"); if (m) cambiarZoom(m.dataset.list, d.zoom); }
       else if (d.mapPanel !== undefined) alternarPanelMapa(d.mapPanel);
       else if (d.goHere !== undefined) { const m = b.closest(".dlg-map"); if (m) centrarEnAqui(m.dataset.list); }
       else if (d.moveMe !== undefined) {
         const m = b.closest(".dlg-map");
-        if (m && !App.ocupado) {
+        if (m && !App.busy) {
           const lista = m.dataset.list;
-          App.ocupado = true;
+          App.busy = true;
           moverseA(lista, d.moveMe)
-            .then((n) => { App.ocupado = false; dialogoMapa(lista, d.moveMe, n ? T("app.the_map_grew_new_hex_es_around", { n }) : undefined); N.help.event("ubicacion-cambiada", { lista }); })
-            .catch((e) => { App.ocupado = false; alert(T("app.could_not_move", { message: e.message })); });
+            .then((n) => { App.busy = false; dialogoMapa(lista, d.moveMe, n ? T("app.the_map_grew_new_hex_es_around", { n }) : undefined); N.help.event("ubicacion-cambiada", { lista }); })
+            .catch((e) => { App.busy = false; alert(T("app.could_not_move", { message: e.message })); });
         }
       }
       else if (d.sheetAction !== undefined) {
-        const def = App.content.estado.listas[d.list], el = App.partida.list(d.list).find((x) => x.id === d.id);
+        const def = App.content.estado.listas[d.list], el = App.game.list(d.list).find((x) => x.id === d.id);
         const a = def && (def.acciones || [])[Number(d.sheetAction)];
         const caja = b.closest(".sheet-actions-box"), nota = caja && caja.querySelector("[data-action-note]");
-        if (a && el && !App.ocupado) { cerrarDialogo(); lanzarAccionFicha(d.list, el, a, nota ? nota.value : ""); }
+        if (a && el && !App.busy) { closeDialog(); lanzarAccionFicha(d.list, el, a, nota ? nota.value : ""); }
       }
       else if (d.dgAction !== undefined) {
         // Desde el plano de una mazmorra: el plano queda abierto al lado y se repinta; el resultado sale en el diario (con el plano chico).
-        const mapa = N.dungeon.current(App.partida.datos), l = mapa && lugarDeMazmorra(mapa);
+        const mapa = N.dungeon.current(App.game.datos), l = mapa && lugarDeMazmorra(mapa);
         const a = l && (App.content.estado.listas[l.lista].acciones || [])[Number(d.dgAction)];
-        if (a && !App.ocupado) {
-          cerrarDialogo();
+        if (a && !App.busy) {
+          closeDialog();
           if (l.el) lanzarAccionFicha(l.lista, l.el, a);
           else lanzarAccion(Object.assign({}, a, { parametros: Object.assign({}, a.entrada || {}, a.parametros || {}) }));
         }
       }
       else if (d.enterDg !== undefined) {
         // «Entrar en la mazmorra» (desde la casilla del mapa): la ficha de la mazmorra y, encima, su plano.
-        const el = App.partida.list(d.enterDg).find((x) => x.id === d.id);
+        const el = App.game.list(d.enterDg).find((x) => x.id === d.id);
         if (el) {
           dialogoEditar(d.enterDg, el.id);
-          const m = N.dungeon.ofPlace(App.partida.datos, el, true), st = N.dungeon.state(App.partida.datos);
+          const m = N.dungeon.ofPlace(App.game.datos, el, true), st = N.dungeon.state(App.game.datos);
           st.actual = m.id; st.visto = el.id;
           // Al entrar por primera vez, el jugador queda en lo primero que se ve del plano de entrada (la entrada).
-          const raiz = N.dungeon.root(App.partida.datos, m);
+          const raiz = N.dungeon.root(App.game.datos, m);
           if (!raiz.aqui) {
-            const pri = raiz.elementos.find((e) => !N.dungeon.isHidden(App.partida.datos, raiz, e, true));
-            if (pri) N.dungeon.setHere(App.partida.datos, raiz, pri.id);
+            const pri = raiz.elementos.find((e) => !N.dungeon.isHidden(App.game.datos, raiz, e, true));
+            if (pri) N.dungeon.setHere(App.game.datos, raiz, pri.id);
           }
-          App.partida.save();
+          App.game.save();
           dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra();
         }
       }
@@ -8302,16 +8302,16 @@ window.Narrador = Narrador;
         // Una acción al llegar (ej. «Entrar en la casilla»): el mapa queda abierto al lado; el resultado sale en el diario.
         const m = b.closest(".dlg-map"), def = m && App.content.estado.listas[m.dataset.list];
         const a = def && (def.mapa.al_llegar_acciones || [])[Number(d.mapAction)];
-        if (a && (a.procedimiento || a.intencion) && !App.ocupado) {
+        if (a && (a.procedimiento || a.intencion) && !App.busy) {
           // Lo que hay en la casilla elegida pasa a ser el último mencionado (puede no ser donde estás, ej. «Entrar en la casilla»).
           const celda = celdasMapa(m.dataset.list).celdas.get(m.dataset.sel);
           // Con `intencion` (ej. «Buscar lugar») corre como el botón de la ficha: la casilla es el lugar y se eligen los parámetros que falten.
-          if (!a.procedimiento && celda) { cerrarDialogo(); lanzarAccionFicha(m.dataset.list, celda.items[0], a); return; }
-          if (celda) App.partida.mention(m.dataset.list, App.partida.uniqueName(m.dataset.list, celda.items[0]), celda.items[0].id);
+          if (!a.procedimiento && celda) { closeDialog(); lanzarAccionFicha(m.dataset.list, celda.items[0], a); return; }
+          if (celda) App.game.mention(m.dataset.list, App.game.uniqueName(m.dataset.list, celda.items[0]), celda.items[0].id);
           const mzCasilla = celda ? nombreMazmorraEn(m.dataset.list, celda.items[0]) : "";   // para «Cambiar mazmorra»
-          cerrarDialogo();
+          closeDialog();
           if (!a.procedimiento) return;
-          correr(a.procedimiento, Object.assign({ texto: "" }, mzCasilla ? { mazmorra: mzCasilla } : {}, a.entrada || {}), { texto: "", interpretacion: a.texto || "" });
+          runSteps(a.procedimiento, Object.assign({ texto: "" }, mzCasilla ? { mazmorra: mzCasilla } : {}, a.entrada || {}), { texto: "", interpretacion: a.texto || "" });
         }
       }
       else if (d.undoBatch !== undefined || d.undoNo !== undefined) {
@@ -8323,67 +8323,67 @@ window.Narrador = Narrador;
         const m = b.closest(".dlg-map");
         if (m) {
           const lista = m.dataset.list, cfg = configMapa(lista), l = cfg.ultimoLote;
-          const n = App.partida.removeBatch(lista, d.undoOk);
-          if (N.dungeon) N.dungeon.removeGenerated(App.partida.datos, d.undoOk, (id) => App.partida.list(lista).some((x) => x.id === id));
+          const n = App.game.removeBatch(lista, d.undoOk);
+          if (N.dungeon) N.dungeon.removeGenerated(App.game.datos, d.undoOk, (id) => App.game.list(lista).some((x) => x.id === id));
           // Se vuelve al tamaño de mapa y a la configuración de generación que había antes (o a ninguno). La ubicación (📍)
           // vuelve a la de por defecto solo si su casilla era de lo deshecho.
           if (l && l.tamAntes) cfg.tam = l.tamAntes; else delete cfg.tam;
           if (l && l.generacionAntes) cfg.generacion = l.generacionAntes; else delete cfg.generacion;
           delete cfg.ultimoLote;
           if (!cfg.aqui || !celdasMapa(lista).celdas.has(cfg.aqui)) { delete cfg.aqui; delete cfg.aquiId; }
-          App.partida.change();
+          App.game.change();
           dialogoMapa(lista, null, n ? T("app.hex_es_and_the_generated_map_were", { n }) : T("app.the_generated_map_was_removed"));
         }
       }
       else if (d.removeCtxAdded !== undefined) {
         const f = $("#context-form");
         if (f && confirm(T("app.delete_this_note_it_cant_be_undone"))) {
-          App.partida.removeContextAnnotation(f.dataset.id, d.removeCtxAdded);
-          pintarDiario();
-          dialogoContexto({ sel: f.dataset.id });
+          App.game.removeContextAnnotation(f.dataset.id, d.removeCtxAdded);
+          renderJournal();
+          contextDialog({ sel: f.dataset.id });
         }
       }
       else if (d.removeAdded !== undefined) {
         const f = $("#edit-form");
         if (f && confirm(T("app.delete_this_note_it_cant_be_undone"))) {
-          App.partida.removeAnnotation(f.dataset.list, f.dataset.id, d.removeAdded);
+          App.game.removeAnnotation(f.dataset.list, f.dataset.id, d.removeAdded);
           dialogoEditar(f.dataset.list, f.dataset.id);
         }
       }
       else if (d.removeLog !== undefined) {
         const f = $("#log-form");
-        if (f) { App.partida.removeLog(f.dataset.list, f.dataset.id, d.removeLog); dialogoEditar(f.dataset.list, f.dataset.id); }
+        if (f) { App.game.removeLog(f.dataset.list, f.dataset.id, d.removeLog); dialogoEditar(f.dataset.list, f.dataset.id); }
       }
       else if (d.removeItem !== undefined) {
         const f = $("#edit-form");
         // Al borrarlo, la ficha vuelve sola a la anterior (o se cierra): ver refrescarLateral.
-        if (confirm(T("app.delete_for_good_to_take_it_off"))) { delete f.dataset.dirty; App.partida.drop(f.dataset.list, f.dataset.id); }
+        if (confirm(T("app.delete_for_good_to_take_it_off"))) { delete f.dataset.dirty; App.game.drop(f.dataset.list, f.dataset.id); }
       }
     });
 
     document.addEventListener("change", (ev) => {
       const t = ev.target;
       if (t.dataset.pack) {
-        const l = App.partida.datos.paquetes;
+        const l = App.game.datos.paquetes;
         if (t.checked && !l.includes(t.dataset.pack)) l.push(t.dataset.pack);
-        if (!t.checked) App.partida.datos.paquetes = l.filter((x) => x !== t.dataset.pack);
-        App.partida.save();
-        reconstruir();
+        if (!t.checked) App.game.datos.paquetes = l.filter((x) => x !== t.dataset.pack);
+        App.game.save();
+        rebuild();
         dialogoPaquetes();
       } else if (t.dataset.dgMap !== undefined) {
-        N.dungeon.state(App.partida.datos).actual = t.value;
-        App.partida.save();
+        N.dungeon.state(App.game.datos).actual = t.value;
+        App.game.save();
         dialogoMazmorra({ sel: null });
       } else if (t.dataset.cnCenter !== undefined) {
-        dialogoConexiones({ centro: leerRef(t.value), resultado: null });
+        dialogoConexiones({ center: leerRef(t.value), resultado: null });
       } else if (t.dataset.cnMode !== undefined) {
         dialogoConexiones({ modo: t.value });
       } else if (t.dataset.cnDepth !== undefined) {
         dialogoConexiones({ depth: Number(t.value) === 2 ? 2 : 1 });
       } else if (t.dataset.cnFilterList !== undefined) {
-        dialogoConexiones({ filtroLista: t.value, resultado: null });
+        dialogoConexiones({ listFilter: t.value, resultado: null });
       } else if (t.dataset.cnFilterType !== undefined) {
-        dialogoConexiones({ filtroTipo: t.value, resultado: null });
+        dialogoConexiones({ typeFilter: t.value, resultado: null });
       } else if (t.dataset.cnStrength !== undefined) {
         cambiarConexion(t.dataset.to, t.dataset.b, { fuerza: Number(t.value) });
         dialogoConexiones({ resultado: null });
@@ -8394,7 +8394,7 @@ window.Narrador = Narrador;
         dialogoTablas(t.value);
       } else if (t.dataset.mapCfg) {
         const m = t.closest(".dlg-map");
-        if (m) { configMapa(m.dataset.list)[t.dataset.mapCfg] = t.type === "checkbox" ? t.checked : t.value; App.partida.change(); dialogoMapa(m.dataset.list, m.dataset.sel); }
+        if (m) { configMapa(m.dataset.list)[t.dataset.mapCfg] = t.type === "checkbox" ? t.checked : t.value; App.game.change(); dialogoMapa(m.dataset.list, m.dataset.sel); }
       } else if (t.dataset.mapSeen) {
         // Descubrir al recorrer: cambiar a mano qué se sabe de una casilla.
         const m = t.closest(".dlg-map");
@@ -8402,37 +8402,37 @@ window.Narrador = Narrador;
           const cfg = configMapa(m.dataset.list);
           cfg.conocidas = cfg.conocidas || {};
           if (t.value) cfg.conocidas[t.dataset.mapSeen] = t.value; else delete cfg.conocidas[t.dataset.mapSeen];
-          App.partida.change();
+          App.game.change();
           dialogoMapa(m.dataset.list, m.dataset.sel);
         }
       } else if (t.dataset.mapKnown) {
         // Cambiar qué se sabe de una casilla desde el mapa.
         const m = t.closest(".dlg-map");
         const def = m && App.content.estado.listas[m.dataset.list];
-        const el = def && App.partida.list(m.dataset.list).find((x) => x.id === t.dataset.mapKnown);
+        const el = def && App.game.list(m.dataset.list).find((x) => x.id === t.dataset.mapKnown);
         if (el) {
-          App.partida.edit(m.dataset.list, el.id, { campos: Object.assign({}, el.campos, { [def.mapa.color_por]: t.value }) });
+          App.game.edit(m.dataset.list, el.id, { campos: Object.assign({}, el.campos, { [def.mapa.color_por]: t.value }) });
           dialogoMapa(m.dataset.list, m.dataset.sel);
         }
       } else if (t.dataset.relList) {
         // Relación cambiada desde el panel (ej. la de un PNJ con el único PJ): ofrece lo mismo en la otra ficha.
-        const lista = t.dataset.relList, el = App.partida.list(lista).find((x) => x.id === t.dataset.id);
+        const lista = t.dataset.relList, el = App.game.list(lista).find((x) => x.id === t.dataset.id);
         const cd = el && ((App.content.estado.listas[lista] || {}).campos || {})[t.dataset.field];
         if (el && cd) {
           const antes = Object.assign({}, el.campos || {});
           const rel = Object.assign({}, U.isObject(antes[t.dataset.field]) ? antes[t.dataset.field] : {});
           if (t.value === String(cd.defecto || "")) delete rel[t.dataset.with]; else rel[t.dataset.with] = t.value;
           const campos = Object.assign({}, el.campos, { [t.dataset.field]: rel });
-          App.partida.edit(lista, el.id, { nombre: el.nombre, campos });
+          App.game.edit(lista, el.id, { nombre: el.nombre, campos });
           const recip = reciprocosPosibles(lista, el.id, antes, campos);
           if (recip.length) dialogoReciprocos(lista, el.id, recip);
         }
       } else if (t.dataset.listField) {
         // Campo editado desde el panel (ej. el tipo de un lugar).
-        const el = App.partida.list(t.dataset.listField).find((x) => x.id === t.dataset.id);
+        const el = App.game.list(t.dataset.listField).find((x) => x.id === t.dataset.id);
         if (el) {
           const sinc = seguirTerreno(t.dataset.listField, el, el.campos || {}, Object.assign({}, el.campos, { [t.dataset.field]: t.value }), el.nombre);
-          App.partida.edit(t.dataset.listField, el.id, { nombre: sinc.nombre, campos: sinc.campos });
+          App.game.edit(t.dataset.listField, el.id, { nombre: sinc.nombre, campos: sinc.campos });
         }
       }
     });
@@ -8441,24 +8441,24 @@ window.Narrador = Narrador;
     document.addEventListener("keydown", (ev) => {
       const f = ev.target && ev.target.closest && ev.target.closest(".journal-note-form");
       if (!f) return;
-      if (ev.key === "Escape") { ev.preventDefault(); abrirEditorNota(null); }
-      else if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); guardarNotaDiario(f); }
+      if (ev.key === "Escape") { ev.preventDefault(); openNoteEditor(null); }
+      else if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); saveJournalNote(f); }
     });
 
     document.addEventListener("submit", (ev) => {
       const f = ev.target;
       if (f.closest("#side-content")) delete f.dataset.dirty;   // lo que se envía ya no está «sin guardar»
-      if (f.classList.contains("journal-note-form")) { ev.preventDefault(); guardarNotaDiario(f); return; }
+      if (f.classList.contains("journal-note-form")) { ev.preventDefault(); saveJournalNote(f); return; }
       if (f.classList.contains("add")) {
         ev.preventDefault();
         const nombre = f.nombre.value.trim();
         const enLateral = !!f.closest("#side"); // el formulario del panel y el de su sección abierta al lado (⤢) son el mismo
         let nuevoEl = null;
         if (nombre) {
-          const antes = App.partida.last(f.dataset.list);
-          nuevoEl = App.partida.add(f.dataset.list, { nombre, notas: f.notas ? f.notas.value : "", campos: leerCampos(f, f.dataset.list) });
+          const antes = App.game.last(f.dataset.list);
+          nuevoEl = App.game.add(f.dataset.list, { nombre, notas: f.notas ? f.notas.value : "", campos: readFields(f, f.dataset.list) });
           ligarSiEnMazmorra(f.dataset.list, nuevoEl, antes);   // si estás en una mazmorra, queda en la sala donde estás
-          pintarDiario(); // los selectores de PNJ de las etiquetas ofrecen el nuevo
+          renderJournal(); // los selectores de PNJ de las etiquetas ofrecen el nuevo
           alAgregar(f.dataset.list, nuevoEl);
         }
         if (f.dataset.close) {
@@ -8474,23 +8474,23 @@ window.Narrador = Narrador;
         resolverSinEscena("contexto", f.titulo.value);
       } else if (f.classList.contains("ctx-new")) {
         ev.preventDefault();
-        const n = App.partida.addContext({ titulo: f.titulo.value, texto: "" });
-        dialogoContexto({ sel: n.id, borrando: null, enfocar: !f.titulo.value.trim() });
+        const n = App.game.addContext({ titulo: f.titulo.value, texto: "" });
+        contextDialog({ sel: n.id, deleting: null, focusOn: !f.titulo.value.trim() });
         const t = $("#context-form textarea");
         if (t && f.titulo.value.trim()) t.focus();
       } else if (f.id === "context-form") {
         ev.preventDefault();
-        const previa = App.partida.contextNotes().find((x) => x.id === f.dataset.id);
+        const previa = App.game.contextNotes().find((x) => x.id === f.dataset.id);
         // La nota de una escena puede no tener el campo Texto: entonces el texto no cambia.
         const textoForm = f.elements.texto ? f.elements.texto.value : previa ? previa.texto || "" : "";
         const cambio = !previa || previa.texto !== textoForm || previa.titulo !== f.titulo.value.trim();
         // Los cuadros de «En el diario» se leen todos antes de guardar (guardar repinta). Uno vaciado no se borra (para eso, ×).
         const cuadros = (previa ? previa.anotaciones || [] : []).map((a) => [a.id, f.elements["actx-" + a.id] ? f.elements["actx-" + a.id].value : ""]);
         let corregido = false;
-        for (const [aid, t] of cuadros) if (App.partida.editContextAnnotation(f.dataset.id, aid, t)) corregido = true;
+        for (const [aid, t] of cuadros) if (App.game.editContextAnnotation(f.dataset.id, aid, t)) corregido = true;
         // La nota de una escena: su premisa (se guarda en la escena) y sus notas «> texto» (son entradas del diario).
         if (f.dataset.scene) {
-          const p = App.partida, num = Number(f.dataset.scene), s = p.datos.escenas.find((x) => x.numero === num);
+          const p = App.game, num = Number(f.dataset.scene), s = p.datos.escenas.find((x) => x.numero === num);
           if (s && f.premisa && f.premisa.value.trim() !== (s.expectativa || "")) { s.expectativa = f.premisa.value.trim(); corregido = true; }
           for (const n of p.sceneNotes(num)) if (corregirNotaDiario(n, f.elements["nesc-" + n.id])) corregido = true;
           // Lo sumado a fichas durante la escena: se corrige en la ficha (es la misma nota).
@@ -8507,34 +8507,34 @@ window.Narrador = Narrador;
             if (t && t !== c.defaultValue.trim()) p.annotateIn(c.dataset.list, c.dataset.el, { texto: t, diario: c.name.slice(7), escena: num, de: "tirada" });
           });
         }
-        const nota = App.partida.editContext(f.dataset.id, { titulo: f.titulo.value, texto: textoForm, siempre: f.elements.siempre ? f.elements.siempre.checked : undefined });
-        if (corregido) pintarDiario(); // el diario muestra el texto corregido de cada cuadro
+        const nota = App.game.editContext(f.dataset.id, { titulo: f.titulo.value, texto: textoForm, siempre: f.elements.siempre ? f.elements.siempre.checked : undefined });
+        if (corregido) renderJournal(); // el diario muestra el texto corregido de cada cuadro
         // Lo que se guarda en Contexto queda también en el registro (con su propio formato).
-        if (nota && cambio && nota.texto.trim()) App.partida.annotate({ tipo: "contexto", titulo: nombreNota(nota), texto: nota.texto, notaId: nota.id });
-        pintarDiario();
-        dialogoContexto({ sel: f.dataset.id, msg: T("app.saved_2") });
+        if (nota && cambio && nota.texto.trim()) App.game.annotate({ tipo: "contexto", titulo: noteName(nota), texto: nota.texto, notaId: nota.id });
+        renderJournal();
+        contextDialog({ sel: f.dataset.id, msg: T("app.saved_2") });
       } else if (f.id === "connection-form") {
         ev.preventDefault();
         const con = leerRef(f.con.value);
-        if (!con || !App.cx || !App.cx.centro) return;
-        CX.save(App.partida, { a: App.cx.centro, b: con, fuerza: Number(f.fuerza.value), tipo: f.tipo.value });
+        if (!con || !App.cx || !App.cx.center) return;
+        CX.save(App.game, { a: App.cx.center, b: con, fuerza: Number(f.fuerza.value), tipo: f.tipo.value });
         dialogoConexiones({ resultado: null, msg: T("app.connected_with", { refName: nombreRef(con) }) });
       } else if (f.id === "ctx-ask-form") {
         ev.preventDefault();
-        if (App.pedirCtx) App.pedirCtx.end({ titulo: f.titulo.value, texto: f.texto.value });
-        cerrarDialogo();
+        if (App.askCtx) App.askCtx.end({ titulo: f.titulo.value, texto: f.texto.value });
+        closeDialog();
       } else if (f.classList.contains("suggestion")) {
         ev.preventDefault();
         aceptarSugerencia(f, ev.submitter);
       } else if (f.id === "new-form") {
         ev.preventDefault();
         const nombre = f.nombre.value.trim(), lugar = f.elements.lugar ? f.elements.lugar.value : "chrome";
-        partidaNuevaEn(nombre, lugar).then((p) => { usarPartida(p); cerrarDialogo(); N.help.event("partida-nueva"); });
+        newGameIn(nombre, lugar).then((p) => { useGame(p); closeDialog(); N.help.event("partida-nueva"); });
       } else if (f.id === "rename-form") {
         ev.preventDefault();
-        App.partida.datos.nombre = f.nombre.value.trim() || App.partida.datos.nombre;
-        App.partida.save();
-        pintarTodo();
+        App.game.datos.nombre = f.nombre.value.trim() || App.game.datos.nombre;
+        App.game.save();
+        renderAll();
         dialogoPartidas();
       } else if (f.id === "new-pack-form") {
         ev.preventDefault();
@@ -8543,10 +8543,10 @@ window.Narrador = Narrador;
           if (desde) N.packs.duplicate(desde, idNuevo, nombre || undefined); else N.packs.createNew(idNuevo, nombre || undefined);
         } catch (e) { alert(e.message); return; }
         // La copia ocupa el lugar del original en esta partida; uno nuevo se agrega al final.
-        const l = App.partida.datos.paquetes, i = desde ? l.indexOf(desde) : -1;
+        const l = App.game.datos.paquetes, i = desde ? l.indexOf(desde) : -1;
         if (i >= 0) l[i] = idNuevo; else l.push(idNuevo);
-        App.partida.save();
-        reconstruir();
+        App.game.save();
+        rebuild();
         dialogoPaquetes();
         abrirEditorPaquete(idNuevo);
       } else if (f.id === "options-form") {
@@ -8558,15 +8558,15 @@ window.Narrador = Narrador;
               const c = f.elements[o.id + "." + e.id];
               if (c) pesos[e.id] = Math.max(0, Number(c.value) || 0);
             }
-            App.partida.datos.opciones[o.id] = pesos;
+            App.game.datos.opciones[o.id] = pesos;
             continue;
           }
           const campo = f.elements[o.id];
           if (!campo) continue;
-          App.partida.datos.opciones[o.id] = o.tipo === "si_no" ? campo.checked : o.tipo === "numero" ? Number(campo.value) : campo.value;
+          App.game.datos.opciones[o.id] = o.tipo === "si_no" ? campo.checked : o.tipo === "numero" ? Number(campo.value) : campo.value;
         }
-        App.partida.save();
-        cerrarDialogo();
+        App.game.save();
+        closeDialog();
       } else if (f.id === "map-generate-form") {
         ev.preventDefault();
         const num = (n) => Math.floor(Number(f.elements[n].value));
@@ -8589,68 +8589,68 @@ window.Narrador = Narrador;
         const lista = f.dataset.list;
         generarMapa(lista, o).then((r) => {
           dialogoMapa(lista, null, o.nivel === "nada" ? T("app.map_ready_with_nothing_written_down", { cols: o.cols, rows: o.filas }) :
-            T("app.hex_es_written_down_to_undo_it", { created: r.creadas, x: (o.nivel === "terreno" ? "" : " " + T("app.with_something_notable", { notable: r.notables })), x2: (r.mar ? T("app.of_sea", { sea: r.mar }) : ""), x3: (r.rios ? T("app.river_s", { rivers: r.rios }) : ""), x4: (r.mazmorras ? T("app.dungeon_s", { dungeons: r.mazmorras }) : ""), x5: (r.conservadas ? T("app.were_already_written_down_and_were_not", { kept: r.conservadas }) : "") }));
+            T("app.hex_es_written_down_to_undo_it", { created: r.createdOnes, x: (o.nivel === "terreno" ? "" : " " + T("app.with_something_notable", { notable: r.notables })), x2: (r.mar ? T("app.of_sea", { sea: r.mar }) : ""), x3: (r.rios ? T("app.river_s", { rivers: r.rios }) : ""), x4: (r.mazmorras ? T("app.dungeon_s", { dungeons: r.mazmorras }) : ""), x5: (r.kept ? T("app.were_already_written_down_and_were_not", { kept: r.kept }) : "") }));
           N.help.event("mapa-generado", { lista });
         }).catch((e) => alert(T("app.could_not_generate_the_map", { message: e.message })));
       } else if (f.id === "map-new-form") {
         ev.preventDefault();
         const lista = f.dataset.list, nombre = f.nombre.value.trim();
         if (nombre) {
-          App.partida.add(lista, { nombre, campos: { [App.content.estado.listas[lista].mapa.campo]: f.dataset.code } });
+          App.game.add(lista, { nombre, campos: { [App.content.estado.listas[lista].mapa.campo]: f.dataset.code } });
           const cod = leerCodigo(f.dataset.code);
           dialogoMapa(lista, cod.col + "," + cod.row);
         }
       } else if (f.id === "log-form") {
         ev.preventDefault();
-        App.partida.addLog(f.dataset.list, f.dataset.id, { texto: f.texto.value, origen: f.origen ? f.origen.value : "" });
+        App.game.addLog(f.dataset.list, f.dataset.id, { texto: f.texto.value, origen: f.origen ? f.origen.value : "" });
         dialogoEditar(f.dataset.list, f.dataset.id);
         const campoNuevo = $("#log-form input");
         if (campoNuevo) campoNuevo.focus();
       } else if (f.id === "edit-form") {
         ev.preventDefault();
-        const el = App.partida.list(f.dataset.list).find((x) => x.id === f.dataset.id);
+        const el = App.game.list(f.dataset.list).find((x) => x.id === f.dataset.id);
         const antes = el ? el.campos || {} : {};
-        const sinc = seguirTerreno(f.dataset.list, el, antes, Object.assign({}, antes, leerCampos(f, f.dataset.list)), f.nombre.value.trim());
+        const sinc = seguirTerreno(f.dataset.list, el, antes, Object.assign({}, antes, readFields(f, f.dataset.list)), f.nombre.value.trim());
         const campos = sinc.campos;
         // La ficha queda abierta: se repinta sola con lo guardado (y un «Guardado ✓»).
         // Los cuadros de «En el diario»: se leen todos antes de guardar (guardar repinta la ficha). Uno vaciado no se borra (para eso, ×).
         const anots = (el ? el.anotaciones || [] : []).map((a) => [a.id, f.elements["anot-" + a.id] ? f.elements["anot-" + a.id].value : ""]);
         // Los mensajes del diario de donde salieron las notas corregidas muestran la nota: se redibujan con el texto nuevo.
         const corregidas = (el ? el.anotaciones || [] : []).filter((a) => anots.some(([aid, t]) => aid === a.id && t.trim() && t.trim() !== a.texto)).map((a) => a.diario);
-        for (const [aid, t] of anots) App.partida.editAnnotation(f.dataset.list, f.dataset.id, aid, t);
-        corregidas.forEach(repintarEntrada);
+        for (const [aid, t] of anots) App.game.editAnnotation(f.dataset.list, f.dataset.id, aid, t);
+        corregidas.forEach(repaintEntry);
         // Las líneas del Registro (cuadros «reg-», fuera del formulario pero asociados a él con `form`).
         const regs = (el ? el.registro || [] : []).map((r) => [r, f.elements["reg-" + r.id] ? f.elements["reg-" + r.id].value : ""]);
-        for (const [r, t] of regs) if (App.partida.editLog(f.dataset.list, f.dataset.id, r.id, t) && r.diario) repintarEntrada(r.diario);
+        for (const [r, t] of regs) if (App.game.editLog(f.dataset.list, f.dataset.id, r.id, t) && r.diario) repaintEntry(r.diario);
         // Las notas del diario que lo nombran (cuadros «ndia-»): se corrigen en el diario mismo.
         let notasCorregidas = false;
         f.querySelectorAll('textarea[name^="ndia-"]').forEach((campo) => {
-          const n = App.partida.datos.diario.find((x) => x.id === campo.name.slice(5));
+          const n = App.game.datos.diario.find((x) => x.id === campo.name.slice(5));
           if (n && corregirNotaDiario(n, campo)) notasCorregidas = true;
         });
-        if (notasCorregidas) pintarDiario();
+        if (notasCorregidas) renderJournal();
         // Las tiradas y demás mensajes que lo nombran (cuadros «copia-»): si se cambió el texto, la ficha se queda con
         // una copia corregida, enlazada al mensaje (el diario no cambia; con × se vuelve al original).
         f.querySelectorAll('textarea[name^="copia-"]').forEach((c) => {
           const t = c.value.trim();
           if (!t || t === c.defaultValue.trim()) return;
           const escena = c.dataset.scene ? Number(c.dataset.scene) : null;
-          App.partida.annotateIn(f.dataset.list, f.dataset.id, { texto: t, diario: c.name.slice(6), escena, de: c.dataset.from });
+          App.game.annotateIn(f.dataset.list, f.dataset.id, { texto: t, diario: c.name.slice(6), escena, de: c.dataset.from });
         });
         // Lo sumado a la ficha de otro que lo nombra (cuadros «fanot-» y «freg-»): se corrige en esa ficha.
         f.querySelectorAll('textarea[name^="fanot-"]').forEach((c) => {
-          const otro = App.partida.list(c.dataset.list).find((x) => x.id === c.dataset.el);
+          const otro = App.game.list(c.dataset.list).find((x) => x.id === c.dataset.el);
           const a = otro && (otro.anotaciones || []).find((x) => x.id === c.name.slice(6));
-          if (App.partida.editAnnotation(c.dataset.list, c.dataset.el, c.name.slice(6), c.value) && a && a.diario) repintarEntrada(a.diario);
+          if (App.game.editAnnotation(c.dataset.list, c.dataset.el, c.name.slice(6), c.value) && a && a.diario) repaintEntry(a.diario);
         });
         f.querySelectorAll('textarea[name^="freg-"]').forEach((c) => {
-          const otro = App.partida.list(c.dataset.list).find((x) => x.id === c.dataset.el);
+          const otro = App.game.list(c.dataset.list).find((x) => x.id === c.dataset.el);
           const r = otro && (otro.registro || []).find((x) => x.id === c.name.slice(5));
-          if (App.partida.editLog(c.dataset.list, c.dataset.el, c.name.slice(5), c.value) && r && r.diario) repintarEntrada(r.diario);
+          if (App.game.editLog(c.dataset.list, c.dataset.el, c.name.slice(5), c.value) && r && r.diario) repaintEntry(r.diario);
         });
-        App.lat.msgFicha = f.dataset.list + ":" + f.dataset.id;
-        App.partida.edit(f.dataset.list, f.dataset.id, { nombre: sinc.nombre, notas: f.notas.value.trim(), campos });
-        if (App.lat.msgFicha) dialogoEditar(f.dataset.list, f.dataset.id);
+        App.side.sheetMsg = f.dataset.list + ":" + f.dataset.id;
+        App.game.edit(f.dataset.list, f.dataset.id, { nombre: sinc.nombre, notas: f.notas.value.trim(), campos });
+        if (App.side.sheetMsg) dialogoEditar(f.dataset.list, f.dataset.id);
         const recip = reciprocosPosibles(f.dataset.list, f.dataset.id, antes, campos);
         if (recip.length) dialogoReciprocos(f.dataset.list, f.dataset.id, recip);
       } else if (f.id === "reciprocal-form") {
@@ -8658,7 +8658,7 @@ window.Narrador = Narrador;
         const origen = { lista: f.dataset.list, id: f.dataset.id };
         f.querySelectorAll('input[name="recip"]:checked').forEach((c) => {
           const [lt, idt, campo, accion, oid, valor] = JSON.parse(c.value);
-          const t = App.partida.list(lt).find((x) => x.id === idt);
+          const t = App.game.list(lt).find((x) => x.id === idt);
           if (!t) return;
           const cs = Object.assign({}, t.campos || {});
           if (accion === "fijar") {
@@ -8666,16 +8666,16 @@ window.Narrador = Narrador;
             const rel = Object.assign({}, U.isObject(cs[campo]) ? cs[campo] : {});
             if (String(valor) === String(cd.defecto || "")) delete rel[oid || origen.id]; else rel[oid || origen.id] = String(valor);
             cs[campo] = rel;
-            App.partida.edit(lt, idt, { nombre: t.nombre, notas: t.notas, campos: cs });
+            App.game.edit(lt, idt, { nombre: t.nombre, notas: t.notas, campos: cs });
             return;
           }
           let actual = Array.isArray(cs[campo]) ? cs[campo].slice() : [];
           if (accion === "quitar") actual = actual.filter((x) => x !== (oid || origen.id));
           else if (actual.indexOf(oid || origen.id) < 0) actual.push(oid || origen.id);
           cs[campo] = actual;
-          App.partida.edit(lt, idt, { nombre: t.nombre, notas: t.notas, campos: cs });
+          App.game.edit(lt, idt, { nombre: t.nombre, notas: t.notas, campos: cs });
         });
-        cerrarDialogo();
+        closeDialog();
       }
     });
 
@@ -8691,9 +8691,9 @@ window.Narrador = Narrador;
   }
 
   // Lo que la ayuda (js/ayuda.js) necesita de la app.
-  App.openDialog = abrirDialogo;
-  App.closeDialog = cerrarDialogo;
-  App.savePreferences = guardarPreferencias;
+  App.openDialog = openDialog;
+  App.closeDialog = closeDialog;
+  App.savePreferences = savePreferences;
   // Abre una vista por nombre: mapa:<lista>, generar-mapa:<lista>, tablas, paquetes, opciones, ayuda, guias, partidas, mazmorra, conexiones o cerrar.
   App.openView = function (que) {
     const [tipo, ...r] = String(que).split(":");
@@ -8711,9 +8711,9 @@ window.Narrador = Narrador;
       case "conexiones": dialogoConexiones({}); break;
       case "cerrar": {
         // Cierra la ventana abierta y, si al lado del registro quedó un mapa o un plano (los abre un tutorial), vuelve a lo anterior.
-        cerrarDialogo();
+        closeDialog();
         const v = vistaLateral();
-        if (v && /^(mapa|mazmorra):/.test(v.clave)) { if (App.lat.pila.length > 1) atrasLateral(true); else { mostrarLateral(false); App.lat.pila.length = 0; } }
+        if (v && /^(mapa|mazmorra):/.test(v.clave)) { if (App.side.stack.length > 1) atrasLateral(true); else { showSidePanel(false); App.side.stack.length = 0; } }
         break;
       }
       default: break;
@@ -8724,5 +8724,5 @@ window.Narrador = Narrador;
   // Para los botones «[[tirar:procedimiento|Texto]]» de las guías y notas (js/ayuda.js).
   App.launchProcedure = (procedimiento, texto) => lanzarAccion({ texto: texto || procedimiento, procedimiento });
   N.app = App;
-  document.addEventListener("DOMContentLoaded", iniciar);
+  document.addEventListener("DOMContentLoaded", start);
 })(Narrador);
