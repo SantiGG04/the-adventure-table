@@ -39,12 +39,12 @@ Narrador.paquete({
       "palabras": true,
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
-        "tono",
-        "tono de la aventura",
-        "tono de aventura"
+        "tone",
+        "tone of the adventure",
+        "adventure tone"
       ],
       "temas": [
-        "^((?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b.*?\\b(?:tonos?|atmosfera de la (?:aventura|historia|partida|campana)|ambiente de la (?:aventura|historia|partida|campana)))\\b"
+        "^((?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b.*?\\b(?:tones?|(?:atmosphere|mood) of the (?:adventure|story|game|campaign)))\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together.",
       "lista": [
@@ -159,13 +159,13 @@ Narrador.paquete({
       "tipo_interpretacion": "gancho",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
-        "giros de la trama",
-        "giro de la trama",
-        "giros",
-        "giro"
+        "plot twists",
+        "plot twist",
+        "twists",
+        "twist"
       ],
       "temas": [
-        "^((?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b.*?\\b(?:giros?|vuelta de tuerca|giro argumental))\\b"
+        "^((?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b.*?\\b(?:twists?|turn of events))\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together.",
       "lista": [
@@ -279,11 +279,11 @@ Narrador.paquete({
       "palabras": true,
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
-        "ciudades",
-        "ciudad"
+        "cities",
+        "city"
       ],
       "temas": [
-        "^(?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b(?!\\s+(?:hace|hacen|esta haciendo|estan haciendo|reacciona|reaccionan|actua|actuan|hara|haran|haria|harian|quiere|quieren|busca|buscan|dice|dicen|me dice|nos dice|te dice|pasa|paso|sucede|sucedio|ocurre|ocurrio)\\b).*?\\b(ciudad(?:es)?|pueblos?|aldeas?|villas?|metropolis|urbes?|barrios?|calles?)\\b"
+        "^(?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b(?!.*\\b(?:doing|happen(?:s|ed|ing)?|going on|goes on|went on|up to|wants?|wanted|says?|saying|said|tells?|telling|told|react(?:s|ed|ing)?|planning)\\b)(?!.*\\b(?:do|does|did)\\b.*\\bdo\\b).*?\\b(cit(?:y|ies)|towns?|villages?|hamlets?|metropolis|neighbou?rhoods?|districts?|streets?)\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together.",
       "lista": [
@@ -397,11 +397,11 @@ Narrador.paquete({
       "palabras": true,
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
-        "lugares",
-        "lugar"
+        "places",
+        "place"
       ],
       "temas": [
-        "^(?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b(?!\\s+(?:hace|hacen|esta haciendo|estan haciendo|reacciona|reaccionan|actua|actuan|hara|haran|haria|harian|quiere|quieren|busca|buscan|dice|dicen|me dice|nos dice|te dice|pasa|paso|sucede|sucedio|ocurre|ocurrio)\\b)(?!\\s+(?:lugar|locacion|punto\\s+de\\s+interes|sitio)(?:\\s+me)?\\s+(?:encuentro|encontramos|hay|veo|vemos|descubro|descubrimos)\\b).*?\\b(lugar(?:es)?|sitios?|edificios?|habitacion(?:es)?|cuartos?|salon(?:es)?|salas?|tabernas?|posadas?|tiendas?|templos?|torres?|mercados?|plazas?|puertos?|castillos?|palacios?|fortalezas?|locales?)\\b"
+        "^(?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b(?!.*\\b(?:doing|happen(?:s|ed|ing)?|going on|goes on|went on|up to|wants?|wanted|says?|saying|said|tells?|telling|told|react(?:s|ed|ing)?|planning)\\b)(?!.*\\b(?:do|does|did)\\b.*\\bdo\\b)(?!\\s+(?:place|location|site|point of interest)s?\\s+(?:do|did|can|is|are)\\b).*?\\b(places?|sites?|buildings?|rooms?|chambers?|halls?|taverns?|inns?|shops?|stores?|temples?|towers?|markets?|squares?|harbou?rs?|ports?|castles?|palaces?|fortress(?:es)?)\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together.",
       "lista": [
@@ -515,12 +515,12 @@ Narrador.paquete({
       "palabras": true,
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
-        "mazmorras",
-        "mazmorra",
-        "palabras de mazmorra"
+        "dungeons",
+        "dungeon",
+        "dungeon words"
       ],
       "temas": [
-        "^(?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b(?!\\s+(?:hace|hacen|esta haciendo|estan haciendo|reacciona|reaccionan|actua|actuan|hara|haran|haria|harian|quiere|quieren|busca|buscan|dice|dicen|me dice|nos dice|te dice|pasa|paso|sucede|sucedio|ocurre|ocurrio)\\b).*?\\b(mazmorras?|calabozos?|catacumbas?|criptas?|laberintos?|subterraneos?)\\b"
+        "^(?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b(?!.*\\b(?:doing|happen(?:s|ed|ing)?|going on|goes on|went on|up to|wants?|wanted|says?|saying|said|tells?|telling|told|react(?:s|ed|ing)?|planning)\\b)(?!.*\\b(?:do|does|did)\\b.*\\bdo\\b).*?\\b(dungeons?|catacombs?|crypts?|tombs?|labyrinths?|mazes?|underground)\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together.",
       "lista": [
@@ -634,11 +634,11 @@ Narrador.paquete({
       "palabras": true,
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
-        "trampas",
-        "palabras de trampa"
+        "traps",
+        "trap words"
       ],
       "temas": [
-        "^(?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b.*?\\b(trampas?)\\b"
+        "^(?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b.*?\\b(traps?)\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together.",
       "lista": [
@@ -752,11 +752,11 @@ Narrador.paquete({
       "palabras": true,
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
-        "objetos",
-        "objeto"
+        "objects",
+        "object"
       ],
       "temas": [
-        "^(?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b(?!\\s+(?:hace|hacen|esta haciendo|estan haciendo|reacciona|reaccionan|actua|actuan|hara|haran|haria|harian|quiere|quieren|busca|buscan|dice|dicen|me dice|nos dice|te dice|pasa|paso|sucede|sucedio|ocurre|ocurrio)\\b).*?\\b(objetos?|cosas?|items?|aparatos?|artilugios?|herramientas?)\\b"
+        "^(?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b(?!.*\\b(?:doing|happen(?:s|ed|ing)?|going on|goes on|went on|up to|wants?|wanted|says?|saying|said|tells?|telling|told|react(?:s|ed|ing)?|planning)\\b)(?!.*\\b(?:do|does|did)\\b.*\\bdo\\b)(?!\\s+are things\\b).*?\\b(objects?|things?|items?|devices?|gadgets?|contraptions?|tools?)\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together.",
       "lista": [
@@ -870,11 +870,11 @@ Narrador.paquete({
       "palabras": true,
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
-        "poderes",
-        "poder"
+        "powers",
+        "power"
       ],
       "temas": [
-        "^(?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b.*?\\b(poder(?:es)?|superpoder(?:es)?)\\b"
+        "^(?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b.*?\\b((?:super)?powers?)\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together.",
       "lista": [
@@ -1330,7 +1330,7 @@ Narrador.paquete({
         "peso": 4,
         "temas": true,
         "patrones": [
-          "^(palabras por tema|tabla de palabras)\\b"
+          "^(?:words by topic|word tables?)\\b"
         ],
         "parametros": {
           "tabla": {

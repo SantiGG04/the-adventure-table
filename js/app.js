@@ -216,6 +216,7 @@ window.Narrador = Narrador;
     if (yaVistos.length !== antes) { App.partida.datos.paquetes_sumados = yaVistos; App.partida.guardar(); }
     if (sumados.length) setTimeout(() => alert(T("app.se_activo_en_esta_partida_un", { sumados: sumados.map((id) => N.paquetes.disponibles.get(id).datos.nombre_corto || id).join(", ") })), 50);
     App.contenido = N.paquetes.combinar(App.partida.datos.paquetes);
+    N.idioma.jugar(App.contenido.idioma);
     alinearTerrenosMapa();
     // Listas que un paquete juntó en otra (ej. Relojes y Conflictos → Marcadores de progreso): se pasan una vez, con copia.
     const abs = App.partida.absorberListas(App.contenido);
@@ -2847,7 +2848,7 @@ window.Narrador = Narrador;
       return;
     }
 
-    let sep = N.interprete.separar(crudo);
+    let sep = N.interprete.separar(crudo, App.contenido.idioma);
     // Una intención con `entera: true` (ej. «intercambio ¿llego al bote?») se lleva el texto completo: no se separa en nota + pregunta.
     if (sep.contexto) {
       const ie = intencionDe(interpretar(crudo).intencion);
@@ -3939,9 +3940,10 @@ window.Narrador = Narrador;
           filas.push({ tam: t, texto: (k.endsWith("importados") ? T("app.paquete_importado_o_creado") : T("app.tu_version_del_paquete")) + " " + N.idioma.comillas((v && v.nombre) || id), nota: T("app.se_maneja_en_la_ventana_paquetes") });
         }
         propios += Math.max(0, it.tam - suma);
-      } else if (k === "narrador.aprendizaje") {
-        filas.push({ tam: it.tam, texto: T("app.lo_aprendido_de_tus_correcciones"), nota: T("app.sirve_en_todas_las_partidas_si"),
-          botones: '<button type="button" class="enlace peligro" data-borrar-aprendizaje>' + T("app.borrar_2") + "</button>" });
+      } else if (Object.values(N.aprendizaje.CLAVES).includes(k)) {
+        const id = Object.keys(N.aprendizaje.CLAVES).find((x) => N.aprendizaje.CLAVES[x] === k);
+        filas.push({ tam: it.tam, texto: T("app.lo_aprendido_de_tus_correcciones") + (id === "es" ? "" : " (" + N.idioma.DISPONIBLES.find((x) => x.id === id).texto + ")"), nota: T("app.sirve_en_todas_las_partidas_si"),
+          botones: '<button type="button" class="enlace peligro" data-borrar-aprendizaje="' + k + '">' + T("app.borrar_2") + "</button>" });
       } else if (k.startsWith("narrador.")) propios += it.tam;
       else { otros += it.tam; otrasClaves.push(it); }
     }
@@ -8103,7 +8105,7 @@ window.Narrador = Narrador;
         const n = App.partida.datos.nombre.replace(/[^\p{L}\p{N}_-]+/gu, "-");
         descargar("the-adventure-table-" + n + "-" + new Date().toISOString().slice(0, 10) + ".json", App.partida.exportar());
       }
-      else if (d.accion === "exportar-aprendizaje") descargar("the-adventure-table-correcciones-" + new Date().toISOString().slice(0, 10) + ".json", N.aprendizaje.exportar());
+      else if (d.accion === "exportar-aprendizaje") descargar("the-adventure-table-correcciones-" + (N.idioma.partida === "es" ? "" : N.idioma.partida + "-") + new Date().toISOString().slice(0, 10) + ".json", N.aprendizaje.exportar());
       else if (d.accion === "olvidar-todo") { if (confirm(T("app.olvidar_todas_las_correcciones"))) { N.aprendizaje.borrarTodo(); dialogoOpciones(); } }
       else if (d.olvidar) { N.aprendizaje.borrar(d.olvidar); dialogoOpciones(); }
       else if (d.accion === "importar-partida") elegirArchivo((t) => importarPartida(t));
@@ -8145,7 +8147,7 @@ window.Narrador = Narrador;
         if (confirm(T("app.borrar_la_copia_de_antes_del"))) { N.almacen.quitar("narrador.respaldo." + d.borrarRespaldo); liberado(); }
       }
       else if (d.borrarAprendizaje !== undefined) {
-        if (confirm(T("app.borrar_lo_aprendido_de_tus_correcciones"))) { N.almacen.quitar("narrador.aprendizaje"); liberado(); }
+        if (confirm(T("app.borrar_lo_aprendido_de_tus_correcciones"))) { N.almacen.quitar(d.borrarAprendizaje); liberado(); }
       }
       else if (d.verEspacio !== undefined) { dialogoPartidas(); const e = $("#espacio-usado"); if (e) { e.open = true; e.scrollIntoView({ block: "start" }); } }
       else if (d.editarPaquete) abrirEditorPaquete(d.editarPaquete);

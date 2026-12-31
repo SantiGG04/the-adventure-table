@@ -337,10 +337,10 @@ Narrador.paquete({
       "grupo": "Exploration · Wilderness",
       "procedimiento": "exp_terreno",
       "sinonimos": [
-        "terreno",
-        "terreno de la casilla",
-        "terreno predominante",
-        "explorar terreno"
+        "terrain",
+        "terrain of the hex",
+        "main terrain",
+        "explore terrain"
       ],
       "nota": "The project's own table (it doesn't come from any book). What there is when you cross a hex (~8 km), depending on its terrain: between 46 and 74% of the time nothing stands out; otherwise, a feature, and what it is like in two words. Used by Explore, Enter the hex and the map generator. The “tipo” value says what kind of feature it is (river, lake, grove…) and doesn't depend on the name.",
       "ejes": [
@@ -352,98 +352,96 @@ Narrador.paquete({
               "id": "artico",
               "texto": "Arctic",
               "sinonimos": [
-                "artico",
-                "artica",
-                "hielo",
-                "nieve",
+                "arctic",
+                "ice",
+                "snow",
                 "tundra",
-                "glaciar",
-                "estepa helada"
+                "glacier",
+                "frozen steppe"
               ]
             },
             {
               "id": "costa",
               "texto": "Coast",
               "sinonimos": [
-                "costa",
-                "costero",
-                "costera",
-                "playa",
-                "acantilado",
-                "litoral"
+                "coast",
+                "coastal",
+                "beach",
+                "cliff",
+                "cliffs",
+                "shore",
+                "seaside"
               ]
             },
             {
               "id": "desierto",
               "texto": "Desert",
               "sinonimos": [
-                "desierto",
-                "arena",
-                "dunas",
-                "arenal"
+                "desert",
+                "sand",
+                "sands",
+                "dunes"
               ]
             },
             {
               "id": "bosque",
               "texto": "Forest / jungle",
               "sinonimos": [
-                "bosque",
-                "selva",
-                "jungla",
-                "arboleda",
-                "monte",
-                "floresta"
+                "forest",
+                "jungle",
+                "woods",
+                "woodland",
+                "rainforest"
               ]
             },
             {
               "id": "pradera",
               "texto": "Grassland / plain",
               "sinonimos": [
-                "pradera",
-                "llanura",
-                "pastizal",
-                "pampa",
-                "campo",
-                "estepa",
-                "sabana",
-                "praderas"
+                "grassland",
+                "plain",
+                "plains",
+                "meadow",
+                "prairie",
+                "field",
+                "fields",
+                "steppe",
+                "savanna",
+                "savannah"
               ]
             },
             {
               "id": "colinas",
               "texto": "Hills",
               "sinonimos": [
-                "colina",
-                "colinas",
-                "loma",
-                "lomas",
-                "sierra",
-                "sierras"
+                "hill",
+                "hills",
+                "foothills",
+                "downs"
               ]
             },
             {
               "id": "montanas",
               "texto": "Mountains",
               "sinonimos": [
-                "montana",
-                "montanas",
-                "cordillera",
-                "pico",
-                "picos",
-                "sierra alta"
+                "mountain",
+                "mountains",
+                "mountain range",
+                "peak",
+                "peaks"
               ]
             },
             {
               "id": "pantano",
               "texto": "Swamp",
               "sinonimos": [
-                "pantano",
-                "pantanos",
-                "cienaga",
-                "humedal",
-                "estero",
-                "ciénaga",
-                "manglar"
+                "swamp",
+                "swamps",
+                "marsh",
+                "bog",
+                "wetland",
+                "wetlands",
+                "mangrove"
               ]
             }
           ]
@@ -1354,7 +1352,7 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · Dungeon",
       "sinonimos": [
-        "tipo de mazmorra"
+        "type of dungeon", "dungeon type"
       ],
       "nota": "The project's own table (it doesn't come from any book). The type changes how the dungeon is built (size, corridors, rooms, what comes next and contents). It is kept on the dungeon's sheet (“Dungeon type”).",
       "entradas": [
@@ -1409,8 +1407,8 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · Dungeon",
       "sinonimos": [
-        "tamano de la mazmorra",
-        "tamano de mazmorra"
+        "size of the dungeon",
+        "dungeon size"
       ],
       "nota": "The project's own table (it doesn't come from any book). It says how many rooms the dungeon has in all. Once you have seen them all, treat any exits still unexplored as closed.",
       "ejes": [
@@ -1422,61 +1420,61 @@ Narrador.paquete({
               "id": "cueva",
               "texto": "Cave",
               "sinonimos": [
-                "cueva",
-                "cuevas",
-                "caverna",
-                "gruta"
+                "cave",
+                "caves",
+                "cavern",
+                "caverns",
+                "grotto"
               ]
             },
             {
               "id": "mina",
               "texto": "Mine",
               "sinonimos": [
-                "mina",
-                "minas",
-                "galeria",
-                "galerias"
+                "mine",
+                "mines",
+                "gallery",
+                "galleries"
               ]
             },
             {
               "id": "cripta",
               "texto": "Crypt",
               "sinonimos": [
-                "cripta",
-                "tumba",
-                "mausoleo",
-                "catacumba",
-                "catacumbas"
+                "crypt",
+                "tomb",
+                "mausoleum",
+                "catacomb",
+                "catacombs"
               ]
             },
             {
               "id": "fortaleza",
               "texto": "Ruined fortress",
               "sinonimos": [
-                "fortaleza",
-                "fortaleza en ruinas",
-                "castillo",
-                "fuerte",
-                "ruinas"
+                "fortress",
+                "ruined fortress",
+                "castle",
+                "fort",
+                "ruins"
               ]
             },
             {
               "id": "cloacas",
               "texto": "Sewers",
               "sinonimos": [
-                "cloaca",
-                "cloacas",
-                "alcantarilla",
-                "alcantarillas",
-                "desague"
+                "sewer",
+                "sewers",
+                "drain",
+                "drains"
               ]
             },
             {
               "id": "torre",
               "texto": "Sunken tower",
               "sinonimos": [
-                "torre",
-                "torre hundida"
+                "tower",
+                "sunken tower"
               ]
             }
           ]
@@ -1716,8 +1714,8 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · Dungeon",
       "sinonimos": [
-        "entrada de la mazmorra",
-        "zona inicial"
+        "dungeon entrance",
+        "starting area"
       ],
       "nota": "The project's own table (it doesn't come from any book). Rolled by “New dungeon” (and the map) for the first area.",
       "ejes": [
@@ -1729,61 +1727,61 @@ Narrador.paquete({
               "id": "cueva",
               "texto": "Cave",
               "sinonimos": [
-                "cueva",
-                "cuevas",
-                "caverna",
-                "gruta"
+                "cave",
+                "caves",
+                "cavern",
+                "caverns",
+                "grotto"
               ]
             },
             {
               "id": "mina",
               "texto": "Mine",
               "sinonimos": [
-                "mina",
-                "minas",
-                "galeria",
-                "galerias"
+                "mine",
+                "mines",
+                "gallery",
+                "galleries"
               ]
             },
             {
               "id": "cripta",
               "texto": "Crypt",
               "sinonimos": [
-                "cripta",
-                "tumba",
-                "mausoleo",
-                "catacumba",
-                "catacumbas"
+                "crypt",
+                "tomb",
+                "mausoleum",
+                "catacomb",
+                "catacombs"
               ]
             },
             {
               "id": "fortaleza",
               "texto": "Ruined fortress",
               "sinonimos": [
-                "fortaleza",
-                "fortaleza en ruinas",
-                "castillo",
-                "fuerte",
-                "ruinas"
+                "fortress",
+                "ruined fortress",
+                "castle",
+                "fort",
+                "ruins"
               ]
             },
             {
               "id": "cloacas",
               "texto": "Sewers",
               "sinonimos": [
-                "cloaca",
-                "cloacas",
-                "alcantarilla",
-                "alcantarillas",
-                "desague"
+                "sewer",
+                "sewers",
+                "drain",
+                "drains"
               ]
             },
             {
               "id": "torre",
               "texto": "Sunken tower",
               "sinonimos": [
-                "torre",
-                "torre hundida"
+                "tower",
+                "sunken tower"
               ]
             }
           ]
@@ -2246,12 +2244,12 @@ Narrador.paquete({
       "grupo": "Exploration · Dungeon",
       "procedimiento": "mz_tras_puerta",
       "sinonimos": [
-        "tras una puerta",
-        "tras la puerta",
-        "del otro lado",
-        "puerta",
-        "puertas",
-        "puerta secreta"
+        "behind a door",
+        "behind the door",
+        "the other side",
+        "door",
+        "doors",
+        "secret door"
       ],
       "nota": "The project's own table (it doesn't come from any book). A corridor, a room or stairs (which say whether they go up or down), with probabilities that depend on the dungeon type. Also rolled after stairs or a drop, and for a secret door. If the door is jammed, locked or trapped, ask the oracle.",
       "ejes": [
@@ -2263,61 +2261,61 @@ Narrador.paquete({
               "id": "cueva",
               "texto": "Cave",
               "sinonimos": [
-                "cueva",
-                "cuevas",
-                "caverna",
-                "gruta"
+                "cave",
+                "caves",
+                "cavern",
+                "caverns",
+                "grotto"
               ]
             },
             {
               "id": "mina",
               "texto": "Mine",
               "sinonimos": [
-                "mina",
-                "minas",
-                "galeria",
-                "galerias"
+                "mine",
+                "mines",
+                "gallery",
+                "galleries"
               ]
             },
             {
               "id": "cripta",
               "texto": "Crypt",
               "sinonimos": [
-                "cripta",
-                "tumba",
-                "mausoleo",
-                "catacumba",
-                "catacumbas"
+                "crypt",
+                "tomb",
+                "mausoleum",
+                "catacomb",
+                "catacombs"
               ]
             },
             {
               "id": "fortaleza",
               "texto": "Ruined fortress",
               "sinonimos": [
-                "fortaleza",
-                "fortaleza en ruinas",
-                "castillo",
-                "fuerte",
-                "ruinas"
+                "fortress",
+                "ruined fortress",
+                "castle",
+                "fort",
+                "ruins"
               ]
             },
             {
               "id": "cloacas",
               "texto": "Sewers",
               "sinonimos": [
-                "cloaca",
-                "cloacas",
-                "alcantarilla",
-                "alcantarillas",
-                "desague"
+                "sewer",
+                "sewers",
+                "drain",
+                "drains"
               ]
             },
             {
               "id": "torre",
               "texto": "Sunken tower",
               "sinonimos": [
-                "torre",
-                "torre hundida"
+                "tower",
+                "sunken tower"
               ]
             }
           ]
@@ -2738,10 +2736,10 @@ Narrador.paquete({
       "grupo": "Exploration · Dungeon",
       "procedimiento": "mz_pasillo",
       "sinonimos": [
-        "pasillo",
-        "pasaje",
-        "pasadizo",
-        "corredor"
+        "corridor",
+        "passage",
+        "passageway",
+        "hallway"
       ],
       "nota": "The project's own table (it doesn't come from any book). Each square on the plan is 3 m.",
       "ejes": [
@@ -2753,61 +2751,61 @@ Narrador.paquete({
               "id": "cueva",
               "texto": "Cave",
               "sinonimos": [
-                "cueva",
-                "cuevas",
-                "caverna",
-                "gruta"
+                "cave",
+                "caves",
+                "cavern",
+                "caverns",
+                "grotto"
               ]
             },
             {
               "id": "mina",
               "texto": "Mine",
               "sinonimos": [
-                "mina",
-                "minas",
-                "galeria",
-                "galerias"
+                "mine",
+                "mines",
+                "gallery",
+                "galleries"
               ]
             },
             {
               "id": "cripta",
               "texto": "Crypt",
               "sinonimos": [
-                "cripta",
-                "tumba",
-                "mausoleo",
-                "catacumba",
-                "catacumbas"
+                "crypt",
+                "tomb",
+                "mausoleum",
+                "catacomb",
+                "catacombs"
               ]
             },
             {
               "id": "fortaleza",
               "texto": "Ruined fortress",
               "sinonimos": [
-                "fortaleza",
-                "fortaleza en ruinas",
-                "castillo",
-                "fuerte",
-                "ruinas"
+                "fortress",
+                "ruined fortress",
+                "castle",
+                "fort",
+                "ruins"
               ]
             },
             {
               "id": "cloacas",
               "texto": "Sewers",
               "sinonimos": [
-                "cloaca",
-                "cloacas",
-                "alcantarilla",
-                "alcantarillas",
-                "desague"
+                "sewer",
+                "sewers",
+                "drain",
+                "drains"
               ]
             },
             {
               "id": "torre",
               "texto": "Sunken tower",
               "sinonimos": [
-                "torre",
-                "torre hundida"
+                "tower",
+                "sunken tower"
               ]
             }
           ]
@@ -4380,10 +4378,10 @@ Narrador.paquete({
       "grupo": "Exploration · Dungeon",
       "procedimiento": "mz_sala",
       "sinonimos": [
-        "sala",
-        "forma de la sala",
-        "habitacion",
-        "camara"
+        "room",
+        "shape of the room",
+        "chamber",
+        "hall"
       ],
       "nota": "The project's own table (it doesn't come from any book). Measured in squares of 3 m; the exits include the one you came in by.",
       "ejes": [
@@ -4395,61 +4393,61 @@ Narrador.paquete({
               "id": "cueva",
               "texto": "Cave",
               "sinonimos": [
-                "cueva",
-                "cuevas",
-                "caverna",
-                "gruta"
+                "cave",
+                "caves",
+                "cavern",
+                "caverns",
+                "grotto"
               ]
             },
             {
               "id": "mina",
               "texto": "Mine",
               "sinonimos": [
-                "mina",
-                "minas",
-                "galeria",
-                "galerias"
+                "mine",
+                "mines",
+                "gallery",
+                "galleries"
               ]
             },
             {
               "id": "cripta",
               "texto": "Crypt",
               "sinonimos": [
-                "cripta",
-                "tumba",
-                "mausoleo",
-                "catacumba",
-                "catacumbas"
+                "crypt",
+                "tomb",
+                "mausoleum",
+                "catacomb",
+                "catacombs"
               ]
             },
             {
               "id": "fortaleza",
               "texto": "Ruined fortress",
               "sinonimos": [
-                "fortaleza",
-                "fortaleza en ruinas",
-                "castillo",
-                "fuerte",
-                "ruinas"
+                "fortress",
+                "ruined fortress",
+                "castle",
+                "fort",
+                "ruins"
               ]
             },
             {
               "id": "cloacas",
               "texto": "Sewers",
               "sinonimos": [
-                "cloaca",
-                "cloacas",
-                "alcantarilla",
-                "alcantarillas",
-                "desague"
+                "sewer",
+                "sewers",
+                "drain",
+                "drains"
               ]
             },
             {
               "id": "torre",
               "texto": "Sunken tower",
               "sinonimos": [
-                "torre",
-                "torre hundida"
+                "tower",
+                "sunken tower"
               ]
             }
           ]
@@ -5243,10 +5241,10 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · Dungeon",
       "sinonimos": [
-        "contenido de la sala",
-        "contenido de sala",
-        "contenido del pasillo",
-        "contenido del pasaje"
+        "contents of the room",
+        "room contents",
+        "contents of the corridor",
+        "corridor contents"
       ],
       "nota": "The project's own table (it doesn't come from any book). Like “Terrain of the hex”: half the time nothing stands out; otherwise, a feature typical of the dungeon type (with two words for what it is like), a lair, a danger, a trap, an object or a hidden passage. What happens (an event) comes from “Does anything happen?”. It also gives the contents of a corridor: there it is rolled twice and the lower one counts (more empty corridors). The hidden passage adds a secret exit to the plan (in another color) on a free wall of the room or the corridor.",
       "ejes": [
@@ -5258,61 +5256,61 @@ Narrador.paquete({
               "id": "cueva",
               "texto": "Cave",
               "sinonimos": [
-                "cueva",
-                "cuevas",
-                "caverna",
-                "gruta"
+                "cave",
+                "caves",
+                "cavern",
+                "caverns",
+                "grotto"
               ]
             },
             {
               "id": "mina",
               "texto": "Mine",
               "sinonimos": [
-                "mina",
-                "minas",
-                "galeria",
-                "galerias"
+                "mine",
+                "mines",
+                "gallery",
+                "galleries"
               ]
             },
             {
               "id": "cripta",
               "texto": "Crypt",
               "sinonimos": [
-                "cripta",
-                "tumba",
-                "mausoleo",
-                "catacumba",
-                "catacumbas"
+                "crypt",
+                "tomb",
+                "mausoleum",
+                "catacomb",
+                "catacombs"
               ]
             },
             {
               "id": "fortaleza",
               "texto": "Ruined fortress",
               "sinonimos": [
-                "fortaleza",
-                "fortaleza en ruinas",
-                "castillo",
-                "fuerte",
-                "ruinas"
+                "fortress",
+                "ruined fortress",
+                "castle",
+                "fort",
+                "ruins"
               ]
             },
             {
               "id": "cloacas",
               "texto": "Sewers",
               "sinonimos": [
-                "cloaca",
-                "cloacas",
-                "alcantarilla",
-                "alcantarillas",
-                "desague"
+                "sewer",
+                "sewers",
+                "drain",
+                "drains"
               ]
             },
             {
               "id": "torre",
               "texto": "Sunken tower",
               "sinonimos": [
-                "torre",
-                "torre hundida"
+                "tower",
+                "sunken tower"
               ]
             }
           ]
@@ -6014,9 +6012,9 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · Travel",
       "sinonimos": [
-        "clima",
-        "tiempo",
-        "clima del dia"
+        "weather",
+        "climate",
+        "weather of the day"
       ],
       "nota": "The project's own table (it doesn't come from any book). According to the season (option “Season of the year”) and the zone, which comes from the terrain where you are: Temperate (grassland, forest, hills or no terrain), Dry (desert), Cold (arctic, mountains) and Humid (swamp, coast, sea).",
       "ejes": [
@@ -6030,33 +6028,30 @@ Narrador.paquete({
               "id": "verano",
               "texto": "Summer",
               "sinonimos": [
-                "verano",
-                "estival"
+                "summer"
               ]
             },
             {
               "id": "otono",
               "texto": "Autumn",
               "sinonimos": [
-                "otono",
-                "otoño",
-                "otonal"
+                "autumn",
+                "fall"
               ]
             },
             {
               "id": "invierno",
               "texto": "Winter",
               "sinonimos": [
-                "invierno",
-                "invernal"
+                "winter",
+                "wintry"
               ]
             },
             {
               "id": "primavera",
               "texto": "Spring",
               "sinonimos": [
-                "primavera",
-                "primaveral"
+                "spring"
               ]
             }
           ]
@@ -6071,45 +6066,42 @@ Narrador.paquete({
               "id": "templada",
               "texto": "Temperate",
               "sinonimos": [
-                "templada",
-                "templado",
-                "pradera",
-                "llanura",
-                "bosque",
-                "colinas"
+                "temperate",
+                "grassland",
+                "plain",
+                "forest",
+                "hills"
               ]
             },
             {
               "id": "seca",
               "texto": "Dry",
               "sinonimos": [
-                "seca",
-                "seco",
-                "arida",
-                "desierto"
+                "dry",
+                "arid",
+                "desert"
               ]
             },
             {
               "id": "fria",
               "texto": "Cold",
               "sinonimos": [
-                "fria",
-                "frio",
-                "artico",
-                "montana",
-                "montanas",
-                "nieve"
+                "cold",
+                "arctic",
+                "mountain",
+                "mountains",
+                "snow"
               ]
             },
             {
               "id": "humeda",
               "texto": "Humid",
               "sinonimos": [
-                "humeda",
-                "humedo",
-                "pantano",
-                "costa",
-                "mar"
+                "humid",
+                "wet",
+                "swamp",
+                "coast",
+                "sea"
               ]
             }
           ]
@@ -6581,9 +6573,9 @@ Narrador.paquete({
       "grupo": "Exploration · Travel",
       "procedimiento": "exp_asentamiento",
       "sinonimos": [
-        "asentamiento",
-        "asentamiento sin marcar",
-        "asentamiento no marcado"
+        "settlement",
+        "unmarked settlement",
+        "uncharted settlement"
       ],
       "nota": "The project's own table (it doesn't come from any book): which settlement you find that isn't on the map. The “tamano” value goes to the sheet (so “Introduce the settlement” doesn't ask for it).",
       "entradas": [
@@ -6667,10 +6659,10 @@ Narrador.paquete({
       "grupo": "Exploration · Settlement",
       "procedimiento": "exp_taberna_nombre",
       "sinonimos": [
-        "nombre de taberna",
-        "nombre de la taberna",
-        "nombre de posada",
-        "nombre de la posada"
+        "tavern name",
+        "name of the tavern",
+        "inn name",
+        "name of the inn"
       ],
       "nota": "The project's own table (it doesn't come from any book). It is combined with the second part according to its kind: adjective (“The One-Eyed Hare”), “and” (“The Drum and Hare”), possessive (“The Hare's Den”) or ending (“The Hare with No Master”). Asked for by name, it gives the full name.",
       "entradas": [
@@ -7004,8 +6996,8 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Exploration · Wilderness",
       "sinonimos": [
-        "explorar el mar",
-        "tabla del mar"
+        "explore the sea",
+        "sea table"
       ],
       "nota": "The project's own table: what is found when crossing a sea hex (~8 km). Used by “Explore” (and “Enter the hex”) when the terrain is Sea. 90% of the time there is nothing (more than on land, where it is ~60%); high numbers give something to write down or an incident.",
       "entradas": [
@@ -7075,8 +7067,8 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · City",
       "sinonimos": [
-        "tamano del asentamiento",
-        "tamano al azar"
+        "settlement size",
+        "random size"
       ],
       "nota": "The project's own table: shares chosen by the player (camp 10%, village 15%, town 30%, city 40%, metropolis 5%). It is a draft: replace it with your own if you want other shares.",
       "entradas": [
@@ -7119,11 +7111,11 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · City",
       "sinonimos": [
-        "buscar lugar",
-        "busqueda de lugar"
+        "find a place",
+        "search for a place"
       ],
       "nota": "Our own variant. Roll 1d20: if it equals or beats the difficulty of the row (which depends on the size of the settlement), the place exists and you find it.",
-      "detalle": "dificultad {celda[0]}",
+      "detalle": "difficulty {celda[0]}",
       "ejes": [
         {
           "id": "lugar",
@@ -7133,127 +7125,129 @@ Narrador.paquete({
               "id": "posada",
               "texto": "Inn / Tavern",
               "sinonimos": [
-                "posada",
-                "taberna",
-                "hostal",
-                "hosteria",
-                "cantina"
+                "inn",
+                "tavern",
+                "hostel",
+                "pub",
+                "alehouse"
               ]
             },
             {
               "id": "monturas",
               "texto": "Animals and Mounts",
               "sinonimos": [
-                "monturas",
-                "montura",
-                "caballos",
-                "caballo",
-                "establo",
-                "mulas",
-                "animales de carga"
+                "mounts",
+                "mount",
+                "horses",
+                "horse",
+                "stable",
+                "stables",
+                "mules",
+                "mule",
+                "pack animals"
               ]
             },
             {
               "id": "biblioteca",
               "texto": "Library (Books and Maps)",
               "sinonimos": [
-                "biblioteca",
-                "libreria",
-                "libros",
-                "mapas"
+                "library",
+                "bookshop",
+                "books",
+                "maps"
               ]
             },
             {
               "id": "comerciante",
               "texto": "Trader",
               "sinonimos": [
-                "comerciante",
-                "mercader",
-                "tienda",
-                "comercio",
-                "vendedor",
-                "mercado"
+                "merchant",
+                "trader",
+                "shop",
+                "store",
+                "vendor",
+                "market"
               ]
             },
             {
               "id": "banco",
               "texto": "Bank",
               "sinonimos": [
-                "banco",
-                "prestamista",
-                "banquero"
+                "bank",
+                "moneylender",
+                "banker"
               ]
             },
             {
               "id": "templo",
               "texto": "Temple (rituals, baptisms, weddings, etc.)",
               "sinonimos": [
-                "templo",
-                "iglesia",
-                "sacerdote",
-                "clerigo",
-                "santuario"
+                "temple",
+                "church",
+                "priest",
+                "cleric",
+                "shrine"
               ]
             },
             {
               "id": "necromancia",
               "texto": "Necromancy / Resurrection",
               "sinonimos": [
-                "necromante",
-                "necromancia",
-                "nigromante",
-                "resurreccion"
+                "necromancer",
+                "necromancy",
+                "resurrection"
               ]
             },
             {
               "id": "mensajeria",
               "texto": "Courier office",
               "sinonimos": [
-                "mensajeria",
-                "mensajero",
-                "mensajeros",
-                "correo"
+                "courier",
+                "couriers",
+                "messenger",
+                "messengers",
+                "post office"
               ]
             },
             {
               "id": "burdel",
               "texto": "Brothel / Gambling House",
               "sinonimos": [
-                "burdel",
-                "casa de apuestas",
+                "brothel",
+                "gambling den",
+                "gambling house",
                 "casino",
-                "prostibulo",
-                "apuestas"
+                "gambling"
               ]
             },
             {
               "id": "curandero",
               "texto": "Healer",
               "sinonimos": [
-                "curandero",
-                "curandera",
-                "sanador",
-                "medico",
-                "botica"
+                "healer",
+                "doctor",
+                "physician",
+                "apothecary"
               ]
             },
             {
               "id": "universidad",
               "texto": "University",
               "sinonimos": [
-                "universidad",
-                "academia",
-                "colegio de magia"
+                "university",
+                "academy",
+                "school of magic"
               ]
             },
             {
               "id": "mercenarios",
               "texto": "Mercenaries",
               "sinonimos": [
-                "mercenarios",
-                "mercenario",
-                "soldados de fortuna",
-                "compania de mercenarios"
+                "mercenaries",
+                "mercenary",
+                "soldiers of fortune",
+                "mercenary company",
+                "sellswords"
               ]
             }
           ]
@@ -7267,29 +7261,29 @@ Narrador.paquete({
               "id": "asentamiento",
               "texto": "Camp",
               "sinonimos": [
-                "campamento"
+                "camp"
               ]
             },
             {
               "id": "aldea",
               "texto": "Village",
               "sinonimos": [
-                "aldea",
-                "caserio"
+                "village",
+                "hamlet"
               ]
             },
             {
               "id": "pueblo",
               "texto": "Town",
               "sinonimos": [
-                "pueblo"
+                "town"
               ]
             },
             {
               "id": "ciudad",
               "texto": "City",
               "sinonimos": [
-                "ciudad"
+                "city"
               ]
             },
             {
@@ -7529,10 +7523,10 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · City",
       "sinonimos": [
-        "punto de interes al azar",
-        "locacion al azar",
-        "lugar al azar",
-        "locacion aleatoria"
+        "random point of interest",
+        "random location",
+        "random place",
+        "place at random"
       ],
       "nota": "Our own variant. According to the size of the settlement, a d100 says which place you come across.",
       "ejes": [
@@ -7545,29 +7539,29 @@ Narrador.paquete({
               "id": "asentamiento",
               "texto": "Camp",
               "sinonimos": [
-                "campamento"
+                "camp"
               ]
             },
             {
               "id": "aldea",
               "texto": "Village",
               "sinonimos": [
-                "aldea",
-                "caserio"
+                "village",
+                "hamlet"
               ]
             },
             {
               "id": "pueblo",
               "texto": "Town",
               "sinonimos": [
-                "pueblo"
+                "town"
               ]
             },
             {
               "id": "ciudad",
               "texto": "City",
               "sinonimos": [
-                "ciudad"
+                "city"
               ]
             },
             {
@@ -7724,7 +7718,7 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "Exploration · City",
       "sinonimos": [
-        "quien hay"
+        "who is there"
       ],
       "nota": "The project's own table. Used by the interior plan of a point of interest when each room is revealed. The entrance room is the busiest (as if adding 2 to the die).",
       "ejes": [
@@ -8553,8 +8547,8 @@ Narrador.paquete({
       "nombre": "Introduce the settlement",
       "descripcion": "Gives a name and a size to a newly discovered settlement (the hex where you are) and rolls two words for what it is like (Aspect + Mood from Basic), which are kept as a note on its sheet. Its points of interest come from its size. With auto = true (used by “Enter the hex”) it does nothing if it has already been introduced.",
       "sinonimos": [
-        "presentar asentamiento",
-        "nombrar asentamiento"
+        "introduce settlement",
+        "name settlement"
       ],
       "pasos": [
         {
@@ -8906,7 +8900,7 @@ Narrador.paquete({
     "loc_buscar": {
       "nombre": "Look for a place in the settlement",
       "sinonimos": [
-        "buscar lugar"
+        "find a place"
       ],
       "pasos": [
         {
@@ -9082,9 +9076,9 @@ Narrador.paquete({
     "loc_azar": {
       "nombre": "Random point of interest",
       "sinonimos": [
-        "punto de interes al azar",
-        "locacion al azar",
-        "lugar al azar"
+        "random point of interest",
+        "random location",
+        "random place"
       ],
       "pasos": [
         {
@@ -9267,8 +9261,8 @@ Narrador.paquete({
     "exp_campamento": {
       "nombre": "Camp and rest",
       "sinonimos": [
-        "campamento",
-        "acampar"
+        "camp",
+        "make camp"
       ],
       "pasos": [
         {
@@ -9323,9 +9317,9 @@ Narrador.paquete({
     "exp_terreno": {
       "nombre": "Explore the wilderness",
       "sinonimos": [
-        "explorar",
-        "exploracion",
-        "explorar terreno"
+        "explore",
+        "exploration",
+        "explore terrain"
       ],
       "pasos": [
         {
@@ -9683,7 +9677,7 @@ Narrador.paquete({
     "exp_clima": {
       "nombre": "Weather of the day",
       "sinonimos": [
-        "clima del dia"
+        "weather of the day"
       ],
       "pasos": [
         {
@@ -9713,8 +9707,8 @@ Narrador.paquete({
     "exp_viaje": {
       "nombre": "Travel (a day's journey)",
       "sinonimos": [
-        "viaje",
-        "viajar"
+        "journey",
+        "travel"
       ],
       "pasos": [
         {
@@ -9819,7 +9813,7 @@ Narrador.paquete({
     "exp_asentamiento": {
       "nombre": "Unmarked settlement",
       "sinonimos": [
-        "asentamiento"
+        "settlement"
       ],
       "pasos": [
         {
@@ -9849,7 +9843,7 @@ Narrador.paquete({
       "nombre": "Tavern name",
       "descripcion": "Builds the name from the two “Tavern name” tables, according to the kind of the first part: “The One-Eyed Hare”, “The Drum and Hare”, “The Hare's Den”, “The Hare with No Master”.",
       "sinonimos": [
-        "nombre de taberna"
+        "tavern name"
       ],
       "pasos": [
         {
@@ -9884,8 +9878,8 @@ Narrador.paquete({
       "nombre": "Tavern",
       "descripcion": "Name, who runs it (Create an NPC) and a button to listen for a rumor. If the place is an inn already written down, it fills in its sheet; if not, it offers it to be written down.",
       "sinonimos": [
-        "taberna",
-        "posada"
+        "tavern",
+        "inn"
       ],
       "pasos": [
         {
@@ -9955,7 +9949,9 @@ Narrador.paquete({
       "descripcion": "A rumor: a word from “Plot twists” (Words by topic) and one from “Words: Theme”, to interpret. 1 in 10 (d10) has to do with something in your game: an NPC, a place or a thread from your lists (d3 for which, and one at random).",
       "sinonimos": [
         "rumor",
-        "rumores"
+        "rumors",
+        "rumour",
+        "rumours"
       ],
       "pasos": [
         {
@@ -10037,8 +10033,8 @@ Narrador.paquete({
     "mz_nueva": {
       "nombre": "New dungeon",
       "sinonimos": [
-        "mazmorra",
-        "nueva mazmorra"
+        "dungeon",
+        "new dungeon"
       ],
       "pasos": [
         {
@@ -10204,7 +10200,7 @@ Narrador.paquete({
     "mz_pasillo": {
       "nombre": "Corridor",
       "sinonimos": [
-        "pasillo"
+        "corridor"
       ],
       "pasos": [
         {
@@ -10464,7 +10460,7 @@ Narrador.paquete({
     "mz_sala": {
       "nombre": "Room",
       "sinonimos": [
-        "sala"
+        "room"
       ],
       "pasos": [
         {
@@ -13142,70 +13138,70 @@ Narrador.paquete({
               ],
               "tamanos": [
                 {
-                  "patron": "ciudad|metropolis",
+                  "patron": "city|metropolis",
                   "tamano": "ciudad"
                 },
                 {
-                  "patron": "aldea|fuerte|guarnicion",
+                  "patron": "village|\\bfort\\b|garrison",
                   "tamano": "aldea"
                 },
                 {
-                  "patron": "pueblo",
+                  "patron": "town",
                   "tamano": "pueblo"
                 }
               ]
             },
             "rasgos": [
               {
-                "patron": "asentamiento|poblado",
+                "patron": "settlement|hamlet",
                 "tipo": "asentamiento"
               },
               {
-                "patron": "curso de agua|arroyo",
+                "patron": "river|stream|brook",
                 "tipo": "rio"
               },
               {
-                "patron": "lago|oasis",
+                "patron": "\\blake|oasis",
                 "tipo": "lago"
               },
               {
-                "patron": "interes|paraje",
+                "patron": "interest",
                 "tipo": "interes"
               },
               {
-                "patron": "guarida",
+                "patron": "\\blair",
                 "tipo": "guarida"
               },
               {
-                "patron": "bosquecillo|arboleda",
+                "patron": "grove",
                 "tipo": "bosquecillo"
               },
               {
-                "patron": "claro",
+                "patron": "glade|clearing",
                 "tipo": "claro"
               },
               {
-                "patron": "zona talada|desmonte",
+                "patron": "felled|logged",
                 "tipo": "tala"
               },
               {
-                "patron": "barranco|quebrada",
+                "patron": "ravine|gorge",
                 "tipo": "barranco"
               },
               {
-                "patron": "colinas",
+                "patron": "hills",
                 "tipo": "colinas"
               },
               {
-                "patron": "afloramiento|penascal",
+                "patron": "crags|outcrop",
                 "tipo": "afloramiento"
               },
               {
-                "patron": "cadena|sierra",
+                "patron": "ridge|mountain range",
                 "tipo": "montanas"
               },
               {
-                "patron": "pantano",
+                "patron": "swamp",
                 "tipo": "pantano"
               }
             ],
@@ -13258,7 +13254,7 @@ Narrador.paquete({
           "texto": "Log of the place",
           "renombrar": [
             {
-              "patron": "\\b(?:se llama|se llamaba|se llaman|se denomina|se conoce como|es llamad[oa])\\s+(.+?)\\s*[.,;!]*$"
+              "patron": "\\b(?:called|named|known as|goes by the name of)\\s+(.+?)\\s*[.,;!]*$"
             }
           ],
           "deducir": [
@@ -13271,7 +13267,7 @@ Narrador.paquete({
               }
             },
             {
-              "patron": "\\bciudad",
+              "patron": "\\bcity\\b",
               "texto": "City",
               "campos": {
                 "tamano": "ciudad",
@@ -13279,7 +13275,7 @@ Narrador.paquete({
               }
             },
             {
-              "patron": "\\bpueblo",
+              "patron": "\\btown\\b",
               "texto": "Town",
               "campos": {
                 "tamano": "pueblo",
@@ -13287,7 +13283,7 @@ Narrador.paquete({
               }
             },
             {
-              "patron": "\\b(?:aldea|caserio)",
+              "patron": "\\b(?:village|hamlet)\\b",
               "texto": "Village",
               "campos": {
                 "tamano": "aldea",
@@ -13295,7 +13291,7 @@ Narrador.paquete({
               }
             },
             {
-              "patron": "\\bcampamento",
+              "patron": "\\b(?:camp|encampment)\\b",
               "texto": "Camp",
               "campos": {
                 "tamano": "asentamiento",
@@ -13303,7 +13299,7 @@ Narrador.paquete({
               }
             },
             {
-              "patron": "\\basentamiento",
+              "patron": "\\bsettlement",
               "texto": "Settlement",
               "campos": {
                 "principal": "\basentamiento"
@@ -13374,7 +13370,7 @@ Narrador.paquete({
         "procedimiento": "loc_buscar",
         "peso": 5,
         "patrones": [
-          "^(busco|buscamos|buscar|quiero encontrar|queremos encontrar|necesito encontrar|necesitamos encontrar|trato de encontrar|intento encontrar|intentamos encontrar)\\b.*\\b(compania de mercenarios|soldados de fortuna|animales de carga|colegio de magia|casa de apuestas|resurreccion|comerciante|necromancia|universidad|prestamista|mercenarios|mercenario|mensajeros|prostibulo|biblioteca|mensajeria|necromante|nigromante|santuario|curandero|sacerdote|curandera|mensajero|libreria|comercio|caballos|monturas|vendedor|academia|banquero|hosteria|apuestas|mercader|montura|caballo|mercado|establo|cantina|iglesia|clerigo|sanador|taberna|botica|templo|correo|medico|hostal|burdel|libros|casino|posada|tienda|banco|mulas|mapas)\\b"
+          "^(?:(?:(?:i|we|i'm|we're|i am|we are|let's) )?(?:look(?:ing)? for|search(?:ing)? for|ask(?:ing)?(?: around)? for|seek(?:ing)?|(?:want|need|try|trying|hope|hoping) to find|(?:want|need) an?)|(?:let's )?find(?: me)?)\\b.*\\b(?:soldiers of fortune|mercenary company|school of magic|gambling house|gambling den|pack animals|resurrection|mercenaries|moneylender|necromancer|post office|apothecary|messengers|necromancy|sellswords|university|mercenary|messenger|physician|alehouse|bookshop|couriers|gambling|merchant|academy|brothel|courier|library|stables|banker|casino|church|cleric|doctor|healer|horses|hostel|market|mounts|priest|shrine|stable|tavern|temple|trader|vendor|books|horse|mount|mules|store|bank|maps|mule|shop|inn|pub)\\b"
         ],
         "parametros": {
           "tipo": {
@@ -13406,11 +13402,11 @@ Narrador.paquete({
         "procedimiento": "loc_azar",
         "peso": 7,
         "patrones": [
-          "^(recorro|recorremos|paseo|paseamos|deambulo|deambulamos|doy una vuelta|damos una vuelta|camino por|caminamos por|exploro|exploramos|me muevo por|callejeo)\\b.*\\b(asentamiento|campamento|aldea|caserio|pueblito|pueblo|ciudad|metropolis|capital|megalopolis|barrio|calles)\\b",
-          "\\b(salgo|salimos|voy|vamos|me pongo|nos ponemos|decido|decidimos|me largo|nos largamos) a (recorrer|pasear|deambular|callejear|dar una vuelta|explorar)\\b.*\\b(asentamiento|campamento|aldea|caserio|pueblito|pueblo|ciudad|metropolis|capital|megalopolis|barrio|calles)\\b",
-          "\\b(que|cual|algun) (lugar|locacion|punto de interes|sitio)( me)? (encuentro|encontramos|hay|veo|vemos|descubro|descubrimos)\\b",
-          "\\b(locacion|lugar|punto de interes) al azar\\b",
-          "^locacion\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:(?:wander|stroll|roam|walk|explore|exploring|tour|look around|wandering|strolling|roaming|walking)\\b|take an? (?:walk|stroll)\\b).*\\b(?:settlements?|camps?|villages?|hamlets?|towns?|cit(?:y|ies)|metropolis|capital|neighbou?rhoods?|districts?|streets)\\b",
+          "\\b(?:go|head|set|going|heading|setting) (?:out|off) (?:to|and) (?:wander|stroll|roam|walk|explore)\\b.*\\b(?:settlements?|camps?|villages?|hamlets?|towns?|cit(?:y|ies)|metropolis|capital|neighbou?rhoods?|districts?|streets)\\b",
+          "\\b(?:what|which) (?:places?|locations?|points? of interest|sites?) (?:(?:do|did|can|could) (?:i|we) (?:find|see|come across|discover)|(?:is|are) (?:there|here|around|nearby))\\b",
+          "\\brandom (?:place|location|point of interest)\\b",
+          "^location\\b"
         ],
         "parametros": {
           "tamano": {
@@ -13436,7 +13432,7 @@ Narrador.paquete({
         "procedimiento": "exp_campamento",
         "peso": 5,
         "patrones": [
-          "^(acampo|acampamos|armo (el )?campamento|armamos (el )?campamento|hago campamento|hacemos campamento|descanso|descansamos|duermo|dormimos|paso la noche|pasamos la noche)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:camp|camping|(?:make|making|set up|setting up|pitch) (?:a |the |our )?camp|rest(?! of)|resting|sleep|sleeping|(?:take|taking) a (?:short |long )?(?:rest|nap)|spend(?:ing)? the night)\\b"
         ],
         "parametros": {
           "probabilidad": {
@@ -13452,7 +13448,7 @@ Narrador.paquete({
         "procedimiento": "exp_terreno",
         "peso": 4,
         "patrones": [
-          "^(exploro|exploramos|explorar|avanzo|avanzamos|camino por|caminamos por|atravieso|atravesamos|me interno|nos internamos|seguimos adelante|sigo adelante|marcho|marchamos|cruzo|cruzamos)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:explore|exploring|advance|advancing|press on|push on|keep going|carry on|move on|walk (?:through|across|along|on)|walking (?:through|across|along)|march|marching|cross|crossing|venture|hike|hiking|trek)\\b"
         ],
         "parametros": {
           "terreno": {
@@ -13468,7 +13464,7 @@ Narrador.paquete({
         "procedimiento": "exp_viaje",
         "peso": 5,
         "patrones": [
-          "^(viajo|viajamos|viaje|emprendo|emprendemos|partimos|me dirijo|nos dirigimos|salgo hacia|salimos hacia)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:travel|travell?ing|journey|set (?:out|off)|setting (?:out|off)|depart|departing|embark|leave for|make for|ride (?:to|for|toward|towards|north|south|east|west)|head (?:for|to|toward|towards|out|north|south|east|west)|heading (?:for|to|toward|towards|out|north|south|east|west))\\b(?!.*\\b(?:doors?|stairs|staircase|rooms?|corridor|hallway|passage|table|bar|counter|window|exit)\\b)"
         ],
         "parametros": {
           "lugar": {
@@ -13485,8 +13481,8 @@ Narrador.paquete({
         "procedimiento": "exp_clima",
         "peso": 6,
         "patrones": [
-          "^(clima|que clima|como esta el clima|que tiempo hace|como esta el tiempo)\\b",
-          "\\bclima de hoy\\b"
+          "^(?:(?:the|today's) )?weather\\b|^(?:what|how)\\b.*\\bweather\\b",
+          "\\btoday's weather\\b|\\bweather today\\b"
         ]
       },
       {
@@ -13495,8 +13491,8 @@ Narrador.paquete({
         "procedimiento": "exp_taberna",
         "peso": 6,
         "patrones": [
-          "^(genera|generar|crea|crear|creo|invento|inventa|inventar)( una| la)? (taberna|posada)\\b",
-          "^(entro|entramos|paso|pasamos|voy|vamos|llego|llegamos)( a| en| por)?( una| la)? (taberna|posada|hosteria)\\b"
+          "^(?:i |we )?(?:generate|create|make|make up|invent)(?: an?| the| me an?)?(?: new| random)? (?:tavern|inn)\\b",
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:enter|entering|arrive at|get to|reach|visit|stop (?:at|by)|(?:go|walk|step|head|come|going|heading) (?:back )?(?:in|into|inside|to))(?: an?| the| some| another)?(?: [a-z]+)? (?:tavern|inn|pub|alehouse)\\b"
         ]
       },
       {
@@ -13505,8 +13501,8 @@ Narrador.paquete({
         "procedimiento": "exp_rumor",
         "peso": 6,
         "patrones": [
-          "^(escucho|escuchamos|oigo|oimos|averiguo|averiguamos|pregunto por|preguntamos por|busco|buscamos|genera|generar|tiro)\\b.*\\brumor(es)?\\b",
-          "^rumor(es)?\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:listen|listening|hear|overhear|find out|ask|asking|look|looking|search|searching|gather|gathering|pick up|generate|roll)\\b.*\\b(?:rumou?rs?|gossip)\\b",
+          "^(?:(?:an?|any|some|random|new|what|which) )?(?:rumou?rs?|gossip)\\b"
         ]
       },
       {
@@ -13515,8 +13511,8 @@ Narrador.paquete({
         "procedimiento": "exp_asentamiento",
         "peso": 6,
         "patrones": [
-          "\\basentamiento (sin marcar|al azar|no marcado)\\b",
-          "^(diviso|divisamos|encuentro|encontramos|descubro|descubrimos)\\b.*\\b(asentamiento|aldea|caserio)\\b"
+          "\\b(?:unmarked|random|uncharted) settlement\\b",
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:spot|sight|make out|find|discover|come across|come upon|stumble (?:upon|on|across|into))\\b.*\\b(?:settlement|village|hamlet)\\b"
         ]
       },
       {
@@ -13525,8 +13521,8 @@ Narrador.paquete({
         "procedimiento": "mz_nueva",
         "peso": 7,
         "patrones": [
-          "^(entro|entramos|bajo|bajamos|me interno|nos internamos|exploro|exploramos|llego|llegamos)\\b.*\\b(mazmorra|dungeon|catacumbas|cripta|tumba|laberinto|calabozo)\\b",
-          "^(nueva|genera|generar|crea|crear|creo)( una)? (mazmorra|dungeon|calabozo)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:enter|entering|go|going|walk|step|descend|climb down|venture|delve|explore|exploring|arrive|reach|get to|come to)\\b.*\\b(?:dungeon|catacombs?|crypt|tomb|labyrinth|maze)\\b",
+          "^(?:i |we )?(?:(?:generate|create|make|add)(?: an?| the| me an?)?(?: new| random)?|(?:an? )?new|another) dungeon\\b"
         ]
       },
       {
@@ -13535,8 +13531,8 @@ Narrador.paquete({
         "procedimiento": "mz_pasillo",
         "peso": 7,
         "patrones": [
-          "^(avanzo|avanzamos|sigo|seguimos|camino|caminamos|recorro|recorremos|entro|entramos|me meto|nos metemos|continuo|continuamos)\\b.*\\b(pasillos?|pasajes?|pasadizos?|corredor(es)?|tuneles?|galerias?)\\b",
-          "^(pasillos?|pasajes?|pasadizos?|corredor(es)?)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:go|going|walk|walking|advance|advancing|continue|continuing|follow|following|keep|move|moving|head|heading|enter|entering|proceed|run|sneak|creep|take|explore|exploring)\\b.*\\b(?:corridors?|passages?|passageways?|hallways?|tunnels?|galler(?:y|ies))\\b",
+          "^(?:corridors?|passages?|passageways?|hallways?)\\b"
         ]
       },
       {
@@ -13545,8 +13541,8 @@ Narrador.paquete({
         "procedimiento": "mz_tras_puerta",
         "peso": 6,
         "patrones": [
-          "^(abro|abrimos|examino|examinamos|empujo|empujamos|llego a|llegamos a|veo|vemos|encuentro|encontramos|golpeo|golpeamos)\\b.*\\bpuertas?\\b",
-          "^puertas?\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:open|opening|examine|examining|inspect|check|push|knock|bang|kick|force|unlock|break down|try|reach|get to|come to|arrive at|see|find)\\b.*\\bdoors?\\b",
+          "^doors?\\b"
         ]
       },
       {
@@ -13555,8 +13551,8 @@ Narrador.paquete({
         "procedimiento": "mz_tras_puerta",
         "peso": 7,
         "patrones": [
-          "\\b(tras|detras de|del otro lado de|al otro lado de) (la|una|esa|esta|esa otra) puerta\\b",
-          "^(cruzo|cruzamos|atravieso|atravesamos|paso por|pasamos por) (la|una|esa|esta) puerta\\b"
+          "^(?!(?:is|are|was|were|do|does|did|can|could|will|would|has|have|had)\\b).*\\b(?:behind|beyond|on the other side of|past) (?:the|a|that|this|another|the other) door\\b",
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:go|going|walk|walking|step|stepping|pass|passing|cross|crossing|move) (?:through )?(?:the|a|that|this) door\\b"
         ]
       },
       {
@@ -13565,9 +13561,9 @@ Narrador.paquete({
         "procedimiento": "mz_tras_puerta",
         "peso": 9,
         "patrones": [
-          "\\bpuertas? secretas?\\b",
-          "\\bpasadizo secreto\\b",
-          "\\bpasaje secreto\\b"
+          "^(?!(?:is|are|was|were|do|does|did|can|could|will|would|has|have|had)\\b).*\\b(?:secret|hidden|concealed) doors?\\b",
+          "^(?!(?:is|are|was|were|do|does|did|can|could|will|would|has|have|had)\\b).*\\b(?:secret|hidden) (?:passages?|passageways?)\\b",
+          "^(?!(?:is|are|was|were|do|does|did|can|could|will|would|has|have|had)\\b).*\\b(?:secret|hidden) (?:tunnels?|corridors?)\\b"
         ]
       },
       {
@@ -13576,8 +13572,8 @@ Narrador.paquete({
         "procedimiento": "mz_escaleras",
         "peso": 7,
         "patrones": [
-          "^(bajo|subo|bajamos|subimos|tomo|tomamos|veo|vemos|llego a|llegamos a|desciendo|descendemos|ascendo|ascendemos|encuentro|encontramos)\\b.*\\b(escaleras?|escalinatas?)\\b",
-          "^escaleras?\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:go|going|climb|climbing|take|taking|walk|walking|run|follow|descend|descending|ascend|ascending|see|find|reach|get to|come to|head)\\b.*\\b(?:stairs?|staircases?|stairways?)\\b",
+          "^(?:stairs?|staircases?|stairways?)\\b"
         ]
       },
       {
@@ -13586,8 +13582,8 @@ Narrador.paquete({
         "procedimiento": "mz_sala",
         "peso": 7,
         "patrones": [
-          "^(entro|entramos|paso|pasamos|ingreso|ingresamos|llego|llegamos|abro|miro|me asomo|nos asomamos)\\b.*\\b(salas?|habitacion(es)?|camaras?|recintos?|aposentos?)\\b",
-          "^(sala|habitacion|camara)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:enter|entering|go|going|walk|walking|step|stepping|move|reach|arrive|get to|come to|open|look into|peek|peer)\\b.*\\b(?:rooms?|chambers?|halls?|quarters)\\b",
+          "^(?:rooms?|chambers?)\\b"
         ]
       },
       {
@@ -13596,7 +13592,7 @@ Narrador.paquete({
         "procedimiento": "vj_entrar",
         "peso": 7,
         "patrones": [
-          "^(entro|entramos|llego|llegamos|paso|pasamos|avanzo|avanzamos|me muevo|nos movemos|cruzo|cruzamos)\\b.*\\b(casillas?|hexagonos?|hex)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:enter|entering|go|going|walk|arrive|reach|move|moving|advance|step|cross|crossing)\\b.*\\b(?:hex|hexes|hexagons?)\\b"
         ]
       },
       {
@@ -13605,8 +13601,8 @@ Narrador.paquete({
         "procedimiento": "vj_evento",
         "peso": 6,
         "patrones": [
-          "^(espero|esperamos|aguardo|aguardamos|paso|pasamos|dejo pasar|dejamos pasar) (unas|algunas|varias|un par de|\\d+) horas\\b",
-          "^(hago|hacemos) tiempo\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:wait|waiting|let|pass|spend|spending|rest)(?: for)? (?:an?|a few|some|several|a couple of|two|three|four|six|\\d+)(?: more)? hours?\\b",
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:kill|killing|pass) (?:some |the )?time\\b"
         ],
         "parametros": {
           "probabilidad": {
@@ -13622,8 +13618,8 @@ Narrador.paquete({
         "procedimiento": "as_presentar",
         "peso": 4,
         "patrones": [
-          "^(presento|presentamos|defino|definimos|nombro|bautizo|detallo)\\b.*\\b(asentamiento|aldea|pueblo|ciudad|metropolis)\\b",
-          "^(llego|llegamos|entro|entramos|arribo|arribamos)\\b.*\\b(a|al|en|hasta)\\b.*\\b(asentamiento|aldea|pueblo|ciudad|metropolis)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:introduce|introducing|present|define|name|detail)\\b.*\\b(?:settlement|village|town|city|metropolis)\\b",
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:reach|reaching|enter|entering|(?:arrive|arriving|get|getting|come|coming|walk|walking|ride|riding|go|going) (?:at|in|into|to))\\b.*\\b(?:settlement|village|town|city|metropolis)\\b"
         ],
         "parametros": {
           "lugar": {
@@ -13642,8 +13638,8 @@ Narrador.paquete({
         "procedimiento": "as_evento",
         "peso": 6,
         "patrones": [
-          "^(pasa|ocurre|sucede) algo\\b.*\\b(ciudad|pueblo|aldea|asentamiento|metropolis|calles|barrio)\\b",
-          "\\bevento (en|de) (la|el) (ciudad|pueblo|aldea|asentamiento|metropolis)\\b"
+          "^(?:(?:does|did|will|is|was) )?(?:anything|something)(?: else)? (?:happens?|happened|happening|going on|goes on)\\b.*\\b(?:city|town|village|settlement|metropolis|streets|neighbou?rhood)\\b",
+          "\\bevents? (?:in|of) (?:the|a) (?:city|town|village|settlement|metropolis)\\b"
         ],
         "parametros": {
           "probabilidad": {
@@ -13660,7 +13656,7 @@ Narrador.paquete({
         "procedimiento": "vj_evento",
         "peso": 6,
         "patrones": [
-          "^(pasa|ocurre|sucede) algo\b.*\b(camino|casilla|naturaleza|bosque|monte|terreno)\b"
+          "^(?:(?:does|did|will|is|was) )?(?:anything|something)(?: else)? (?:happens?|happened|happening|going on|goes on)\\b.*\\b(?:road|trail|path|hex|wild|wilderness|forest|woods|mountains?|terrain|journey)\\b"
         ],
         "parametros": {
           "probabilidad": {
@@ -13677,7 +13673,7 @@ Narrador.paquete({
         "procedimiento": "mz_evento",
         "peso": 6,
         "patrones": [
-          "^(pasa|ocurre|sucede) algo\b.*\b(mazmorra|sala|pasillo|subterraneo)\b"
+          "^(?:(?:does|did|will|is|was) )?(?:anything|something)(?: else)? (?:happens?|happened|happening|going on|goes on)\\b.*\\b(?:dungeon|room|corridor|underground)\\b"
         ],
         "parametros": {
           "probabilidad": {

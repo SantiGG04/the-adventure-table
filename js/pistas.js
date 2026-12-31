@@ -20,9 +20,9 @@ window.Narrador = Narrador;
   const MAX_REGISTRO = 6;     // líneas del registro de una ficha
   const MAX_PREGUNTAS = 10;
 
-  // Palabras que no cuentan para buscar parecidos (sin tildes).
-  const PARADAS = new Set((
-    T("pistas.para_como_pero_porque_cuando_donde")).split(" "));
+  // Palabras que no cuentan para buscar parecidos (sin tildes), en el idioma de la partida.
+  const PARADAS = {};   // idioma → Set
+  const paradas = (id) => PARADAS[id] || (PARADAS[id] = new Set(N.idioma.en(id, "pistas.para_como_pero_porque_cuando_donde").split(" ")));
 
   // ---------- Palabras y parecidos ----------
 
@@ -30,12 +30,12 @@ window.Narrador = Narrador;
   // Cada una trae su posición en el texto original (la normalización conserva el largo con `lower`).
   function fichas(texto) {
     texto = String(texto || "");
-    const res = [];
+    const res = [], comunes = paradas(N.idioma.partida);
     const re = /[\p{L}\p{N}]+/gu;
     let m;
     while ((m = re.exec(texto))) {
       const n = U.normalizar(m[0]).replace(/[^a-z0-9ñ]/g, "");
-      if (n.length < 4 || PARADAS.has(n)) continue;
+      if (n.length < 4 || comunes.has(n)) continue;
       res.push({ n, desde: m.index, hasta: m.index + m[0].length });
     }
     return res;

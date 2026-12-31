@@ -370,17 +370,17 @@ window.Narrador = Narrador;
   // Los patrones están en castellano (el idioma de la app); los textos que ve el jugador los puede reemplazar un paquete.
   function agregarPropias(c) {
     const lista = c.interprete.intenciones;
-    const tiene = (id) => lista.some((x) => x.id === id);
+    const tiene = (id) => lista.some((x) => x.id === id), ingles = c.idioma === "en";
     if (!tiene("abierta")) {
       lista.push({
         id: "abierta", texto: T("paquetes.pregunta_abierta_elegis_como"), procedimiento: "pregunta_abierta", peso: 2,
-        patrones: ["^(que|cual|cuales|como|cuanto|cuanta|cuantos|cuantas|quien|quienes|donde|adonde|cuando|por que|para que)\\b"],
+        patrones: [ingles ? "^(?:what|which|how|who|whose|whom|where|when|why)(?:'?s)?\\b" : "^(que|cual|cuales|como|cuanto|cuanta|cuantos|cuantas|quien|quienes|donde|adonde|cuando|por que|para que)\\b"],
       });
     }
     if (!tiene("tabla")) {
       lista.push({
         id: "tabla", texto: T("paquetes.tirar_en_una_tabla_por_nombre"), procedimiento: "{tabla}", peso: 3, oculta: true,
-        patrones: ["^(tira|tirar|tiro|tirame|consulta|consultar)\\b"],
+        patrones: [ingles ? "^(?:(?:i|we) )?(?:roll|consult)\\b" : "^(tira|tirar|tiro|tirame|consulta|consultar)\\b"],
         parametros: { tabla: { texto: T("paquetes.tabla_2"), catalogo: true } },
       });
     }

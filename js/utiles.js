@@ -115,6 +115,7 @@ window.Narrador = Narrador;
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .toLowerCase()
+      .replace(/’/g, "'")
       .replace(/[¿¡]/g, "")
       .replace(/\s+/g, " ")
       .trim();

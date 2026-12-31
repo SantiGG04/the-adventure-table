@@ -419,7 +419,9 @@ Conjuntos de reglas de texto para reescribir lo que escribió el jugador (ej. "�
 
 ## 6. Intérprete (entender el texto libre)
 
-Reglas por patrones: expresiones regulares en minúscula y sin tildes (el motor normaliza el texto antes de compararlo).
+Reglas por patrones: expresiones regulares en minúscula, sin tildes y con el apóstrofo recto `'` (el motor normaliza el texto antes de compararlo).
+
+Van en el `idioma` del paquete. Lo que el motor entiende por su cuenta depende del idioma de la partida: las intenciones que agrega si el paquete no las trae (`abierta`: «qué…», «what…»; `tabla`: «tirar…», «roll…»), las palabras que no cuentan para buscar parecidos y las correcciones aprendidas, que se guardan aparte para cada idioma.
 
 ```json
 "interprete": {

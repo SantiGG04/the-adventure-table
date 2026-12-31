@@ -70,7 +70,7 @@ Narrador.paquete({
     "av_giro": {
       "nombre": "Plot twist",
       "descripcion": "Several twists in a row (option av_cantidad, 5 by default). In `previos` it keeps the numbers of the word twists that already came up (two digits each, e.g. “0103”) and in `npal` how many there are, so that a Meta can name them.",
-      "sinonimos": ["giro de la trama", "nueva aventura"],
+      "sinonimos": ["plot twist", "new adventure"],
       "pasos": [
         {"fijar": "cantidad", "valor": "max(1, min(20, numero(opciones.av_cantidad) || 5))"},
         {"fijar": "previos", "valor": "''"},
@@ -88,7 +88,7 @@ Narrador.paquete({
     },
     "av_plot_point": {
       "nombre": "Single twist",
-      "sinonimos": ["un giro", "otro giro"],
+      "sinonimos": ["one twist", "another twist"],
       "pasos": [
         {"llamar": "av_un_giro", "con": {"n": "0", "previos": "''", "npal": "0"}}
       ]
@@ -195,9 +195,9 @@ Narrador.paquete({
   "interprete": {
     "intenciones": [
       {"id": "av_giro", "texto": "Plot twist (5 twists)", "procedimiento": "av_giro", "peso": 6,
-        "patrones": ["^(nueva aventura|aventura nueva|empezar (una )?aventura|estructura de (la )?aventura)\\b", "^((un|otro|nuevo) )?giro de la trama\\b", "^(tira|tirar|tiro|tirame) (un |otro )?giro de la trama\\b"]},
+        "patrones": ["^(?:(?:start|begin) )?(?:a |the )?(?:new adventure|adventure structure|structure of the adventure)\\b", "^(?:(?:an?|another|new) )?plot twist\\b", "^(?:i )?roll (?:an?|another|the) plot twist\\b"]},
       {"id": "av_plot_point", "texto": "One twist", "procedimiento": "av_plot_point", "peso": 6,
-        "patrones": ["^((un|otro) )?giro$", "^(tira|tirar|tiro|tirame) (un |otro )?giro$"]}
+        "patrones": ["^(?:(?:an?|one|another) )?twist$", "^(?:i )?roll (?:an?|one|another) twist$"]}
     ],
     "atajos": [
       {"texto": "Plot twist (5 twists)", "intencion": "av_giro", "descripcion": "Several twists in a row: each one a word from [[Plot twists]] and one from [[Tone of the adventure]], to write down as a Thread; 1 in 20 is a [[Meta]], which moves the story. There are 5 by default; the number can be changed in Options."},

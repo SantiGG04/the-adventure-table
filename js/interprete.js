@@ -245,11 +245,15 @@ window.Narrador = Narrador;
   //  · que coincidan los `temas` de la tabla (la que mejor encaja, 10; las otras, 5);
   //  · cada una de sus `pistas` (palabras que empiezan igual que una de la frase), 3;
   //  · cada palabra de la frase que empieza como una del nombre, sinónimos o grupo de la tabla, 1.
-  const SUELTAS = new Set("como cual cuales donde cuando cuanto cuantos cuantas quien quienes porque para esta este esto esos esas puedo puede podria hace hago hacen tiene tienen hay tipo clase algo algun alguna".split(" "));
+  const SUELTAS = {
+    es: new Set("como cual cuales donde cuando cuanto cuantos cuantas quien quienes porque para esta este esto esos esas puedo puede podria hace hago hacen tiene tienen hay tipo clase algo algun alguna".split(" ")),
+    en: new Set("what which where when whose does this that these those there here have has with from into about like kind sort type some something anything could would should will your their they them".split(" ")),
+  };
   I.tablasCercanas = function (texto, c, partida) {
     const norm = textoBase(texto, c, partida).norm;
     const temas = tablasPorTemas(norm, c);
-    const palabras = norm.split(/[^a-z0-9ñ]+/).filter((w) => w.length >= 4 && !SUELTAS.has(w));
+    const sueltas = SUELTAS[c.idioma] || SUELTAS.es;
+    const palabras = norm.split(/[^a-z0-9ñ]+/).filter((w) => w.length >= 4 && !sueltas.has(w));
     const empieza = (frase) => new RegExp("(^|[^a-z0-9ñ])" + frase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(norm);
     const res = [];
     for (const t of Object.values(c.tablas)) {
@@ -316,7 +320,11 @@ window.Narrador = Narrador;
 
   // Separa una afirmación previa de la pregunta: "Ok, estoy en un coliseo, ¿soy un peleador?"
   // → { contexto: "Ok, estoy en un coliseo", pregunta: "¿soy un peleador?" }.
-  I.separar = function (texto) {
+  // Sin «¿», la pregunta es la última oración. En inglés, además, lo que sigue a una coma si empieza como una pregunta
+  // ("I'm at the harbor, are there any guards?"). `idioma`: el de la partida.
+  const ABRE_PREGUNTA = { en: "(?:am|is|are|was|were|do|does|did|can|could|will|would|should|has|have|had|(?:is|are|do|does|did|ca|wo)n['’]t|who|what|where|when|why|how|which|whose)\\b" };
+  const NO_SE_CORTA = { en: "(?:if|while|once|after|before|since|because)\\b" };   // «If I climb, will they see me?» es una sola cosa
+  I.separar = function (texto, idioma) {
     const t = String(texto).trim();
     let corte = t.indexOf("¿");
     if (corte < 0) {
@@ -325,6 +333,9 @@ window.Narrador = Narrador;
       const antes = t.slice(0, q);
       const fin = Math.max(antes.lastIndexOf(". "), antes.lastIndexOf("! "));
       corte = fin < 0 ? -1 : fin + 2;
+      const abre = ABRE_PREGUNTA[idioma], oracion = t.slice(Math.max(corte, 0), q);
+      const m = abre && !new RegExp("^(?:" + abre + "|" + NO_SE_CORTA[idioma] + ")", "i").test(oracion) && new RegExp(", (?:(?:and|but|so|then) )?(?=" + abre + ")", "i").exec(oracion);
+      if (m) corte = Math.max(corte, 0) + m.index + m[0].length;
     }
     if (corte <= 0) return { contexto: "", pregunta: t };
     const contexto = t.slice(0, corte).replace(/[\s,;:.\-–—]+$/u, "").trim();

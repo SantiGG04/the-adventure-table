@@ -7,19 +7,29 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const CLAVE = "narrador.aprendizaje";
+  // Cada idioma guarda las suyas: con las frases de uno no se adivina qué se quiso decir en otro. La de español es la de siempre.
+  const CLAVES = { es: "narrador.aprendizaje", en: "narrador.aprendizaje.en" };
+  const clave = () => CLAVES[N.idioma.partida] || CLAVES.es;
   const FORMATO = 1;
   const MAXIMO = 2000;
 
   // Palabras de relleno: no dicen de qué se pregunta ("cómo es el lugar" y "cómo es el guardián" comparten todo menos el tema).
-  const RELLENO = new Set("como es son el la los las un una unos unas lo al del de en y a e o u que cual cuales mi tu su sus mis tus me te se nos".split(" "));
+  const RELLENO = {
+    es: new Set("como es son el la los las un una unos unas lo al del de en y a e o u que cual cuales mi tu su sus mis tus me te se nos".split(" ")),
+    en: new Set("how is are was were am the a an some it its this that these those to of in on at and or what whats which my your his her their our me you him them us i we he she they im do does did like about for from with".split(" ")),
+  };
 
   // Verbos y palabras de pregunta que no dicen de qué se trata.
-  const GENERICAS = new Set("hay describi describime describir contame tipo clase algo tiene tienen hace hacen".split(" "));
+  const GENERICAS = {
+    es: new Set("hay describi describime describir contame tipo clase algo tiene tienen hace hacen".split(" ")),
+    en: new Set("there theres describe tell kind sort type something anything have has look looks make makes".split(" ")),
+  };
+  const relleno = () => RELLENO[N.idioma.partida] || RELLENO.es, genericas = () => GENERICAS[N.idioma.partida] || GENERICAS.es;
 
   // Las palabras de una clave que sí dicen de qué se pregunta (sin relleno, sin menciones, de 4 letras o más).
   function palabrasClave(clave) {
-    return String(clave).split(" ").filter((w) => w.length >= 4 && !RELLENO.has(w) && !GENERICAS.has(w) && !/^[@#!%]/.test(w));
+    const r = relleno(), g = genericas();
+    return String(clave).split(" ").filter((w) => w.length >= 4 && !r.has(w) && !g.has(w) && !/^[@#!%]/.test(w));
   }
 
   // Parecido entre dos claves (texto normalizado, menciones como @ o #). 0 = no se parecen.
@@ -30,7 +40,7 @@ window.Narrador = Narrador;
     if (a === b) return 2;
     const x = a.split(" ").filter(Boolean), y = b.split(" ").filter(Boolean);
     if (!x.length || !y.length) return 0;
-    const cx = x.filter((w) => !RELLENO.has(w)), cy = y.filter((w) => !RELLENO.has(w));
+    const r = relleno(), cx = x.filter((w) => !r.has(w)), cy = y.filter((w) => !r.has(w));
     if (cx.length && cy.length && !cx.some((w) => cy.includes(w))) return 0;
     let prefijo = 0;
     while (prefijo < 3 && prefijo < x.length && prefijo < y.length && x[prefijo] === y[prefijo]) prefijo++;
@@ -43,12 +53,13 @@ window.Narrador = Narrador;
   }
 
   const A = {
+    CLAVES,
     similitud,
 
     // Dónde se guarda (las pruebas lo reemplazan por memoria).
     almacen: {
-      leer() { try { return N.almacen.leer(CLAVE); } catch (e) { return null; } },
-      escribir(t) { try { N.almacen.escribir(CLAVE, t); } catch (e) { /* sin almacenamiento: se pierde al cerrar */ } },
+      leer() { try { return N.almacen.leer(clave()); } catch (e) { return null; } },
+      escribir(t) { try { N.almacen.escribir(clave(), t); } catch (e) { /* sin almacenamiento: se pierde al cerrar */ } },
     },
 
     datos() {

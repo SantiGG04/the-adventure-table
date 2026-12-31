@@ -19,8 +19,8 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "NPC",
       "sinonimos": [
-        "silabas",
-        "silabas de nombres"
+        "syllables",
+        "name syllables"
       ],
       "nota": "The project's own table (it doesn't come from any book). Two or three are joined to make up a name (NPCs, villages, places). Those without a vowel (Br, Th…) are given one when the name is put together.",
       "lista": [
@@ -135,9 +135,9 @@ Narrador.paquete({
       "tipo_interpretacion": "persona",
       "procedimiento": "pn_dos_palabras",
       "sinonimos": [
-        "apariencia de una persona",
-        "apariencia de un pnj",
-        "aspecto de una persona"
+        "person's appearance",
+        "npc appearance",
+        "appearance of a person"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two and interpret them together. Gender-neutral: they work for anyone.",
       "lista": [
@@ -252,15 +252,15 @@ Narrador.paquete({
       "tipo_interpretacion": "persona",
       "procedimiento": "pn_dos_palabras",
       "sinonimos": [
-        "identidad",
-        "ocupacion",
-        "oficio",
-        "a que se dedica"
+        "identity",
+        "occupation",
+        "trade",
+        "what they do for a living"
       ],
       "temas": [
-        "^((?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b.*?\\b(?:ocupacion(?:es)?|oficios?|profesion(?:es)?|identidad))\\b",
-        "^((?:a|en) que se (?:dedica|dedican|ocupa|ocupan))\\b",
-        "^((?:de|en) que (?:trabaja|trabajan))\\b"
+        "^((?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b.*?\\b(?:occupations?|trades?(?! (?:goods|routes?))|professions?|jobs?|identity|line of work))\\b",
+        "^(what (?:do|does|did)\\b.*?\\bfor a living)\\b",
+        "^(what (?:kind of )?work (?:do|does|did))\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together. Gender-neutral: they work for anyone.",
       "lista": [
@@ -375,13 +375,13 @@ Narrador.paquete({
       "tipo_interpretacion": "persona",
       "procedimiento": "pn_dos_palabras",
       "sinonimos": [
-        "motivaciones",
-        "motivacion",
-        "que quiere"
+        "motivations",
+        "motivation",
+        "what they want"
       ],
       "temas": [
-        "^((?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b.*?\\b(?:motivacion(?:es)?|objetivos?|metas?|proposito))\\b",
-        "^((?:que|y que) (?:quiere|quieren|busca|buscan|desea|desean|pretende|pretenden|persigue|persiguen|lo mueve|la mueve|los mueve|las mueve|lo motiva|la motiva|los motiva|las motiva))\\b"
+        "^((?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b.*?\\b(?:motivations?|motives?|goals?|aims?|purpose))\\b",
+        "^((?:and )?what (?:(?:do|does|did|would|could)\\b.*?\\b(?:want|seek|desire|wish for|hope for|look for)|(?:is|are|was|were)\\b.*?\\b(?:looking for|after|hoping for)|(?:drives?|moves?|motivates?)))\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together. Gender-neutral: they work for anyone.",
       "lista": [
@@ -496,13 +496,12 @@ Narrador.paquete({
       "tipo_interpretacion": "persona",
       "procedimiento": "pn_dos_palabras",
       "sinonimos": [
-        "personalidad",
-        "caracter",
-        "temperamento"
+        "personality",
+        "temperament"
       ],
       "temas": [
-        "^((?:que|cual|cuales|como|de que|sobre que|describi|describime|describir|contame)\\b.*?\\b(?:personalidad(?:es)?|caracter|temperamento))\\b",
-        "^(como se (?:comporta|comportan)|que tipo de personas? (?:es|son))\\b"
+        "^((?:what|which|how(?! (?:far|long|many|much|often|old|soon)\\b)|describe|tell me about|tell me)\\b.*?\\b(?:personalit(?:y|ies)|temperament|demeanou?r))\\b",
+        "^(how (?:do|does|did)\\b.*?\\b(?:behave|act)|what (?:kind|sort|type) of (?:person|people|man|woman))\\b"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll two words and interpret them together. Gender-neutral: they work for anyone.",
       "lista": [
@@ -710,9 +709,9 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "NPC · Conversation",
       "sinonimos": [
-        "animo del pnj",
-        "humor del pnj",
-        "animo en la conversacion"
+        "npc mood",
+        "npc humor",
+        "mood in the conversation"
       ],
       "nota": "The project's own table (it doesn't come from any book). How the NPC is in this talk, from most closed (Curt) to most open (Enthusiastic), depending on their relationship with your character. Used by Conversation (also for the bias of the NPC's action).",
       "ejes": [
@@ -859,7 +858,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "NPC · Conversation",
       "sinonimos": [
-        "que trae a la charla"
+        "what they bring to the talk"
       ],
       "nota": "The project's own table (it doesn't come from any book). One word for what the NPC puts on the table. In groups of ten: 1-10 hostile; 11-20 defiant; 21-30 calculating; 31-40 fearful; 41-50 evasive; 51-60 curious; 61-70 friendly; 71-80 urgent; 81-90 solemn; 91-100 melancholic.",
       "lista": [
@@ -971,9 +970,9 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "NPC · Conversation",
       "sinonimos": [
-        "tema de la conversacion",
-        "de que quiere hablar",
-        "foco del pnj"
+        "topic of the conversation",
+        "what they want to talk about",
+        "npc focus"
       ],
       "nota": "The project's own table (it doesn't come from any book). The topic of the talk. In Conversation, if the d100 comes up double (11, 22… 99, 100) the NPC also does something (NPC action during the conversation).",
       "lista": [
@@ -1085,11 +1084,11 @@ Narrador.paquete({
       "dado": "2d12",
       "grupo": "NPC · Conversation",
       "sinonimos": [
-        "accion del pnj",
-        "accion del pnj en la conversacion"
+        "npc action",
+        "npc action in the conversation"
       ],
       "nota": "The project's own table (it doesn't come from any book). Roll 2d12 (the middle values come up most) and the result is shifted by the bias: mood of the talk (−4 to +4) + relationship with the PC (−2 to +2), from −6 (all negative) to +6 (all positive). The bias is added to the roll: high numbers are actions in the PC's favor and low ones, against them. Used by Conversation when the topic comes up double.",
-      "detalle": "ajustada {tirada + celda[0]}",
+      "detalle": "adjusted {tirada + celda[0]}",
       "ejes": [
         {
           "id": "sesgo",
@@ -1217,8 +1216,8 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "NPC",
       "sinonimos": [
-        "genero del pnj",
-        "genero"
+        "npc gender",
+        "gender"
       ],
       "nota": "The project's own table. Used by “Create an NPC”.",
       "entradas": [
@@ -1243,8 +1242,8 @@ Narrador.paquete({
       "respuesta": true,
       "grupo": "NPC",
       "sinonimos": [
-        "edad del pnj",
-        "edad"
+        "npc age",
+        "age"
       ],
       "nota": "The project's own table: more young people and adults than children and elders. Used by “Create an NPC”.",
       "entradas": [
@@ -1318,9 +1317,9 @@ Narrador.paquete({
       "nombre": "Conversation with an NPC",
       "descripcion": "How an NPC approaches the talk: their mood (depending on the relationship with your character), a word for what they bring to the talk and what they want to talk about. 1 time in 10 (d10), the topic has to do with something in your game (an NPC, a place or a thread). If the d100 of the topic comes up double, the NPC also does something (NPC action during the conversation, with the bias of the mood and the relationship).",
       "sinonimos": [
-        "conversacion",
-        "conversacion con un pnj",
-        "conversacion con accion"
+        "conversation",
+        "conversation with an npc",
+        "conversation with action"
       ],
       "pasos": [
         {
@@ -1531,9 +1530,9 @@ Narrador.paquete({
       "nombre": "Create an NPC (without gender or age)",
       "descripcion": "A random NPC with tables from the NPC pack: appearance (two from A person's appearance), what they do (two from Identity), personality (two) and what they want (two from Motivation), and a suggested name from two Name syllables. Suggests writing them down in the NPC list. Called from another procedure (with `dentro`), it doesn't suggest: it returns desc and nombre, and puts `previo` first (e.g. gender and age, from My tables).",
       "sinonimos": [
-        "crear pnj",
-        "generar pnj",
-        "pnj al azar"
+        "create npc",
+        "generate npc",
+        "random npc"
       ],
       "pasos": [
         {
@@ -1634,8 +1633,8 @@ Narrador.paquete({
       "nombre": "Create an NPC (with gender and age)",
       "descripcion": "What “Create an NPC” does: gender and age, and then the rest with “Create an NPC (without gender or age)” (appearance, what they do, personality, what they want and a suggested name). From the sheet of a place (Exploration pack), the NPC stays in that place.",
       "sinonimos": [
-        "crear pnj completo",
-        "pnj completo"
+        "create full npc",
+        "full npc"
       ],
       "pasos": [
         {
@@ -1788,10 +1787,10 @@ Narrador.paquete({
         "procedimiento": "pn_conversacion",
         "peso": 4,
         "patrones": [
-          "^(hablo|hablamos|charlo|charlamos|converso|conversamos|saludo|saludamos)\\b",
-          "^(le|les) (hablo|hablamos)\\b",
-          "^(que|y que) (me|nos|te) (dice|dicen|cuenta|cuentan|responde|responden|contesta|contestan)\\b",
-          "^conversacion\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:talk|talking|speak|speaking|chat|chatting|greet|greeting)\\b",
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:have|having|strike up|start|starting) an? (?:word|chat|talk|conversation) with\\b",
+          "^(?:and )?what (?:do|does|did)\\b.*\\b(?:tell (?:me|us|you)|(?:say|answer|reply|respond) to (?:me|us|you))\\b|^(?:and )?what (?:do|does|did) (?!(?:it|(?:the|this|that|a) (?:sign|letter|note|book|map|scroll|message|text|poster|plaque|page|inscription|engraving|runes?|journal|diary))\\b).*\\b(?:say|answer|reply|respond)\\W*$",
+          "^conversation\\b"
         ],
         "parametros": {
           "pnj": {
@@ -1821,9 +1820,9 @@ Narrador.paquete({
         "procedimiento": "mt_generar_pnj",
         "peso": 6,
         "patrones": [
-          "^(genera|generar|genero|generame|crea|crear|creo|creame|inventa|inventar|invento|inventame|nuevo|nueva)( un| una)? pnj\\b",
-          "\\bpnj al azar\\b",
-          "^((un|otro) )?(personaje nuevo|nuevo personaje)\\b"
+          "^(?:(?:i|we|i'm|we're|i am|we are|let's|then i|then we) )?(?:(?:try|trying|want|decide|start|begin|stop|go|going|now|then|just) (?:to )?)?(?:generate|create|creating|make|make up|invent|add)(?: an?| the| me an?)?(?: new| random)? (?:npc|character)\\b|^(?:an? )?new npc\\b",
+          "\\brandom npc\\b",
+          "^(?:an?(?:other)? )?new character\\b"
         ],
         "parametros": {
           "pnj": {

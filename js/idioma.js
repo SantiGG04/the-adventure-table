@@ -19,6 +19,7 @@ window.Narrador = Narrador;
     DISPONIBLES: [{ id: "es", texto: "Español" }, { id: "en", texto: "English" }],
     textos: {},   // idioma → { clave: texto }
     actual: "es",
+    partida: "es",   // el de los paquetes de la partida abierta: con él se entiende lo que se escribe (lo fija la app)
   };
 
   const existe = (id) => L.DISPONIBLES.some((x) => x.id === id);
@@ -44,6 +45,9 @@ window.Narrador = Narrador;
 
   // Cambia el idioma mientras la página está abierta. Lo que ya se dibujó no cambia: la app recarga la página (ver L.guardar).
   L.usar = function (id) { if (existe(id)) L.actual = id; };
+
+  // En qué idioma se juega la partida abierta (ver `partida`).
+  L.jugar = function (id) { L.partida = existe(id) ? id : "es"; };
 
   // Lo recuerda para la próxima vez que se abra. Devuelve si se pudo.
   L.guardar = function (id) {
