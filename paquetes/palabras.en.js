@@ -37,6 +37,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Words by topic · Adventure",
       "palabras": true,
+      "tipo_interpretacion": "tono",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "tone",

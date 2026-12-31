@@ -7963,6 +7963,7 @@ Narrador.paquete({
     },
     "vj_rasgo": {
       "nombre": "What the hex feature is like",
+      "tipo_interpretacion": "lugar",
       "descripcion": "What the feature of the hex is like (river, lake, ravine, place of interest, grove, glade, cleared land or crags), in words, and saves it in its “What it is like” field: Aspect + Mood from Basic; for a place of interest, two words from Places (Words by topic). With auto = true (used by “Enter the hex”) it only does so if it has none yet, and says nothing if the feature has no description; otherwise it rolls again, and if there already was a description it asks before replacing it.",
       "pasos": [
         {
@@ -8790,6 +8791,7 @@ Narrador.paquete({
                 },
                 {
                   "llamar": "bas_sig_descripcion",
+                  "tipo_interpretacion": "lugar",
                   "guardar": "d"
                 },
                 {
@@ -9205,6 +9207,7 @@ Narrador.paquete({
     },
     "as_evento": {
       "nombre": "Does anything happen? (settlement)",
+      "tipo_interpretacion": "oraculo",
       "descripcion": "Asks the oracle whether something happens in the settlement (probability from Options or the one you choose) and shows its answer as it is (yes, no, “but” or exceptional). If it is a yes (including “yes, but” and exceptional), it rolls whatever “What is rolled when something happens…” says (by default, a random event with its meaning tables).",
       "pasos": [
         {
@@ -9241,7 +9244,8 @@ Narrador.paquete({
               "decir": "as.evento_si"
             },
             {
-              "llamar": "{opciones.ex_encuentro}"
+              "llamar": "{opciones.ex_encuentro}",
+              "tipo_interpretacion": "suceso"
             }
           ],
           "sino": [
@@ -9421,6 +9425,7 @@ Narrador.paquete({
               "sino": [
                 {
                   "tirar": "xp_terreno",
+                  "tipo_interpretacion": "lugar",
                   "ejes": {
                     "terreno": "terreno"
                   },
@@ -9608,6 +9613,7 @@ Narrador.paquete({
     },
     "vj_evento": {
       "nombre": "Does anything happen? (wilderness)",
+      "tipo_interpretacion": "oraculo",
       "descripcion": "Asks the oracle whether something happens (with the probability you chose, or the one “Enter the hex” passes in prob_terreno —the one for sea or mountains in those hexes—, or the one in Options) and shows its answer as it is. If it is a yes (including “yes, but” and exceptional), it rolls whatever “What is rolled when something happens…” says.",
       "pasos": [
         {
@@ -9644,7 +9650,8 @@ Narrador.paquete({
               "decir": "vj.evento_si"
             },
             {
-              "llamar": "{opciones.ex_encuentro}"
+              "llamar": "{opciones.ex_encuentro}",
+              "tipo_interpretacion": "suceso"
             }
           ],
           "sino": [
@@ -9663,6 +9670,7 @@ Narrador.paquete({
     },
     "ex_pasa_algo": {
       "nombre": "Something happens (just a description)",
+      "tipo_interpretacion": "suceso",
       "descripcion": "What happens when “something happens”, in its mild version: a two-word description (Aspect / Mood) to interpret. For a full event (Type, Action and Theme) use “Random event”.",
       "pasos": [
         {
@@ -9946,6 +9954,7 @@ Narrador.paquete({
     },
     "exp_rumor": {
       "nombre": "Rumor",
+      "tipo_interpretacion": "rumor",
       "descripcion": "A rumor: a word from “Plot twists” (Words by topic) and one from “Words: Theme”, to interpret. 1 in 10 (d10) has to do with something in your game: an NPC, a place or a thread from your lists (d3 for which, and one at random).",
       "sinonimos": [
         "rumor",
@@ -10592,6 +10601,7 @@ Narrador.paquete({
     },
     "mz_evento": {
       "nombre": "Does anything happen? (dungeon)",
+      "tipo_interpretacion": "oraculo",
       "descripcion": "Asks the oracle whether something happens in the dungeon (with the probability from Options, Likely by default) and shows its answer as it is. If it is a yes (including “yes, but” and exceptional), it rolls whatever “What is rolled when something happens…” says.",
       "pasos": [
         {
@@ -10628,7 +10638,8 @@ Narrador.paquete({
               "decir": "vj.evento_si"
             },
             {
-              "llamar": "{opciones.ex_encuentro}"
+              "llamar": "{opciones.ex_encuentro}",
+              "tipo_interpretacion": "suceso"
             }
           ],
           "sino": [

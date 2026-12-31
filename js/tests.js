@@ -4060,7 +4060,7 @@
         pal: simple("Palabras", { palabras: true }), idea: simple("Idea"), medida: simple("Medida", { respuesta: true }), raro: simple("Raro", { palabras: true, tipo_interpretacion: "cosa" }),
       },
     }]);
-    equal([c.avisos.length, c.avisos[0].includes("'cosa' no existe (persona, gancho, lugar, objeto, conversacion)"), "tipo_interpretacion" in c.tablas.raro, c.tablas.quien.tipo_interpretacion], [1, true, false, "persona"], "type of a table: one that does not exist gives a notice and is not used");
+    equal([c.avisos.length, c.avisos[0].includes("'cosa' no existe (persona, gancho, lugar, objeto, conversacion, suceso, oraculo, rumor, tono)"), "tipo_interpretacion" in c.tablas.raro, c.tablas.quien.tipo_interpretacion], [1, true, false, "persona"], "type of a table: one that does not exist gives a notice and is not used");
 
     const p = testGame(["ia-prueba"]);
     p.useContent(c);
@@ -4166,7 +4166,7 @@
     // The app's tables
     if (!["pnj", "palabras"].every((id) => N.packs.available.has(id))) { skip("Types of the app's tables: packs are missing"); return; }
     const expectedOnes = ["pn_apariencia:persona", "pn_identidad:persona", "pn_motivaciones:persona", "pn_personalidad:persona", "pn_planteo:conversacion", "pn_tema:conversacion",
-      "pt_ciudades:lugar", "pt_giros:gancho", "pt_lugares:lugar", "pt_mazmorras:lugar", "pt_objetos:objeto", "pt_poderes:objeto", "pt_trampas:objeto"];
+      "pt_ciudades:lugar", "pt_giros:gancho", "pt_lugares:lugar", "pt_mazmorras:lugar", "pt_objetos:objeto", "pt_poderes:objeto", "pt_tono:tono", "pt_trampas:objeto"];
     for (const suffix of ["", "-en"]) {
       const ids = ["basico", "palabras", "pnj"].map((x) => x + suffix);
       if (!ids.every((id) => N.packs.available.has(id))) { skip("Types of the app's tables: the English packs are missing"); continue; }
@@ -4177,6 +4177,119 @@
       const x = CO.data(pp, cp, pp.annotate({ tipo: "jugada", texto: "", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: r.elegidos } }));
       equal([x.tipo, x.idioma], ["conversacion", cp.idioma], "a real conversation sends its type and its language («" + cp.idioma + "»)");
     }
+    await testActionTypes();
+    await testTypesOfTheApp();
+  }
+
+  // `tipo_interpretacion` declared by an action (a procedure or a step), with an invented pack.
+  async function testActionTypes() {
+    const simple = (type) => Object.assign({ tipo: "simple", dado: "d2", palabras: true, lista: ["Uno", "Dos"] }, type ? { tipo_interpretacion: type } : {});
+    const yesNo = { tipo: "cruzada", dado: "d2", ejes: [{ id: "p", valores: ["x"] }], resultados: [{ id: "si", texto: "Sí", rangos: { x: "1" } }, { id: "no", texto: "No", rangos: { x: "2" } }] };
+    const roll = (table, type) => Object.assign({ tirar: table, guardar: "r" }, table === "moneda" ? { ejes: { p: "'x'" } } : {}, type ? { tipo_interpretacion: type } : {});
+    const c = N.packs.combineData([{
+      formato: 1, id: "tipos-prueba", nombre: "Tipos", version: "0",
+      estado: { listas: { pnjs: { texto: "PNJs", mencion: "@" } } },
+      tablas: { quien: simple("persona"), giro: simple("gancho"), pal: simple(), moneda: yesNo, medida: { tipo: "simple", dado: "d2", respuesta: true, lista: ["Chica", "Grande"] } },
+      procedimientos: {
+        sin: { pasos: [roll("quien")] }, dos: { pasos: [roll("quien"), roll("giro")] },
+        accion: { tipo_interpretacion: "rumor", pasos: [roll("quien"), roll("giro")] },
+        paso: { pasos: [roll("quien", "tono")] },
+        adentro: { tipo_interpretacion: "rumor", pasos: [roll("pal"), { llamar: "paso" }] },
+        despues: { pasos: [{ llamar: "accion" }, roll("pal")] },
+        rama: { tipo_interpretacion: "oraculo", pasos: [roll("moneda"), { decir: "Pasa: {r.texto}." }, { si: "r.id == 'si'", entonces: [{ llamar: "sin", tipo_interpretacion: "suceso" }] }] },
+        moneda_sola: { pasos: [roll("moneda"), { decir: "{r.texto}." }] },
+        moneda_y_palabras: { pasos: [{ llamar: "rama" }, roll("pal")] },
+        medidas: { tipo_interpretacion: "lugar", pasos: [roll("medida")] },
+        malo: { tipo_interpretacion: "cosa", pasos: [roll("quien", "otra")] },
+      },
+    }]);
+    equal([c.avisos.length, c.avisos.some((x) => x.includes("malo") && x.includes("'cosa'")), c.avisos.some((x) => x.includes("malo") && x.includes("'otra'"))], [2, true, true], "type of an action: one that does not exist gives a notice, in the procedure and in the step");
+    const p = testGame(["tipos-prueba"]);
+    p.useContent(c);
+    const run = async (proc, rolls) => { sequence(rolls); const r = await new N.Engine(c, p, fakeUi([])).execute(proc, {}); return Object.assign(N.query.data(p, c, p.annotate({ tipo: "jugada", texto: "¿?", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: [] } })), { rolls: r.tiradas }); };
+    const type = async (proc, rolls) => (await run(proc, rolls)).tipo;
+    equal([await type("sin", [1]), await type("dos", [1, 1]), "tipo" in (await run("sin", [1])).rolls[0]], ["persona", undefined, false], "without a type in the action: that of its tables, as always, and nothing new is saved");
+    equal([await type("accion", [1, 1]), await type("paso", [1])], ["rumor", "tono"], "the action's type (in the procedure or in the step) wins over that of its tables");
+    equal([await type("adentro", [1, 1]), await type("despues", [1, 1, 1])], ["tono", "rumor"], "one action inside another: the inner one's; when it ends, its type does not pass on to the rest");
+    const no = await run("rama", [2]);
+    equal([await type("rama", [1, 1]), no.tipo, no.palabras, await type("moneda_sola", [2]), await type("moneda_y_palabras", [2, 1])], ["suceso", "oraculo", ["Pasa: No."], undefined, undefined],
+      "a step can change the type according to what came up; `oraculo` goes only if nothing else came up to interpret");
+    equal([await type("medidas", [1]), await type("malo", [1])], [undefined, "persona"], "what is already an answer has no type; one that does not exist does not count");
+    equal(N.query.data(p, c, p.annotate({ tipo: "jugada", texto: "", lineas: [], rastro: { tiradas: [{ tabla: "quien", tablaNombre: "quien", cruzada: false, palabras: true, id: "", texto: "Uno", nota: "" }], elegidos: [] } })).tipo, "persona", "an entry from before, without the type in its rolls, goes on with that of its tables");
+    U.randomSource = null;
+  }
+
+  // Which type each roll of the app's packs sends, in both languages.
+  async function testTypesOfTheApp() {
+    const PACKS = ["basico", "palabras", "pnj", "exploracion", "aventuras"];
+    for (const suffix of ["", "-en"]) {
+      const ids = PACKS.map((x) => x + suffix);
+      if (!ids.every((id) => N.packs.available.has(id))) { skip("Types of the app's rolls: packs are missing"); continue; }
+      const c = N.packs.combine(ids), of = " («" + c.idioma + "»)", en = suffix === "-en";
+      const answer = (id) => c.tablas.oraculo.resultados.find((x) => x.id === id).texto;
+      const options = {};
+      const hex = (g, feature, more) => g.add("lugares", { nombre: "Valle", campos: Object.assign({ tipo: "casilla", codigo: "0101", terreno: "bosque", principal: feature }, more) });
+      // Runs several procedures and joins them in one entry, like a held result with «Does anything happen?».
+      const run = async (steps, rolls, prepare) => {
+        const g = testGame(ids);
+        g.useContent(c);
+        Object.assign(g.datos.opciones, options);
+        if (prepare) prepare(g);
+        if (Array.isArray(rolls)) sequence(rolls.concat(Array(20).fill(1))); else fixedDice(rolls);   // the extra ones, for the texts with variants
+        const e = { tipo: "jugada", texto: "¿?", lineas: [], rastro: { tiradas: [], elegidos: [] } };
+        for (const [proc, entry] of steps) {
+          const r = await new N.Engine(c, g, fakeUi(proc === "as_presentar" ? ["__azar"] : [])).execute(proc, entry || {});
+          e.lineas.push(...r.lineas); e.rastro.tiradas.push(...r.tiradas); e.rastro.elegidos.push(...r.elegidos);
+        }
+        return N.query.data(g, c, g.annotate(e));
+      };
+      const half = { probabilidad: "50_50" }, YES = 70, YES_BUT = 52, NO = 30, NO_BUT = 40, DOUBLE_NO = 22;
+      const types = async (list) => { const res = []; for (const x of list) res.push((await run(...x)).tipo); return res; };
+
+      // oraculo
+      const o = await run([["bas_pregunta", half]], [YES_BUT]);
+      equal([o.tipo, o.palabras], ["oraculo", [en ? "Yes, but…" : "Sí, pero…"]], "oraculo: a yes or no question, with the result the player read" + of);
+      for (const proc of ["vj_evento", "as_evento", "mz_evento"]) {
+        const no = await run([[proc, half]], [NO_BUT]);
+        equal([no.tipo, no.palabras.length, no.palabras[0].endsWith(" " + answer("no_pero") + ".")], ["oraculo", 1, true], "oraculo: " + proc + " with a no" + of);
+      }
+
+      // suceso
+      const yes = (proc) => [[[proc, half]], [YES, 1, 1]];
+      equal(await types([[[["bas_evento"]], 1], yes("vj_evento"), yes("as_evento"), yes("mz_evento"), [[["ex_pasa_algo"]], [1, 1]]]), Array(5).fill("suceso"), "suceso: a random event and «Does anything happen?» with a yes" + of);
+      equal(await types([[[["bas_pregunta", half]], [DOUBLE_NO, 1, 1, 1]], [[["bas_escena"]], 1]]), ["suceso", "suceso"], "suceso: the event of a double and that of a scene without expectations" + of);
+      options.ex_encuentro = "pn_crear_pnj";
+      equal(await types([[[["vj_evento", { probabilidad: "casi_seguro" }]], 5]]), ["suceso"], "suceso: also if the option rolls something whose tables have another type" + of);
+      delete options.ex_encuentro;
+
+      // rumor and tono
+      const ru = await run([["exp_rumor"]], [1, 1, 2]);
+      equal([ru.tipo, ru.palabras], ["rumor", [c.tablas.pt_giros.entradas[0].texto, c.tablas.palabras_tema.entradas[0].texto]], "rumor: it no longer sends that of Plot twists" + of);
+      equal(await types([[[["pt_tono"]], [1, 2]], [[["pt_giros"]], [1, 2]], [[["av_plot_point"]], [10, 1, 2]]]), ["tono", "gancho", "gancho"], "tono: the Tone table; a plot twist, which also uses it, is still a hook" + of);
+
+      // lugar
+      const river = (g) => hex(g, "rio"), enter = ["vj_entrar", { lugar: "Valle" }];
+      const quiet = await run([enter, ["vj_evento", half]], [1, 2, NO], river);
+      equal([(await run([enter], [1, 2], river)).tipo, quiet.tipo, quiet.palabras.length], ["lugar", "lugar", 2], "lugar: what a hex is like on entering, also if nothing happens" + of);
+      equal(await types([[[enter, ["vj_evento", half]], [1, 2, YES, 3, 4], river]]), ["suceso"], "suceso: if something does happen on entering, that rules" + of);
+      const known = await run([enter, ["vj_evento", half]], [NO], (g) => hex(g, "rio", { detalle: "x" }));
+      equal([known.tipo, known.palabras.length, known.palabras[0].endsWith(" " + answer("no") + "."), /\d/.test(known.palabras[0]), /\d/.test(known.contexto)], ["oraculo", 1, true, false, true],
+        "oraculo: entering a hex already described where nothing happens sends only the answer; how long it takes goes in the context" + of);
+      equal(await types([[[["vj_rasgo", { lugar: "Valle" }]], [1, 2], (g) => hex(g, "interes")], [[["as_presentar", { lugar: "Valle" }]], 3, (g) => hex(g, "asentamiento")]]), ["lugar", "lugar"], "lugar: a place of interest and a settlement" + of);
+      // Exploring: every feature that brings words is a place; without any, there is no type.
+      const bad = [], seen = new Set();
+      for (let seed = 1; seed <= 60; seed++) {
+        const x = await run([["exp_terreno", { terreno: "bosque" }]], seed), withWords = x.palabras.length > 1;
+        seen.add(withWords);
+        if (x.tipo !== (withWords ? "lugar" : undefined)) bad.push(x.tipo + ": " + x.palabras.join(" / "));
+      }
+      equal([seen.size, bad], [2, []], "lugar: what is found when exploring a hex" + of);
+
+      // Without a type
+      equal(await types([[[["bas_acciones"]], [1, 2]], [[["bas_descripcion"]], [1, 2]], [[["exp_campamento", half]], [YES, 1, 2]], [[["exp_campamento", half]], [NO]], [[["bas_escena", { expectativa: "x" }]], [YES]]]),
+        Array(5).fill(undefined), "without a type: loose words, camping and a scene that starts as expected" + of);
+    }
+    U.randomSource = null;
   }
 
   async function testInterpretation() {
@@ -4404,7 +4517,7 @@
     // What changes from one language to another is the texts; the lists of `FREE` can have more or fewer things and the
     // keys of `SAME`, if they are an id (without spaces), do not change.
     const FREE = new Set(["patrones", "sinonimos", "temas", "pistas", "conexion_tipo"]);
-    const SAME = new Set(["id", "procedimiento", "tirar", "llamar", "guardar", "decir", "tipo", "lista", "campo", "intencion", "eje", "dado", "rango", "mencion", "guia", "frase"]);
+    const SAME = new Set(["id", "procedimiento", "tirar", "llamar", "guardar", "decir", "tipo", "lista", "campo", "intencion", "eje", "dado", "rango", "mencion", "guia", "frase", "tipo_interpretacion"]);
     const different = (a, b, r) => {
       if (Array.isArray(a) !== Array.isArray(b) || typeof a !== typeof b) return [r];
       if (Array.isArray(a)) return a.length !== b.length ? [r + ": " + a.length + "/" + b.length] : a.flatMap((x, i) => different(x, b[i], r + "." + i));

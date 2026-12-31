@@ -103,7 +103,7 @@ Narrador.paquete({
           {"llamar": "av_meta_aplicar", "con": {"num": "num", "previos": "previos", "npal": "npal"}}
         ], "sino": [
           {"tirar": "pt_giros", "guardar": "g"},
-          {"tirar": "pt_tono", "guardar": "t", "repetir_si": "t.texto == g.texto"},
+          {"tirar": "pt_tono", "guardar": "t", "tipo_interpretacion": "gancho", "repetir_si": "t.texto == g.texto"},
           {"fijar": "nombre", "valor": "g.texto + ' · ' + t.texto"},
           {"decir": "av.un_giro"},
           {"sugerir": "hilos", "nombre": "{nombre}", "notas": "Twist: {nombre}."}

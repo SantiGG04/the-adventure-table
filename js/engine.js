@@ -159,7 +159,7 @@ window.Narrador = Narrador;
     // What the steps leave when they run (lines, suggestions, buttons…), shared with a procedure called from another one.
     subSession(session) {
       return { lineas: session.lineas, pasos: session.pasos, resultado: null, sugerencias: session.sugerencias, avisos: session.avisos, tiradas: session.tiradas,
-        elegidos: session.elegidos, botones: session.botones, ofertas: session.ofertas, paquete: session.paquete, closingScene: session.closingScene };
+        elegidos: session.elegidos, botones: session.botones, ofertas: session.ofertas, paquete: session.paquete, closingScene: session.closingScene, tipo: session.tipo };
     }
 
     // Runs another procedure inside this session, with its own `entrada` (used by the «barra» field when it fills up and by the end of a scene).
@@ -376,19 +376,28 @@ window.Narrador = Narrador;
     }
     closeNote() { const stack = this._notes || []; while (stack.length) this.closeOne(stack.pop()); }
 
+    // Runs something that can declare `tipo_interpretacion` (a procedure or a step). While it runs, the rolls it makes carry that
+    // type in the trace (`tipo`), instead of that of their tables (see js/query.js). The innermost one that declares it rules.
+    async withType(declares, session, run) {
+      const type = declares.tipo_interpretacion, before = session.tipo;
+      if (N.packs.isInterpretationType(type)) session.tipo = type;
+      try { await run(); }
+      finally { session.tipo = before; }
+    }
+
     async runId(id, ctx, session, depth) {
       if (this.c.procedimientos[id]) {
         // Which pack the running thing belongs to: the buttons it leaves with an `intencion` use that pack's.
-        const before = session.paquete;
-        session.paquete = this.c.procedimientos[id].paquete;
-        try { await this.runSteps(this.c.procedimientos[id].pasos || [], ctx, session, depth); }
+        const before = session.paquete, proc = this.c.procedimientos[id];
+        session.paquete = proc.paquete;
+        try { await this.withType(proc, session, () => this.runSteps(proc.pasos || [], ctx, session, depth)); }
         finally { session.paquete = before; }
       } else if (this.c.tablas[id]) {
         const own = this.c.procedimientos[this.c.tablas[id].procedimiento];
         if (own) {
           // E.g. the Words by theme tables: asking for them by name rolls twice.
           ctx.tabla = id;
-          await this.runSteps(own.pasos || [], ctx, session, depth);
+          await this.withType(own, session, () => this.runSteps(own.pasos || [], ctx, session, depth));
         } else {
           await this.runSteps([{ tirar: id, guardar: "resultado" }], ctx, session, depth);
           session.resultado = ctx.resultado;
@@ -402,7 +411,7 @@ window.Narrador = Narrador;
       if (depth > MAX_DEPTH) throw new Error(T("engine.too_many_nested_procedures"));
       for (const p of steps) {
         if (++session.pasos > MAX_STEPS) throw new Error(T("engine.the_procedure_never_ends_too_many"));
-        await this.runStep(p, ctx, session, depth);
+        await this.withType(p, session, () => this.runStep(p, ctx, session, depth));
       }
     }
 
@@ -485,8 +494,10 @@ window.Narrador = Narrador;
         if (!p.silencioso) line("mecanico", r.line, { tabla: id });
         if (r.entrada) {
           const td = this.c.tablas[id] || {};
-          session.tiradas.push({ tabla: id, tablaNombre: td.nombre || id, cruzada: td.tipo === "cruzada", palabras: !!td.palabras,
-            id: String(r.entrada.id === undefined ? "" : r.entrada.id), texto: String(r.entrada.texto === undefined ? "" : r.entrada.texto), nota: String(r.entrada.nota || "") });
+          const rolled = { tabla: id, tablaNombre: td.nombre || id, cruzada: td.tipo === "cruzada", palabras: !!td.palabras,
+            id: String(r.entrada.id === undefined ? "" : r.entrada.id), texto: String(r.entrada.texto === undefined ? "" : r.entrada.texto), nota: String(r.entrada.nota || "") };
+          if (session.tipo) rolled.tipo = session.tipo;   // only if an action declares it: without one, the trace stays as always
+          session.tiradas.push(rolled);
         }
         if (key && r.entrada && E.evaluate(p.conservar_al_repetir, ctx))
           session.conservados[key] = withButton({ valor: U.clone(value), line: r.line, rastro: session.tiradas[session.tiradas.length - 1] });

@@ -29,15 +29,26 @@ window.Narrador = Narrador;
   // Several parts as consecutive sentences, without repeating the period.
   const phrases = (parts) => parts.map((p) => (/[.!?…]$/.test(p) ? p : p + ".")).join(" ");
 
-  // The type declared by the tables of the roll (`tipo_interpretacion`). If they declare more than one, none.
+  // The rolls that leave something to interpret: not those of a table that is already an answer (`respuesta: true`).
+  const interpretableOnes = (content, rolls) => rolls.filter((t) => !(content.tablas[t.tabla] || {}).respuesta);
+
+  // What the roll is about (`tipo_interpretacion`). The type declared by an action (`tipo`, saved by the engine in each roll it
+  // made) rules over that of the tables; if several actions declare one, the last. Without it, the one declared by the tables;
+  // if they declare more than one, none. «oraculo» explains a yes or a no: it only goes if nothing else came up to interpret.
   function typeOf(content, rolls) {
-    const types = new Set(rolls.map((t) => (content.tablas[t.tabla] || {}).tipo_interpretacion).filter(Boolean));
-    return types.size === 1 ? Array.from(types)[0] : "";
+    const YES_NO = "oraculo";
+    const ofTable = (t) => (content.tablas[t.tabla] || {}).tipo_interpretacion;
+    const interpretable = interpretableOnes(content, rolls);
+    const declared = interpretable.map((t) => t.tipo).filter((x) => x && x !== YES_NO);
+    if (declared.length) return declared[declared.length - 1];
+    const types = new Set(rolls.filter((t) => !t.tipo).map(ofTable).filter((x) => x && x !== YES_NO));
+    if (types.size) return types.size === 1 ? Array.from(types)[0] : "";
+    return interpretable.length && interpretable.every((t) => (t.tipo || ofTable(t)) === YES_NO) ? YES_NO : "";
   }
 
   // The words that came up. If the roll gives no words (e.g. the oracle), the result that is read.
   function wordsOf(content, rolls, outcome) {
-    const interpretable = rolls.filter((t) => !(content.tablas[t.tabla] || {}).respuesta);
+    const interpretable = interpretableOnes(content, rolls);
     let use = interpretable.filter((t) => t.palabras);
     if (!use.length) use = interpretable.filter((t) => !t.cruzada);
     const res = use.map((t) => cleaned(t.texto)).filter(Boolean);
@@ -161,8 +172,10 @@ window.Narrador = Narrador;
     const d = N.hints.build(game, content, roll, weights, content.idioma);
     const lines = (type) => d.rolled.lineas.filter((l) => l.tipo === type).map((l) => cleaned(l.texto));
     const outcome = lines("narrado").join(" ") || lines("mecanico")[0] || "";
-    const words = wordsOf(content, d.rolled.tiradas, outcome);
     const type = typeOf(content, d.rolled.tiradas);
+    // Of a yes or a no, only the line that says it, if the roll told something else before (e.g. how long it takes to cross a hex).
+    const answer = type === "oraculo" && lines("narrado").filter((l) => interpretableOnes(content, d.rolled.tiradas).some((t) => l.includes(cleaned(t.texto)))).pop();
+    const words = wordsOf(content, d.rolled.tiradas, answer || outcome);
     return Object.assign(type ? { tipo: type } : {}, {
       idioma: content.idioma,
       contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, T),

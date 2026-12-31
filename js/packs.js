@@ -462,16 +462,19 @@ window.Narrador = Narrador;
     if (missingOnes.length) notices.push(T("packs.there_is_no_result_for", { name, missing: missingOnes.slice(0, 10).join(", "), x: (missingOnes.length > 10 ? "…" : "") }));
   }
 
-  // What the result of a table talks about, to interpret it with AI (`tipo_interpretacion`, optional). A new type is
-  // added here: the editor offers it and js/query.js sends it.
+  // What the result of a table, a procedure or a step talks about, to interpret it with AI (`tipo_interpretacion`, optional).
+  // A new type is added here: the editor offers it and js/query.js sends it.
   P.INTERPRETATION_TYPES = [
     { id: "persona", texto: T("packs.person") }, { id: "gancho", texto: T("packs.hook") }, { id: "lugar", texto: T("packs.place") },
     { id: "objeto", texto: T("packs.object") }, { id: "conversacion", texto: T("packs.conversation") },
+    { id: "suceso", texto: T("packs.event") }, { id: "oraculo", texto: T("packs.yes_or_no") }, { id: "rumor", texto: T("packs.rumor") },
+    { id: "tono", texto: T("packs.tone") },
   ];
+  P.isInterpretationType = (id) => P.INTERPRETATION_TYPES.some((x) => x.id === id);
 
   function normalizeTable(id, def, pack, notices) {
     const t = Object.assign({}, def, { id, paquete: pack, nombre: def.nombre || id });
-    if (t.tipo_interpretacion && !P.INTERPRETATION_TYPES.some((x) => x.id === t.tipo_interpretacion)) {
+    if (t.tipo_interpretacion && !P.isInterpretationType(t.tipo_interpretacion)) {
       notices.push(T("packs.table_the_interpretation_type_does_not", { name: t.nombre, pack, interpretation_type: t.tipo_interpretacion, INTERPRETATION_TYPES: P.INTERPRETATION_TYPES.map((x) => x.id).join(", ") }));
       delete t.tipo_interpretacion;
     }
@@ -773,8 +776,15 @@ window.Narrador = Narrador;
         reviewMain(a, where);
       }
     }
+    // `tipo_interpretacion` of a procedure or a step. The engine ignores one that does not exist.
+    const reviewType = (x, where) => {
+      if (x.tipo_interpretacion && !P.isInterpretationType(x.tipo_interpretacion)) {
+        c.avisos.push(T("packs.the_interpretation_type_does_not", { where, interpretation_type: x.tipo_interpretacion, INTERPRETATION_TYPES: P.INTERPRETATION_TYPES.map((t) => t.id).join(", ") }));
+      }
+    };
     const reviewSteps = (steps, where) => {
       for (const p of steps || []) {
+        reviewType(p, where);
         if (p.tirar && !/[{]/.test(p.tirar) && !c.tablas[p.tirar]) c.avisos.push(T("packs.table_does_not_exist_2", { where, roll: p.tirar }));
         // `llamar` also accepts a table (its own procedure is run, e.g. the Words by theme ones).
         if (p.llamar && !/[{]/.test(p.llamar) && !c.procedimientos[p.llamar] && !c.tablas[p.llamar]) c.avisos.push(T("packs.procedure_does_not_exist_5", { where, call: p.llamar }));
@@ -828,7 +838,10 @@ window.Narrador = Narrador;
         reviewSteps(p.pasos, where);
       }
     };
-    for (const pr of Object.values(c.procedimientos)) reviewSteps(pr.pasos, T("packs.procedure", { id: pr.id }));
+    for (const pr of Object.values(c.procedimientos)) {
+      reviewType(pr, T("packs.procedure", { id: pr.id }));
+      reviewSteps(pr.pasos, T("packs.procedure", { id: pr.id }));
+    }
     for (const id of c.al_cerrar_escena) if (!c.procedimientos[id]) c.avisos.push(T("packs.on_closing_a_scene_procedure_does_not", { id }));
     for (const t of Object.values(c.tablas)) {
       if (t.procedimiento && !c.procedimientos[t.procedimiento]) c.avisos.push(T("packs.table_procedure_does_not_exist", { id: t.id, procedure: t.procedimiento }));

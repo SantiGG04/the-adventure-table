@@ -280,7 +280,7 @@ window.Narrador = Narrador;
     if (!Ed.sel.proc) return h + '<p class="empty">' + T("editor.this_pack_has_no_procedures") + "</p>";
     const r = ["procedimientos", Ed.sel.proc];
     h += '<div class="ed-card">' + keyHeader(["procedimientos"], Ed.sel.proc, T("editor.delete_the_procedure", { proc: Ed.sel.proc })) +
-      '<div class="ed-row">' + field(T("editor.name_to_ask_for_it_by_name"), r.concat("nombre"), "texto") + field(T("editor.synonyms_separated_by_commas"), r.concat("sinonimos"), "lista") + "</div>" +
+      '<div class="ed-row">' + field(T("editor.name_to_ask_for_it_by_name"), r.concat("nombre"), "texto") + field(T("editor.synonyms_separated_by_commas"), r.concat("sinonimos"), "lista") + typeField(r) + "</div>" +
       "<h4>" + T("editor.steps") + "</h4>" + stepsHtml(r.concat("pasos")) + "</div>";
     return h;
   }
@@ -313,6 +313,9 @@ window.Narrador = Narrador;
     return max + 1;
   }
 
+  // What the result is about: in a table or in a procedure.
+  const typeField = (r) => field(T("editor.type_for_interpreting_with_ai"), r.concat("tipo_interpretacion"), "select", { valores: N.packs.INTERPRETATION_TYPES, vacio: T("editor.no_type"), ayuda: T("editor.optional_what_the_result_is_about") });
+
   function tablesTab() {
     const tables = Ed.datos.tablas || {};
     const keys = Object.keys(tables);
@@ -326,7 +329,7 @@ window.Narrador = Narrador;
       '<div class="ed-row">' + field(T("editor.name"), r.concat("nombre"), "texto") + field(T("editor.die"), r.concat("dado"), "texto", { req: 1, dl: "dados", re: 1, ayuda: T("editor.d100_2d6_pesos") }) + field(T("editor.group"), r.concat("grupo"), "texto") + "</div>" +
       '<div class="ed-row">' + field(T("editor.synonyms_separated_by_commas"), r.concat("sinonimos"), "lista") + field(T("editor.roll_detail_template"), r.concat("detalle"), "texto") + field(T("editor.procedure_when_asked_for_by_name"), r.concat("procedimiento"), "texto", { dl: "procs" }) + "</div>" +
       '<div class="ed-row">' + field(T("editor.note"), r.concat("nota"), "texto") +
-      field(T("editor.type_for_interpreting_with_ai"), r.concat("tipo_interpretacion"), "select", { valores: N.packs.INTERPRETATION_TYPES, vacio: T("editor.no_type"), ayuda: T("editor.optional_what_the_result_is_about") }) + "</div>" +
+      typeField(r) + "</div>" +
       field(T("editor.topics_regular_expressions_one_per"), r.concat("temas"), "lineas", { filas: 2, ayuda: T("editor.on_the_text_in_lowercase_and_without") }) +
       field(T("editor.hints_words_separated_by_commas"), r.concat("pistas"), "lista", { ayuda: T("editor.without_accents_if_the_question_has_a") });
     if (t.dado === "pesos") h += field(T("editor.option_that_replaces_the_weights_id"), r.concat("pesos_opcion"), "texto", { dl: "opciones" });

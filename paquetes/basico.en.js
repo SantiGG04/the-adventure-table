@@ -254,6 +254,7 @@ Narrador.paquete({
     "bas_precio_tirar": {"nombre": "Roll on Price", "pasos": [{"tirar": "bas_precio", "guardar": "pr", "narrar": "Price: {pr.texto}."}, {"si": "!vacio(pr.nota)", "entonces": [{"decir": "{pr.nota}", "tipo": "ayuda"}]}]},
     "bas_pregunta": {
       "nombre": "Question to the oracle",
+      "tipo_interpretacion": "oraculo",
       "pasos": [
         { "tirar": "oraculo", "guardar": "r" },
         { "decir": "bas.resp.{r.id}" },
@@ -293,7 +294,7 @@ Narrador.paquete({
         { "devolver": { "texto": "a.texto + ' / ' + s.texto", "accion": "a.texto", "tema": "s.texto" } }
       ]
     },
-    "bas_evento": {"nombre": "Random event", "pasos": [{"tirar": "bas_tipo_evento", "guardar": "foco"}, {"llamar": "bas_significado", "guardar": "sig"}, {"decir": "bas.evento"}, {"si": "pnj", "entonces": [{"sugerir_nota": "pnjs", "nombre": "{pnj.nombre}", "texto": "Event: {foco.texto}. Words: “{sig.texto}”."}]}, {"si": "hilo", "entonces": [{"sugerir_nota": "hilos", "nombre": "{hilo.nombre}", "texto": "Event: {foco.texto}. Words: “{sig.texto}”.", "acciones": [{"texto": "Write down and advance", "procedimiento": "bas_avanzar", "entrada": {"cuanto": 1}, "nota_como": "nota", "si": "el.campos.subtipo != 'conflicto' && el.campos.forma != 'enfrentado' && !el.cerrado"}]}]}, {"si": "pj", "entonces": [{"sugerir_nota": "pjs", "nombre": "{pj.nombre}", "texto": "Event: {foco.texto}. Words: “{sig.texto}”."}]}, {"si": "!vacio(foco.nota)", "entonces": [{"decir": "{foco.nota}", "tipo": "ayuda"}]}]},
+    "bas_evento": {"nombre": "Random event", "tipo_interpretacion": "suceso", "pasos": [{"tirar": "bas_tipo_evento", "guardar": "foco"}, {"llamar": "bas_significado", "guardar": "sig"}, {"decir": "bas.evento"}, {"si": "pnj", "entonces": [{"sugerir_nota": "pnjs", "nombre": "{pnj.nombre}", "texto": "Event: {foco.texto}. Words: “{sig.texto}”."}]}, {"si": "hilo", "entonces": [{"sugerir_nota": "hilos", "nombre": "{hilo.nombre}", "texto": "Event: {foco.texto}. Words: “{sig.texto}”.", "acciones": [{"texto": "Write down and advance", "procedimiento": "bas_avanzar", "entrada": {"cuanto": 1}, "nota_como": "nota", "si": "el.campos.subtipo != 'conflicto' && el.campos.forma != 'enfrentado' && !el.cerrado"}]}]}, {"si": "pj", "entonces": [{"sugerir_nota": "pjs", "nombre": "{pj.nombre}", "texto": "Event: {foco.texto}. Words: “{sig.texto}”."}]}, {"si": "!vacio(foco.nota)", "entonces": [{"decir": "{foco.nota}", "tipo": "ayuda"}]}]},
     "bas_escena": {
       "nombre": "New scene",
       "pasos": [

@@ -7970,6 +7970,7 @@ Narrador.paquete({
     },
     "vj_rasgo": {
       "nombre": "Cómo es el rasgo de la casilla",
+      "tipo_interpretacion": "lugar",
       "descripcion": "Cómo es el rasgo de la casilla (río, lago, quebrada, lugar de interés, arboleda, claro, desmonte o peñascal), en palabras, y lo guarda en su campo «Cómo es»: Aspecto + Ánimo del Básico; un lugar de interés, dos palabras de Lugares (Palabras por tema). Con auto = true (lo usa «Entrar en la casilla») solo lo hace si todavía no tiene y no avisa si el rasgo no tiene descripción; si no, vuelve a tirar, y si ya había una descripción pregunta antes de reemplazarla.",
       "pasos": [
         {
@@ -8797,6 +8798,7 @@ Narrador.paquete({
                 },
                 {
                   "llamar": "bas_sig_descripcion",
+                  "tipo_interpretacion": "lugar",
                   "guardar": "d"
                 },
                 {
@@ -9212,6 +9214,7 @@ Narrador.paquete({
     },
     "as_evento": {
       "nombre": "¿Pasa algo? (asentamiento)",
+      "tipo_interpretacion": "oraculo",
       "descripcion": "Pregunta al oráculo si pasa algo en el asentamiento (probabilidad de Opciones o la que elijas) y muestra su respuesta tal cual (sí, no, «pero» o excepcional). Si es un sí (también «sí, pero» y excepcional), tira lo que diga «Qué se tira cuando pasa algo…» (por defecto, un evento aleatorio con sus tablas de significado).",
       "pasos": [
         {
@@ -9248,7 +9251,8 @@ Narrador.paquete({
               "decir": "as.evento_si"
             },
             {
-              "llamar": "{opciones.ex_encuentro}"
+              "llamar": "{opciones.ex_encuentro}",
+              "tipo_interpretacion": "suceso"
             }
           ],
           "sino": [
@@ -9428,6 +9432,7 @@ Narrador.paquete({
               "sino": [
                 {
                   "tirar": "xp_terreno",
+                  "tipo_interpretacion": "lugar",
                   "ejes": {
                     "terreno": "terreno"
                   },
@@ -9615,6 +9620,7 @@ Narrador.paquete({
     },
     "vj_evento": {
       "nombre": "¿Pasa algo? (naturaleza)",
+      "tipo_interpretacion": "oraculo",
       "descripcion": "Pregunta al oráculo si pasa algo (con la probabilidad elegida, o la que le pase «Entrar en la casilla» en prob_terreno —la del mar o la de montañas en esas casillas—, o la de Opciones) y muestra su respuesta tal cual. Si es un sí (también «sí, pero» y excepcional), tira lo que diga «Qué se tira cuando pasa algo…».",
       "pasos": [
         {
@@ -9651,7 +9657,8 @@ Narrador.paquete({
               "decir": "vj.evento_si"
             },
             {
-              "llamar": "{opciones.ex_encuentro}"
+              "llamar": "{opciones.ex_encuentro}",
+              "tipo_interpretacion": "suceso"
             }
           ],
           "sino": [
@@ -9670,6 +9677,7 @@ Narrador.paquete({
     },
     "ex_pasa_algo": {
       "nombre": "Pasa algo (solo una descripción)",
+      "tipo_interpretacion": "suceso",
       "descripcion": "Lo que pasa cuando «pasa algo», en versión leve: una descripción de dos palabras (Aspecto / Ánimo) para interpretar. Para un evento completo (Tipo, Acción y Tema) usá «Evento aleatorio».",
       "pasos": [
         {
@@ -9953,6 +9961,7 @@ Narrador.paquete({
     },
     "exp_rumor": {
       "nombre": "Rumor",
+      "tipo_interpretacion": "rumor",
       "descripcion": "Un rumor: una palabra de «Giros de la trama» (Palabras por tema) y una de «Palabras: Tema», para interpretarlo. 1 de cada 10 (d10) tiene que ver con algo de tu partida: un PNJ, un lugar o un hilo de tus listas (d3 para cuál, y uno al azar).",
       "sinonimos": [
         "rumor",
@@ -10597,6 +10606,7 @@ Narrador.paquete({
     },
     "mz_evento": {
       "nombre": "¿Pasa algo? (mazmorra)",
+      "tipo_interpretacion": "oraculo",
       "descripcion": "Pregunta al oráculo si pasa algo en la mazmorra (con la probabilidad de Opciones, por defecto Probable) y muestra su respuesta tal cual. Si es un sí (también «sí, pero» y excepcional), tira lo que diga «Qué se tira cuando pasa algo…».",
       "pasos": [
         {
@@ -10633,7 +10643,8 @@ Narrador.paquete({
               "decir": "vj.evento_si"
             },
             {
-              "llamar": "{opciones.ex_encuentro}"
+              "llamar": "{opciones.ex_encuentro}",
+              "tipo_interpretacion": "suceso"
             }
           ],
           "sino": [
