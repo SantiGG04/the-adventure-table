@@ -4219,7 +4219,8 @@
       o = o || {};
       const sources = [{ text: question, weight: 3, question: true }].concat(o.more || []);
       const entries = Object.entries(notes).map(([p, t]) => O.entry(p, t));
-      return O.block(O.search(entries, sources).map((f) => Object.assign({ raw: notes[f.entry.path] }, f)), sources, o.already || [], N.language.textsIn(o.language || "es"));
+      const found = O.search(entries, sources);
+      return O.block(found.concat(O.mentions(entries, found, sources)).map((f) => Object.assign({ raw: notes[f.entry.path] }, f)), sources, o.already || [], N.language.textsIn(o.language || "es"));
     };
 
     // Names
@@ -4308,6 +4309,26 @@
     }
     const three = block({ "Mara Vell.md": "Cocina.", "Bruno.md": filler(80, "b"), "Robledal.md": filler(80, "r") }, "¿Mara Vell, Bruno o Robledal?").used.map((x) => x.text.length);
     equal([three.length, Math.min(...three) < 10, three.filter((n) => n > 500).length], [3, true, 2], "several in the question share the room, and a short one leaves its part to the others");
+    // What the question names, in other notes
+    const told = (notes, question, o) => block(notes, question, o).used.map((x) => x.title + ": " + x.text);
+    const talk = {
+      es: [{ "Bruno Salvatierra.md": "Pescador.", "Robledal.md": "Aldea chica. Bruno le vendió el bote a la alcaldesa. Llueve seguido.\n## Deudas de Bruno\nTres monedas.", "Diario.md": "El bruno del bosque es un arbusto. Vimos a Bruno Salvatierra en el puerto.", "Otra.md": "Nada que ver." }, "¿Qué esconde Bruno?",
+        ["Bruno Salvatierra: Pescador.", "Diario: Vimos a Bruno Salvatierra en el puerto.", "Robledal: Bruno le vendió el bote a la alcaldesa. Deudas de Bruno: Tres monedas."]],
+      en: [{ "Bruno Salvatierra.md": "Fisherman.", "Oakhollow.md": "Small village. Bruno sold his boat to the mayor. It rains a lot.", "Other.md": "Nothing." }, "What is Bruno hiding?", ["Bruno Salvatierra: Fisherman.", "Oakhollow: Bruno sold his boat to the mayor."]],
+    };
+    for (const [language, [notes, question, expected]] of Object.entries(talk)) equal(told(notes, question, { language }), expected, "after its own note, the phrases of other notes that mention it («" + language + "»)");
+    const orphan = { "Robledal.md": "Aldea chica. Dorian Pike construyó el puente. Nadie lo cruza.", "Puerto.md": "Hay niebla. El faro es de la Orden del Cuervo." };
+    equal([told(orphan, "¿Quién es Dorian Pike?"), told(orphan, "Who is Dorian Pike?", { language: "en" }), told(orphan, "¿Qué busca la Orden del Cuervo?"), told(orphan, "¿Quién es Dorian?"), told(orphan, "¿quién es dorian?")],
+      [["Robledal: Dorian Pike construyó el puente."], ["Robledal: Dorian Pike construyó el puente."], ["Puerto: El faro es de la Orden del Cuervo."], ["Robledal: Dorian Pike construyó el puente."], []], "what has no note of its own is also looked for in the others, if it is written as a name");
+    equal([told({ "Robledal.md": "Lena canta." , "Lena Ostrova.md": "x", "Lena Quiroga.md": "x" }, "¿Qué quiere Lena?"), told({ "Bruno Salvatierra.md": "Pesca.", "Robledal.md": "Bruno Montes es otro. La posada abre." }, "¿Qué quiere Bruno?")], [[], ["Bruno Salvatierra: Pesca."]], "not if the name can be that of several notes, nor if it has another surname");
+    equal(told({ "El duque.md": "Mató al rey. #secreto", "Robledal.md": "Todos temen a Duque Orsini. Llueve.", "Duque Orsini.md": "#secret" }, "¿Dónde está Duque Orsini?"), ["Robledal: Todos temen a Duque Orsini."], "asking for a secret note brings what the others say about it, and nothing of it");
+    const crowd = Object.assign({ "Bruno Salvatierra.md": "Pescador." }, Object.fromEntries(Array.from({ length: 9 }, (x, i) => ["Lugar " + i + ".md", "Bruno estuvo en el sitio " + i + ". " + ("Bruno volvió con la red número " + i + " y otra cosa más. ").repeat(i === 7 ? 1 : 0)])));
+    const some4 = block(crowd, "¿Qué esconde Bruno?");
+    equal([some4.used.length, some4.used[1].title], [1 + O.LIMITS.mentions, "Lugar 7"], "only a few notes of those that mention it go, first the ones that say the most");
+    equal(told({ "Bruno Salvatierra.md": filler(80, "b"), "Robledal.md": "Bruno pasó por la aldea." }, "¿Qué esconde Bruno?").length, 1, "if its own note needs all the room, the mentions do not go");
+    equal(told({ "Bruno Salvatierra.md": "Pesca.", "Mara Vell.md": "Cocina bien. Bruno es su primo. Le gusta el mar.", "Robledal.md": "Aldea." }, "¿Qué esconde Bruno?", { more: [{ text: "Hablamos con Mara Vell en Robledal", weight: 1 }] }),
+      ["Bruno Salvatierra: Pesca.", "Mara Vell: Bruno es su primo. … Cocina bien. Le gusta el mar.", "Robledal: Aldea."], "a note that mentions it and is also in the scene goes once, with the rest of it only if there is room");
+    equal(told({ "Robledal.md": "Bruno pasó por la aldea.", "Bruno Salvatierra.md": "Pesca." }, "¿Llueve?", { more: [{ text: "Hablamos con Bruno Salvatierra", weight: 1 }] }), ["Bruno Salvatierra: Pesca."], "what is only named in the scene is not looked for in other notes");
     const again = block({ "Mara Vell.md": "Es la dueña de la posada del puerto. Debe tres monedas de plata." }, "¿Mara Vell?", { already: ["Nota: MARA es la dueña de la posada del puerto"] });
     equal(again.used[0].text, "Debe tres monedas de plata.", "what is already in the context is not repeated");
     equal(block({ "Mara Vell.md": "Es la dueña de la posada del puerto." }, "¿Mara Vell?", { already: ["Es la dueña de la posada del puerto."] }), { text: "", used: [] }, "…and if nothing is left, the note does not go");
@@ -4410,7 +4431,13 @@
       const found = await W.find("grande", [{ text: "¿Qué quiere Apodo777?", weight: 3 }], [], T);
       const t2 = performance.now();
       equal([found.used.map((x) => x.title), B.log.reads.length, t1 - t0 < 5000, t2 - t1 < 500], [["Persona Número777"], 1, true, true], "with 1000 notes it answers at once and reads only the one it needs");
-      console.info("1000 notas en memoria: índice " + Math.round(t1 - t0) + " ms, pedido " + Math.round(t2 - t1) + " ms");
+      big["Aparte.md"] = "Nada. Dorian Pike cruzó el río. Nada más.";
+      const M = fakeVault("Grande", big), X = N.createVault({ timeLimit: 60000 });
+      await X.connect("grande2", M.dir); await X.prepare("grande2");
+      M.log.reads.length = 0;
+      const t3 = performance.now(), inText = await X.find("grande2", [{ text: "¿Quién es Dorian Pike?", weight: 3, question: true }], [], T), t4 = performance.now();
+      equal([inText.used.map((x) => x.text), M.log.reads.length, t4 - t3 < 500], [["Dorian Pike cruzó el río."], 1, true], "looking in the text of 1000 notes is also fast, and reads again only the one that mentions it");
+      console.info("1000 notas en memoria: índice " + Math.round(t1 - t0) + " ms, pedido " + Math.round(t2 - t1) + " ms, menciones " + Math.round(t4 - t3) + " ms");
     } finally { N.storage = real; N.vault = realVault; }
 
     // What stays in the browser: with a real (empty, private) folder of the browser, which is not one of the computer.

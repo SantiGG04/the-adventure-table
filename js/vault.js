@@ -3,7 +3,8 @@
 //
 // It only reads: the browser is asked for the «read» permission and nothing else, and nothing here writes, moves or deletes.
 // What is saved is the folder and the excluded ones, in this browser (see `noteFolder` in js/storage.js). The text of the notes is
-// not saved anywhere: in memory only their names stay, and the text is read again when it is going to be used.
+// not saved anywhere: while the page is open their names and words stay in memory, to search, and the text is read again when it is
+// going to be used.
 var Narrador = window.Narrador || {};
 window.Narrador = Narrador;
 
@@ -190,14 +191,17 @@ window.Narrador = Narrador;
       // An excluded folder that is no longer where it was may have been moved or renamed: its notes could be anywhere.
       if (now.missing.length) throw because("excluded");
       const entries = Array.from(now.files.values()).map((x) => x.entry);
-      const found = [];
-      for (const f of N.notes.search(entries, sources)) {
-        if (found.length === MOST_NOTES) break;
-        let raw;
-        try { raw = await readNote(now.files.get(f.entry.path).handle); }
-        catch (e) { if (reasonOf(e) === "permission") throw e; continue; }
-        // The text is the one of this very moment: the tag may have just been added.
-        if (!N.notes.isSecret(raw)) found.push(Object.assign({ raw }, f));
+      const named = N.notes.search(entries, sources), mentions = N.notes.mentions(entries, named, sources);
+      const found = [], read = new Map();   // path → its text, or null if it cannot be used
+      for (const f of named.slice(0, MOST_NOTES).concat(mentions)) {
+        const path = f.entry.path;
+        if (!read.has(path)) {
+          let raw = null;
+          try { raw = await readNote(now.files.get(path).handle); } catch (e) { if (reasonOf(e) === "permission") throw e; }
+          // The text is the one of this very moment: the tag may have just been added.
+          read.set(path, raw === null || N.notes.isSecret(raw) ? null : raw);
+        }
+        if (read.get(path) !== null) found.push(Object.assign({ raw: read.get(path) }, f));
       }
       // If meanwhile it was disconnected, changed for another folder or something else was excluded, what was found is no longer valid.
       const after = await saved(game);
