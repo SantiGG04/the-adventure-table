@@ -743,7 +743,7 @@ window.Narrador = Narrador;
     // Tiradas sugeridas en las fichas (`acciones` de cada lista).
     for (const [lk, l] of Object.entries(c.estado.listas)) {
       for (const [i, a] of (l.acciones || []).entries()) {
-        const donde = T("paquetes.lista_accion", { lk, x: (i + 1) }) + (a && a.texto ? " («" + a.texto + "»)" : "");
+        const donde = T("paquetes.lista_accion", { lk, x: (i + 1) }) + (a && a.texto ? " (" + N.idioma.comillas(a.texto) + ")" : "");
         if (!U.esObjeto(a) || !a.texto) { c.avisos.push(T("paquetes.falta_texto", { donde })); continue; }
         if (!a.intencion && !a.procedimiento) c.avisos.push(T("paquetes.necesita_intencion_o_procedimiento", { donde }));
         if (a.procedimiento && !/[{]/.test(a.procedimiento) && !c.procedimientos[a.procedimiento] && !c.tablas[a.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_4", { donde, procedimiento: a.procedimiento }));

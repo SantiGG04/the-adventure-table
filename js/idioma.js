@@ -70,6 +70,9 @@ window.Narrador = Narrador;
   // El mismo texto en todos los idiomas. Para reconocer algo que la app escribió en una partida cuando se usaba en otro.
   L.todos = (clave, datos) => L.DISPONIBLES.map((x) => L.en(x.id, clave, datos));
 
+  // Un nombre o una frase entre las comillas de ese idioma.
+  L.comillas = (texto) => L.t("idioma.comillas", { texto });
+
   // Cómo se escriben los decimales y las fechas cortas. `region`: undefined es la del navegador.
   L.decimal = (n) => (L.actual === "es" ? String(n).replace(".", ",") : String(n));
   L.region = () => (L.actual === "es" ? "es-AR" : undefined);

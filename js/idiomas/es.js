@@ -40,6 +40,9 @@ Narrador.idioma.agregar("es", {
   "pagina.nota": "Nota",
   "pagina.atras": "← Atrás",
 
+  // js/idioma.js
+  "idioma.comillas": "«{texto}»",
+
   // js/utiles.js
   "utiles.dado_invalido": "Dado inválido: {texto}",
   "utiles.tirada_invalida": "Tirada inválida: {texto}",
@@ -253,7 +256,6 @@ Narrador.idioma.agregar("es", {
   "conexiones.otro": "Otro",
 
   // js/expresiones.js
-  "expresiones.n": "ñ",
   "expresiones.texto_sin_cerrar_en": "Texto sin cerrar en: {src}",
   "expresiones.caracter_inesperado_en": "Carácter inesperado '{c}' en: {src}",
   "expresiones.se_esperaba_en": "Se esperaba '{v}' en: {src}",
@@ -1686,8 +1688,8 @@ Narrador.idioma.agregar("es", {
   "app.quitar_del_mapa": "Quitar del mapa",
   "app.pasillo_3": "Pasillo",
   "app.salida_s": ", {salidas} salida(s)",
-  "app.vienen_de": "vienen de «",
-  "app.llevan_a": "llevan a «",
+  "app.vienen_de": "vienen de «{nombre}»",
+  "app.llevan_a": "llevan a «{nombre}»",
   "app.entrada_2": "Entrada: {notas}",
   "app.puntos_de_interes": "Puntos de interés:",
   "app.punto_de_interes_3": "Punto de interés:",
@@ -1988,4 +1990,10 @@ Narrador.idioma.agregar("es", {
   "app.un_cuadrado_menos_ancho": "Un cuadrado menos de ancho",
   "app.un_cuadrado_menos_alto": "Un cuadrado menos de alto",
   "app.nota_minuscula": "nota",
+  "app.idioma": "Idioma de la app",
+  "app.el_idioma_cambia_la_interfaz": "Cambia los textos de la app, que se recarga sola. Las tablas y las guías siguen en el idioma de los paquetes de cada partida.",
+  "app.no_se_pudo_guardar_el_idioma": "No se pudo guardar el idioma en este navegador.",
+  "app.ejemplo_id_paquete": "mis-tablas",
+  "app.subir_de_lugar": "Subir",
+  "app.bajar_de_lugar": "Bajar",
 });

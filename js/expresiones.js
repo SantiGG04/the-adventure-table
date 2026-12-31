@@ -44,7 +44,7 @@ window.Narrador = Narrador;
     donde: (lista, campo, valor) => (Array.isArray(lista) ? lista : []).filter((x) => x && x.campos && texto(x.campos[campo]) === texto(valor)),
   };
 
-  function sinTildes(s) { return String(s).toLowerCase().split("ñ").map((p) => p.normalize("NFD").replace(/[̀-ͯ]/g, "")).join(T("expresiones.n")); }
+  function sinTildes(s) { return String(s).toLowerCase().split("ñ").map((p) => p.normalize("NFD").replace(/[̀-ͯ]/g, "")).join("ñ"); }
 
   // ---- Análisis léxico ----
   function tokenizar(src) {

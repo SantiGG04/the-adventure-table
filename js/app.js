@@ -115,6 +115,7 @@ window.Narrador = Narrador;
     const campoDe = (ev) => (ev.target.matches && ev.target.matches("#form-preferencias input") ? ev.target : null);
     // Las casillas, al tocarlas. Los demás, al salir: su «change» también salta con cada toque de las flechitas de un número.
     document.addEventListener("change", (ev) => { const c = campoDe(ev); if (c && c.type === "checkbox") guardarCampoPreferencia(c); });
+    document.addEventListener("change", (ev) => { if (ev.target.id === "elegir-idioma") elegirIdioma(ev.target.value); });
     document.addEventListener("focusout", (ev) => { const c = campoDe(ev); if (c && c.type !== "checkbox") guardarCampoPreferencia(c); });
     // Cerrar la ventana también es salir del campo. Lo que no se pudo guardar se avisa acá, porque el motivo ya no se ve.
     $("#dialogo").addEventListener("close", () => {
@@ -238,7 +239,7 @@ window.Narrador = Narrador;
     const rels = App.partida.convertirRelaciones(App.contenido);
     if (rels.cambiados) {
       App.partida.guardar();
-      setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato_3", { cambiados: rels.cambiados, textos: rels.textos.map((t) => "«" + t + "»").join(", ") }) +
+      setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato_3", { cambiados: rels.cambiados, textos: rels.textos.map((t) => N.idioma.comillas(t)).join(", ") }) +
         "\n\n" +
         (rels.respaldo ? T("app.se_guardo_una_copia_de_la")
           : T("app.no_se_pudo_guardar_una_copia_2"))), 50);
@@ -1204,7 +1205,7 @@ window.Narrador = Narrador;
     // Ganchos: lo más relevante cruzado con las palabras de la tirada (plantillas del paquete)
     if (d.ganchos.length) {
       h += pistasSeccion(T("app.ganchos", { nGanchos: d.ganchos.length }), '<p class="suave"><small>' + T("app.cruces_entre_lo_mas_relevante_y") + "</small></p>" +
-        L(d.ganchos.map((g) => esc(g.texto).replace(/«([^»]*)»/g, "<b>«$1»</b>"))), true, "pistas-ganchos");
+        L(d.ganchos.map((g) => esc(g.texto).replace(/«[^»]*»|“[^”]*”/g, "<b>$&</b>"))), true, "pistas-ganchos");
     }
 
     // Preguntas guía
@@ -1692,8 +1693,8 @@ window.Narrador = Narrador;
     const i = sel ? notas.indexOf(sel) : -1;
     let h = '<div class="dlg-contexto"><h2>' + T("app.contexto") + "</h2>" +
       '<p class="ctx-barra"><button type="button" class="primario" data-ctx-nueva>' + T("app.nueva_nota") + "</button>" +
-      (sel && notas.length > 1 ? '<span class="ctx-mover"><small class="suave">' + T("app.lugar_en_la_lista") + '</small> <button type="button" data-ctx-mover="' + esc(sel.id) + '" data-delta="-1" title="' + T("app.subir_esta_nota_en_la_lista") + '"' + (i === 0 ? " disabled" : "") + ' aria-label="' + T("app.subir_2") + '">↑</button>' +
-        '<button type="button" data-ctx-mover="' + esc(sel.id) + '" data-delta="1" title="' + T("app.bajar_esta_nota_en_la_lista") + '"' + (i === notas.length - 1 ? " disabled" : "") + ' aria-label="' + T("app.bajar_2") + '">↓</button></span>' : "") +
+      (sel && notas.length > 1 ? '<span class="ctx-mover"><small class="suave">' + T("app.lugar_en_la_lista") + '</small> <button type="button" data-ctx-mover="' + esc(sel.id) + '" data-delta="-1" title="' + T("app.subir_esta_nota_en_la_lista") + '"' + (i === 0 ? " disabled" : "") + ' aria-label="' + T("app.subir_de_lugar") + '">↑</button>' +
+        '<button type="button" data-ctx-mover="' + esc(sel.id) + '" data-delta="1" title="' + T("app.bajar_esta_nota_en_la_lista") + '"' + (i === notas.length - 1 ? " disabled" : "") + ' aria-label="' + T("app.bajar_de_lugar") + '">↓</button></span>' : "") +
       '</p><div class="ctx-cuerpo"><div class="ctx-editor">';
     if (sel) {
       const ets = Array.from(etiquetasNota(sel).values());
@@ -3935,7 +3936,7 @@ window.Narrador = Narrador;
         let suma = 0;
         for (const [id, v] of Object.entries(d)) {
           const t = JSON.stringify(v).length; suma += t;
-          filas.push({ tam: t, texto: (k.endsWith("importados") ? T("app.paquete_importado_o_creado") : T("app.tu_version_del_paquete")) + " «" + ((v && v.nombre) || id) + "»", nota: T("app.se_maneja_en_la_ventana_paquetes") });
+          filas.push({ tam: t, texto: (k.endsWith("importados") ? T("app.paquete_importado_o_creado") : T("app.tu_version_del_paquete")) + " " + N.idioma.comillas((v && v.nombre) || id), nota: T("app.se_maneja_en_la_ventana_paquetes") });
         }
         propios += Math.max(0, it.tam - suma);
       } else if (k === "narrador.aprendizaje") {
@@ -4011,7 +4012,7 @@ window.Narrador = Narrador;
     if (sinLugar) h = T("app.no_se_esta_guardando_el_navegador") + ' <button type="button" data-ver-espacio>' + T("app.libera_lugar") + "</button>.";
     else if (e.lugar === "carpeta") {
       const c = N.almacen.carpeta();
-      h = T("app.no_se_esta_guardando_en_la", { x: (c ? " «" + esc(c.nombre) + "»" : ""), x2: (e.nombre === "NotAllowedError" ? T("app.falta_el_permiso_para_usarla") : T("app.no_se_pudo_escribir_la_moviste")) }) +
+      h = T("app.no_se_esta_guardando_en_la", { x: (c ? " " + N.idioma.comillas(esc(c.nombre)) : ""), x2: (e.nombre === "NotAllowedError" ? T("app.falta_el_permiso_para_usarla") : T("app.no_se_pudo_escribir_la_moviste")) }) +
         ' <button type="button" data-permiso-carpeta>' + T("app.volver_a_intentar") + "</button> · " + T("app.por_las_dudas_exporta_la_partida");
     } else h = T("app.no_se_esta_guardando_y_lo", { x: (e.nombre === "QuotaExceededError" ? T("app.chrome_se_quedo_sin_lugar") : T("app.chrome_no_pudo_guardar", { mensaje: esc(e.mensaje) })) }) +
       ' <button type="button" data-reintentar-guardado>' + T("app.volver_a_intentar") + "</button> · " + T("app.por_las_dudas_exporta_la_partida");
@@ -4047,7 +4048,7 @@ window.Narrador = Narrador;
       const r = N.paquetes.disponibles.get(id), d = r.datos, on = activos.includes(id);
       const origen = r.editado ? T("app.de_la_app_modificado_por_vos") : r.origen === "importado" ? T("app.propio_importado") : T("app.de_la_app");
       h += '<li><label><input type="checkbox" data-paquete="' + esc(id) + '"' + (on ? " checked" : "") + "> <b>" + esc(d.nombre || id) + "</b></label> <small>" + esc(id) + " v" + esc(d.version || "?") + " · " + origen + (d.licencia ? " · " + esc(d.licencia) : "") + "</small>" +
-        (on ? ' <button data-subir="' + esc(id) + '" title="' + T("app.subir_2") + '">↑</button><button data-bajar="' + esc(id) + '" title="' + T("app.bajar_2") + '">↓</button>' : "") +
+        (on ? ' <button data-subir="' + esc(id) + '" title="' + T("app.subir_de_lugar") + '">↑</button><button data-bajar="' + esc(id) + '" title="' + T("app.bajar_de_lugar") + '">↓</button>' : "") +
         ' <button data-editar-paquete="' + esc(id) + '" title="' + T("app.cambiar_tablas_procedimientos_opciones") + '">' + T("app.editar") + "</button>" +
         '<button data-exportar-paquete="' + esc(id) + '" title="' + T("app.bajar_el_paquete_como_archivo_js") + '">' + T("app.exportar") + "</button>" +
         (r.editado ? '<button data-restaurar-paquete="' + esc(id) + '" title="' + T("app.descartar_tu_version_y_volver_al") + '">' + T("app.restaurar_original") + "</button>" : "") +
@@ -4058,7 +4059,7 @@ window.Narrador = Narrador;
     // Crear uno vacío, o una copia propia de cualquiera (para modificarlo sin tocar el original).
     h += "<h3>" + T("app.crear_un_paquete") + '</h3><form id="form-paquete-nuevo"><label>' + T("app.partir_de") + '<select name="desde"><option value="">' + T("app.un_paquete_vacio") + "</option>" +
       todos.map((x) => '<option value="' + esc(x.datos.id) + '">' + T("app.copia_de", { nombre: esc(x.datos.nombre || x.datos.id) }) + "</option>").join("") + "</select></label>" +
-      "<label>" + T("app.id_minusculas_sin_tildes_ni_espacios") + '<input name="idpaquete" required pattern="[a-z0-9][a-z0-9_\\-]*" placeholder="mis-tablas"></label>' +
+      "<label>" + T("app.id_minusculas_sin_tildes_ni_espacios") + '<input name="idpaquete" required pattern="[a-z0-9][a-z0-9_\\-]*" placeholder="' + T("app.ejemplo_id_paquete") + '"></label>' +
       "<label>" + T("app.nombre") + '<input name="nombre" placeholder="' + T("app.mis_tablas") + '"></label><button class="primario">' + T("app.crear_y_editar") + "</button></form>" +
       "<p><small>" + T("app.una_copia_reemplaza_en_esta_partida") + "</small></p>";
     const avisos = App.contenido.avisos.concat(N.paquetes.errores);
@@ -4103,6 +4104,7 @@ window.Narrador = Narrador;
     h += "</form>";
 
     h += "<h2>" + T("app.preferencias_de_este_navegador") + "</h2><p><small>" + T("app.se_guardan_solas_al_cambiarlas") + '</small></p><form id="form-preferencias">' +
+      htmlIdioma() +
       filaPreferencia(T("app.confirmar_la_interpretacion_antes_de"), '<input type="checkbox" name="confirmar"' + (App.prefs.confirmar ? " checked" : "") + ">") +
       filaPreferencia(T("app.marca_de_nota_al_principio_del"), '<input name="marcaNota" maxlength="3" size="4" value="' + esc(App.prefs.marcaNota) + '">') +
       htmlOpcionesIA() +
@@ -4115,7 +4117,7 @@ window.Narrador = Narrador;
       h += '<ul class="paquetes">' + ejemplos.slice().reverse().slice(0, 50).map((e) => {
         const it = intencionDe(e.corregida.intencion);
         const tabla = Object.values(e.corregida.parametros || {}).map((v) => { const t = App.contenido.tablas[v]; return t ? t.nombre : v; }).join(", ");
-        return "<li><span>«" + esc(e.texto) + "» → <b>" + esc(it ? it.texto : e.corregida.intencion) + "</b>" + (tabla ? " · " + esc(tabla) : "") + '</span><button data-olvidar="' + esc(e.clave) + '" title="' + T("app.olvidar") + '">×</button></li>';
+        return "<li><span>" + N.idioma.comillas(esc(e.texto)) + " → <b>" + esc(it ? it.texto : e.corregida.intencion) + "</b>" + (tabla ? " · " + esc(tabla) : "") + '</span><button data-olvidar="' + esc(e.clave) + '" title="' + T("app.olvidar") + '">×</button></li>';
       }).join("") + "</ul>";
       h += '<p><button data-accion="exportar-aprendizaje">' + T("app.exportar_json") + '</button> <button data-accion="olvidar-todo">' + T("app.olvidar_todas") + "</button></p>";
     }
@@ -4125,6 +4127,22 @@ window.Narrador = Narrador;
   // Un renglón de las preferencias, con lugar para el «Guardado ✓» y para el motivo si el valor no sirve.
   function filaPreferencia(texto, campo) {
     return '<div class="opcion"><label>' + esc(texto) + '</label><span class="pref-campo">' + campo + '<span class="pref-guardado" role="status"></span></span><small class="pref-error" role="alert"></small></div>';
+  }
+
+  // El idioma de la app. El rótulo va en los dos, para encontrarlo aunque haya quedado en uno que no se entiende.
+  function htmlIdioma() {
+    const rotulo = Array.from(new Set(N.idioma.todos("app.idioma"))).join(" · ");
+    return '<div class="opcion"><label for="elegir-idioma">' + esc(rotulo) + '</label><select id="elegir-idioma">' +
+      N.idioma.DISPONIBLES.map((x) => '<option value="' + x.id + '"' + (x.id === N.idioma.actual ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") +
+      "</select><small>" + T("app.el_idioma_cambia_la_interfaz") + "</small></div>";
+  }
+
+  // Los textos se leen al abrir la página: para cambiarlos todos hay que recargarla, cuando ya quedó escrito lo pendiente.
+  async function elegirIdioma(id) {
+    if (!puedeDejarLateral()) { $("#elegir-idioma").value = N.idioma.actual; return; }
+    if (!N.idioma.guardar(id)) { alert(T("app.no_se_pudo_guardar_el_idioma")); return; }
+    await N.almacen.listo();
+    location.reload();
   }
 
   // Las opciones de la IA, con la guía para preparar LM Studio. Sin js/interpretacion.js no hay nada que elegir.
@@ -5593,7 +5611,7 @@ window.Narrador = Narrador;
     const escM = escalaMazmorra(mapa), mt = (n) => metrosMz(n, escM), interior = N.interior && N.interior.es(datos, mapa);
     const detalle = (e) => e.tipo === "sala" ? (interior ? "" : e.forma + ", ") + (e.ancho === e.alto ? mt(e.ancho) + " m" : mt(e.ancho) + " × " + mt(e.alto) + " m") + (e.salidas ? T("app.salida_s", { salidas: e.salidas }) : "")
       : e.tipo === "pasillo" ? mt(largoPasillo(e)) + " m"
-      : e.tipo === "escalera" && e.conecta ? (() => { const o = MZ.buscar(datos, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? T("app.vienen_de") : T("app.llevan_a")) + o.nombre + "»" + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
+      : e.tipo === "escalera" && e.conecta ? (() => { const o = MZ.buscar(datos, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? T("app.vienen_de", { nombre: o.nombre }) : T("app.llevan_a", { nombre: o.nombre })) + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
     // Lo que salió al dibujarlo (contenido de la sala, detalles…); un pasillo de varios tramos lo guarda en alguno de ellos.
     const notasDe = (e) => {
       const grupo = e.tipo === "pasillo" ? vis.elementos.filter((x) => x.tipo === "pasillo" && primero(x) === primero(e)) : [e];
@@ -6879,7 +6897,7 @@ window.Narrador = Narrador;
       const pmz = def.mapa.mazmorra && def.mapa.mazmorra.principal !== undefined ? def.mapa.mazmorra.principal : "aqui";
       const mzNaranja = esPrincipal({ principal: pmz }, ctxA);
       const entrarMz = ctxA.conocida ? celda.items.flatMap((it) => mazmorrasEn(lista, it)).map((x, _i, todas) =>
-        '<button type="button"' + (mzNaranja ? ' class="primario"' : "") + ' data-entrar-mz="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.abre_la_ficha_de_la_mazmorra") + '">' + T("app.entrar_en_2") + " " + (todas.length > 1 ? "«" + esc(nombreVisible(lista, x)) + "»" : T("app.la_mazmorra")) + "</button>") : [];
+        '<button type="button"' + (mzNaranja ? ' class="primario"' : "") + ' data-entrar-mz="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.abre_la_ficha_de_la_mazmorra") + '">' + T("app.entrar_en_2") + " " + (todas.length > 1 ? N.idioma.comillas(esc(nombreVisible(lista, x))) : T("app.la_mazmorra")) + "</button>") : [];
       const acciones = (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i])
         .filter(([a]) => (aqui || a.donde === "todas") && (!a.si || (() => { try { return !!N.expresiones.evaluar(a.si, ctxA); } catch (e) { return false; } })()));
       const naranja = destacadasCasilla(acciones.map(([a]) => a), ctxA);

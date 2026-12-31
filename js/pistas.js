@@ -664,7 +664,7 @@ window.Narrador = Narrador;
     }
     for (const c of cruces) {
       if (!c.ref) continue;
-      const x = dar(c.ref.lista, c.ref.id, c.ref.nombre, Math.min(c.hallazgos.length, 2) * W.palabra, T("pistas.coincide_con") + " " + c.hallazgos.map((h) => "«" + h.clave + "»").join(", "));
+      const x = dar(c.ref.lista, c.ref.id, c.ref.nombre, Math.min(c.hallazgos.length, 2) * W.palabra, T("pistas.coincide_con") + " " + c.hallazgos.map((h) => N.idioma.comillas(h.clave)).join(", "));
       if (!x.fragmento && !c.esNombre) x.fragmento = c.hallazgos[0].fragmento;
     }
     const ahora = Array.from(cand.values());
@@ -695,7 +695,7 @@ window.Narrador = Narrador;
       const motivos = [];
       if (nombraInv.length) motivos.push(T("pistas.nombra_a", { nombraInv: nombraInv.map((x) => x.el.nombre).join(", ") }));
       else if (nombrados.length) motivos.push(T("pistas.nombra_a_2", { nombrados: nombrados.map((x) => x.el.nombre).join(", ") }));
-      if (hit) motivos.push(T("pistas.coincide_con") + " " + hit.hallazgos.map((h) => "«" + h.clave + "»").join(", "));
+      if (hit) motivos.push(T("pistas.coincide_con") + " " + hit.hallazgos.map((h) => N.idioma.comillas(h.clave)).join(", "));
       const frag = fragmentosDe(partida.textoNota(n), buscados.concat(palabras.claves.map((c) => c.texto)));
       ctxRel.push({ id: n.id, titulo: n.titulo || T("pistas.sin_titulo"), texto: partida.textoNota(n), fragmento: frag, motivo: motivos.join(" · "), puntaje: pts });
     }

@@ -72,7 +72,7 @@ window.Narrador = Narrador;
     const notas = partida.notasContexto().map((n) => ({ n, texto: textoEntero(partida, n) })).filter((x) => x.texto);
     let van = notas.filter((x) => x.n.siempre);
     if (!van.length) van = notas.filter((x) => !x.n.escena).sort((a, b) => String(a.n.creada || "").localeCompare(String(b.n.creada || ""))).slice(0, 1);
-    return van.map(({ n, texto }) => ({ id: n.id, texto: T("consulta.nota", { x: (limpio(n.titulo) ? " «" + limpio(n.titulo) + "»" : ""), texto }) }));
+    return van.map(({ n, texto }) => ({ id: n.id, texto: T("consulta.nota", { x: (limpio(n.titulo) ? " " + N.idioma.comillas(limpio(n.titulo)) : ""), texto }) }));
   }
 
   // De lo más importante a lo menos: las notas generales y el resultado, enteros; lo que las Pistas ponen
