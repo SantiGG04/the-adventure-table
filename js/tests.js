@@ -3021,6 +3021,10 @@
       // Lo de antes sigue igual.
       ["¿Hay una posada en el pueblo?", "pregunta", {}], ["¿Hay guardias en la puerta?", "pregunta", {}], ["Hablo con el herrero", "conversacion", {}], ["Nueva escena: llego al puerto", "escena", {}],
       ["Evento aleatorio", "evento", {}], ["Genera un PNJ", "generar_pnj", {}],
+      // «¿Pasa algo…?» va a su herramienta; una pregunta de sí o no sobre una puerta, al oráculo, y qué hay detrás, a la herramienta.
+      ["¿Pasa algo en el camino?", "vj_pasa_algo", {}], ["¿Pasa algo en la mazmorra?", "mz_pasa_algo", {}],
+      ["¿Hay una puerta secreta?", "pregunta", {}], ["¿Hay alguien detrás de la puerta?", "pregunta", {}],
+      ["¿Qué hay detrás de la puerta?", "mz_tras_puerta", {}], ["¿Qué hay tras la puerta secreta?", "mz_secreta", {}], ["Hay una puerta secreta", "mz_secreta", {}],
     ];
     const malosI = [];
     for (const [texto, intencion, parametros] of casos) {

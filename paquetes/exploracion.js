@@ -13556,7 +13556,7 @@ Narrador.paquete({
         "procedimiento": "mz_tras_puerta",
         "peso": 7,
         "patrones": [
-          "\\b(tras|detras de|del otro lado de|al otro lado de) (la|una|esa|esta|esa otra) puerta\\b",
+          "^(?!(?:hay|habra|habria|habia|hubo|existen?|es|son|era|eran|sera|estan?|estaban?|tienen?|puede|pueden|puedo|podemos|quedan?|se (?:oye|escucha|ve)|alguien|algo)\\b.*\\?).*\\b(tras|detras de|del otro lado de|al otro lado de) (la|una|esa|esta|esa otra) puerta\\b",
           "^(cruzo|cruzamos|atravieso|atravesamos|paso por|pasamos por) (la|una|esa|esta) puerta\\b"
         ]
       },
@@ -13566,9 +13566,9 @@ Narrador.paquete({
         "procedimiento": "mz_tras_puerta",
         "peso": 9,
         "patrones": [
-          "\\bpuertas? secretas?\\b",
-          "\\bpasadizo secreto\\b",
-          "\\bpasaje secreto\\b"
+          "^(?!(?:hay|habra|habria|habia|hubo|existen?|es|son|era|eran|sera|estan?|estaban?|tienen?|puede|pueden|puedo|podemos|quedan?|se (?:oye|escucha|ve)|alguien|algo)\\b.*\\?).*\\bpuertas? secretas?\\b",
+          "^(?!(?:hay|habra|habria|habia|hubo|existen?|es|son|era|eran|sera|estan?|estaban?|tienen?|puede|pueden|puedo|podemos|quedan?|se (?:oye|escucha|ve)|alguien|algo)\\b.*\\?).*\\bpasadizo secreto\\b",
+          "^(?!(?:hay|habra|habria|habia|hubo|existen?|es|son|era|eran|sera|estan?|estaban?|tienen?|puede|pueden|puedo|podemos|quedan?|se (?:oye|escucha|ve)|alguien|algo)\\b.*\\?).*\\bpasaje secreto\\b"
         ]
       },
       {
@@ -13661,7 +13661,7 @@ Narrador.paquete({
         "procedimiento": "vj_evento",
         "peso": 6,
         "patrones": [
-          "^(pasa|ocurre|sucede) algo\b.*\b(camino|casilla|naturaleza|bosque|monte|terreno)\b"
+          "^(pasa|ocurre|sucede) algo\\b.*\\b(camino|casilla|naturaleza|bosque|monte|terreno)\\b"
         ],
         "parametros": {
           "probabilidad": {
@@ -13678,7 +13678,7 @@ Narrador.paquete({
         "procedimiento": "mz_evento",
         "peso": 6,
         "patrones": [
-          "^(pasa|ocurre|sucede) algo\b.*\b(mazmorra|sala|pasillo|subterraneo)\b"
+          "^(pasa|ocurre|sucede) algo\\b.*\\b(mazmorra|sala|pasillo|subterraneo)\\b"
         ],
         "parametros": {
           "probabilidad": {
@@ -13870,7 +13870,7 @@ Narrador.paquete({
         },
         {
           "titulo": "Mazmorra",
-          "texto": "**👤 Vos:** empezá con **Mazmorra nueva**. Después, a medida que avanzás, apretá lo que corresponda: **Pasillo**, **Puerta**, **Tras una puerta**, **Sala** o **Escaleras**, y **Una hora en la mazmorra** cada vez que pasa una hora.\n**⚙ The Adventure Table:** tira el tamaño, el tipo y la entrada; después, lo que hay en cada pasillo, puerta o sala. Dibuja cada sala, pasillo y escalera en un plano (tocá la imagen que aparece en el diario para abrirlo). En el panel cuenta las salas vistas contra el total: mientras falten, no deja que la mazmorra se cierre (vuelve a tirar la sala o el pasillo que cerraría la última salida), y al pasarlo avisa que no hay más puertas. Con **Una hora en la mazmorra** hace los chequeos de encuentros de esa hora.",
+          "texto": "**👤 Vos:** empezá con **Mazmorra nueva**. Después, a medida que avanzás, apretá lo que corresponda: **Pasillo**, **Puerta**, **Tras una puerta**, **Sala** o **Escaleras**, y **¿Pasa algo?** cada vez que pasás un rato adentro.\n**⚙ The Adventure Table:** tira el tamaño, el tipo y la entrada; después, lo que hay en cada pasillo, puerta o sala. Dibuja cada sala, pasillo y escalera en un plano (tocá la imagen que aparece en el diario para abrirlo). En el panel cuenta las salas vistas contra el total: mientras falten, no deja que la mazmorra se cierre (vuelve a tirar la sala o el pasillo que cerraría la última salida), y al pasarlo avisa que no hay más puertas. Con **¿Pasa algo?** le pregunta al oráculo si aparece algo.",
           "ejemplos": [
             "Entro a la mazmorra",
             "Avanzo por el pasillo",
