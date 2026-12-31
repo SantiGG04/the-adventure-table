@@ -59,6 +59,30 @@ Pregunta: ¿Qué me dice la pescadora?
 Palabras: Advertencia / La familia
 Respuesta: Habla bajo, sin dejar de remendar la red. "Si ven a mi hermano, no le presten el bote. Nada peor que yo."`,
 
+      suceso: `La respuesta describe algo que pasa ahora, frente a los personajes. Contá qué se ve o se oye y quién lo hace. Puede ser algo menor y terminar ahí.
+Ejemplo
+Pregunta: ¿Qué pasa en el camino?
+Palabras: Perder / Animal
+Respuesta: Un chico corre detrás de una cabra que se le escapó. La cabra va directo hacia ustedes.`,
+
+      oraculo: `La respuesta explica un sí o un no. Respetá el resultado, no lo cambies. Si dice "pero", contá cuál es el pero.
+Ejemplo
+Pregunta: ¿Hay alguien en la taberna?
+Palabras: Sí, pero…
+Respuesta: Sí, está el tabernero, pero ya subió las sillas a las mesas. Les sirve una sola ronda.`,
+
+      rumor: `La respuesta es algo que la gente comenta. Contá qué se dice y quién lo dice. Puede ser cierto, exagerado o falso: no aclares cuál.
+Ejemplo
+Pregunta: ¿Qué se comenta en el mercado?
+Palabras: Engaño / Comida
+Respuesta: La verdulera jura que el panadero mezcla la harina con tiza. Desde ayer nadie le compra.`,
+
+      tono: `La respuesta describe el clima de toda la aventura, no una escena. Decí cómo se siente y un detalle que se pueda repetir.
+Ejemplo
+Pregunta: ¿Qué tono tiene la aventura?
+Palabras: Nostalgia / Humor
+Respuesta: Es una despedida contada con chistes. En cada pueblo alguien recuerda una fiesta que ya no se hace.`,
+
       gancho: `La respuesta abre una escena para los personajes. Tiene tres partes:
 - Qué les pide alguien hoy.
 - Por qué le importa a esa persona.
@@ -127,6 +151,30 @@ Example
 Question: What does the fisherwoman tell me?
 Words: Warning / Family
 Answer: She speaks quietly and keeps mending her net. "If you see my brother, don't lend him the boat. He swims worse than I do."`,
+
+      suceso: `The answer describes something happening now, in front of the characters. Say what they see or hear and who is doing it. It can be something minor and end there.
+Example
+Question: What happens on the road?
+Words: Lose / Animal
+Answer: A boy is running after a goat that got away from him. The goat is heading straight for you.`,
+
+      oraculo: `The answer explains a yes or a no. Respect the result, don't change it. If it says "but", say what the "but" is.
+Example
+Question: Is there anyone in the tavern?
+Words: Yes, but…
+Answer: Yes, the innkeeper is there, but he has already put the chairs up on the tables. He will serve you a single round.`,
+
+      rumor: `The answer is something people are saying. Say what the rumor is and who tells it. It can be true, exaggerated or false: don't say which.
+Example
+Question: What are people saying at the market?
+Words: Deceit / Food
+Answer: The greengrocer swears that the baker mixes chalk into his flour. Nobody has bought from him since yesterday.`,
+
+      tono: `The answer describes the mood of the whole adventure, not a scene. Say what it feels like, and one detail that can come back again and again.
+Example
+Question: What is the tone of the adventure?
+Words: Nostalgia / Humor
+Answer: It is a farewell told through jokes. In every village, someone remembers a festival that is no longer held.`,
 
       gancho: `The answer opens a scene for the characters. It has three parts:
 - What someone asks of them today.
