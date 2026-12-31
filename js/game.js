@@ -87,6 +87,7 @@ window.Narrador = Narrador;
       }
       S().drop(PREFIX + id);
       if (S().read(LAST_KEY) === id) S().drop(LAST_KEY);
+      if (!S().read(TRASH + id)) N.proposals.forget(id);   // a damaged one does not go through the trash
     }
 
     // [{ id, nombre, enPapelera, escenas, lugar }], the last one deleted first.
@@ -113,7 +114,11 @@ window.Narrador = Narrador;
       return true;
     }
 
-    static deleteForever(id) { S().drop(TRASH + id); }
+    // What was undecided about its rolls goes with it, unless the same game is also in the list (e.g. it was imported again).
+    static deleteForever(id) {
+      S().drop(TRASH + id);
+      if (!S().read(PREFIX + id)) N.proposals.forget(id);
+    }
 
     // Automatic copies (of the games in the folder): they come turned on; `copiasAutomaticas: false` turns them off.
     // Changing it in a game that is not open does not touch the date of its last change.
@@ -848,6 +853,7 @@ window.Narrador = Narrador;
         const note = this.sceneNote(num);
         if (note) this.datos.contexto = this.contextNotes().filter((x) => x !== note);
         this.removeJournalNotes(ids, num);
+        N.proposals.forget(this.datos.id, Array.from(ids));
         const earlier = this.currentScene();
         if (earlier && !earlier.fin) earlier.abierta = true;
         this.change();
@@ -856,6 +862,7 @@ window.Narrador = Narrador;
       this.datos.diario = this.datos.diario.filter((e) => e.id !== id);
       this.datos.preguntas = this.datos.preguntas.filter((p) => p.diario !== id);
       this.removeJournalNotes(new Set([id]));
+      N.proposals.forget(this.datos.id, [id]);
       this.change();
     }
 

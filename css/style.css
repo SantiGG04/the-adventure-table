@@ -14,6 +14,7 @@
   --notice: #f08080;
   --mention: #7fc4e4;
   --done: #7fbf7f;
+  --pending: #e8c547;
   --shadow: none;
   --radius: 8px;
 }
@@ -126,11 +127,13 @@ mark.find.current { background: var(--accent); color: var(--accent-text); }
 .journal-note-form { display: flex; flex-wrap: wrap; gap: .3rem; align-items: flex-start; margin-top: .3rem; }
 .journal-note-form textarea { flex: 1 1 100%; font-family: inherit; resize: vertical; }
 .ai-wide { flex: 1 1 100%; }
+.d-roll > .ai { margin-top: .4rem; }
 .ai p { margin: .2rem 0; }
 .ai-waiting { color: var(--muted); }
 .ai-error { color: var(--notice); overflow-wrap: anywhere; }
-.ai-proposal { border: 1px dashed var(--border); border-radius: var(--radius); padding: .3rem .6rem .5rem; }
-.ai-proposal small { color: var(--muted); }
+/* A proposal not accepted yet: framed in dots, with a yellow line and a text that says so. An accepted one (.meaning) has ✓, a green line and no frame. */
+.ai-proposal { border: 2px dotted var(--muted); border-left: 3px solid var(--pending); border-radius: 0 var(--radius) var(--radius) 0; padding: .3rem .6rem .5rem; }
+.ai-proposal small { color: var(--pending); }
 .ai-proposal .note-text { margin: .2rem 0 .4rem; padding-right: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ai-proposal button { margin-right: .3rem; }
 .ai-request { flex: 1 1 100%; min-width: 0; font-size: .85rem; }
@@ -309,6 +312,10 @@ a.see-journal { font-size: .8rem; white-space: nowrap; }
 .editable-tag button[data-learn] { font-size: .75rem; padding: 0 .4em; }
 .discarded { opacity: .55; }
 .discarded .player, .discarded .lines, .discarded .note-text { text-decoration: line-through; }
+/* What is still undecided in a discarded roll is read as in any other. */
+.discarded:has(> .ai) { opacity: 1; }
+.discarded:has(> .ai) > :not(.ai) { opacity: .55; }
+.discarded > .ai .note-text { text-decoration: none; }
 .d-note.hanging { margin-left: 1.5rem; }
 .d-note.hanging .note-text::before { content: "↳ "; color: var(--muted); }
 .note-text { padding-right: 1.5rem; }

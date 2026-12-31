@@ -8,7 +8,8 @@
 // Each game (with its copy from before the change and, if it was deleted, in the trash) can instead be in a folder
 // chosen by the player, as a file «Name.json» (the same format as Export), with automatic copies if wanted. The rest (preferences, packs, what was learned) stays in the
 // browser and, if there is a folder, it is also copied into it («_datos del Narrador.json»), to take everything to another computer.
-// The last open game belongs to each browser: it does not go to the folder.
+// The last open game belongs to each browser: it does not go to the folder. Neither does what is still undecided about its rolls
+// (see js/proposals.js), whatever the place of the game is.
 var Narrador = window.Narrador || {};
 window.Narrador = Narrador;
 
@@ -16,7 +17,7 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const GAME = "narrador.partida.", BACKUP = "narrador.respaldo.", TRASH = "narrador.papelera.", LAST = "narrador.ultima";
+  const GAME = "narrador.partida.", BACKUP = "narrador.respaldo.", TRASH = "narrador.papelera.", LAST = "narrador.ultima", PROPOSALS = "narrador.propuestas.";
   const DATA_FILE = "_datos del Narrador.json", COPIES_FOLDER = "_copias de antes del cambio", TRASH_FOLDER = "_papelera";
   const AUTO_FOLDER = "_copias automáticas";
   const TABLE = "datos", META = "meta";
@@ -44,8 +45,8 @@ window.Narrador = Narrador;
     const m = /^(.*) \((al abrir|durante la sesión), (\d{4}-\d\d-\d\d \d\d\.\d\d)\) \[([^\]]+)\]\.json$/.exec(n);
     return m ? { file: n, nombre: m[1], tipo: m[2] === "al abrir" ? "abrir" : "sesion", fecha: m[3], id: m[4] } : null;
   }
-  // Preferences, packs, what was learned: what the app has that does not belong to a game (nor the last open one).
-  const isShared = (k) => k.startsWith("narrador.") && idOf(k) === null && k !== LAST;
+  // Preferences, packs, what was learned: what the app has that does not belong to a game (nor the last open one, nor the proposals).
+  const isShared = (k) => k.startsWith("narrador.") && idOf(k) === null && k !== LAST && !k.startsWith(PROPOSALS);
   const dateOf = (text) => { try { const d = JSON.parse(text); return String(d.respaldo || d.actualizada || ""); } catch (e) { return ""; } };
 
   // ---- Browser database (IndexedDB) ----
@@ -269,6 +270,7 @@ window.Narrador = Narrador;
     const errors = { chrome: null, carpeta: null };
 
     const A = {
+      PROPOSALS,
       modo: "local",
       onStatusChange: null,   // (error | null) → the interface warns if it is not being saved
 

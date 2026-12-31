@@ -258,44 +258,46 @@ window.Narrador = Narrador;
 
   // ---------- The request ----------
 
-  // One at a time, for a journal entry. It lives only in memory: neither the wait nor the proposal touches the game.
-  // `onChange` tells that it has to be drawn again. `interpret` receives in its options { direccion, modelo, abortSignal }:
-  // `abortSignal` is an AbortSignal for `fetch`, which cuts the request if the player cancels it or closes the box.
-  C.create = function (onChange) {
-    let entry = null, waiting = false, proposal = "", error = "";
-    let turnId = 0;     // it changes on canceling or asking again, and whatever arrives late (an answer or an error) is ignored
-    let cut = null;  // the AbortController of the current request
-    const release = () => { turnId++; waiting = false; if (cut) cut.abort(); cut = null; };
-    const clean = () => { release(); entry = null; proposal = ""; error = ""; };
+  // At most one per roll, and it goes on whatever is done meanwhile (another roll, another request, another game). While it waits
+  // it lives only in memory; the proposal it brings stays in `store` (see js/proposals.js) until it is used or discarded. Neither
+  // touches the game. `onChange(game, id)` tells that this roll has to be drawn again. `interpret` receives in its options
+  // { direccion, modelo, abortSignal }: `abortSignal` is an AbortSignal for `fetch`, which cuts the request if the player cancels it.
+  C.create = function (store, onChange) {
+    const requests = new Map();   // roll → { waiting, error, cut }: the one in progress, or the last one if it failed
+    const keyOf = (game, id) => JSON.stringify([game, id]);
+    // Whatever arrives late (an answer or an error) is ignored: its request is no longer the one of that roll.
+    const stop = (key) => { const r = requests.get(key); requests.delete(key); if (r && r.waiting) r.cut.abort(); return !!r; };
+    const stopThose = (which) => { for (const key of Array.from(requests.keys())) if (which(...JSON.parse(key))) stop(key); };
+    store.onForget = (game, ids) => stopThose((g, id) => g === game && (!ids || ids.includes(id)));
     return {
-      // What state the request of that entry is in.
-      of: (id) => (id === entry ? { waiting, propuesta: proposal, error } : { waiting: false, propuesta: "", error: "" }),
-      async ask(id, data, options) {
-        if (id !== entry) clean(); else release();
-        const myTurn = turnId;
-        cut = new AbortController();
-        entry = id; waiting = true; error = "";
-        onChange(id);
+      // What state the request of that roll is in, and its proposal.
+      of(game, id) {
+        const r = requests.get(keyOf(game, id)) || { waiting: false, error: "" };
+        return { waiting: r.waiting, propuesta: store.of(game, id).propuesta, error: r.error };
+      },
+      async ask(game, id, data, options) {
+        const key = keyOf(game, id), r = { waiting: true, error: "", cut: new AbortController() };
+        stop(key);
+        requests.set(key, r);
+        onChange(game, id);
         let text = "", failure = "";
         try {
-          const r = await N.interpretation.interpret(data, { direccion: options.direccion, modelo: options.modelo, abortSignal: cut.signal });
-          text = typeof r === "string" ? r.trim() : "";
+          const res = await N.interpretation.interpret(data, { direccion: options.direccion, modelo: options.modelo, abortSignal: r.cut.signal });
+          text = typeof res === "string" ? res.trim() : "";
           if (!text) failure = T("query.the_ai_returned_no_text_try_again");
         } catch (err) {
           failure = (err && err.message) || T("query.could_not_request_the_interpretation");
         }
-        if (myTurn !== turnId) return;
-        cut = null;
-        waiting = false;
-        error = failure;
-        if (text) proposal = text;   // if «Another» fails, the previous one stays
-        onChange(id);
+        if (requests.get(key) !== r) return;
+        r.waiting = false;
+        r.error = failure;
+        if (text) { requests.delete(key); store.save(game, id, "propuesta", text); }   // if «Another» fails, the previous one stays
+        onChange(game, id);
       },
-      // Stops waiting. If there was an earlier proposal, it is shown again.
-      cancel() { const id = entry; release(); if (id) onChange(id); },
-      discard() { const id = entry; clean(); if (id) onChange(id); },
-      // Returns the proposal and removes it from here.
-      takeToken(id) { const t = id === entry ? proposal : ""; clean(); return t; },
+      // Stops waiting (or clears the error). If there was an earlier proposal, it is shown again.
+      cancel(game, id) { if (stop(keyOf(game, id))) onChange(game, id); },
+      cancelAll() { stopThose(() => true); },
+      discard(game, id) { stop(keyOf(game, id)); store.save(game, id, "propuesta", ""); onChange(game, id); },
     };
   };
 

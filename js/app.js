@@ -92,7 +92,7 @@ window.Narrador = Narrador;
     if (same || error) return error;
     App.prefs = r.prefs;
     if (isCheckbox) field.defaultChecked = r.valor; else field.value = field.defaultValue = r.valor;
-    if (field.name === "iaActiva" && !field.checked) aiQuery.discard();
+    if (field.name === "iaActiva" && !field.checked) aiQuery.cancelAll();
     notifyPreference(row, savePreferences());
     repaintJournalStill();   // the open hints are built with the new weights, and the AI button appears or goes away
     return "";
@@ -158,7 +158,7 @@ window.Narrador = Narrador;
   function useGame(p) {
     copyOnOpen(p);
     App.game = p;
-    aiQuery.discard();
+    App.noteEditor = null;   // the box that was open belongs to the earlier game (what was typed in it is kept)
     p.onChange = () => { try { syncPlans(); } catch (e) { console.error(e); } renderPanel(); refreshSidePanel(); refreshAiSend(); };
     p.onSave = () => saveNotice();
     saveNotice();
@@ -896,12 +896,13 @@ window.Narrador = Narrador;
   }
 
   // Inline form to write (or correct) a journal note or the interpretation of a roll (`mode`:
-  // "agregar", "editar" or "interpretar"). Ctrl+Enter saves, Esc cancels.
+  // "agregar", "editar" or "interpretar"). Ctrl+Enter saves, Esc cancels. What is written in the one of an interpretation is
+  // kept until it is saved or canceled (see js/proposals.js).
   function renderNoteForm(e, mode) {
     const newOne = mode === "agregar", interprets = mode === "interpretar";
     return '<form class="journal-note-form" data-entry="' + esc(e.id) + '" data-mode="' + mode + '">' +
       '<textarea name="texto" rows="2" placeholder="' + (interprets ? T("app.what_does_it_mean_in_your_story") : newOne ? T("app.note_about_this") : T("app.note")) + '" aria-label="' + (interprets ? T("app.interpretation") : T("app.text_of_the_note")) + '">' +
-      esc(newOne ? "" : interprets ? e.significado || "" : e.texto) + "</textarea>" +
+      esc(newOne ? "" : interprets ? undecided(e.id).borrador || e.significado || "" : e.texto) + "</textarea>" +
       '<button class="primary">' + (newOne ? T("app.add_note") : T("app.save")) + '</button><button type="button" data-cancel-note>' + T("app.cancel") + "</button>" + (interprets ? renderAi(e.id) + renderAiSend(e.id) : "") + "</form>";
   }
 
@@ -909,23 +910,28 @@ window.Narrador = Narrador;
   // Only if js/interpretation.js is there and the player turned it on in Options.
   const aiOptions = () => Object.assign({}, N.query.DEFAULTS, App.prefs.ia);
   const aiOn = () => N.query.hasAny() && !!aiOptions().activa;
-  const aiQuery = N.query.create((id) => {
-    // Only this part of the box is changed: what the player is writing next to it is not touched.
-    const node = document.querySelector('.journal-note-form [data-ai-of="' + CSS.escape(id) + '"]');
-    if (!node) return;
+  const aiQuery = N.query.create(N.proposals, (game, id) => {
+    if (game !== App.game.datos.id) return;   // it is seen on going back to that game
+    // Only this part is changed: what the player is writing next to it is not touched.
+    const find = () => document.querySelector('[data-ai-of="' + CSS.escape(id) + '"]'), node = find();
+    if (!node) { repaintEntry(id); return; }
     const focused = node.contains(document.activeElement);
     node.outerHTML = renderAi(id);
     if (!focused) return;
     // If the player is still here, the wait or the proposal should stay in view.
-    const fresh = document.querySelector('[data-ai-of="' + CSS.escape(id) + '"]'), button = fresh && fresh.querySelector("button");
+    const fresh = find(), button = fresh ? fresh.querySelector("button") : document.querySelector('[data-interpret="' + CSS.escape(id) + '"]');
     if (button) button.focus({ preventScroll: true });
     if (fresh) fresh.scrollIntoView({ block: "nearest" });
   });
+  // What is still undecided about a roll of the open game: { propuesta, borrador }.
+  const undecided = (id) => N.proposals.of(App.game.datos.id, id);
+  const interpreting = (id) => !!App.noteEditor && App.noteEditor.id === id && App.noteEditor.modo === "interpretar";
 
-  // The AI part in the «Interpretation» box: the button, the wait, the proposal or the error.
+  // The AI part of a roll: the button, the wait, the proposal or the error. With the «Interpretation» box closed, the button to
+  // ask is not there. A proposal is seen until it is decided, even if the AI is turned off afterwards (only «Another» goes away).
   function renderAi(id) {
-    if (!aiOn()) return "";
-    const s = aiQuery.of(id);
+    const s = aiQuery.of(App.game.datos.id, id), on = aiOn();
+    if (!N.query.hasAny() || !(on ? interpreting(id) || s.waiting || s.error || s.propuesta : s.propuesta)) return "";
     const button = (op, text, title) => '<button type="button" data-ai="' + op + '" data-id="' + esc(id) + '" title="' + esc(title) + '">' + text + "</button>";
     const ask = button("pedir", T("app.interpret_with_ai"), T("app.ask_the_ai_for_an_idea_nothing"));
     let h = "";
@@ -933,8 +939,8 @@ window.Narrador = Narrador;
     else {
       if (s.error) h += '<p class="ai-error" role="alert">' + esc(s.error) + "</p>";
       if (s.propuesta) {
-        h += '<div class="ai-proposal"><small>' + T("app.proposal_from_the_ai_not_saved") + '</small><div class="note-text">' + highlightMentions(s.propuesta) + "</div>" +
-          button("usar", T("app.use"), T("app.save_it_as_your_interpretation_you_can")) + button("pedir", T("app.another"), T("app.ask_for_another_proposal")) + button("descartar", T("app.discard"), T("app.remove_it_without_saving_anything")) + "</div>";
+        h += '<div class="ai-proposal" role="group" aria-label="' + T("app.proposal_from_the_ai") + '"><small>' + T("app.not_accepted_not_part_of_the_story_yet") + '</small><div class="note-text">' + highlightMentions(s.propuesta) + "</div>" +
+          button("usar", T("app.use"), T("app.save_it_as_your_interpretation_you_can")) + (on ? button("pedir", T("app.another"), T("app.ask_for_another_proposal")) : "") + button("descartar", T("app.discard"), T("app.remove_it_without_saving_anything")) + "</div>";
       } else h += ask;
     }
     return '<div class="ai' + (s.waiting || s.error || s.propuesta ? " ai-wide" : "") + '" data-ai-of="' + esc(id) + '" aria-live="polite">' + h + "</div>";
@@ -969,28 +975,39 @@ window.Narrador = Narrador;
   }, true);
 
   function aiAction(op, id) {
-    if (op === "cancelar") aiQuery.cancel();
-    else if (op === "descartar") aiQuery.discard();
+    const game = App.game.datos.id;
+    if (op === "cancelar") aiQuery.cancel(game, id);
+    else if (op === "descartar") aiQuery.discard(game, id);
     else if (op === "pedir") {
       const e = App.game.journalEntry(id);
       if (!e) return;
       refreshAiSend();
-      aiQuery.ask(id, aiData(e), aiOptions());
+      aiQuery.ask(game, id, aiData(e), aiOptions());
     } else if (op === "usar") {
-      const field = document.querySelector('.journal-note-form[data-entry="' + CSS.escape(id) + '"] textarea');
-      if (field && field.value.trim() && !confirm(T("app.replace_what_is_written_in_the_box"))) return;
-      App.game.saveMeaning(id, aiQuery.takeToken(id));
-      openNoteEditor(null);
+      const e = App.game.journalEntry(id), kept = undecided(id);
+      const field = document.querySelector('.journal-note-form[data-mode="interpretar"][data-entry="' + CSS.escape(id) + '"] textarea');
+      if (field ? field.value.trim() && !confirm(T("app.replace_what_is_written_in_the_box")) : (kept.borrador || (e && e.significado)) && !confirm(T("app.replace_what_you_wrote_for_this_roll"))) return;
+      if (!App.game.saveMeaning(id, kept.propuesta)) return;
+      N.proposals.save(game, id, "borrador", "");
+      aiQuery.discard(game, id);
+      if (interpreting(id)) App.noteEditor = null;   // a box open on another roll stays
+      repaintJournalStill();
     }
   }
 
   // What the player wrote with «Interpretation», below the result: with ✓ and a green line at the side (or the box
-  // to write it). In a discarded roll it is seen, but not changed.
+  // to write it), and then what the AI proposes. In a discarded roll it is seen, but not changed; only what was left undecided
+  // (a proposal, or a text without saving) can be finished.
   function renderMeaning(e) {
-    if (!e.descartada && App.noteEditor && App.noteEditor.id === e.id && App.noteEditor.modo === "interpretar") return renderNoteForm(e, "interpretar");
-    return meaningHtml(e.significado, e.descartada ? "" : '<div class="meaning-actions"><button type="button" class="hints-button" data-interpret="' + esc(e.id) + '" title="' + T("app.correct_the_interpretation") + '">' + T("app.edit") + "</button>" +
-      '<button type="button" class="hints-button" data-delete-meaning="' + esc(e.id) + '" title="' + T("app.delete_the_interpretation_the_roll") + '">' + T("app.delete") + "</button></div>");
+    const unsaved = !!undecided(e.id).borrador;
+    if (interpreting(e.id) && (!e.descartada || unsaved)) return renderNoteForm(e, "interpretar");
+    return meaningHtml(e.significado, e.descartada ? "" : '<div class="meaning-actions"><button type="button" class="hints-button" data-interpret="' + esc(e.id) + '" title="' + T("app.correct_the_interpretation") + '">' + withUnsaved(T("app.edit"), e.id) + "</button>" +
+      '<button type="button" class="hints-button" data-delete-meaning="' + esc(e.id) + '" title="' + T("app.delete_the_interpretation_the_roll") + '">' + T("app.delete") + "</button></div>") +
+      (e.descartada && unsaved ? openInterpretation(e.id) : "") + renderAi(e.id);
   }
+  // The text of the button that opens the box, saying whether something was left there without saving.
+  const withUnsaved = (text, id) => (undecided(id).borrador ? T("app.with_unsaved_text", { text }) : text);
+  const openInterpretation = (id) => '<button type="button" class="hints-button" data-interpret="' + esc(id) + '" title="' + T("app.write_what_this_means_in_your_story") + '">' + withUnsaved(T("app.interpretation"), id) + "</button>";
   function meaningHtml(text, actions) {
     return text ? '<div class="meaning"><span class="tick" title="' + T("app.your_interpretation") + '" aria-label="' + T("app.interpretation") + '">✓</span><div class="note-text">' + highlightMentions(text) + "</div>" + (actions || "") + "</div>" : "";
   }
@@ -998,8 +1015,7 @@ window.Narrador = Narrador;
   // The «Interpretation» button: only if the roll gives something to interpret (see `isInterpreted` in js/hints.js) and
   // nothing is written yet (afterwards it is changed with «Edit»).
   function interpretButton(e) {
-    if (e.significado || (App.noteEditor && App.noteEditor.id === e.id && App.noteEditor.modo === "interpretar") || !N.hints.isInterpreted(App.content, e)) return "";
-    return '<button type="button" class="hints-button" data-interpret="' + esc(e.id) + '" title="' + T("app.write_what_this_means_in_your_story") + '">' + T("app.interpretation") + "</button>";
+    return e.significado || interpreting(e.id) || !N.hints.isInterpreted(App.content, e) ? "" : openInterpretation(e.id);
   }
 
   function renderJournalEntry(e) {
@@ -1353,10 +1369,26 @@ window.Narrador = Narrador;
   function openNoteEditor(id, mode) {
     App.noteEditor = id ? { id, modo: mode } : null;
     App.aiSend = null;
-    aiQuery.discard();   // the request to the AI belongs to the box that was open
     repaintJournalStill();
     const t = id && document.querySelector('.journal-note-form[data-entry="' + CSS.escape(id) + '"] textarea');
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollIntoView({ block: "nearest" }); }
+  }
+
+  // Canceling the box: what was written without saving is dropped. The AI's proposal stays; if it had not arrived yet, it is no
+  // longer waited for (also on saving an interpretation written by hand).
+  function cancelNote() {
+    if (App.noteEditor && App.noteEditor.modo === "interpretar") leaveInterpretation(App.noteEditor.id);
+    openNoteEditor(null);
+  }
+  function leaveInterpretation(id) {
+    N.proposals.save(App.game.datos.id, id, "borrador", "");
+    aiQuery.cancel(App.game.datos.id, id);
+  }
+
+  // Each change in the box of an interpretation is kept, unless it is what is already saved.
+  function keepWritten(field) {
+    const f = field.closest('.journal-note-form[data-mode="interpretar"]'), e = f && App.game.journalEntry(f.dataset.entry);
+    if (e) N.proposals.save(App.game.datos.id, e.id, "borrador", !field.value.trim() || field.value === e.significado ? "" : field.value);
   }
 
   function saveJournalNote(f) {
@@ -1364,8 +1396,8 @@ window.Narrador = Narrador;
     const id = f.dataset.entry;
     if (!text) return;
     App.noteEditor = null;
-    aiQuery.discard();
     if (f.dataset.mode === "interpretar") {
+      leaveInterpretation(id);
       App.game.saveMeaning(id, text);
       repaintJournalStill();
       return;
@@ -1500,7 +1532,8 @@ window.Narrador = Narrador;
     if (!Object.keys(savedOnes).length) return;
     fieldKeys(root).forEach(([k, c]) => {
       const g = savedOnes[k];
-      if (!g || initialValue(c) !== g.inicial) return;
+      // (If the box was drawn again with what was already typed, all it lacks is the cursor.)
+      if (!g || (initialValue(c) !== g.inicial && c.value !== g.valor)) return;
       if (c.tagName === "SELECT" && !Array.from(c.options).some((o) => o.value === g.valor)) return;
       c.value = g.valor;
       if (g.foco) {
@@ -6988,6 +7021,10 @@ window.Narrador = Narrador;
     if (exists && !confirm(T("app.you_already_have_a_game_with_this", { name: exists.datos.nombre }))) {
       p.datos.id = U.newId();
       p.datos.nombre += " " + T("app.copy");
+    } else if (exists) {
+      // It takes the place of the one there was: the rolls it does not bring are gone for good.
+      const brought = new Set(p.datos.diario.map((e) => e.id));
+      N.proposals.forget(p.datos.id, exists.datos.diario.map((e) => e.id).filter((id) => !brought.has(id)));
     }
     useGame(p);
   }
@@ -7397,7 +7434,7 @@ window.Narrador = Narrador;
     findBoxes(document.body);
     new MutationObserver((changes) => changes.forEach((c) => c.addedNodes.forEach(findBoxes)))
       .observe(document.body, { childList: true, subtree: true });
-    document.addEventListener("input", (ev) => { if (ev.target.tagName === "TEXTAREA") fitHeight(ev.target); });
+    document.addEventListener("input", (ev) => { if (ev.target.tagName === "TEXTAREA") { fitHeight(ev.target); keepWritten(ev.target); } });
     // If the text was changed by the program (without «input»), it is adjusted when touched.
     document.addEventListener("focusin", (ev) => { if (ev.target.tagName === "TEXTAREA") fitHeight(ev.target); });
 
@@ -8081,7 +8118,7 @@ window.Narrador = Narrador;
         copyText(hintsText(d.hintsCopy), (ok) => { b.textContent = ok ? T("app.copied") : T("app.could_not_copy"); setTimeout(() => { b.textContent = T("app.copy_as_text"); }, 1800); });
       }
       else if (d.hintsMore !== undefined) hintsRollMore(Number(d.hintsMore), d.entry);
-      else if (d.cancelNote !== undefined) openNoteEditor(null);
+      else if (d.cancelNote !== undefined) cancelNote();
       else if (d.roll !== undefined) rollPending(d.roll, false);
       else if (d.drop !== undefined) releaseHeld(d.drop);
       else if (d.reroll !== undefined) {
@@ -8440,7 +8477,7 @@ window.Narrador = Narrador;
     document.addEventListener("keydown", (ev) => {
       const f = ev.target && ev.target.closest && ev.target.closest(".journal-note-form");
       if (!f) return;
-      if (ev.key === "Escape") { ev.preventDefault(); openNoteEditor(null); }
+      if (ev.key === "Escape") { ev.preventDefault(); cancelNote(); }
       else if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); saveJournalNote(f); }
     });
 

@@ -48,6 +48,12 @@
     return p;
   }
 
+  // The browser's small box, invented: what is saved in it does not touch what is really saved.
+  function smallBox(o) {
+    const m = new Map(Object.entries(o || {}));
+    return { m, get length() { return m.size; }, key: (i) => Array.from(m.keys())[i] || null, getItem: (k) => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
+  }
+
   // Fake interface: it answers the procedures' questions with a fixed list.
   function fakeUi(answers) {
     let i = 0;
@@ -197,10 +203,7 @@
         };
         return d;
       };
-      const fakeBox = (o) => {
-        const m = new Map(Object.entries(o || {}));
-        return { m, get length() { return m.size; }, key: (i) => Array.from(m.keys())[i] || null, getItem: (k) => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
-      };
+      const fakeBox = smallBox;
       const text = (id, name, act, extra) => JSON.stringify(Object.assign({ formato: 1, id, nombre: name, actualizada: act, escenas: [], diario: [] }, extra || {}));
       const base = "narrador-pruebas-" + Date.now();
       const openItems = [];
@@ -211,9 +214,9 @@
         const S1 = await fresh({ ls });
         equal([S1.modo, S1.migrated, Array.from(ls.m.keys()), S1.read("narrador.preferencias")], ["chrome", 3, ["otra.pagina"], "{}"],
           "on starting, The Adventure Table's data moves from the small box to the browser's database (that of other pages is not touched)");
-        S1.write("narrador.aprendizaje", "[1]"); await S1.ready(); S1.close();
+        S1.write("narrador.aprendizaje", "[1]"); S1.write("narrador.propuestas.a", "{\"t\":{\"propuesta\":\"Idea suelta\"}}"); await S1.ready(); S1.close();
         const S2 = await fresh();
-        equal([S2.read("narrador.aprendizaje"), S2.read("narrador.partida.a") !== null, S2.space().length], ["[1]", true, 4], "what was written is saved when it is opened again");
+        equal([S2.read("narrador.aprendizaje"), S2.read("narrador.partida.a") !== null, S2.space().length], ["[1]", true, 5], "what was written is saved when it is opened again");
 
         const dir = fakeFolder("Partidas");
         dir.archivos.set("exportada.json", JSON.stringify(JSON.parse(text("b", "Bosque", "2026-02-01")), null, 2));
@@ -224,8 +227,12 @@
           ["chrome", "carpeta", "Bosque", -1, true], "on choosing a folder: its games are added (if one is in both places, the newest one stays) and the shared data is copied there");
         await S2.move("a", "carpeta");
         const copies = () => dir.subs.get("_copias de antes del cambio");
-        equal([S2.placeOf("a"), dir.archivos.get("Aventura.json") === S2.read("narrador.partida.a"), copies().archivos.has("Aventura.json"), dir.archivos.has("vieja copia.json"), S2.space().some((x) => x.clave.endsWith(".a"))],
+        equal([S2.placeOf("a"), dir.archivos.get("Aventura.json") === S2.read("narrador.partida.a"), copies().archivos.has("Aventura.json"), dir.archivos.has("vieja copia.json"), S2.space().some((x) => x.clave.endsWith(".a") && !x.clave.startsWith("narrador.propuestas."))],
           ["carpeta", true, true, true, false], "moving to the folder: the game and its copy from before the change are left as files (and stop taking up space in the browser)");
+        await S2.autoCopy("a", "abrir", S2.read("narrador.partida.a"));
+        const everyFile = [dir].concat(Array.from(dir.subs.values())).flatMap((x) => Array.from(x.archivos.values())).join("\n");
+        equal([everyFile.includes("Idea suelta"), everyFile.includes("narrador.propuestas"), everyFile.includes("narrador.aprendizaje"), S2.read("narrador.propuestas.a") !== null], [false, false, true, true],
+          "the proposals of a game that is in the folder stay in the browser: they are in none of its files, nor in its copies");
         const b = JSON.parse(S2.read("narrador.partida.b")); b.nombre = "Bosque: Norte"; S2.write("narrador.partida.b", JSON.stringify(b)); await S2.ready();
         const a = JSON.parse(S2.read("narrador.partida.a")); a.nombre = "Aventura II"; S2.write("narrador.partida.a", JSON.stringify(a)); await S2.ready();
         equal([dir.archivos.has("Bosque Norte.json"), dir.archivos.has("exportada.json"), dir.archivos.has("Aventura II.json"), dir.archivos.has("Aventura.json")], [true, true, true, false],
@@ -255,6 +262,7 @@
         dir.archivos.set("_datos del Narrador.json", JSON.stringify({ formato: "narrador-datos", actualizado: "2999-01-01", datos: { "narrador.preferencias": "{\"x\":1}" } }));
         const S4 = await fresh({ dir });
         equal([S4.read("narrador.preferencias"), S4.read("narrador.aprendizaje")], ["{\"x\":1}", null], "if the folder's shared data is newer (from another computer), it is used");
+        equal(S4.read("narrador.propuestas.a") !== null, true, "and the proposals of this browser stay");
         S4.close();
         dir.permission = "prompt";
         const S5 = await fresh({ dir });
@@ -3992,9 +4000,9 @@
       const reasons = (i) => { L.current = i; return N.hints.build(p2, IN.es, both).relevant.slice(0, 2).map((x) => x.reasons[0]); };
       equal([reasons("es"), reasons("en")], [["involucrado principal", "involucrado"], ["main one involved", "another one involved"]], "the reason of each one involved is in the interface's language");
       N.interpretation = { interpret: async () => "" };
-      const q = CO.create(() => {});
-      await q.ask(e2.id, CO.data(p2, IN.es, e2), CO.DEFAULTS);
-      equal(q.of(e2.id).error, "The AI returned no text. Try again.", "…and so do the errors of the request");
+      const q = CO.create(N.createProposals(), () => {});
+      await q.ask(p2.datos.id, e2.id, CO.data(p2, IN.es, e2), CO.DEFAULTS);
+      equal(q.of(p2.datos.id, e2.id).error, "The AI returned no text. Try again.", "…and so do the errors of the request");
     } finally { L.current = earlier; N.interpretation = trueOne; }
   }
 
@@ -4225,45 +4233,57 @@
     equal([without, CO.hasAny()], [false, true], "without js/interpretation.js there is no request");
     equal([CO.DEFAULTS.activa, CO.DEFAULTS.direccion, CO.DEFAULTS.modelo], [false, "http://localhost:1234", "google/gemma-4-12b"], "it comes turned off");
     let changes = 0;
-    const q = CO.create(() => changes++), op = { activa: true, direccion: "http://localhost:1234", modelo: "prueba" };
-    const free = { waiting: false, propuesta: "", error: "" };
-    const saved = JSON.stringify(p.datos);
-    let asks = q.ask(e.id, d, op);
-    const trimmed = (i) => requests[i].opciones.abortSignal.aborted;
-    equal([q.of(e.id).waiting, q.of("otra"), Object.keys(requests[0].opciones), requests[0].opciones.direccion, requests[0].opciones.modelo, requests[0].datos === d, changes],
-      [true, free, ["direccion", "modelo", "abortSignal"], "http://localhost:1234", "prueba", true, 1], "asking: it waits (only in that entry) and sends the data, the address, the model and the signal");
-    equal([requests[0].opciones.abortSignal instanceof AbortSignal, trimmed(0)], [true, false], "the signal works for `fetch`, and while it waits it cuts nothing");
-    requests[0].ok("  Murk es su padre.  "); await asks;
-    equal(q.of(e.id), { waiting: false, propuesta: "Murk es su padre.", error: "" }, "the answer is left as a proposal");
-    equal([JSON.stringify(p.datos) === saved, p.exportGame().includes("Murk es su padre"), N.hints.toText(N.hints.build(p, c, e)).includes("Murk es su padre")], [true, false, false], "a proposal not chosen is not in the game, nor on exporting, nor in the Hints");
-    asks = q.ask(e.id, d, op); requests[1].falla(new Error("El servidor está apagado.")); await asks;
-    equal(q.of(e.id), { waiting: false, propuesta: "Murk es su padre.", error: "El servidor está apagado." }, "if «Another» fails: the error message is seen and the earlier proposal stays");
-    asks = q.ask(e.id, d, op); q.cancel(); requests[2].ok("Tarde"); await asks;
-    equal(q.of(e.id), { waiting: false, propuesta: "Murk es su padre.", error: "" }, "canceling: what arrives later is ignored");
-    // Like `fetch`: on being cut, it fails
-    const likeFetch = { interpret: (x, o) => new Promise((ok, failure) => o.abortSignal.addEventListener("abort", () => failure(new DOMException("Se cortó", "AbortError")))) };
-    const fromBefore = N.interpretation;
-    N.interpretation = likeFetch;
-    asks = q.ask(e.id, d, op); q.cancel(); changes = 0; await asks;
-    equal([q.of(e.id), changes], [{ waiting: false, propuesta: "Murk es su padre.", error: "" }, 0], "canceling: the error caused by the cut is not shown and nothing is drawn again");
-    N.interpretation = fromBefore;
-    equal([trimmed(0), trimmed(1), trimmed(2)], [false, false, true], "canceling cuts the request in progress; those already finished, no");
-    p.saveMeaning(e.id, q.takeToken(e.id));
-    equal([e.significado, q.of(e.id), N.hints.toText(N.hints.build(p, c, e)).includes("Murk es su padre")], ["Murk es su padre.", free, true], "using: it is saved as the player's interpretation, and only then do the Hints read it");
-    p.saveMeaning(e.id, "Murk es su tío.");
-    equal(e.significado, "Murk es su tío.", "once used, it is edited like any other");
-    asks = q.ask(e.id, d, op); requests[3].ok("Otra más"); await asks; q.discard();
-    equal([q.of(e.id), e.significado], [free, "Murk es su tío."], "discarding: the proposal goes away and what is saved does not change");
-    asks = q.ask(e.id, d, op); const asks2 = q.ask("otra", d, op); requests[4].ok("De la primera"); requests[5].ok("De la segunda"); await asks; await asks2;
-    equal([q.of(e.id), q.of("otra").propuesta, trimmed(4), trimmed(5)], [free, "De la segunda", true, false], "a request in another entry cuts the earlier one, without mixing the answers");
-    q.discard();
-    asks = q.ask(e.id, d, op); q.discard(); requests[6].falla(new Error("Tarde")); await asks;
-    equal([trimmed(6), q.of(e.id)], [true, free], "closing the box while waiting also cuts the request, and a late error is not shown");
-    asks = q.ask(e.id, d, op); requests[7].ok("   "); await asks;
-    N.interpretation = { interpret: () => { throw new Error("Falta el modelo."); } };
-    const emptyOne = q.of(e.id);
-    await q.ask(e.id, d, op);
-    equal([emptyOne.propuesta, !!emptyOne.error, q.of(e.id).error], ["", true, "Falta el modelo."], "an empty answer is an error; one thrown on calling is also shown");
+    const real = N.storage;
+    N.storage = N.createStorage({ ls: smallBox() });
+    try {
+      const G = p.datos.id, store = N.createProposals();
+      const q = CO.create(store, () => changes++), op = { activa: true, direccion: "http://localhost:1234", modelo: "prueba" };
+      const free = { waiting: false, propuesta: "", error: "" };
+      const saved = JSON.stringify(p.datos);
+      let asks = q.ask(G, e.id, d, op);
+      const trimmed = (i) => requests[i].opciones.abortSignal.aborted;
+      equal([q.of(G, e.id).waiting, q.of(G, "otra"), q.of("otra partida", e.id), Object.keys(requests[0].opciones), requests[0].opciones.direccion, requests[0].opciones.modelo, requests[0].datos === d, changes],
+        [true, free, free, ["direccion", "modelo", "abortSignal"], "http://localhost:1234", "prueba", true, 1], "asking: it waits (only in that roll of that game) and sends the data, the address, the model and the signal");
+      equal([requests[0].opciones.abortSignal instanceof AbortSignal, trimmed(0)], [true, false], "the signal works for `fetch`, and while it waits it cuts nothing");
+      requests[0].ok("  Murk es su padre.  "); await asks;
+      equal(q.of(G, e.id), { waiting: false, propuesta: "Murk es su padre.", error: "" }, "the answer is left as a proposal");
+      equal([JSON.stringify(p.datos) === saved, p.exportGame().includes("Murk es su padre"), N.hints.toText(N.hints.build(p, c, e)).includes("Murk es su padre")], [true, false, false], "a proposal not chosen is not in the game, nor on exporting, nor in the Hints");
+      asks = q.ask(G, e.id, d, op); requests[1].falla(new Error("El servidor está apagado.")); await asks;
+      equal(q.of(G, e.id), { waiting: false, propuesta: "Murk es su padre.", error: "El servidor está apagado." }, "if «Another» fails: the error message is seen and the earlier proposal stays");
+      asks = q.ask(G, e.id, d, op); q.cancel(G, e.id); requests[2].ok("Tarde"); await asks;
+      equal(q.of(G, e.id), { waiting: false, propuesta: "Murk es su padre.", error: "" }, "canceling: what arrives later is ignored");
+      // Like `fetch`: on being cut, it fails
+      const likeFetch = { interpret: (x, o) => new Promise((ok, failure) => o.abortSignal.addEventListener("abort", () => failure(new DOMException("Se cortó", "AbortError")))) };
+      const fromBefore = N.interpretation;
+      N.interpretation = likeFetch;
+      asks = q.ask(G, e.id, d, op); q.cancel(G, e.id); changes = 0; await asks;
+      equal([q.of(G, e.id), changes], [{ waiting: false, propuesta: "Murk es su padre.", error: "" }, 0], "canceling: the error caused by the cut is not shown and nothing is drawn again");
+      N.interpretation = fromBefore;
+      equal([trimmed(0), trimmed(1), trimmed(2)], [false, false, true], "canceling cuts the request in progress; those already finished, no");
+      p.saveMeaning(e.id, q.of(G, e.id).propuesta); q.discard(G, e.id);
+      equal([e.significado, q.of(G, e.id), N.hints.toText(N.hints.build(p, c, e)).includes("Murk es su padre")], ["Murk es su padre.", free, true], "using: it is saved as the player's interpretation, and only then do the Hints read it");
+      p.saveMeaning(e.id, "Murk es su tío.");
+      equal(e.significado, "Murk es su tío.", "once used, it is edited like any other");
+      asks = q.ask(G, e.id, d, op); requests[3].ok("Otra más"); await asks; q.discard(G, e.id);
+      equal([q.of(G, e.id), e.significado], [free, "Murk es su tío."], "discarding: the proposal goes away and what is saved does not change");
+      asks = q.ask(G, e.id, d, op); const asks2 = q.ask(G, "otra", d, op), asks3 = q.ask("otra partida", e.id, d, op);
+      requests[5].ok("De la segunda"); requests[6].ok("De otra partida"); requests[4].ok("De la primera"); await asks; await asks2; await asks3;
+      equal([q.of(G, e.id).propuesta, q.of(G, "otra").propuesta, q.of("otra partida", e.id).propuesta, trimmed(4), trimmed(5), trimmed(6)], ["De la primera", "De la segunda", "De otra partida", false, false, false],
+        "a request in another roll or in another game does not cut the earlier one, and each answer stays in its own");
+      q.discard(G, e.id);
+      asks = q.ask(G, e.id, d, op); q.discard(G, e.id); requests[7].falla(new Error("Tarde")); await asks;
+      equal([trimmed(7), q.of(G, e.id)], [true, free], "discarding while waiting also cuts the request, and a late error is not shown");
+      asks = q.ask(G, e.id, d, op); const asks4 = q.ask("otra partida", e.id, d, op); q.cancelAll(); requests[8].ok("Tarde"); requests[9].ok("Tarde"); await asks; await asks4;
+      equal([trimmed(8), trimmed(9), q.of(G, e.id), q.of("otra partida", e.id).propuesta], [true, true, free, "De otra partida"], "turning the AI off cuts every request, and the proposals already there stay");
+      asks = q.ask(G, e.id, d, op); store.forget(G, [e.id]); requests[10].ok("Tarde"); await asks;
+      const asks5 = q.ask("otra partida", e.id, d, op); store.forget("otra partida"); requests[11].ok("Tarde"); await asks5;
+      equal([trimmed(10), q.of(G, e.id), trimmed(11), q.of("otra partida", e.id)], [true, free, true, free], "deleting the roll or its game while waiting cuts the request, and nothing is left of it");
+      asks = q.ask(G, e.id, d, op); requests[12].ok("   "); await asks;
+      N.interpretation = { interpret: () => { throw new Error("Falta el modelo."); } };
+      const emptyOne = q.of(G, e.id);
+      await q.ask(G, e.id, d, op);
+      equal([emptyOne.propuesta, !!emptyOne.error, q.of(G, e.id).error], ["", true, "Falta el modelo."], "an empty answer is an error; one thrown on calling is also shown");
+    } finally { N.storage = real; }
 
     // The app's tables
     if (!["pnj", "palabras"].every((id) => N.packs.available.has(id))) { skip("Types of the app's tables: packs are missing"); return; }
@@ -4279,9 +4299,89 @@
       const x = CO.data(pp, cp, pp.annotate({ tipo: "jugada", texto: "", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: r.elegidos } }));
       equal([x.tipo, x.idioma], ["conversacion", cp.idioma], "a real conversation sends its type and its language («" + cp.idioma + "»)");
     }
+    await testProposals();
     await testActionTypes();
     await testTypesOfTheApp();
     await testEventBesides();
+  }
+
+  // The proposals and the texts without saving: each one in its roll until it is decided, in this browser and outside the game.
+  async function testProposals() {
+    const TEXTS = {
+      es: { question: "¿Quién es?", idea: "Es la hermana de Rhan.", idea2: "Vino a cobrar.", draft: "Creo que miente", scene: "Escena 1" },
+      en: { question: "Who is it?", idea: "It is Rhan's sister.", idea2: "They came to collect.", draft: "I think they lie", scene: "Scene 1" },
+    };
+    const earlier = { storage: N.storage, proposals: N.proposals, language: N.language.current };
+    try {
+      for (const language of ["es", "en"]) {
+        const t = TEXTS[language], say = (text) => "«" + language + "»: " + text;
+        N.language.current = language;
+        const box = smallBox(), key = (g) => "narrador.propuestas." + g.datos.id;
+        // As when the page is loaded again: only what was saved is left.
+        const reload = () => { N.storage = N.createStorage({ ls: box }); N.proposals = N.createProposals(); };
+        reload();
+        const c = N.packs.combineData([{ formato: 1, id: "propuestas", nombre: "P", version: "0", idioma: language, estado: { listas: {} },
+          tablas: { quien: { nombre: "Q", tipo: "simple", dado: "d2", palabras: true, lista: ["Uno", "Dos"] } } }]);
+        const newOne = (name) => { const g = N.Game.createNew(name, []); g.useContent(c); g.openScene({ expectativa: "", tipo: "" }); return g; };
+        const roll = (g, word) => g.annotate({ tipo: "jugada", texto: t.question, lineas: [{ tipo: "narrado", texto: word }], rastro: { tiradas: [{ tabla: "quien", tablaNombre: "Q", palabras: true, id: "", texto: word, nota: "" }], elegidos: [] } });
+        const of = (g, e) => { const x = N.proposals.of(g.datos.id, e.id); return [x.propuesta, x.borrador]; };
+        const g1 = newOne("Una"), g2 = newOne("Otra"), a = roll(g1, "Uno"), before = JSON.stringify(g1.datos);
+        N.proposals.save(g1.datos.id, a.id, "propuesta", t.idea);
+        N.proposals.save(g1.datos.id, a.id, "borrador", t.draft);
+        equal([JSON.stringify(g1.datos), box.m.get("narrador.partida." + g1.datos.id)], [before, before], say("a proposal does not touch the game, nor what is saved of it"));
+
+        // Another roll, a reload and another game
+        const b = roll(g1, "Dos");
+        N.proposals.save(g1.datos.id, b.id, "propuesta", t.idea2);
+        g1.discard(a.id);   // «Roll again» crosses it out
+        equal([of(g1, a), of(g1, b)], [[t.idea, t.draft], [t.idea2, ""]], say("another roll does not take it away, not even «Roll again»: there is one in each"));
+        reload();
+        equal([of(g1, a), of(g1, b)], [[t.idea, t.draft], [t.idea2, ""]], say("after reloading, they are still there"));
+        const opened = N.Game.open(g2.datos.id);
+        equal([of(opened, a), of(N.Game.open(g1.datos.id), a)], [["", ""], [t.idea, t.draft]], say("in another game it is not seen, even with the same roll; on going back, it is there"));
+
+        // What is exported, what is sent and the Hints
+        const has = (text) => [t.idea, t.idea2, t.draft].some((x) => text.includes(x));
+        const e = roll(g1, "Uno"), sent = N.query.data(g1, c, e);
+        const file = g1.exportGame(), copy = N.Game.saveAsNew(file, "Copia");
+        equal([has(file), has(box.m.get("narrador.partida." + g1.datos.id)), of(N.Game.open(copy), a), has(N.Game.fromJson(file).exportGame())], [false, false, ["", ""], false], say("it is not in the exported file, nor in the game saved from it"));
+        equal([has(JSON.stringify(sent)), sent.hechos, has(JSON.stringify(N.hints.build(g1, c, e))), has(N.hints.toText(N.hints.build(g1, c, b)))], [false, [t.scene], false, false], say("it is not sent among the facts nor does it appear in the Hints"));
+        g1.saveMeaning(b.id, N.proposals.of(g1.datos.id, b.id).propuesta);
+        N.proposals.save(g1.datos.id, b.id, "propuesta", "");
+        equal([of(g1, b), N.query.data(g1, c, e).hechos.some((x) => x.endsWith(t.idea2)), Object.keys(JSON.parse(box.m.get(key(g1))))], [["", ""], true, [a.id]], say("once used, it is a fact and stops being a proposal"));
+
+        // Deleting
+        N.proposals.save(g1.datos.id, e.id, "propuesta", t.idea);
+        g1.deleteFromJournal(a.id);
+        equal([of(g1, a), of(g1, e)], [["", ""], [t.idea, ""]], say("deleting a roll deletes its proposal and what was written, and no other"));
+        reload();
+        equal(of(g1, a), ["", ""], say("nor does it come back on reloading"));
+        g1.deleteFromJournal(g1.datos.diario.find((x) => x.tipo === "escena").id);
+        equal([of(g1, e), box.m.has(key(g1))], [["", ""], false], say("deleting the scene deletes those of its rolls; without any, nothing is left saved"));
+        const f = roll(g2, "Uno");
+        N.proposals.save(g2.datos.id, f.id, "propuesta", t.idea);
+        N.Game.remove(g2.datos.id);
+        reload();
+        const inTrash = of(g2, f);
+        N.Game.restore(g2.datos.id);
+        const restored = of(g2, f);
+        N.Game.remove(g2.datos.id); N.Game.saveAsNew(g2.exportGame(), "Otra", g2.datos.id); N.Game.deleteForever(g2.datos.id);
+        const stillInList = of(g2, f);
+        N.Game.remove(g2.datos.id); N.Game.deleteForever(g2.datos.id);
+        equal([inTrash, restored, stillInList, of(g2, f), box.m.has(key(g2))], [[t.idea, ""], [t.idea, ""], [t.idea, ""], ["", ""], false],
+          say("in the trash the game keeps them; deleting it for good deletes them, unless the same game is in the list again"));
+
+        // A browser that does not save, and something damaged
+        const x = roll(g1, "Uno"), fail = () => { throw new DOMException("No", "QuotaExceededError"); };
+        N.storage = N.createStorage({ ls: Object.assign(smallBox(), { setItem: fail, removeItem: fail, getItem: fail }) }); N.proposals = N.createProposals();
+        N.proposals.save(g1.datos.id, x.id, "propuesta", t.idea);
+        const inMemory = of(g1, x);
+        N.proposals.forget(g1.datos.id, [x.id]);
+        equal([inMemory, of(g1, x)], [[t.idea, ""], ["", ""]], say("if the browser does not let it be saved, it goes on in memory"));
+        N.storage = N.createStorage({ ls: smallBox({ [key(g1)]: "{ roto" }) }); N.proposals = N.createProposals();
+        equal(of(g1, x), ["", ""], say("if what is saved is damaged, it starts empty"));
+      }
+    } finally { N.storage = earlier.storage; N.proposals = earlier.proposals; N.language.current = earlier.language; }
   }
 
   // `tipo_interpretacion` declared by an action (a procedure or a step), with an invented pack.
