@@ -71,6 +71,8 @@ window.Narrador = Narrador;
     return t === undefined ? key : fillIn(t, data);
   };
   L.t = (key, data) => L.at(L.current, key, data);
+  // The same function as `L.t`, but for a given language (e.g. the game's, for what is sent to the AI).
+  L.textsIn = (id) => (key, data) => L.at(id, key, data);
 
   // The same text in every language. To recognize something the app wrote in a game while it was used in another one.
   L.everyone = (key, data) => L.AVAILABLE.map((x) => L.at(x.id, key, data));

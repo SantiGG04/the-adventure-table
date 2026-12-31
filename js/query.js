@@ -18,6 +18,8 @@ window.Narrador = Narrador;
   C.hasAny = () => !!(N.interpretation && typeof N.interpretation.interpret === "function");
 
   // ---------- What is sent ----------
+  // Its labels go in the game's language, like the rest of it: the functions that write them receive `T`, the texts of that
+  // language. The outer `T`, the interface's, is only for what the player alone sees (the errors).
 
   // Without mention symbols («@General_Murk» → «General Murk») or line breaks.
   const cleaned = (t) => String(t || "").replace(/(^|[^\p{L}\p{N}])[@#!%](\p{L}[\p{L}\p{N}_'-]*)/gu, (m, before, name) => before + name.replace(/_/g, " ")).replace(/\s+/g, " ").trim();
@@ -48,7 +50,7 @@ window.Narrador = Narrador;
     return /[\p{L}\p{N}]/u.test(rest);
   }
 
-  function sheetText(f) {
+  function sheetText(f, T) {
     const parts = Object.values(f.campos).map((c) => cleaned(c.texto + ": " + c.valor));
     if (f.notas) parts.push(T("query.notes", { short: short(f.notas, C.LIMITS.notas) }));
     if (f.registro.length) parts.push(T("query.latest_log_entries") + " " + short(f.registro.join("; "), C.LIMITS.notas));
@@ -65,27 +67,33 @@ window.Narrador = Narrador;
     return parts.join("\n").split("\n").map(cleaned).filter(Boolean).join("\n");
   }
 
+  // The title of a Context note. The one the app gave to a scene's («Scene 2») is in the interface's language of that moment.
+  function titleOf(n, T) {
+    const title = cleaned(n.titulo), number = n.escena;
+    return number && N.language.everyone("game.scene", { number }).includes(title) ? T("game.scene", { number }) : title;
+  }
+
   // The Context notes that always go, even if they name nobody: those marked «Always present», in the order of the list.
   // If there are none, the first one the player wrote (by date: the list can be reordered), not counting the scene ones.
   // An empty note does not count. Returns [{ id, texto }].
-  function generalNotes(game) {
+  function generalNotes(game, T) {
     const noteList = game.contextNotes().map((n) => ({ n, texto: wholeText(game, n) })).filter((x) => x.texto);
     let van = noteList.filter((x) => x.n.siempre);
     if (!van.length) van = noteList.filter((x) => !x.n.escena).sort((a, b) => String(a.n.creada || "").localeCompare(String(b.n.creada || ""))).slice(0, 1);
-    return van.map(({ n, texto: text }) => ({ id: n.id, texto: T("query.note", { x: (cleaned(n.titulo) ? " " + N.language.quotes(cleaned(n.titulo)) : ""), text }) }));
+    return van.map(({ n, texto: text }) => ({ id: n.id, texto: T("query.note", { x: (titleOf(n, T) ? " " + T("language.quoted", { text: titleOf(n, T) }) : ""), text }) }));
   }
 
   // From the most important to the least: the general notes and the result, whole; what the Hints place
   // on top (with the full sheet of those involved) and, at the end, the names of the rest that is still open. If it does not fit, the end is cut.
-  function contextOf(d, general, outcome, words) {
+  function contextOf(game, d, general, outcome, words, T) {
     const blocks = general.map((g) => g.texto), alreadyThere = new Set(general.map((g) => g.id));
     if (saysMore(outcome, words)) blocks.push(T("query.full_result", { excerpted: cropText(outcome, C.LIMITS.resultado) }));
     const inv = new Map(d.involucrados.map((f) => [f.lista + ":" + f.id, f]));
     for (const x of d.relevant) {
       if (x.tipo === "nota" && alreadyThere.has(x.id)) continue;
       const f = x.tipo === "elemento" && inv.get(x.lista + ":" + x.id);
-      if (f) blocks.push(sheetText(f));
-      else if (x.tipo === "nota") blocks.push(T("query.note_2", { name: cleaned(x.nombre), excerpt: cleaned(x.excerpt) }));
+      if (f) blocks.push(sheetText(f, T));
+      else if (x.tipo === "nota") blocks.push(T("query.note_2", { name: titleOf(game.contextNotes().find((n) => n.id === x.id), T) || cleaned(x.nombre), excerpt: cleaned(x.excerpt) }));
       else blocks.push(phrases([x.nombre + " (" + x.textList + ")"].concat(cleaned(x.excerpt) || [])));
     }
     if (d.otros.length) blocks.push(cropText(T("query.also_in_the_game") + " " + d.otros.map((g) => g.textList + ": " + g.names.join(", ")).join("; "), C.LIMITS.otros));
@@ -109,19 +117,20 @@ window.Narrador = Narrador;
   }
 
   // What `interpret` receives, from what the Hints gather: { tipo?, idioma, contexto, hechos, pregunta, palabras }.
-  // `idioma` is the game's ("es" or "en"), not the interface's.
+  // `idioma` is the game's ("es" or "en"), not the interface's, and the labels go in that same language.
   // What the player has already written in this same roll is not sent: a new reading of what came up is requested.
   C.data = function (game, content, e, weights) {
     const roll = Object.assign({}, e);
     delete roll.significado;
-    const d = N.hints.build(game, content, roll, weights);
+    const T = N.language.textsIn(content.idioma);
+    const d = N.hints.build(game, content, roll, weights, content.idioma);
     const lines = (type) => d.rolled.lineas.filter((l) => l.tipo === type).map((l) => cleaned(l.texto));
     const outcome = lines("narrado").join(" ") || lines("mecanico")[0] || "";
     const words = wordsOf(content, d.rolled.tiradas, outcome);
     const type = typeOf(content, d.rolled.tiradas);
     return Object.assign(type ? { tipo: type } : {}, {
       idioma: content.idioma,
-      contexto: contextOf(d, generalNotes(game), outcome, words),
+      contexto: contextOf(game, d, generalNotes(game, T), outcome, words, T),
       hechos: factsOf(d.escena.messages),
       pregunta: cleaned(d.rolled.player || d.rolled.etiqueta),
       palabras: words,

@@ -176,7 +176,7 @@ window.Narrador = Narrador;
         continue;
       }
       for (const [k, def] of Object.entries(content.estado.listas)) {
-        if (def.texto && txt.startsWith(T("hints.at_random", { text: def.texto }))) res.elegidos.push({ lista: k, id: null, nombre: exit });
+        if (def.texto && N.language.everyone("hints.at_random", { text: def.texto }).some((x) => txt.startsWith(x))) res.elegidos.push({ lista: k, id: null, nombre: exit });
       }
     }
     return res;
@@ -196,15 +196,16 @@ window.Narrador = Narrador;
 
   // ---------- Scene ----------
 
-  // What happened in this entry's scene up to this point (discarded rolls do not count), as short lines.
-  function sceneMessages(game, e) {
+  // What happened in this entry's scene up to this point (discarded rolls do not count), as short lines. `T`, here and in the
+  // functions below that receive it: the texts of the language they are built in, which may not be the interface's (see P.build).
+  function sceneMessages(game, e, T) {
     const journal = game.datos.diario;
     const i = journal.findIndex((x) => x.id === e.id);
     const res = [];
     for (let j = 0; j < i; j++) {
       const x = journal[j];
       if (x.escena !== e.escena || x.descartada) continue;
-      const m = messageOf(game, x);
+      const m = messageOf(game, x, T);
       if (m) res.push(m);
     }
     return res;
@@ -212,7 +213,7 @@ window.Narrador = Narrador;
 
   // A journal entry as a short message (start of a scene, note or roll with its answer); null if it is none of them.
   // `withContext`: also what was added to a Context note with «>» or «>>».
-  function messageOf(game, x, withContext) {
+  function messageOf(game, x, T, withContext) {
     if (x.tipo === "escena") {
       const esc = game.datos.escenas.find((s) => s.numero === x.escena);
       return { id: x.id, tipo: "escena", texto: T("hints.scene", { scene: x.escena }) + (esc && esc.tipo ? " (" + esc.tipo + ")" : "") + (x.expectativa ? ": " + x.expectativa : "") };
@@ -235,12 +236,12 @@ window.Narrador = Narrador;
   }
 
   // A message in one line. A roll: «question → result → interpretation» (whatever there is).
-  const messageText = (m) => (m.tipo === "nota" ? T("hints.note", { text: m.texto }) : m.tipo === "jugada" ? [m.texto, m.respuesta, m.significado].filter(Boolean).join(" → ") : m.texto);
+  const messageText = (m, T) => (m.tipo === "nota" ? T("hints.note", { text: m.texto }) : m.tipo === "jugada" ? [m.texto, m.respuesta, m.significado].filter(Boolean).join(" → ") : m.texto);
 
   // The text of a journal entry as a note: a note, its text; a roll, «question → answer». "" if there is none.
   // For «Move !X with this note / roll?».
   P.entryText = function (game, x) {
-    const m = x ? messageOf(game, x) : null;
+    const m = x ? messageOf(game, x, T) : null;
     if (!m) return "";
     return m.tipo === "jugada" ? [m.texto, m.respuesta].filter(Boolean).join(" → ") : m.texto;
   };
@@ -261,7 +262,7 @@ window.Narrador = Narrador;
     const res = [];
     for (const x of game.datos.diario) {
       if (x.descartada) continue;
-      const m = messageOf(game, x, true);
+      const m = messageOf(game, x, T, true);
       if (!m) continue;
       const inText = namesIt(m.tipo === "jugada" ? [m.texto, m.respuesta].filter(Boolean).join(" → ") : m.texto);
       const inMeaning = !!m.significado && namesIt(m.significado);
@@ -331,7 +332,7 @@ window.Narrador = Narrador;
 
   // ---------- Sheets ----------
 
-  function fieldText(content, game, list, k, value, el) {
+  function fieldText(content, game, list, k, value, el, T) {
     const def = ((content.estado.listas[list] || {}).campos || {})[k];
     if (!def || value === undefined || value === null || value === "") return "";
     if (Array.isArray(def.valores)) {
@@ -352,7 +353,7 @@ window.Narrador = Narrador;
   // «relaciones» field ({ id → level }) as text and levels. With `panel_con` (e.g. the PCs), the relationship with them: with only
   // one, its level («Ally»); with several, «Ally with Ana, Neutral with Beto». Otherwise, what is not the default level
   // («Ally: Brakk · Enemy: Rhan»). Returns { texto, ids } (ids: the levels that appear) or null.
-  function relationsOf(game, list, d, value, el) {
+  function relationsOf(game, list, d, value, el, T) {
     const rel = value && typeof value === "object" && !Array.isArray(value) ? value : {};
     const def0 = String(d.defecto || "");
     const level = (id) => (rel[id] !== undefined && rel[id] !== null && rel[id] !== "" ? String(rel[id]) : def0);
@@ -376,28 +377,28 @@ window.Narrador = Narrador;
 
   // Fields of an item with the pack's default values: { id → { id, texto, valor, valueId } } (a «relaciones»
   // field also brings `valueIds`: all its levels, for the conditions of the guides).
-  function fieldsOf(content, game, list, el) {
+  function fieldsOf(content, game, list, el, T) {
     const def = content.estado.listas[list] || {};
     const res = {};
     for (const [k, d] of Object.entries(def.campos || {})) {
       if (d.tipo === "relaciones") {
-        const r = relationsOf(game, list, d, (el.campos || {})[k], el);
+        const r = relationsOf(game, list, d, (el.campos || {})[k], el, T);
         if (r) res[k] = { id: k, texto: d.texto || k, valor: r.texto, valueId: r.ids[0] || "", valueIds: r.ids };
         continue;
       }
       let v = (el.campos || {})[k];
       if ((v === undefined || v === "") && d.defecto !== undefined) v = d.defecto;
-      const t = fieldText(content, game, list, k, v, el);
+      const t = fieldText(content, game, list, k, v, el, T);
       if (t) res[k] = { id: k, texto: d.texto || k, valor: t, valueId: Array.isArray(v) ? v.join(",") : String(v) };
     }
     return res;
   }
 
-  function sheetOf(game, content, list, el, allCx) {
+  function sheetOf(game, content, list, el, allCx, T) {
     const CX = N.connections;
     const def = content.estado.listas[list] || {};
     const f = { lista: list, textList: def.texto || list, id: el.id, nombre: el.nombre, cerrado: !!el.cerrado,
-      campos: fieldsOf(content, game, list, el), notas: N.Game.notesText(el),
+      campos: fieldsOf(content, game, list, el, T), notas: N.Game.notesText(el),
       registro: (el.registro || []).slice(-MAX_LOG).map((r) => r.texto), logTotal: (el.registro || []).length, conexiones: [] };
     if (CX && allCx) {
       for (const v of CX.neighbors(allCx, { lista: list, id: el.id })) {
@@ -432,7 +433,7 @@ window.Narrador = Narrador;
   }
 
   // Everything that can be checked: { orden, etiqueta, texto, ref? }. A lower `orden` = closer to what came up.
-  function corpus(game, content, e, involved, messages) {
+  function corpus(game, content, e, involved, messages, T) {
     const cp = [];
     const inInvolved = new Set(involved.map((f) => f.lista + ":" + f.id));
     for (const { lista: list, el } of activeItems(game, content)) {
@@ -453,7 +454,7 @@ window.Narrador = Narrador;
       const a = N.connections.item(game, c.a), b = N.connections.item(game, c.b);
       if (a && b) cp.push({ orden: 2, etiqueta: T("hints.connection", { name: a.nombre, name2: b.nombre }), texto: c.nota });
     }
-    for (const m of messages) cp.push({ orden: 4, etiqueta: m.tipo === "nota" ? T("hints.scene_note") : T("hints.scene_2"), texto: messageText(m), message: m.id });
+    for (const m of messages) cp.push({ orden: 4, etiqueta: m.tipo === "nota" ? T("hints.scene_note") : T("hints.scene_2"), texto: messageText(m, T), message: m.id });
     return cp;
   }
 
@@ -554,7 +555,9 @@ window.Narrador = Narrador;
   const itemKey = (list, id) => list + ":" + id;
 
   // Gathers all the hints of a journal entry (a roll). `weightOptions`: the weights the player adjusted (see WEIGHTS).
-  P.build = function (game, content, e, weightOptions) {
+  // `language`: the one of the texts that are added here («Scene 2», «3 of 6»…). Without it, the interface's.
+  P.build = function (game, content, e, weightOptions, language) {
+    const T = N.language.textsIn(language || N.language.current);
     const CX = N.connections;
     const W = weightsOf(weightOptions);
     const trace = traceOf(content, e);
@@ -569,7 +572,7 @@ window.Narrador = Narrador;
       const k = itemKey(list, el.id);
       if (seenSoFar.has(k)) return;
       seenSoFar.add(k);
-      inv.push(sheetOf(game, content, list, el, allCx));
+      inv.push(sheetOf(game, content, list, el, allCx, T));
     };
     for (const x of trace.elegidos || []) { const el = game.list(x.lista).find((y) => (x.id ? y.id === x.id : y.nombre === x.nombre)); if (el) addTo(x.lista, el); }
     for (const n of P.namedIn(game, content, allText)) addTo(n.lista, n.el);
@@ -577,11 +580,11 @@ window.Narrador = Narrador;
     const alreadyInv = new Set(inv.map((f) => itemKey(f.lista, f.id)));
 
     // The scene, up to this point: what was named and when (the last message is the nearest).
-    const messages = sceneMessages(game, e);
+    const messages = sceneMessages(game, e, T);
     const mentions = new Map();   // key → { lista, id, nombre, cerrado, ultimo (distance to the last message), times }
     messages.forEach((m, i) => {
       const distance = messages.length - 1 - i;
-      for (const n of P.namedIn(game, content, messageText(m))) {
+      for (const n of P.namedIn(game, content, messageText(m, T))) {
         const k = itemKey(n.lista, n.el.id);
         const x = mentions.get(k) || { lista: n.lista, id: n.el.id, nombre: n.el.nombre, cerrado: !!n.el.cerrado, ultimo: Infinity, times: 0, puntos: 0 };
         x.ultimo = Math.min(x.ultimo, distance);
@@ -596,7 +599,7 @@ window.Narrador = Narrador;
     // Crossings by word similarity.
     const crossings = [];
     if (words.keys.length && W.palabra > 0) {
-      for (const c of corpus(game, content, e, inv, messages)) {
+      for (const c of corpus(game, content, e, inv, messages, T)) {
         const findings = findKeys(words.keys, c.texto);
         if (findings.length) crossings.push(Object.assign({}, c, { findings }));
       }
@@ -664,7 +667,7 @@ window.Narrador = Narrador;
     }
     for (const c of crossings) {
       if (!c.ref) continue;
-      const x = give(c.ref.lista, c.ref.id, c.ref.nombre, Math.min(c.findings.length, 2) * W.palabra, T("hints.matches") + " " + c.findings.map((h) => N.language.quotes(h.clave)).join(", "));
+      const x = give(c.ref.lista, c.ref.id, c.ref.nombre, Math.min(c.findings.length, 2) * W.palabra, T("hints.matches") + " " + c.findings.map((h) => T("language.quoted", { text: h.clave })).join(", "));
       if (!x.excerpt && !c.isName) x.excerpt = c.findings[0].excerpt;
     }
     const now = Array.from(cand.values());
@@ -695,7 +698,7 @@ window.Narrador = Narrador;
       const reasons = [];
       if (namesInvolved.length) reasons.push(T("hints.names", { namesInvolved: namesInvolved.map((x) => x.el.nombre).join(", ") }));
       else if (named.length) reasons.push(T("hints.names_2", { named: named.map((x) => x.el.nombre).join(", ") }));
-      if (hit) reasons.push(T("hints.matches") + " " + hit.findings.map((h) => N.language.quotes(h.clave)).join(", "));
+      if (hit) reasons.push(T("hints.matches") + " " + hit.findings.map((h) => T("language.quoted", { text: h.clave })).join(", "));
       const frag = excerptsOf(game.noteText(n), searchedFor.concat(words.keys.map((c) => c.texto)));
       ctxRel.push({ id: n.id, titulo: n.titulo || T("hints.untitled"), texto: game.noteText(n), excerpt: frag, motivo: reasons.join(" · "), score: pts });
     }
@@ -770,7 +773,7 @@ window.Narrador = Narrador;
     }
     L.push("");
     L.push(T("hints.scene_messages_so_far", { x: (d.escena.numero || T("hints.no_scene")), nMessages: d.escena.messages.length }));
-    for (const m of d.escena.messages) L.push("· " + messageText(m).replace(/\s+/g, " "));
+    for (const m of d.escena.messages) L.push("· " + messageText(m, T).replace(/\s+/g, " "));
     L.push("");
     if (d.related.length) {
       L.push(T("hints.related_loose_ends"));

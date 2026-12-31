@@ -3933,6 +3933,68 @@
     equal(context(p, e), "Nota «Escena 1»: Llegamos al puerto\nNadie nos recibe.", "checked, it goes with its premise and its notes");
   }
 
+  // What is sent to the AI goes in the game's language, labels included, whatever the interface's is.
+  async function testQueryLanguage() {
+    const CO = N.query, L = N.language, earlier = L.current;
+    const content = (language) => N.packs.combineData([{
+      formato: 1, id: "ia-idioma", nombre: "Idioma", version: "0", idioma: language,
+      estado: { listas: {
+        pjs: { texto: "PJs", mencion: "%" },
+        pnjs: { texto: "PNJs", mencion: "@", campos: {
+          vida: { texto: "Vida", tipo: "barra", max: 6 },
+          trato: { texto: "Trato", tipo: "relaciones", listas: ["pjs"], panel_con: "pjs", defecto: "neutral", niveles: [{ id: "neutral", texto: "Neutral" }, { id: "aliado", texto: "Aliado" }] },
+        } },
+      } },
+      tablas: { pal: { nombre: "Palabras", tipo: "simple", dado: "d2", lista: ["Uno", "Dos"], palabras: true } },
+    }]);
+    const IN = { es: content("es"), en: content("en") };
+    // The game is created with the interface in `interfaceLanguage`: the title of the scene's note is written in it.
+    const build = (interfaceLanguage) => {
+      L.current = interfaceLanguage;
+      const p = testGame(["ia-idioma"]);
+      p.useContent(IN.es);
+      const ana = p.add("pjs", { nombre: "Ana" });
+      p.add("pjs", { nombre: "Beto" });
+      const rhan = p.add("pnjs", { nombre: "Rhan", notas: "Cuida el puente.", campos: { vida: "3", trato: { [ana.id]: "aliado" } } });
+      rhan.registro = [{ texto: "Perdió la llave" }];
+      rhan.cerrado = true;
+      const mora = p.add("pnjs", { nombre: "Mora" });
+      N.connections.save(p, { a: { lista: "pnjs", id: rhan.id }, b: { lista: "pnjs", id: mora.id }, fuerza: 4, tipo: "", nota: "" });
+      p.openScene({ expectativa: "Llegamos al puente", tipo: "" });
+      p.editContext(p.sceneNote(1, true).id, { siempre: true });
+      p.addContext({ titulo: "", texto: "Rhan miente." });
+      p.addContext({ titulo: "El río", texto: "Rhan no sabe nadar." });
+      const e = p.annotate({ tipo: "jugada", texto: "¿Qué hace @Rhan?", lineas: [{ tipo: "narrado", texto: "Sale: Uno" }],
+        rastro: { tiradas: [{ tabla: "pal", tablaNombre: "Palabras", palabras: true, id: "", texto: "Uno", nota: "" }], elegidos: [] } });
+      return { p, e };
+    };
+    const EXPECTED = {
+      es: { contexto: ["Nota «Escena 1»: Llegamos al puente", "Resultado completo: Sale: Uno",
+        "Rhan (PNJs, tachado). Vida: 3 de 6. Trato: Aliado con Ana, Neutral con Beto. Notas: Cuida el puente. Últimos registros: Perdió la llave. Conexiones: Mora.",
+        "Mora (PNJs).", "Nota «(sin título)»: Rhan miente.", "Nota «El río»: Rhan no sabe nadar.", "También en la partida: PJs: Ana, Beto"], hechos: ["Escena 1: Llegamos al puente"] },
+      en: { contexto: ["Note “Scene 1”: Llegamos al puente", "Full result: Sale: Uno",
+        "Rhan (PNJs, crossed out). Vida: 3 of 6. Trato: Aliado with Ana, Neutral with Beto. Notes: Cuida el puente. Latest log entries: Perdió la llave. Connections: Mora.",
+        "Mora (PNJs).", "Note “(untitled)”: Rhan miente.", "Note “El río”: Rhan no sabe nadar.", "Also in the game: PJs: Ana, Beto"], hechos: ["Scene 1: Llegamos al puente"] },
+    };
+    const trueOne = N.interpretation;
+    try {
+      for (const [interfaceLanguage, gameLanguage] of [["en", "es"], ["es", "en"], ["es", "es"], ["en", "en"]]) {
+        const { p, e } = build(interfaceLanguage), d = CO.data(p, IN[gameLanguage], e);
+        equal([d.idioma, d.contexto.split("\n"), d.hechos], [gameLanguage, EXPECTED[gameLanguage].contexto, EXPECTED[gameLanguage].hechos], "interface in «" + interfaceLanguage + "», game in «" + gameLanguage + "»: every label sent is in the game's language");
+      }
+      // A game from before `rastro`, with a line written in the other language: who was drawn is known all the same.
+      const { p } = build("es"), old = p.annotate({ tipo: "jugada", texto: "¿Quién?", lineas: [{ tipo: "mecanico", texto: "PNJs al azar · d1: 1 → Mora" }] });
+      equal(["es", "en"].map((i) => { L.current = i; return N.hints.build(p, IN.es, old).principal.nombre; }), ["Mora", "Mora"], "an old roll is read the same with the interface in either language");
+      // What only the player sees stays in the interface's language.
+      const { p: p2, e: e2 } = build("en");
+      equal([N.hints.build(p2, IN.es, e2).escena.messages[0].texto, N.hints.toText(N.hints.build(p2, IN.es, e2)).startsWith("HINTS FOR")], ["Scene 1: Llegamos al puente", true], "the Hints on screen stay in the interface's language");
+      N.interpretation = { interpret: async () => "" };
+      const q = CO.create(() => {});
+      await q.ask(e2.id, CO.data(p2, IN.es, e2), CO.DEFAULTS);
+      equal(q.of(e2.id).error, "The AI returned no text. Try again.", "…and so do the errors of the request");
+    } finally { L.current = earlier; N.interpretation = trueOne; }
+  }
+
   // What the player writes with «Interpretation» below a roll (without AI): it is saved in the entry, in `significado`.
   // The request to the AI, always with a fake function instead of js/interpretation.js.
   async function testQuery() {
@@ -4004,6 +4066,7 @@
     equal([l.contexto.length <= CO.LIMITS.contexto, l.contexto.indexOf("General Murk (PNJs)") > 0, l.contexto.split("\n")[1].length <= CO.LIMITS.resultado + 20], [true, true, true], "limit of context: a very long result does not hide the sheet of the one involved");
 
     testGeneralNotes(c);
+    await testQueryLanguage();
 
     // The request
     const requests = [];
