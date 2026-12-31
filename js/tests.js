@@ -4281,6 +4281,7 @@
     }
     await testActionTypes();
     await testTypesOfTheApp();
+    await testEventBesides();
   }
 
   // `tipo_interpretacion` declared by an action (a procedure or a step), with an invented pack.
@@ -4413,6 +4414,75 @@
         Array(5).fill(undefined), "without a type: loose words, camping and a scene that starts as expected" + of);
     }
     U.randomSource = null;
+  }
+
+  // An answer that, besides, brings an event for a double: the answer is a fact and what is asked about is the event.
+  async function testEventBesides() {
+    const TEXTS = {
+      es: { question: "¿Hay alguien en la taberna?", fact: "¿Hay alguien en la taberna? → No.", now: "¿Qué pasa ahora?", words: ["Ceder", "Cárcel"], also: "También salió: ",
+        event: "Suceso: Se abre una oportunidad. Palabras: «Ceder / Cárcel». Un hilo encuentra un atajo, una puerta entreabierta o una ayuda inesperada." },
+      en: { question: "Is there anyone in the tavern?", fact: "Is there anyone in the tavern? → No.", now: "What happens now?", words: ["Yield", "Prison"], also: "Also rolled: ",
+        event: "Event: An opportunity opens up. Words: “Yield / Prison”. A thread finds a shortcut, a door left ajar or unexpected help." },
+    };
+    const earlier = N.language.current;
+    try {
+      for (const language of ["es", "en"]) {
+        const ids = ["basico", "exploracion"].map((x) => x + (language === "en" ? "-en" : ""));
+        if (!ids.every((id) => N.packs.available.has(id))) { skip("Event besides an answer: packs are missing"); continue; }
+        N.language.current = language === "es" ? "en" : "es";   // the interface's does not matter
+        const t = TEXTS[language], c = N.packs.combine(ids), say = (text) => "«" + language + "»: " + text;
+        const half = { probabilidad: "50_50" }, DOUBLE_NO = 22, NO = 30, DOUBLE_YES = 77, YES = 70;
+        const EVENT = [10, 14, 36];   // an opportunity, and its two words
+        let p;
+        const roll = async (text, steps, rolls, more) => {
+          sequence(rolls.concat(Array(20).fill(1)));
+          const e = Object.assign({ tipo: "jugada", texto: text, lineas: [], rastro: { tiradas: [], elegidos: [] } }, more);
+          for (const [proc, entry] of steps) {
+            const r = await new N.Engine(c, p, fakeUi([])).execute(proc, entry || {});
+            e.lineas.push(...r.lineas); e.rastro.tiradas.push(...r.tiradas); e.rastro.elegidos.push(...r.elegidos);
+          }
+          return p.annotate(e);
+        };
+        const data = (e) => N.query.data(p, c, e);
+        const newOne = () => { p = testGame(ids); p.useContent(c); p.openScene({ expectativa: "", tipo: "" }); Object.assign(p.datos.opciones, { bas_dobles: "todos" }); };
+
+        // The real case
+        newOne();
+        const first = await roll(t.question, [["bas_pregunta", half]], [NO]);
+        const e = await roll(t.question, [["bas_pregunta", half]], [DOUBLE_NO].concat(EVENT));
+        const plain = data(first), before = JSON.stringify(p.datos), d = data(e);
+        equal([d.tipo, d.pregunta, d.palabras, d.hechos.slice(1), d.contexto], ["suceso", t.now, t.words, [t.fact], t.event], say("a no with an event: the answer is the last fact, the question is about the event, and the context says which one it is and explains it"));
+        equal(JSON.stringify(p.datos), before, say("the game does not change"));
+        equal([plain.tipo, plain.pregunta, plain.palabras.length, plain.hechos.length], ["oraculo", t.question, 1, 1], say("a no without an event goes as always"));
+
+        // The answer is not cut
+        for (let i = 1; i <= 40; i++) p.annotate({ tipo: "nota", texto: "Hecho " + i + ": " + "pasa algo ".repeat(30) });
+        const long = data(await roll(t.question, [["bas_pregunta", half]], [DOUBLE_NO].concat(EVENT))).hechos;
+        equal([long[long.length - 1], long[long.length - 2].startsWith("Hecho 40:"), long.join("").length <= N.query.LIMITS.hechos], [t.fact, true, true], say("with many facts, the answer goes whole at the end and the oldest ones are left out"));
+
+        // Any other roll with an answer of its own
+        const last = (x) => x.hechos[x.hechos.length - 1];
+        for (const proc of ["vj_evento", "as_evento", "mz_evento", "exp_campamento", "mt_encuentro"]) {
+          newOne();
+          const x = await roll("", [[proc, half]], (proc === "mt_encuentro" ? [1] : []).concat(DOUBLE_NO, EVENT), { interpretacion: "Label" });
+          const y = data(x), said = x.lineas.filter((l) => l.tipo === "narrado")[0].texto;
+          equal([y.tipo, y.pregunta, y.palabras, last(y).startsWith("Label → " + said), last(y).includes(t.words[0]), y.contexto.split("\n")[0]], ["suceso", t.now, t.words, true, false, t.event], say(proc + " with a double: the same"));
+        }
+        newOne();
+        const camp = data(await roll("", [["exp_campamento", half]], [DOUBLE_YES, 1, 2].concat(EVENT)));
+        const [w1, w2] = [c.tablas.palabras_accion.entradas[0].texto, c.tablas.palabras_tema.entradas[1].texto];
+        equal([camp.palabras, last(camp).includes(w1 + " / " + w2), camp.contexto.split("\n").slice(0, 2)], [t.words, true, [t.event, t.also + w1 + " / " + w2]], say("the words of the answer are not among those of the event"));
+
+        // An event that is the answer itself, or that opens a scene
+        newOne();
+        const yes = data(await roll(t.question, [["vj_evento", half]], [YES, 1, 2]));
+        equal([yes.tipo, yes.pregunta, yes.hechos.length], ["suceso", t.question, 1], say("«Does anything happen?» with a yes and no double: the event is the answer, as always"));
+        newOne();
+        p.add("hilos", { nombre: "Reloj", campos: { subtipo: "reloj", avanza: "tirada", avance: "0", largo: "6", probabilidad: "50_50" } });
+        const opening = await roll(t.question, [["bas_escena"]], [NO].concat(EVENT), { cierraEscena: 1 }), scene = data(opening);
+        equal([opening.rastro.tiradas.map((x) => x.tabla)[0], opening.rastro.tiradas.length, scene.tipo, scene.pregunta], ["oraculo", 4, "suceso", t.question], say("a scene that starts from an event: as always, even if a clock was rolled on closing the previous one"));
+      }
+    } finally { U.randomSource = null; N.language.current = earlier; }
   }
 
   async function testInterpretation() {

@@ -66,6 +66,8 @@ Narrador.language.add("es", {
   "query.note": "Nota{x}: {text}",
   "query.full_result": "Resultado completo: {excerpted}",
   "query.also_rolled": "También salió: {words}",
+  "query.event": "Suceso: {text}",
+  "query.what_happens_now": "¿Qué pasa ahora?",
   "query.note_2": "Nota «{name}»: {excerpt}",
   "query.also_in_the_game": "También en la partida:",
   "query.the_ai_returned_no_text_try_again": "La IA no devolvió ningún texto. Probá de nuevo.",

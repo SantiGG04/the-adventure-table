@@ -55,6 +55,30 @@ window.Narrador = Narrador;
     return res.length || !outcome ? res : [outcome];
   }
 
+  // A roll that answers something and, besides, brings an event with a title of its own (that of the doubles, «Random event!»):
+  // { answer, event, notes }, the lines that tell each thing and the explanation of the event. Otherwise, null: an event that is
+  // the answer itself («Does anything happen?» with a yes) or that opens a scene (whatever came before belongs to the closing of
+  // the previous one). Each table line of the journal is matched, in order, with its roll in the trace.
+  function besidesAnEvent(e, rolls) {
+    if (e.cierraEscena) return null;
+    const answer = [], event = [];
+    let next = 0, inEvent = false, answered = false, title = false, besides = false;
+    for (const l of e.lineas || []) {
+      if (l.tipo === "titulo") { title = true; inEvent = false; }
+      else if (l.tipo === "narrado") (inEvent ? event : answer).push(cleaned(l.texto));
+      else if (l.tabla) {
+        const i = rolls.findIndex((t, n) => n >= next && t.tabla === l.tabla);
+        if (i >= 0) next = i + 1;
+        inEvent = i >= 0 && rolls[i].tipo === "suceso";
+        if (!inEvent) answered = true;
+        else if (title && answered && answer.some(Boolean)) besides = true;
+        title = false;
+      }
+    }
+    const notes = rolls.filter((t) => t.tipo === "suceso" && !t.palabras).map((t) => cleaned(t.nota));
+    return besides ? { answer: answer.filter(Boolean).join(" "), event: event.filter(Boolean).join(" "), notes: Array.from(new Set(notes)).filter(Boolean) } : null;
+  }
+
   // Does the result say anything more than the words? (e.g. who an event affects, or which of the twists each one belongs to).
   function saysMore(outcome, words) {
     let rest = outcome;
@@ -131,10 +155,12 @@ window.Narrador = Narrador;
   // From the most important to the least: the general notes and the result, whole; what the Hints place
   // on top (with the full sheet of those involved) and, at the end, the names of the rest that is still open. If it does not fit, the end is cut.
   // `apart`: words of the roll that are not sent as such. If the result does not say them, they are listed below it.
-  function contextOf(game, content, d, general, outcome, words, apart, T) {
+  // `besides`: the event that came with an answer (see `besidesAnEvent`). What it is and its explanation go instead of the result.
+  function contextOf(game, content, d, general, outcome, words, apart, besides, T) {
     const blocks = general.map((g) => g.texto), alreadyThere = new Set(general.map((g) => g.id));
     const excerpted = cropText(outcome, C.LIMITS.resultado), said = U.normalizeText(excerpted);
-    if (saysMore(outcome, words)) blocks.push(T("query.full_result", { excerpted }));
+    if (besides) blocks.push(T("query.event", { text: phrases([excerpted].concat(besides.notes).filter(Boolean)) }));
+    else if (saysMore(outcome, words)) blocks.push(T("query.full_result", { excerpted }));
     if (!apart.every((w) => said.includes(U.normalizeText(w)))) blocks.push(T("query.also_rolled", { words: apart.join(" / ") }));
     const inv = new Map(d.involucrados.map((f) => [f.lista + ":" + f.id, f]));
     for (const x of d.relevant) {
@@ -191,13 +217,14 @@ window.Narrador = Narrador;
   }
 
   // What happened in the scene, in order. If it does not all fit, the start of the scene and the most recent part remain.
-  function factsOf(messages) {
+  // `last`: a fact that goes at the end, whole, whatever is left out.
+  function factsOf(messages, last) {
     const texts = messages.map(factText);
     const startPos = messages.length && messages[0].tipo === "escena" ? texts.splice(0, 1) : [];
-    let stays = C.LIMITS.hechos - startPos.join("").length;
+    let stays = C.LIMITS.hechos - startPos.join("").length - last.length;
     let from = texts.length;
     while (from > 0 && texts[from - 1].length <= stays) stays -= texts[--from].length;
-    return startPos.concat(texts.slice(from)).filter(Boolean);
+    return startPos.concat(texts.slice(from), last).filter(Boolean);
   }
 
   // What `interpret` receives, from what the Hints gather: { tipo?, idioma, contexto, hechos, pregunta, palabras }.
@@ -209,8 +236,11 @@ window.Narrador = Narrador;
     const T = N.language.textsIn(content.idioma);
     const d = N.hints.build(game, content, roll, weights, content.idioma);
     const lines = (type) => d.rolled.lineas.filter((l) => l.tipo === type).map((l) => cleaned(l.texto));
-    const outcome = lines("narrado").join(" ") || lines("mecanico")[0] || "";
-    const type = typeOf(content, d.rolled.tiradas);
+    const question = cleaned(d.rolled.player || d.rolled.etiqueta);
+    // An answer that brought an event: the answer is already a fact, and what is asked about is the event.
+    const besides = besidesAnEvent(e, d.rolled.tiradas);
+    const outcome = besides ? besides.event : lines("narrado").join(" ") || lines("mecanico")[0] || "";
+    const type = besides ? "suceso" : typeOf(content, d.rolled.tiradas);
     // Of a yes or a no, only the line that says it, if the roll told something else before (e.g. how long it takes to cross a hex).
     const answer = type === "oraculo" && lines("narrado").filter((l) => interpretableOnes(content, d.rolled.tiradas).some((t) => l.includes(cleaned(t.texto)))).pop();
     // If something happens, only the words of what happens: the rest (e.g. what the place is like) go in the context.
@@ -219,9 +249,9 @@ window.Narrador = Narrador;
     const words = wordsOf(content, happens.length ? happens : d.rolled.tiradas, answer || outcome);
     return Object.assign(type ? { tipo: type } : {}, {
       idioma: content.idioma,
-      contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, apart, T),
-      hechos: factsOf(withoutRepeated(game, content, d.escena.messages, e)),
-      pregunta: cleaned(d.rolled.player || d.rolled.etiqueta),
+      contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, apart, besides, T),
+      hechos: factsOf(withoutRepeated(game, content, d.escena.messages, e), besides ? [question, besides.answer].filter(Boolean).join(" → ") : ""),
+      pregunta: besides ? T("query.what_happens_now") : question,
       palabras: words,
     });
   };
