@@ -127,7 +127,6 @@ window.Narrador = Narrador;
   // ---------- Startup ----------
 
   async function start() {
-    document.documentElement.lang = N.language.current;
     N.language.apply(document);
     // First, where everything is: the browser's database (and the folder, if one was chosen).
     await N.storage.start();

@@ -4363,6 +4363,15 @@
     const L = N.language, IDS = L.AVAILABLE.map((x) => x.id);
     section("Languages: interface texts");
     equal([L.recognize("en-US"), L.recognize("ES_ar"), L.recognize("fr"), L.fromBrowser(["fr", "es-AR", "en"]), L.fromBrowser(["fr"]), L.fromBrowser([])], ["en", "es", "", "es", "en", "en"], "the language comes from the browser; if the app does not have it, English");
+    const fromBefore = L.current;
+    try {
+      equal(IDS.map((i) => {
+        L.current = i;
+        const page = new DOMParser().parseFromString('<!doctype html><html lang="en"><body><button data-t="page.games"></button></body></html>', "text/html");
+        L.apply(page);
+        return [page.documentElement.lang, page.querySelector("button").textContent === L.at(i, "page.games")];
+      }), IDS.map((i) => [i, true]), "on opening, the page states the interface's language and takes its texts");
+    } finally { L.current = fromBefore; }
     L.add("es", { "zz.prueba": "{n} {n|cosa|cosas} en {{x}" });
     equal([L.at("es", "zz.prueba", { n: 1 }), L.at("en", "zz.prueba", { n: 2 }), L.at("en", "zz.no_existe")], ["1 cosa en {x}", "2 cosas en {x}", "zz.no_existe"], "data, plurals and braces; what is missing in a language comes out in Spanish");
     delete L.textos.es["zz.prueba"];
@@ -4382,6 +4391,7 @@
     if (sources) {
       const usedOnes = new Set(sources.flatMap((f) => Array.from(f.matchAll(/(?:\bT\(|language\.(?:t|everyone)\(|data-t(?:-[\w-]+)?=|language\.at\([\w".]+, )"([\w-]+\.[\w.]+)"/g), (m) => m[1])));
       equal([usedOnes.size > 1000, [...usedOnes].filter((k) => !keys.includes(k))], [true, []], "all the keys used by the code exist");
+      equal(new DOMParser().parseFromString(sources[0], "text/html").documentElement.lang, "en", "index.html comes in English, which is the language if the browser's is not one of the app's");
     }
 
     section("Languages: packs");

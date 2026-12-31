@@ -85,9 +85,10 @@ window.Narrador = Narrador;
   L.region = () => (L.current === "es" ? "es-AR" : undefined);
 
   // Sets the texts of what is written in the HTML: `data-t` (the content) and `data-t-title`, `data-t-placeholder`…
-  // (that attribute), each with its key.
+  // (that attribute), each with its key. With the whole page, it also states its language: index.html comes with «en».
   const ATTRIBUTES = ["title", "placeholder", "aria-label"];
   L.apply = function (root) {
+    if (root.documentElement) root.documentElement.lang = L.current;
     for (const el of root.querySelectorAll("[data-t]")) el.textContent = L.t(el.getAttribute("data-t"));
     for (const a of ATTRIBUTES) for (const el of root.querySelectorAll("[data-t-" + a + "]")) el.setAttribute(a, L.t(el.getAttribute("data-t-" + a)));
   };
