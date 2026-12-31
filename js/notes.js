@@ -14,8 +14,9 @@ window.Narrador = Narrador;
   const O = {};
 
   // In characters. `total`: everything the notes add to the context, on top of its own limit, so they never take the place of
-  // what the game sends. `note`: the text of each one. `title`: its name.
-  O.LIMITS = { total: 1500, note: 600, title: 80 };
+  // what the game sends. `note`: the text of each one of those the question does not name; those it does share everything, with
+  // `least` for each. `title`: its name.
+  O.LIMITS = { total: 1500, note: 600, least: 200, title: 80 };
 
   // A heading that is in more notes than this is that of a template («Appearance»), not the name of something.
   const REPEATED_HEADING = 3;
@@ -220,8 +221,8 @@ window.Narrador = Narrador;
     return { path, title, names, short: shortNames(title), hidden: false };
   };
 
-  // Which notes are named in the texts: [{ entry, keys, own, weight }], from the most to the least useful. `keys`: the
-  // names it was found by; `own`: those of them that are its title or an alias, not a heading.
+  // Which notes are named in the texts: [{ entry, keys, own, weight, asked }], from the most to the least useful. `keys`: the
+  // names it was found by; `own`: those of them that are its title or an alias, not a heading; `asked`: the question names it.
   // `sources`: [{ text, weight, question?, isName? }]; what weighs more goes first. In a text, the longest name wins: «Ana Torres» does
   // not bring «Ana». `question`: it is what the player asks, where a word of the title is enough («Torres»). `isName`: the text is
   // just a name.
@@ -238,22 +239,24 @@ window.Narrador = Narrador;
       }
     }
     const found = new Map();
-    const add = (e, key, weight, kind) => {
-      if (!found.has(e)) found.set(e, { entry: e, keys: new Set(), own: new Set(), whole: false, weight: 0 });
+    const add = (e, key, { weight, question }, kind) => {
+      if (!found.has(e)) found.set(e, { entry: e, keys: new Set(), own: new Set(), whole: false, weight: 0, asked: false });
       const f = found.get(e);
       f.keys.add(key);
       if (kind !== "heading") f.own.add(key);
       if (kind === "title") f.whole = true;
+      if (question) f.asked = true;
       f.weight = Math.max(f.weight, weight);
     };
-    for (const { text, weight, question, isName } of sources) {
+    for (const source of sources) {
+      const { text, question, isName } = source;
       const words = wordsOf(text), taken = new Set();   // words that are already part of a title or an alias
       for (let i = 0; i < words.length; i++) {
         const here = (byFirst.get(words[i]) || []).filter(({ n }) => n.words.every((w, k) => words[i + k] === w));
         const longest = Math.max(0, ...here.map(({ n }) => n.words.length));
         for (const { e, n } of here) {
           if (n.words.length !== longest) continue;
-          add(e, n.key, weight, n.kind);
+          add(e, n.key, source, n.kind);
           if (n.kind === "title") for (let k = 0; k < longest; k++) taken.add(i + k);
         }
         if (longest) i += longest - 1;
@@ -262,7 +265,7 @@ window.Narrador = Narrador;
         const those = (asName && !taken.has(i) && byShort.get(word)) || [], next = all[i + 1];
         // If several titles have it, none: there is no way to know which. Nor if it goes on with a surname that is not that of the note.
         if (those.length !== 1 || (next && next.follows && next.asName && !isCommon(next.word) && !wordsOf(those[0].title).includes(next.word))) return;
-        add(those[0], " " + word + " ", weight, "short");
+        add(those[0], " " + word + " ", source, "short");
       });
     }
     return Array.from(found.values()).sort((a, b) => b.weight - a.weight || !!b.own.size - !!a.own.size || b.whole - a.whole || b.keys.size - a.keys.size || a.entry.path.localeCompare(b.entry.path));
@@ -338,22 +341,42 @@ window.Narrador = Narrador;
     return crop(written(Array.from(chosen).sort((a, b) => a - b)), room);
   }
 
-  // What is added to the context: { text, used: [{ path, title, text }] }, with everything within the limit.
+  // Shares out `room` among those that need it: the ones that need less than their part leave the rest to the others.
+  function shareOut(room, needs) {
+    const res = needs.map(() => 0);
+    let left = room;
+    const waiting = needs.map((n, i) => i).sort((a, b) => needs[a] - needs[b]);
+    while (waiting.length) {
+      const i = waiting.shift();
+      res[i] = Math.min(needs[i], Math.floor(left / (waiting.length + 1)));
+      left -= res[i];
+    }
+    return res;
+  }
+
+  // What is added to the context: { text, used: [{ path, title, text }] }, with everything within the limit. First, the notes that the
+  // question names, with all the room they need; the others use what is left over.
   // `found`: what `search` returned, each with the text of the note just read (`raw`). `already`: what is already being sent.
   // `T`: the texts of the game's language.
   O.block = function (found, sources, already, T) {
     const used = [], names = new Set(found.flatMap((f) => Array.from(f.keys)));
     let text = T("notes.prior_information"), said = already.map(keyOf).join("|");
-    for (const f of found) {
-      const start = "\n" + T("query.note_2", { name: crop(f.entry.title, O.LIMITS.title), excerpt: "" });
-      const room = Math.min(O.LIMITS.note, O.LIMITS.total - text.length - start.length);
-      if (room < 60) break;
-      const part = excerpt(O.sections(f.raw), f, names, sources, said, room);
-      if (!part) continue;
+    const startOf = (f) => "\n" + T("query.note_2", { name: crop(f.entry.title, O.LIMITS.title), excerpt: "" });
+    // `most`: what can be used for this note, with its name.
+    const put = (f, most) => {
+      const start = startOf(f), room = Math.min(most, O.LIMITS.total - text.length) - start.length;
+      const part = room < 60 ? "" : excerpt(O.sections(f.raw), f, names, sources, said, room);
+      if (!part) return;
       text += start + part;
       said += "|" + keyOf(part);
       used.push({ path: f.entry.path, title: f.entry.title, text: part });
-    }
+    };
+    const room = O.LIMITS.total - text.length, asked = found.filter((f) => f.asked).slice(0, Math.floor(room / O.LIMITS.least));
+    // Each one is measured as if it were alone, up to all the room there is.
+    const needs = asked.map((f) => startOf(f).length + Math.max(60, excerpt(O.sections(f.raw), f, names, sources, said, room).length));
+    const shares = shareOut(room, needs);
+    asked.forEach((f, i) => put(f, shares[i]));
+    for (const f of found) if (!f.asked) put(f, O.LIMITS.note + startOf(f).length);
     return used.length ? { text, used } : { text: "", used: [] };
   };
 

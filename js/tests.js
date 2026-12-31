@@ -4284,17 +4284,30 @@
     const filler = (n, w) => Array.from({ length: n }, (x, i) => "Frase de relleno " + w + " número " + i + ".").join(" ");
     const long = { "Robledal.md": "# Robledal\n" + filler(40, "uno") + "\n## El molino quemado\n" + filler(10, "dos") + "\n## La herrería\nÍñigo guarda ahí la espada rota.\n" + filler(40, "tres"), "Íñigo Peñalba.md": "Herrero." };
     const smithy = block(long, "¿Qué hay en la herrería de Robledal?").used[0].text;
-    equal([smithy.length <= O.LIMITS.note, smithy.includes("La herrería: Íñigo guarda ahí la espada rota."), smithy.includes("relleno uno número 0.")], [true, true, false], "a long note: the part about what was named goes, not the start");
+    equal([smithy.length <= O.LIMITS.total, smithy.includes("La herrería: Íñigo guarda ahí la espada rota."), smithy.includes("relleno uno número 0.")], [true, true, false], "a long note: the part about what was named goes, not the start");
     const mill = block(long, "Subo al molino quemado").used[0].text;
     equal([mill.startsWith("El molino quemado: Frase de relleno dos"), /uno|tres|espada/.test(mill)], [true, false], "found by a heading: only that section goes");
     equal(block(long, "¿Dónde está la espada en Robledal?").used[0].text.includes("espada rota"), true, "the words of the question also guide which part goes");
     equal(block(long, "¿Robledal?").used[0].text.startsWith("Frase de relleno uno número 0."), true, "only if nothing guides it, the start goes");
     equal(block({ "Mara Vell.md": "Cocina. Canta.\n- Cocina.\n" }, "¿Mara Vell?").used[0].text, "Cocina. Canta.", "what the note itself repeats goes once");
     const single = block({ "Robledal.md": "palabra ".repeat(500) }, "¿Robledal?").used[0].text;
-    equal([single.length <= O.LIMITS.note, single.endsWith("…")], [true, true], "a phrase longer than the limit is cut");
+    equal([single.length <= O.LIMITS.total, single.endsWith("…")], [true, true], "a phrase longer than the limit is cut");
     const many = Object.fromEntries(Array.from({ length: 9 }, (x, i) => ["Torre " + "ABCDEFGHI"[i] + "lta.md", filler(60, "t" + i)]));
     const lot = block(many, Object.keys(many).map((k) => k.slice(0, -3)).join(", "));
-    equal([lot.text.length <= O.LIMITS.total, lot.text.length > O.LIMITS.total - 200, lot.used.length < 9, lot.used.every((x) => x.text.length <= O.LIMITS.note)], [true, true, true, true], "all the notes together have a limit of their own");
+    equal([lot.text.length <= O.LIMITS.total, lot.text.length > O.LIMITS.total - 300, lot.used.length < 9, lot.used.every((x) => x.text.length > O.LIMITS.least / 2)], [true, true, true, true], "all the notes together have a limit of their own");
+    // The question goes first
+    for (const [language, question, scene] of [["es", "¿Qué esconde Mara Vell?", "Bruno nos siguió."], ["en", "What is Mara Vell hiding?", "Bruno followed us."]]) {
+      const share = (own, other) => {
+        const r = block({ "Mara Vell.md": filler(own, "m"), "Bruno.md": filler(other, "b") }, question, { language, more: [{ text: scene, weight: 1 }] });
+        return [r.used.map((x) => x.title), r.used.map((x) => x.text.length), r.text.length <= O.LIMITS.total];
+      };
+      const [onlyOwn, [size], fits] = share(80, 80);
+      equal([onlyOwn, size > O.LIMITS.total * 0.8, fits], [["Mara Vell"], true, true], "what the question names takes all the room it needs («" + language + "»)");
+      const [two, sizes] = share(5, 80);
+      equal([two, sizes[0] < 250, sizes[1] > 400 && sizes[1] <= O.LIMITS.note], [["Mara Vell", "Bruno"], true, true], "…and what is only in the scene uses what is left over («" + language + "»)");
+    }
+    const three = block({ "Mara Vell.md": "Cocina.", "Bruno.md": filler(80, "b"), "Robledal.md": filler(80, "r") }, "¿Mara Vell, Bruno o Robledal?").used.map((x) => x.text.length);
+    equal([three.length, Math.min(...three) < 10, three.filter((n) => n > 500).length], [3, true, 2], "several in the question share the room, and a short one leaves its part to the others");
     const again = block({ "Mara Vell.md": "Es la dueña de la posada del puerto. Debe tres monedas de plata." }, "¿Mara Vell?", { already: ["Nota: MARA es la dueña de la posada del puerto"] });
     equal(again.used[0].text, "Debe tres monedas de plata.", "what is already in the context is not repeated");
     equal(block({ "Mara Vell.md": "Es la dueña de la posada del puerto." }, "¿Mara Vell?", { already: ["Es la dueña de la posada del puerto."] }), { text: "", used: [] }, "…and if nothing is left, the note does not go");
