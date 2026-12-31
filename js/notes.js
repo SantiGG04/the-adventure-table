@@ -2,6 +2,7 @@
 // of them is worth sending to the AI. Nothing is read from the disk here (see js/vault.js) nor sent (see js/query.js).
 //
 // The search is only by name: the title of the note, its `aliases` and its headings, whole words, whatever the case and accents.
+// In the question, a single word of a title is also enough, if it is written as a name and only one title has it.
 // When in doubt about whether a note is secret, it is.
 var Narrador = window.Narrador || {};
 window.Narrador = Narrador;
@@ -65,6 +66,26 @@ window.Narrador = Narrador;
     if (good(rest, rest === words ? atLeast : 4)) return rest;
     return rest !== words && good(words, atLeast) ? words : null;
   }
+
+  // The words of a text with what is needed to know whether they are written as a name: [{ word, asName }]. `asName`: with a capital
+  // letter that is not just that of the start of a sentence. If everything is in capitals, they say nothing.
+  // `isName`: the text is already known to be a name, so its first word counts too.
+  const SHORT_FORMS = setOf("sr sra srta dr dra mr mrs ms st sto sta");
+  function namedWords(text, isName) {
+    const t = String(text || "").normalize("NFC"), capitals = /\p{Ll}/u.test(t), res = [];
+    let end = 0;
+    for (const m of t.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+      const word = wordsOf(m[0])[0], between = t.slice(end, m.index), before = res[res.length - 1];
+      if (!word) continue;
+      const starts = !before || (/[.!?…:¿¡"«“—\n]/.test(between) && !(/^\.\s*$/.test(between) && SHORT_FORMS.has(before.word)));
+      res.push({ word, asName: capitals && /^\p{Lu}/u.test(m[0]) && (!starts || !!isName), follows: /^ $/.test(between) });
+      end = m.index + m[0].length;
+    }
+    return res;
+  }
+
+  // The words of a title that can stand for all of it.
+  const shortNames = (title) => Array.from(new Set(wordsOf(title.replace(/\([^)]*\)/g, " ")).filter((w) => w.length > 3 && !isCommon(w))));
 
   // ---------- The parts of a note ----------
 
@@ -181,12 +202,12 @@ window.Narrador = Narrador;
 
   O.titleOf = (path) => String(path || "").split("/").pop().replace(/\.md$/i, "").trim();
 
-  // What the search needs to know of a note, without its text: { path, title, names: [{ words, kind, key }], hidden }.
+  // What the search needs to know of a note, without its text: { path, title, names: [{ words, kind, key }], short, hidden }.
   // `kind`: "title" (the title or an alias) or "heading". A secret note (`hidden`) has no names: it is as if it did not exist. What
-  // other notes say about it is theirs, and goes like the rest.
+  // other notes say about it is theirs, and goes like the rest. `short`: the words of the title that can be enough to name it.
   O.entry = function (path, raw) {
     const title = O.titleOf(path);
-    if (O.isSecret(raw)) return { path, title, names: [], hidden: true };
+    if (O.isSecret(raw)) return { path, title, names: [], short: [], hidden: true };
     const names = [], seen = new Set();
     const add = (name, kind, atLeast) => {
       const words = searchable(name, atLeast), key = words && " " + words.join(" ") + " ";
@@ -196,17 +217,20 @@ window.Narrador = Narrador;
     };
     for (const n of [title].concat(valuesOf(split(raw).front, /^alias(?:es)?$/i))) add(n, "title", 3);
     for (const s of O.sections(raw)) add(unnumbered(s.title), "heading", 4);
-    return { path, title, names, hidden: false };
+    return { path, title, names, short: shortNames(title), hidden: false };
   };
 
   // Which notes are named in the texts: [{ entry, keys, own, weight }], from the most to the least useful. `keys`: the
   // names it was found by; `own`: those of them that are its title or an alias, not a heading.
-  // `sources`: [{ text, weight }]; what weighs more goes first. In a text, the longest name wins: «Ana Torres» does not bring «Ana».
+  // `sources`: [{ text, weight, question?, isName? }]; what weighs more goes first. In a text, the longest name wins: «Ana Torres» does
+  // not bring «Ana». `question`: it is what the player asks, where a word of the title is enough («Torres»). `isName`: the text is
+  // just a name.
   O.search = function (entries, sources) {
-    const times = new Map(), byFirst = new Map();
+    const times = new Map(), byFirst = new Map(), byShort = new Map();
     for (const e of entries) for (const n of e.names) if (n.kind === "heading") times.set(n.key, (times.get(n.key) || 0) + 1);
     for (const e of entries) {
       if (e.hidden) continue;
+      for (const w of e.short) byShort.set(w, (byShort.get(w) || []).concat(e));
       for (const n of e.names) {
         if (n.kind === "heading" && times.get(n.key) > REPEATED_HEADING) continue;
         if (!byFirst.has(n.words[0])) byFirst.set(n.words[0], []);
@@ -214,23 +238,34 @@ window.Narrador = Narrador;
       }
     }
     const found = new Map();
-    for (const { text, weight } of sources) {
-      const words = wordsOf(text);
+    const add = (e, key, weight, kind) => {
+      if (!found.has(e)) found.set(e, { entry: e, keys: new Set(), own: new Set(), whole: false, weight: 0 });
+      const f = found.get(e);
+      f.keys.add(key);
+      if (kind !== "heading") f.own.add(key);
+      if (kind === "title") f.whole = true;
+      f.weight = Math.max(f.weight, weight);
+    };
+    for (const { text, weight, question, isName } of sources) {
+      const words = wordsOf(text), taken = new Set();   // words that are already part of a title or an alias
       for (let i = 0; i < words.length; i++) {
         const here = (byFirst.get(words[i]) || []).filter(({ n }) => n.words.every((w, k) => words[i + k] === w));
         const longest = Math.max(0, ...here.map(({ n }) => n.words.length));
         for (const { e, n } of here) {
           if (n.words.length !== longest) continue;
-          if (!found.has(e)) found.set(e, { entry: e, keys: new Set(), own: new Set(), weight: 0 });
-          const f = found.get(e);
-          f.keys.add(n.key);
-          if (n.kind === "title") f.own.add(n.key);
-          f.weight = Math.max(f.weight, weight);
+          add(e, n.key, weight, n.kind);
+          if (n.kind === "title") for (let k = 0; k < longest; k++) taken.add(i + k);
         }
         if (longest) i += longest - 1;
       }
+      if (question) namedWords(text, isName).forEach(({ word, asName }, i, all) => {
+        const those = (asName && !taken.has(i) && byShort.get(word)) || [], next = all[i + 1];
+        // If several titles have it, none: there is no way to know which. Nor if it goes on with a surname that is not that of the note.
+        if (those.length !== 1 || (next && next.follows && next.asName && !isCommon(next.word) && !wordsOf(those[0].title).includes(next.word))) return;
+        add(those[0], " " + word + " ", weight, "short");
+      });
     }
-    return Array.from(found.values()).sort((a, b) => b.weight - a.weight || !!b.own.size - !!a.own.size || b.keys.size - a.keys.size || a.entry.path.localeCompare(b.entry.path));
+    return Array.from(found.values()).sort((a, b) => b.weight - a.weight || !!b.own.size - !!a.own.size || b.whole - a.whole || b.keys.size - a.keys.size || a.entry.path.localeCompare(b.entry.path));
   };
 
   // ---------- Which part goes ----------

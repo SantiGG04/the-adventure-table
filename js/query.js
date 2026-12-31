@@ -254,8 +254,8 @@ window.Narrador = Narrador;
   // What the player has already written in this same roll is not sent: a new reading of what came up is requested.
   C.data = (game, content, e, weights) => C.request(game, content, e, weights).data;
 
-  // The same, and where to look for names of the player's notes: { data, sources: [{ text, weight }] }. First, the question and who it
-  // is about; then, the result; last, the most recent facts.
+  // The same, and where to look for names of the player's notes: { data, sources } (see `search` in js/notes.js). First, the question
+  // and who it is about; then, the result; last, the most recent facts.
   C.request = function (game, content, e, weights) {
     const roll = Object.assign({}, e);
     delete roll.significado;
@@ -283,10 +283,13 @@ window.Narrador = Narrador;
     });
     const asked = e.interp && N.interpreter.find(content, e.interp.intencion);
     const about = Object.entries((asked && asked.parametros) || {}).filter(([, def]) => def.mencion).map(([k]) => e.interp.parametros && e.interp.parametros[k]);
-    const from = (weight, texts) => texts.filter(Boolean).map((text) => ({ text: cleaned(text), weight }));
+    // What the question names with a mark («@Mara») or because it is on a sheet is a name, however it is written.
+    const marked = Array.from(String(d.rolled.player || "").matchAll(/(?:^|[^\p{L}\p{N}])[@#!%](\p{L}[\p{L}\p{N}_'-]*)/gu), (m) => m[1].replace(/_/g, " "));
+    const names = about.concat(marked, N.hints.namedIn(game, content, question).map((x) => x.el.nombre));
+    const from = (weight, texts, more) => Array.from(new Set(texts.filter(Boolean).map(cleaned))).map((text) => Object.assign({ text, weight }, more));
     return {
       data,
-      sources: from(3, [question].concat(about)).concat(from(2, lines("narrado").concat(words, d.involucrados.map((f) => f.nombre))), from(1, data.hechos.slice(-RECENT_FACTS))),
+      sources: from(3, [question], { question: true }).concat(from(3, names, { question: true, isName: true }), from(2, lines("narrado").concat(words, d.involucrados.map((f) => f.nombre))), from(1, data.hechos.slice(-RECENT_FACTS))),
     };
   };
 

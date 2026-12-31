@@ -4217,7 +4217,7 @@
     const named = (notes, text) => O.search(Object.entries(notes).map(([p, t]) => O.entry(p, t)), [{ text, weight: 1 }]).map((f) => f.entry.title);
     const block = (notes, question, o) => {
       o = o || {};
-      const sources = [{ text: question, weight: 3 }].concat(o.more || []);
+      const sources = [{ text: question, weight: 3, question: true }].concat(o.more || []);
       const entries = Object.entries(notes).map(([p, t]) => O.entry(p, t));
       return O.block(O.search(entries, sources).map((f) => Object.assign({ raw: notes[f.entry.path] }, f)), sources, o.already || [], N.language.textsIn(o.language || "es"));
     };
@@ -4239,6 +4239,18 @@
     equal(named(short, "¿Dónde está Sol?"), ["Sol"], "…but a name of three letters is");
     const template = Object.fromEntries(["Uno", "Dos", "Tres", "Cuatro"].map((n) => ["pnj " + n + "x.md", "## Vestimenta\nCapa."]));
     equal([named(template, "¿Qué vestimenta lleva?").length, named(Object.fromEntries(Object.entries(template).slice(1)), "¿Qué vestimenta lleva?").length], [0, 3], "a heading repeated in many notes is that of a template: it is not a name");
+
+    // A word of the title
+    const some = Object.fromEntries(["Gente/Bruno Salvatierra", "Gente/Íñigo Peñalba", "Gente/Lena Ostrova", "Gente/Lena Quiroga", "Gente/Ada Robles", "Lugares/Torre del Vado", "Sesión Larga"].map((n) => [n + ".md", "x"]));
+    const asked = (text, o, notes) => O.search(Object.entries(notes || some).map(([p, t]) => O.entry(p, t)), [Object.assign({ text, weight: 3, question: true }, o)]).map((f) => f.entry.title);
+    equal(["¿Qué quiere Bruno?", "What does Bruno want?", "¿Salvatierra me miente?", "¿Me miente Salvatierra?", "¿Dónde vive Inigo?", "Where is Íñigo's boat?", "Hablo con el Sr. Bruno", "¿Y Bruno?"].map((t) => asked(t).join()),
+      ["Bruno Salvatierra", "Bruno Salvatierra", "", "Bruno Salvatierra", "Íñigo Peñalba", "Íñigo Peñalba", "Bruno Salvatierra", "Bruno Salvatierra"], "a single word of the title is enough, if it has a capital letter that is not that of the start of the sentence");
+    equal(["¿Qué quiere bruno?", "Bruno llega tarde.", "Llueve. Bruno llega tarde.", "¡Bruno!", "Le digo: Bruno espera", "¿QUÉ QUIERE BRUNO?", "¿La torre cayó?", "Is the vado deep?"].map((t) => asked(t).length), [0, 0, 0, 0, 0, 0, 0, 0], "…not in lower case, nor only for starting a sentence, nor if everything is in capitals");
+    equal([asked("¿Qué quiere Lena?"), asked("What does Lena want?"), asked("¿Qué quiere Lena Quiroga?"), asked("¿Y Quiroga?")], [[], [], ["Lena Quiroga"], ["Lena Quiroga"]], "if several titles have it, none is chosen: the full name is needed");
+    equal([asked("¿Qué quiere Ada?"), asked("¿Fue en esa Sesión?"), asked("¿Qué quiere Bruno Montes?"), asked("¿Está en la Torre?")], [[], [], [], ["Torre del Vado"]], "nor with less than four letters, a common word or another surname");
+    equal([asked("Bruno", { isName: true }), asked("¿Qué quiere Bruno?", { question: false })], [["Bruno Salvatierra"], []], "what is already known to be a name counts; outside the question, the full name is needed");
+    equal([asked("¿Qué quiere Bruno?", {}, { "Bruno Salvatierra.md": "x", "Otro.md": "---\naliases: Bruno\n---\nx" }), asked("¿Qué quiere Bruno?", {}, { "Bruno Salvatierra.md": "x", "Bruno.md": "x" })], [["Otro"], ["Bruno"]], "a full title or an alias goes before");
+    equal([asked("¿Qué quiere Bruno?", {}, { "Bruno Salvatierra.md": "x", "Bruno Montes.md": "#secreto" }), asked("¿Qué quiere Bruno?", {}, { "Bruno Montes.md": "#secreto" })], [["Bruno Salvatierra"], []], "a secret note does not count for this either: it is as if it did not exist");
 
     // Secrets
     const secret = {
@@ -4300,7 +4312,7 @@
     N.storage = N.createStorage({ ls: smallBox() });   // without the browser's database: what is saved lasts only here
     try {
       const F = fakeVault("Campaña", notes()), V = N.createVault({ timeLimit: 300 });
-      const ask = (text, game) => V.find(game || "g", [{ text, weight: 3 }], [], T);
+      const ask = (text, game) => V.find(game || "g", [{ text, weight: 3, question: true }], [], T);
       const titles = async (text) => (await ask(text)).used.map((x) => x.path);
       equal([await V.status("g"), await ask("Mara Vell")], [null, { text: "", used: [], reason: "" }], "without a folder, nothing is added and nothing is warned about");
       equal(await V.connect("g", F.dir), false, "connecting says whether the browser will remember it");
