@@ -5,75 +5,69 @@ A web app to create, run and play tabletop RPG adventures. You ask a question, i
 > **What does the messenger want?**
 > Prophecy / Safety
 
-It works offline, needs no installation and does not use AI when it runs. The interface, the tables and the questions work in English and in Spanish.
+It works offline, in English and Spanish, with no installation. AI suggestions are optional.
 
 ## Why I made it
 
-I play solo RPGs, and I also run games for my own groups. I had a collection of random tables that I liked, but using them was slow: roll the dice, find the table, read the result, and often jump to another table. That took the energy out of my sessions.
+I play solo RPGs and run games for my own groups. I had many random tables, but using them was slow: roll, find the table, read the result, jump to another one. That took the energy out of my sessions.
 
-Asking an LLM for an adventure is faster, but it tends to give you the obvious answer. Random words push you somewhere you would not have gone on your own. They are not the story; they are a starting point for it.
-
-I use it mostly for solo play. The next goal is to use it to prepare and improvise the games I run.
+Asking an LLM for an adventure is faster, but it tends to give you the obvious answer. Random words push you somewhere you would not have gone on your own.
 
 ## What it does
 
-- **Answers questions.** Write a question in plain English or Spanish. The app works out which table to use.
-- **Learns from corrections.** It does not always pick the right table. If it is not sure, it shows the options and you choose. If it picks the wrong one, you select the right one from a list. It remembers both cases and uses them for similar questions.
-- **Yes or no.** An oracle with seven levels of probability and answers such as "yes, but" and "no, but".
-- **People, places and plot.** Words to interpret for characters, locations, objects and plot twists.
-- **Exploration.** A hex map, weather, settlements and dungeons, with their floor plans drawn as you explore.
-- **A record of the game.** It keeps the log, characters, places and open threads, and the connections between them.
+- **Answers questions** written in plain English or Spanish. It works out which table to use, and learns when you correct it.
+- **Yes or no**, with an oracle that has seven levels of probability.
+- **Characters, places, objects and plot twists**, as words to interpret.
+- **Exploration**: a hex map, weather, settlements and dungeons with floor plans.
+- **A record of the game**: log, characters, places, open threads and what each result meant.
+- **AI suggestions**, if you want them, from a model running on your own computer.
 
-Everything is saved in your browser. You can export a game to a file and import it on another computer.
+Everything is saved in your browser, and you can export your games to a file.
 
 ## How to use it
 
-1. Download or clone the repository.
-2. Open `index.html` in Chrome, Edge or Firefox.
-3. Click one of the example questions, or write your own.
+Download the repository, open `index.html` in Chrome, Edge or Firefox, and click one of the example questions.
+
+**AI suggestions (optional).** Load a model in [LM Studio](https://lmstudio.ai), enable CORS and start the server. Then turn on **Interpret with AI** in the app's options. I test with Gemma 4 12B. Turn the server off when you finish: while it is on, other pages open in your browser could also send requests to it.
 
 ## How it works
 
-1. The interpreter reads the message and finds its intent. It checks your past corrections first, comparing the words of the new question with the ones you corrected. This is text comparison, not a language model.
-2. The engine runs a procedure: which tables to roll, in what order, and what to do with each result.
-3. The result goes into the log, and the app offers to save anything worth keeping.
+1. The interpreter compares your question with its patterns and with your past corrections. This is text comparison, not a language model.
+2. The engine rolls the tables and writes the result in the log.
+3. If you ask for a suggestion, the app sends the model the question, the words, what already happened in the scene and the relevant notes. The model only proposes; you decide.
 
-The rules and tables are not part of the engine. They live in **packages** that can be replaced or edited from the app. The format is described in [docs/formato-paquetes.md](docs/formato-paquetes.md) (in Spanish).
+> **Why is the tavern full?**
+> Deliver / Rumor
+>
+> *The tavern is crowded because the locals are gathered to hear a rumor about a lost shipment of grain. They are waiting for someone to deliver the final confirmation of the news.*
 
-| Folder | Content |
-|---|---|
-| `js/` | Engine, interpreter and interface |
-| `paquetes/` | Rules and tables |
-| `docs/` | Package format |
-
-It is plain JavaScript, with no frameworks, no dependencies and no build step.
+Rules and tables live in **packages** that can be replaced or edited from the app ([format](docs/formato-paquetes.md), in Spanish). It is plain JavaScript, with no frameworks, dependencies or build step.
 
 ## How it was made
 
-I built it with [Claude Code](https://claude.com/claude-code). Claude wrote the code. I defined what the app had to do, set the requirements, played with every version and reported what did not work.
+I built it with [Claude Code](https://claude.com/claude-code). Claude wrote most of the code; I defined what the app had to do, played with every version and reported what did not work. I worked directly on the module that talks to the model, [js/interpretacion.js](js/interpretacion.js).
 
 Some decisions I made:
 
-- **No AI and no internet when it runs.** The app has to work anywhere, and the interpretation is the fun part.
-- **Replaceable content.** I asked for this on the first day, so no rule or table would be locked into the engine.
-- **Words instead of finished answers.** Tables with very specific results get repetitive quickly.
-- **No endless dungeons.** Some results had no size limit. I asked to remove them and to look for any other way a dungeon could end up without one. There were five. That search also found a bug: two dungeons in the same game shared the same limit.
+- **Replaceable content**, so no rule or table is locked into the engine.
+- **AI is optional and local.** It never decides a result.
+- **Words are read together.** Interpreting each one separately kept giving the same ideas.
+- **No endless dungeons.** I asked for every way a dungeon could end up without a size limit. There were five, and the search also found a bug.
 
 ## Tests
 
-Open `tests.html` in the browser to run more than 950 automated checks of the engine and the packages. They do not cover the interface, which I test by playing.
+Open `tests.html` to run more than 1,100 checks of the engine and the packages. I test the interface by playing.
 
 ## Limitations
 
-- The code (names and comments) and the package format documentation are in Spanish.
-- The English version is new: its tables and question patterns have had less play than the Spanish ones.
-- `js/app.js` has more than 8,000 lines and should be split into modules.
-- The interpreter compares words, not meaning, so a new way of asking the same thing may need another correction.
-- Games are stored in one browser. Export them if you want a backup.
+- The code and the package documentation are in Spanish.
+- The English version is new and has been played less.
+- `js/app.js` has more than 8,000 lines and should be split.
+- Small models sometimes take a word too literally.
 
 ## What comes next
 
-**Optional interpretation.** A button that sends a result to a local language model and suggests how to interpret it, using the characters, places and events of the game. The app will still work without it.
+Using Obsidian notes as context, finding the ones that matter for each question.
 
 ## License
 
