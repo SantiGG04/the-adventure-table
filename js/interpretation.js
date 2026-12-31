@@ -21,18 +21,19 @@ Recibís un contexto, a veces lo que ya pasó, una pregunta y una o más palabra
 En orden de importancia:
 1. Contestá la pregunta de forma directa.
 2. Lo que ya pasó es verdad: seguilo y no lo contradigas.
-3. Las palabras dan el matiz. Cruzalas entre sí, no las interpretes por separado, y adaptalas a la escena.
+3. Las palabras dan el matiz. Cruzalas entre sí, no las interpretes por separado, y adaptalas a la escena. Que se noten en lo que cuentes, sin nombrarlas.
 
 Mantené la escala del lugar: en una aldea pasan cosas de aldea. Ahí, "poder" puede ser quién manda en la cocina.
 Dá una sola respuesta, de una a tres oraciones cortas, con un detalle concreto.
 Puede ser algo normal: no agregues misterio ni peligro si nadie lo pide.
+Si el contexto ya contesta la pregunta, no lo repitas: partí de eso y sumá un detalle nuevo.
 Respetá el tono del contexto. Escribí solo la respuesta.
 
 Ejemplo
-Lo que ya pasó: La taberna está llena de gente que ganó en los juegos de azar.
-Pregunta: ¿De qué se trataban los juegos?
-Palabras: Negociar / Poder
-Respuesta: Eran apuestas en varias rondas. En cada una, los jugadores revelaban cuánto poder real tenía su mano.`,
+Contexto: Tomás, el panadero, quiere aprender a leer.
+Pregunta: ¿Qué quiere Tomás?
+Palabras: Prisa / Regalo
+Respuesta: Practica las letras sobre la harina antes de abrir. Su hija le mandó un libro por su cumpleaños y llega de visita en una semana.`,
 
     tipos: {
       persona: `La respuesta describe a una persona. Dale un motivo humano y creíble, sin conflicto obligatorio.
@@ -114,18 +115,19 @@ You receive a context, sometimes what already happened, a question and one or mo
 In order of importance:
 1. Answer the question directly.
 2. What already happened is true: build on it and never contradict it.
-3. The words add the nuance. Combine them instead of reading each one separately, and adapt them to the scene.
+3. The words add the nuance. Combine them instead of reading each one separately, and adapt them to the scene. Let them show in what you tell, without naming them.
 
 Keep the scale of the place: in a village, village things happen. There, "power" can mean who rules the kitchen.
 Give a single answer, one to three short sentences, with one concrete detail.
 It can be something ordinary: don't add mystery or danger unless asked.
+If the context already answers the question, don't repeat it: build on it and add one new detail.
 Respect the tone of the context. Write in English, and write only the answer.
 
 Example
-What already happened: The tavern is full of people who won at games of chance.
-Question: What were the games about?
-Words: Negotiate / Power
-Answer: They were bets over several rounds. In each one, the players revealed how much real power their hand had.`,
+Context: Thomas, the baker, wants to learn to read.
+Question: What does Thomas want?
+Words: Hurry / Gift
+Answer: He practices his letters in the flour before opening. His daughter sent him a book for his birthday, and she is coming to visit in a week.`,
 
     tipos: {
       persona: `The answer describes a person. Give them a human, believable reason. Conflict is optional.
