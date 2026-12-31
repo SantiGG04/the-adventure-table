@@ -136,6 +136,10 @@ mark.find.current { background: var(--accent); color: var(--accent-text); }
 .ai-proposal small { color: var(--pending); }
 .ai-proposal .note-text { margin: .2rem 0 .4rem; padding-right: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ai-proposal button { margin-right: .3rem; }
+.ai-notice { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.notes-line { flex: 1 1 100%; min-width: 0; font-size: .85rem; overflow-wrap: anywhere; }
+.notes-line:empty, .notes-options:empty { display: none; }
+.ai-request small { color: var(--muted); }
 .ai-request { flex: 1 1 100%; min-width: 0; font-size: .85rem; }
 .ai-request > summary { cursor: pointer; color: var(--muted); width: max-content; max-width: 100%; }
 .ai-request > summary:hover, .ai-request[open] > summary { color: var(--accent); }
@@ -607,6 +611,16 @@ button.danger:hover { border-color: var(--notice); color: var(--notice); }
 .option .pref-error { color: var(--notice); }
 .option .pref-error:empty { display: none; }
 .pref-field input[aria-invalid] { border-color: var(--notice); }
+/* The player's Obsidian notes, below the AI options */
+.notes-options { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.notes-options p { margin: .4rem 0; }
+.notes-options small { color: var(--muted); }
+.notes-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.notes-warning { color: var(--notice); }
+.notes-folders > div { max-height: 14rem; overflow: auto; }
+.notes-folders label { flex-direction: row; align-items: center; gap: .5rem; padding: .2rem 0 .2rem calc(var(--depth) * 1.2rem); }
+.notes-folders label span { min-width: 0; }
+.notes-folders input:disabled + span { color: var(--muted); }
 table.table { border-collapse: collapse; font-size: .88rem; width: 100%; margin-bottom: 1rem; }
 table.table td, table.table th { border: 1px solid var(--border); padding: .2rem .4rem; text-align: left; vertical-align: top; }
 table.table td:first-child { white-space: nowrap; width: 1%; }

@@ -92,7 +92,7 @@ window.Narrador = Narrador;
     if (same || error) return error;
     App.prefs = r.prefs;
     if (isCheckbox) field.defaultChecked = r.valor; else field.value = field.defaultValue = r.valor;
-    if (field.name === "iaActiva" && !field.checked) aiQuery.cancelAll();
+    if (field.name === "iaActiva") { if (!field.checked) aiQuery.cancelAll(); prepareNotes(); }
     notifyPreference(row, savePreferences());
     repaintJournalStill();   // the open hints are built with the new weights, and the AI button appears or goes away
     return "";
@@ -112,14 +112,15 @@ window.Narrador = Narrador;
   }
 
   function connectPreferences() {
-    const fieldOf = (ev) => (ev.target.matches && ev.target.matches("#preferences-form input") ? ev.target : null);
+    const fieldOf = (ev) => (ev.target.matches && ev.target.matches("#preferences-form input[name]") ? ev.target : null);
     // Checkboxes, when they are tapped. The others, on leaving them: their «change» also fires with each tap on the little arrows of a number.
     document.addEventListener("change", (ev) => { const c = fieldOf(ev); if (c && c.type === "checkbox") savePreferenceField(c); });
     document.addEventListener("change", (ev) => { if (ev.target.id === "choose-language") chooseLanguage(ev.target.value); });
+    document.addEventListener("change", (ev) => { if (ev.target.dataset && ev.target.dataset.notesFolder !== undefined) excludeNotes(ev.target); });
     document.addEventListener("focusout", (ev) => { const c = fieldOf(ev); if (c && c.type !== "checkbox") savePreferenceField(c); });
     // Closing the window is also leaving the field. What could not be saved is reported here, because the reason is no longer seen.
     $("#dialog").addEventListener("close", () => {
-      const fail = Array.from(document.querySelectorAll("#preferences-form input")).map((c) => [c, savePreferenceField(c)]).filter(([, error]) => error);
+      const fail = Array.from(document.querySelectorAll("#preferences-form input[name]")).map((c) => [c, savePreferenceField(c)]).filter(([, error]) => error);
       if (fail.length) alert(fail.map(([c, error]) => T("app.was_not_saved", { closest: c.closest(".option").querySelector("label").textContent, error })).join("\n\n") + "\n\n" + T("app.the_previous_value_stays"));
     });
   }
@@ -167,6 +168,7 @@ window.Narrador = Narrador;
     p.save();
     rebuild();
     App.autoCopy = { id: p.datos.id, desde: Date.now(), actualizada: p.datos.actualizada };
+    prepareNotes();
     setTimeout(() => { if (App.game === p) askLanguages(p); }, 60);   // after the notices of `rebuild`, and with the Games window already closed
   }
 
@@ -903,7 +905,7 @@ window.Narrador = Narrador;
     return '<form class="journal-note-form" data-entry="' + esc(e.id) + '" data-mode="' + mode + '">' +
       '<textarea name="texto" rows="2" placeholder="' + (interprets ? T("app.what_does_it_mean_in_your_story") : newOne ? T("app.note_about_this") : T("app.note")) + '" aria-label="' + (interprets ? T("app.interpretation") : T("app.text_of_the_note")) + '">' +
       esc(newOne ? "" : interprets ? undecided(e.id).borrador || e.significado || "" : e.texto) + "</textarea>" +
-      '<button class="primary">' + (newOne ? T("app.add_note") : T("app.save")) + '</button><button type="button" data-cancel-note>' + T("app.cancel") + "</button>" + (interprets ? renderAi(e.id) + renderAiSend(e.id) : "") + "</form>";
+      '<button class="primary">' + (newOne ? T("app.add_note") : T("app.save")) + '</button><button type="button" data-cancel-note>' + T("app.cancel") + "</button>" + (interprets ? renderAi(e.id) + renderNotesLine() + renderAiSend(e.id) : "") + "</form>";
   }
 
   // ---- Interpret with AI (optional; see js/query.js) ----
@@ -938,6 +940,7 @@ window.Narrador = Narrador;
     if (s.waiting) h = '<p class="ai-waiting">' + T("app.waiting_for_the_ai") + " " + button("cancelar", T("app.cancel_the_request"), T("app.stop_waiting_for_the_answer")) + "</p>";
     else {
       if (s.error) h += '<p class="ai-error" role="alert">' + esc(s.error) + "</p>";
+      if (s.notice) h += '<p class="ai-notice">' + T("app.your_notes_were_not_used", { reason: notesReason(s.notice) }) + "</p>";
       if (s.propuesta) {
         h += '<div class="ai-proposal" role="group" aria-label="' + T("app.proposal_from_the_ai") + '"><small>' + T("app.not_accepted_not_part_of_the_story_yet") + '</small><div class="note-text">' + highlightMentions(s.propuesta) + "</div>" +
           button("usar", T("app.use"), T("app.save_it_as_your_interpretation_you_can")) + (on ? button("pedir", T("app.another"), T("app.ask_for_another_proposal")) : "") + button("descartar", T("app.discard"), T("app.remove_it_without_saving_anything")) + "</div>";
@@ -946,26 +949,39 @@ window.Narrador = Narrador;
     return '<div class="ai' + (s.waiting || s.error || s.propuesta ? " ai-wide" : "") + '" data-ai-of="' + esc(id) + '" aria-live="polite">' + h + "</div>";
   }
 
-  // What is sent to the AI for that entry: the same for the request and for «See what is sent».
-  const aiData = (e) => N.query.data(App.game, App.content, e, App.prefs.pistas);
+  // What is sent to the AI for that entry: the same for the request and for «See what is sent». The game's part is taken at once;
+  // that of the player's notes has to be waited for.
+  const aiRequest = (e) => N.query.request(App.game, App.content, e, App.prefs.pistas);
+  async function addNotes(game, request) {
+    const d = request.data, notes = await N.vault.find(game, request.sources, [d.contexto, d.pregunta].concat(d.hechos), N.language.textsIn(d.idioma));
+    return { data: N.query.withNotes(d, notes.text), notes, notice: notes.reason };
+  }
 
   // «See what is sent», folded: it is built only when opened and it is updated with each change of the game.
   function renderAiSend(id) {
     if (!aiOn()) return "";
     const isOpen = App.aiSend === id;
-    return '<details class="ai-request" data-ai-request="' + esc(id) + '"' + (isOpen ? " open" : "") + "><summary>" + T("app.see_what_is_sent") + "</summary><div>" + (isOpen ? aiSendHtml(id) : "") + "</div></details>";
+    return '<details class="ai-request" data-ai-request="' + esc(id) + '"' + (isOpen ? " open" : "") + "><summary>" + T("app.see_what_is_sent") + "</summary><div></div></details>";
   }
-  function aiSendHtml(id) {
-    const e = App.game.journalEntry(id);
-    if (!e) return "";
-    const d = aiData(e);
+  // `notes`: what was found in the player's notes; undefined while it is being looked for, and null if there is no folder.
+  function aiSendHtml(d, notes) {
     const value = (v) => (v === undefined ? "<i>" + T("app.not_sent") + "</i>" : !v.length ? "<i>" + T("app.empty") + "</i>" : Array.isArray(v) ? "<ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : esc(v));
-    return "<dl>" + [[T("app.type_2"), d.tipo], [T("app.game_language"), d.idioma], [T("app.context"), d.contexto], [T("app.facts"), d.hechos], [T("app.question"), d.pregunta], [T("app.words"), d.palabras]]
-      .map(([name, v]) => "<dt>" + name + "</dt><dd>" + value(v) + "</dd>").join("") + "</dl>";
+    const fromNotes = () => (!notes ? "<i>" + T("app.looking_in_your_notes") + "</i>" : notes.reason ? "<i>" + T("app.your_notes_were_not_used", { reason: notesReason(notes.reason) }) + "</i>"
+      : !notes.used.length ? "<i>" + T("app.no_note_is_named_here") + "</i>"
+      : "<ul>" + notes.used.map((x) => "<li>" + esc(x.title) + " <small>" + esc(x.path) + "</small></li>").join("") + "</ul><small>" + T("app.they_are_at_the_end_of_the_context") + "</small>");
+    return "<dl>" + [[T("app.type_2"), d.tipo], [T("app.game_language"), d.idioma], [T("app.context"), d.contexto]].concat(notes === null ? [] : [[T("app.obsidian_notes"), null]], [[T("app.facts"), d.hechos], [T("app.question"), d.pregunta], [T("app.words"), d.palabras]])
+      .map(([name, v]) => "<dt>" + name + "</dt><dd>" + (v === null ? fromNotes() : value(v)) + "</dd>").join("") + "</dl>";
   }
-  function refreshAiSend() {
-    const node = document.querySelector(".ai-request[open]");
-    if (node) node.lastElementChild.innerHTML = aiSendHtml(node.dataset.aiRequest);
+  let aiSendTurn = 0;
+  async function refreshAiSend() {
+    const node = document.querySelector(".ai-request[open]"), e = node && App.game.journalEntry(node.dataset.aiRequest);
+    if (!e) return;
+    const turn = ++aiSendTurn, place = node.lastElementChild, game = App.game.datos.id, request = aiRequest(e), withFolder = !!notesStatus();
+    // While the notes are being looked for, what was there stays; the first time, everything else is already seen.
+    if (!withFolder || !place.firstChild) place.innerHTML = aiSendHtml(request.data, withFolder ? undefined : null);
+    if (!withFolder) return;
+    const full = await addNotes(game, request);
+    if (turn === aiSendTurn && node.isConnected) place.innerHTML = aiSendHtml(full.data, full.notes);
   }
   document.addEventListener("toggle", (ev) => {
     const t = ev.target;
@@ -974,6 +990,106 @@ window.Narrador = Narrador;
     if (t.open) refreshAiSend();
   }, true);
 
+  // ---- The player's Obsidian notes (optional; see js/vault.js) ----
+  // Only with the AI turned on. `App.notes` is what was last known of the folder of a game, so as to draw without waiting:
+  // { game, status, unsaved } (`unsaved`: the browser will not remember it).
+  const notesStatus = () => (aiOn() && App.notes && App.notes.game === App.game.datos.id ? App.notes.status : null);
+
+  const notesReason = (reason) => ({
+    permission: T("app.notes_the_browser_asks_for_permission_again"), missing: T("app.notes_the_folder_was_not_found"),
+    excluded: T("app.notes_an_excluded_folder_is_gone"), reading: T("app.notes_they_were_still_being_read"),
+  })[reason] || T("app.notes_they_could_not_be_read");
+
+  async function refreshNotes(unsaved) {
+    const game = App.game.datos.id, before = App.notes && App.notes.game === game ? App.notes : {};
+    let status = null;
+    if (aiOn()) try { status = await N.vault.status(game); } catch (e) { console.warn("No se pudo ver la carpeta de notas:", e); }
+    if (App.game.datos.id !== game) return;
+    App.notes = { game, status, unsaved: unsaved === undefined ? !!before.unsaved : unsaved };
+    drawNotes();
+  }
+  // On opening a game, its «Interpretation» box or Options: the folder is read ahead of time, so that the request does not wait.
+  async function prepareNotes() {
+    const game = App.game.datos.id;
+    await refreshNotes();
+    refreshAiSend();
+    if (notesStatus() && App.game.datos.id === game) await N.vault.prepare(game);
+  }
+  N.vault.onProgress = (game) => { if (App.game && App.game.datos.id === game) drawNotesOptions(); };
+
+  function drawNotes() {
+    const line = document.querySelector("[data-notes-line]");
+    if (line) line.innerHTML = notesLineHtml();
+    drawNotesOptions();
+  }
+
+  // In the «Interpretation» box: only if the permission has to be given again.
+  const renderNotesLine = () => (aiOn() ? '<div class="notes-line" data-notes-line>' + notesLineHtml() + "</div>" : "");
+  function notesLineHtml() {
+    const s = notesStatus();
+    return !s || s.permission === "granted" ? "" : "<span>" + T("app.your_notes_will_not_be_used", { name: esc(s.name) }) + '</span> <button type="button" class="primary" data-notes="reconnect">' + T("app.reconnect_the_notes") + "</button>";
+  }
+
+  // In Options, below those of the AI: the folder of the open game and what is left out of it.
+  function notesOptionsHtml() {
+    if (!aiOn()) return "";
+    const s = notesStatus(), button = (op, text, main) => '<button type="button" data-notes="' + op + '"' + (main ? ' class="primary"' : "") + ">" + text + "</button>";
+    let h = "<h3>" + T("app.obsidian_notes_of_this_game", { name: esc(App.game.datos.nombre) }) + "</h3>";
+    if (!N.vault.available()) return h + "<p><small>" + T("app.this_browser_does_not_let_folders_be") + "</small></p>";
+    h += "<p><small>" + T("app.connect_the_folder_of_your_notes") + "</small></p>";
+    if (!s) return h + '<div class="notes-actions">' + button("connect", T("app.connect_a_folder")) + "</div>";
+    const others = button("connect", T("app.choose_another")) + button("disconnect", T("app.disconnect"));
+    if (s.permission !== "granted") return h + "<p>" + T("app.your_notes_will_not_be_used", { name: esc(s.name) }) + '</p><div class="notes-actions">' + button("reconnect", T("app.reconnect_the_notes"), true) + others + "</div>";
+    const p = N.vault.progress(App.game.datos.id), sum = p.summary;
+    h += '<p role="status">' + T("app.folder_connected", { name: esc(s.name) }) + " " + (sum ? T("app.notes_to_search", { notes: sum.notes }) +
+      (sum.secret ? " " + T("app.secret_notes_left_out", { secret: sum.secret }) : "") + (sum.unread ? " " + T("app.notes_that_could_not_be_read", { unread: sum.unread }) : "") : p.reading && p.total ? T("app.reading_the_notes", { done: p.done, total: p.total }) : T("app.looking_at_the_folder")) + "</p>";
+    if (App.notes.unsaved) h += '<p class="notes-warning">' + T("app.this_browser_will_not_remember_the_folder") + "</p>";
+    h += '<div class="notes-actions">' + others + "</div>";
+    if (!sum) return h;
+    // An excluded folder that is not there is still listed: it has to be unticked by the player.
+    const inside = (f, x) => f !== x && (f.toLowerCase() + "/").startsWith(x.toLowerCase() + "/"), is = (f, x) => f.toLowerCase() === x.toLowerCase();
+    const missing = s.excluded.filter((x) => !sum.folders.some((f) => is(f, x)));
+    if (missing.length) h += '<p class="notes-warning">' + T("app.excluded_folders_that_are_gone", { folders: missing.map((x) => N.language.quotes(esc(x))).join(", ") }) + "</p>";
+    if (sum.folders.length || missing.length) {
+      h += '<details class="help-guide notes-folders"' + (s.excluded.length ? " open" : "") + "><summary>" + T("app.folders_that_are_not_used", { x: s.excluded.length }) + "</summary><div>" + missing.concat(sum.folders).map((f) => {
+        const above = s.excluded.some((x) => inside(f, x)), on = above || s.excluded.some((x) => is(f, x)), parts = f.split("/");
+        return '<label title="' + esc(f) + '" style="--depth: ' + (missing.includes(f) ? 0 : Math.min(parts.length - 1, 4)) + '"><input type="checkbox" data-notes-folder="' + esc(f) + '"' + (on ? " checked" : "") + (above ? " disabled" : "") + "><span>" + esc(missing.includes(f) ? f : parts[parts.length - 1]) + "</span></label>";
+      }).join("") + "</div></details>";
+    }
+    return h + "<p><small>" + T("app.a_note_with_the_tag_secret") + "</small></p>";
+  }
+  // Only this part of the window is drawn again: the list stays open, in its place and with the box that was being used.
+  function drawNotesOptions() {
+    const node = $("#notes-options");
+    if (!node) return;
+    const list = () => node.querySelector(".notes-folders"), before = list(), body = before && before.lastElementChild;
+    const kept = before && { open: before.open, top: body.scrollTop }, focused = node.contains(document.activeElement) ? document.activeElement.dataset : null;
+    node.innerHTML = notesOptionsHtml();
+    if (kept && list()) { list().open = kept.open; list().lastElementChild.scrollTop = kept.top; }
+    const again = focused && Array.from(node.querySelectorAll("[data-notes], [data-notes-folder]")).find((x) => x.dataset.notes === focused.notes && x.dataset.notesFolder === focused.notesFolder);
+    if (again) again.focus({ preventScroll: true });
+  }
+
+  async function notesAction(op) {
+    const game = App.game.datos.id;
+    try {
+      if (op === "connect") await refreshNotes(!(await N.vault.connect(game)));
+      else if (op === "reconnect") { if (!(await N.vault.reconnect(game))) alert(T("app.the_permission_was_not_given")); }
+      else if (op === "disconnect") { if (!confirm(T("app.disconnect_the_notes_from_this_game"))) return; await N.vault.disconnect(game); }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;   // the player closed the browser's window
+      alert(T("app.could_not_use_that_folder", { x: e && e.reason ? notesReason(e.reason) : e && e.message }));
+    }
+    await prepareNotes();
+    refreshAiSend();
+  }
+  async function excludeNotes(field) {
+    const game = App.game.datos.id;
+    const kept = await N.vault.exclude(game, field.dataset.notesFolder, field.checked);
+    await refreshNotes(!kept);
+    await prepareNotes();
+  }
+
   function aiAction(op, id) {
     const game = App.game.datos.id;
     if (op === "cancelar") aiQuery.cancel(game, id);
@@ -981,8 +1097,9 @@ window.Narrador = Narrador;
     else if (op === "pedir") {
       const e = App.game.journalEntry(id);
       if (!e) return;
+      const request = aiRequest(e);
       refreshAiSend();
-      aiQuery.ask(game, id, aiData(e), aiOptions());
+      aiQuery.ask(game, id, () => addNotes(game, request), aiOptions());
     } else if (op === "usar") {
       const e = App.game.journalEntry(id), kept = undecided(id);
       const field = document.querySelector('.journal-note-form[data-mode="interpretar"][data-entry="' + CSS.escape(id) + '"] textarea');
@@ -1370,6 +1487,7 @@ window.Narrador = Narrador;
     App.noteEditor = id ? { id, modo: mode } : null;
     App.aiSend = null;
     repaintJournalStill();
+    if (id && mode === "interpretar" && aiOn()) prepareNotes();
     const t = id && document.querySelector('.journal-note-form[data-entry="' + CSS.escape(id) + '"] textarea');
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollIntoView({ block: "nearest" }); }
   }
@@ -4194,6 +4312,7 @@ window.Narrador = Narrador;
       h += '<p><button data-action="exportar-aprendizaje">' + T("app.export_json") + '</button> <button data-action="olvidar-todo">' + T("app.forget_all") + "</button></p>";
     }
     openDialog(h);
+    if (aiOn()) prepareNotes();
   }
 
   // A line of the preferences, with room for «Saved ✓» and for the reason if the value is not valid.
@@ -4231,7 +4350,7 @@ window.Narrador = Narrador;
       "<li>" + T("app.turn_on_the_server_in_the_developer") + "</li>" +
       "<li>" + T("app.turn_on_cors_enable_cors_in_the") + "</li>" +
       "<li>" + T("app.when_you_finish_turn_cors_off_and") + "</li>" +
-      "</ol><p>" + T("app.the_first_answer_may_take_longer_if") + "</p></details>";
+      "</ol><p>" + T("app.the_first_answer_may_take_longer_if") + '</p></details><div id="notes-options" class="notes-options">' + notesOptionsHtml() + "</div>";
   }
 
   // Entries of the table weighed by an option of type `pesos`.
@@ -8089,6 +8208,7 @@ window.Narrador = Narrador;
       else if (d.noteAbout !== undefined) openNoteEditor(d.noteAbout, "agregar");
       else if (d.interpret !== undefined) openNoteEditor(d.interpret, "interpretar");
       else if (d.ai !== undefined) aiAction(d.ai, d.id);
+      else if (d.notes !== undefined) notesAction(d.notes);
       else if (d.deleteMeaning !== undefined) {
         if (confirm(T("app.delete_this_interpretation_the_roll"))) { App.game.deleteMeaning(d.deleteMeaning); repaintJournalStill(); }
       }

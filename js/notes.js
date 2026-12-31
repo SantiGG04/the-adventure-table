@@ -137,16 +137,15 @@ window.Narrador = Narrador;
   const fileName = (target) => target.split("#")[0].split("/").pop().replace(/\.md$/i, "").trim();
   function decoded(url) { try { return decodeURIComponent(url); } catch (e) { return url; } }
 
-  // The text of a line without the marks of the format. null: it says the title of a hidden note, so none of it can be used.
-  // `hidden`: the keys of the titles that cannot be told.
+  // The text of a line without the marks of the format. `hidden`: the keys of the titles that cannot be told; a link that shows one
+  // leaves OUT in its place, and the phrase it is in is not used.
+  const OUT = "\uE000";
   function cleanLine(line, hidden) {
-    let out = false;
     const link = (target, shown) => {
       const title = keyOf(fileName(target));
-      if (title.trim() && hidden.has(title) && keyOf(shown).includes(title)) out = true;
-      return shown;
+      return title.trim() && hidden.has(title) && keyOf(shown).includes(title) ? OUT : shown;
     };
-    const text = line
+    const text = line.replace(/\uE000/g, "")
       .replace(/!\[\[[^\]]*\]\]/g, " ")
       .replace(/!\[[^\]]*\](?:\((?:[^()]|\([^()]*\))*\)|\[[^\]]*\])/g, " ")
       .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (m, target, alias) => {
@@ -166,14 +165,14 @@ window.Narrador = Narrador;
       .replace(/(^|[^\p{L}\p{N}])_([^_]+)_(?![\p{L}\p{N}])/gu, "$1$2")
       .replace(/::/g, ":")
       .replace(/\\([^\p{L}\p{N}\s])/gu, "$1");
-    if (out) return null;
     const cells = /^\s*\|/.test(text) ? text.split("|").map((c) => c.trim()).filter(Boolean).join(", ") : text;
     const res = cells.replace(/\s+/g, " ").replace(/ ([,.;:!?])/g, "$1").trim();
-    return /[\p{L}\p{N}]/u.test(res) ? res : "";
+    return /[\p{L}\p{N}\uE000]/u.test(res) ? res : "";
   }
 
-  // Does the text write in full the title of a hidden note? Only those of two words or more: one alone («Elena») can be anything.
+  // Does the text link to a hidden note or write its title in full? The latter, only those of two words or more: one alone («Elena») can be anything.
   function saysHidden(text, hidden) {
+    if (text.includes(OUT)) return true;
     if (!hidden.size) return false;
     const words = wordsOf(text);
     for (let i = 0; i < words.length; i++) {
@@ -190,9 +189,9 @@ window.Narrador = Narrador;
     const res = [{ title: "", level: 0, phrases: [] }];
     for (const line of split(raw).body.replace(BLOCKS, "\n").split("\n")) {
       const h = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
-      const text = cleanLine(h ? h[2] : line, secrets), out = text === null || saysHidden(text, secrets);
-      if (h) res.push({ title: out ? "" : text, level: h[1].length, phrases: [] });
-      else if (text && !out) res[res.length - 1].phrases.push(...text.split(/(?<=[.!?…])\s+/));
+      const text = cleanLine(h ? h[2] : line, secrets);
+      if (h) res.push({ title: saysHidden(text, secrets) ? "" : text, level: h[1].length, phrases: [] });
+      else if (text) res[res.length - 1].phrases.push(...text.split(/(?<=[.!?…])\s+/).filter((f) => !saysHidden(f, secrets)));
     }
     return res;
   };
@@ -279,7 +278,8 @@ window.Narrador = Narrador;
   // `said`: key of everything that already goes, so as not to repeat it.
   function excerpt(sections, found, names, sources, said, room) {
     const own = keyOf(found.entry.title);
-    const isNew = (text) => { const k = keyOf(text); return k.split(" ").length < 6 || !said.includes(k); };
+    const seen = new Set();
+    const isNew = (text) => { const k = keyOf(text), again = seen.has(k); seen.add(k); return !again && (k.split(" ").length < 6 || !said.includes(k)); };
     const all = candidates(sections, found).filter((f) => isNew(f.text));
     const written = (list) => {
       let text = "", last = null;

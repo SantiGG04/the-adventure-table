@@ -4254,7 +4254,7 @@
     const b = block(both, "¿Qué le dice el duque a Mara Vell?");
     equal([b.used.map((x) => x.title), /duque|rey/i.test(b.text)], [["Mara Vell"], false], "of a secret note nothing goes: neither its text nor its title");
     const links = block({ "Mara Vell.md": "Posadera. Le teme a [[El duque traidor]].\nSirve a [[Gente/El duque traidor.md|un noble]].\nVio al duque. Sabe lo de El duque traidor.\nCocina bien.\nVer [El duque traidor](El%20duque%20traidor.md).", "El duque traidor.md": "#secreto" }, "¿Mara Vell?");
-    equal([/traidor/i.test(links.text), links.used[0].text], [false, "Sirve a un noble. Cocina bien."], "another note that names a secret one: that line does not go, so its title is not told");
+    equal([/traidor/i.test(links.text), links.used[0].text], [false, "Posadera. Sirve a un noble. Vio al duque. Cocina bien."], "another note that names a secret one: that phrase does not go, so its title is not told");
     equal(block({ "Mara Vell.md": "Va a [[Cripta]].\nCocina." }, "¿Mara Vell?", { hidden: ["DM/Cripta.md"] }).used[0].text, "Cocina.", "…nor that of a note in an excluded folder");
 
     // Cleaning
@@ -4270,6 +4270,7 @@
     equal([mill.startsWith("El molino quemado: Frase de relleno dos"), /uno|tres|espada/.test(mill)], [true, false], "found by a heading: only that section goes");
     equal(block(long, "¿Dónde está la espada en Robledal?").used[0].text.includes("espada rota"), true, "the words of the question also guide which part goes");
     equal(block(long, "¿Robledal?").used[0].text.startsWith("Frase de relleno uno número 0."), true, "only if nothing guides it, the start goes");
+    equal(block({ "Mara Vell.md": "Cocina. Canta.\n- Cocina.\n" }, "¿Mara Vell?").used[0].text, "Cocina. Canta.", "what the note itself repeats goes once");
     const single = block({ "Robledal.md": "palabra ".repeat(500) }, "¿Robledal?").used[0].text;
     equal([single.length <= O.LIMITS.note, single.endsWith("…")], [true, true], "a phrase longer than the limit is cut");
     const many = Object.fromEntries(Array.from({ length: 9 }, (x, i) => ["Torre " + "ABCDEFGHI"[i] + "lta.md", filler(60, "t" + i)]));
