@@ -166,7 +166,7 @@ window.Narrador = Narrador;
     if (!P.validId(id)) throw new Error(T("packs.the_id_can_only_have_lowercase_letters"));
     if (P.available.has(id)) throw new Error(T("packs.there_is_already_a_pack_with_the", { id }));
     return P.saveEdit({
-      formato: FORMAT, id, nombre: name || id, nombre_corto: name || id, version: "1.0.0", idioma: N.language.actual, licencia: "", requiere: [],
+      formato: FORMAT, id, nombre: name || id, nombre_corto: name || id, version: "1.0.0", idioma: N.language.current, licencia: "", requiere: [],
       opciones: {}, estado: { valores: {}, listas: {} }, tablas: {}, procedimientos: {}, textos: {}, reformulaciones: {}, interprete: { atajos: [] },
     });
   };
@@ -208,7 +208,7 @@ window.Narrador = Narrador;
   P.defaultOrder = function (language) {
     const ids = Array.from(P.available.keys()).filter((id) => {
       const d = P.available.get(id).datos;
-      return d.apagado_en_partidas_nuevas !== true && !P.ofOtherLanguage(d, language || N.language.actual);
+      return d.apagado_en_partidas_nuevas !== true && !P.ofOtherLanguage(d, language || N.language.current);
     });
     const res = [], seen = new Set();
     function visit(id, stack) {

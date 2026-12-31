@@ -30,7 +30,7 @@ window.Narrador = Narrador;
   // Each one carries its position in the original text (the normalization keeps the length with `lower`).
   function sheets(text) {
     text = String(text || "");
-    const res = [], common = stops(N.language.partida);
+    const res = [], common = stops(N.language.game);
     const re = /[\p{L}\p{N}]+/gu;
     let m;
     while ((m = re.exec(text))) {

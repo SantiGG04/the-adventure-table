@@ -9,7 +9,7 @@ window.Narrador = Narrador;
 
   // Each language keeps its own: the phrases of one do not help to guess what was meant in another. The Spanish one is the original key.
   const KEYS = { es: "narrador.aprendizaje", en: "narrador.aprendizaje.en" };
-  const key = () => KEYS[N.language.partida] || KEYS.es;
+  const key = () => KEYS[N.language.game] || KEYS.es;
   const FORMAT = 1;
   const MAXIMUM = 2000;
 
@@ -24,7 +24,7 @@ window.Narrador = Narrador;
     es: new Set("hay describi describime describir contame tipo clase algo tiene tienen hace hacen".split(" ")),
     en: new Set("there theres describe tell kind sort type something anything have has look looks make makes".split(" ")),
   };
-  const filler = () => FILLER[N.language.partida] || FILLER.es, generic = () => GENERIC[N.language.partida] || GENERIC.es;
+  const filler = () => FILLER[N.language.game] || FILLER.es, generic = () => GENERIC[N.language.game] || GENERIC.es;
 
   // The words of a key that do say what is being asked about (no filler, no mentions, 4 letters or more).
   function keyWords(key) {

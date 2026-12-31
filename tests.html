@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The Adventure Table · Pruebas</title>
+  <title>The Adventure Table · Tests</title>
   <style>
     body { font: 14px/1.4 system-ui, sans-serif; margin: 1rem; background: #fff; color: #222; }
-    .ok { color: #176b2c; } .mal { color: #b00020; font-weight: 600; } .salto { color: #8a6d00; }
+    .ok { color: #176b2c; } .bad { color: #b00020; font-weight: 600; } .skipped { color: #8a6d00; }
     h2 { font-size: 1rem; margin: 1rem 0 .3rem; }
-    #resumen { font-size: 1.2rem; font-weight: 700; }
+    #summary { font-size: 1.2rem; font-weight: 700; }
   </style>
 </head>
 <body>
-  <h1>Pruebas del motor</h1>
-  <p id="resumen">Corriendo…</p>
-  <div id="salida"></div>
+  <h1>Engine tests</h1>
+  <p id="summary">Running…</p>
+  <div id="output"></div>
 
   <script>var Narrador = { initialLanguage: "es" };</script>
   <script src="js/language.js"></script>

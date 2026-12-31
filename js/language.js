@@ -19,8 +19,8 @@ window.Narrador = Narrador;
   const L = {
     AVAILABLE: [{ id: "es", texto: "Español" }, { id: "en", texto: "English" }],
     textos: {},   // language → { key: text }
-    actual: "es",
-    partida: "es",   // the one of the packs in the open game: it is used to understand what the player writes (the app sets it)
+    current: "es",
+    game: "es",   // the one of the packs in the open game: it is used to understand what the player writes (the app sets it)
   };
 
   const exists = (id) => L.AVAILABLE.some((x) => x.id === id);
@@ -45,10 +45,10 @@ window.Narrador = Narrador;
   L.add = function (id, texts) { L.textos[id] = Object.assign(L.textos[id] || {}, texts); };
 
   // Changes the language while the page is open. What is already drawn does not change: the app reloads the page (see L.save).
-  L.use = function (id) { if (exists(id)) L.actual = id; };
+  L.use = function (id) { if (exists(id)) L.current = id; };
 
-  // Which language the open game is played in (see `partida`).
-  L.playGame = function (id) { L.partida = exists(id) ? id : "es"; };
+  // Which language the open game is played in (see `game`).
+  L.playGame = function (id) { L.game = exists(id) ? id : "es"; };
 
   // Remembers it for the next time the app is opened. Returns whether it could.
   L.save = function (id) {
@@ -70,7 +70,7 @@ window.Narrador = Narrador;
     const t = de(id) !== undefined ? de(id) : de("es");
     return t === undefined ? key : fillIn(t, data);
   };
-  L.t = (key, data) => L.at(L.actual, key, data);
+  L.t = (key, data) => L.at(L.current, key, data);
 
   // The same text in every language. To recognize something the app wrote in a game while it was used in another one.
   L.everyone = (key, data) => L.AVAILABLE.map((x) => L.at(x.id, key, data));
@@ -79,8 +79,8 @@ window.Narrador = Narrador;
   L.quotes = (text) => L.t("language.quoted", { text });
 
   // How decimals and short dates are written. `region`: undefined is the browser's own.
-  L.decimal = (n) => (L.actual === "es" ? String(n).replace(".", ",") : String(n));
-  L.region = () => (L.actual === "es" ? "es-AR" : undefined);
+  L.decimal = (n) => (L.current === "es" ? String(n).replace(".", ",") : String(n));
+  L.region = () => (L.current === "es" ? "es-AR" : undefined);
 
   // Sets the texts of what is written in the HTML: `data-t` (the content) and `data-t-title`, `data-t-placeholder`…
   // (that attribute), each with its key.
@@ -91,7 +91,7 @@ window.Narrador = Narrador;
   };
 
   // `initialLanguage` is set by the test page, which does not depend on the browser's settings.
-  L.actual = L.recognize(N.initialLanguage) || savedValue() || L.fromBrowser(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
+  L.current = L.recognize(N.initialLanguage) || savedValue() || L.fromBrowser(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
 
   N.language = L;
 })(Narrador);

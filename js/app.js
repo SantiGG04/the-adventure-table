@@ -127,7 +127,7 @@ window.Narrador = Narrador;
   // ---------- Startup ----------
 
   async function start() {
-    document.documentElement.lang = N.language.actual;
+    document.documentElement.lang = N.language.current;
     N.language.apply(document);
     // First, where everything is: the browser's database (and the folder, if one was chosen).
     await N.storage.start();
@@ -176,7 +176,7 @@ window.Narrador = Narrador;
   function askLanguages(p) {
     const languages = p.languagesToChoose(), d = $("#dialog");
     if (!languages.length) return;
-    const name = (id) => new Intl.DisplayNames([N.language.actual], { type: "language" }).of(id);   // «inglés», said in the interface language
+    const name = (id) => new Intl.DisplayNames([N.language.current], { type: "language" }).of(id);   // «inglés», said in the interface language
     const names = (ids) => ids.map(shortName).join(", ");
     const option = (id, text, note) => '<div class="option"><button type="button" data-game-language="' + id + '">' + text + "</button><small>" + note + "</small></div>";
     const html = "<h2>" + T("app.this_game_has_packs_in_two_languages") + "</h2><p>" + T("app.it_is_now_played_in_which_ones", { language: name(App.content.idioma) }) + "</p>" +
@@ -4173,13 +4173,13 @@ window.Narrador = Narrador;
   function languageHtml() {
     const caption = Array.from(new Set(N.language.everyone("app.app_language"))).join(" · ");
     return '<div class="option"><label for="choose-language">' + esc(caption) + '</label><select id="choose-language">' +
-      N.language.AVAILABLE.map((x) => '<option value="' + x.id + '"' + (x.id === N.language.actual ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") +
+      N.language.AVAILABLE.map((x) => '<option value="' + x.id + '"' + (x.id === N.language.current ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") +
       "</select><small>" + T("app.changes_the_texts_of_the_app_which") + "</small></div>";
   }
 
   // The texts are read when the page opens: to change them all it has to be reloaded, once what was pending is written.
   async function chooseLanguage(id) {
-    if (!canLeaveSidePanel()) { $("#choose-language").value = N.language.actual; return; }
+    if (!canLeaveSidePanel()) { $("#choose-language").value = N.language.current; return; }
     if (!N.language.save(id)) { alert(T("app.could_not_save_the_language_in_this")); return; }
     await N.storage.ready();
     location.reload();
@@ -4685,7 +4685,7 @@ window.Narrador = Narrador;
         return '<button type="button" data-st="otamano" data-axis="' + axis + '" data-change="' + k + '"' + (no ? ' disabled title="' + T("app.this_dock_runs_along_the", { x: (axisX ? T("app.width") : T("app.height")) }) + '"' : ' title="' + (ref.tipo === "muelles" ? (k > 0 ? T("app.one_square_longer") : T("app.one_square_shorter")) : k > 0 ? (axis === "x" ? T("app.one_square_wider_grows_to_the_right") : T("app.one_square_taller_grows_downwards")) : (axis === "x" ? T("app.one_square_narrower") : T("app.one_square_shorter_2"))) + '"') + ">" + t + "</button>";
       }).join("") + '</span> <button type="button" data-st="oquitar">' + T("app.remove") + '</button> <button type="button" data-st="olisto" title="' + T("app.deselects_it") + '">' + T("app.done") + "</button></p>";
   }
-  // A tap on the settlement's plan with a chosen piece. The terrain is painted in paintSettlement (also by dragging).
+  // A tap on the settlement's plan with a chosen piece. The terrain is painted on pressing, see asPaint (also by dragging).
   function settlementCell(ev) {
     const svg = $(".st-canvas svg");
     if (!svg || !svg.getScreenCTM()) return null;
@@ -5409,7 +5409,7 @@ window.Narrador = Narrador;
       const u = o.celdas[o.celdas.length - 1];
       return !!o.choca && o.tipo === "pasillo" && u[0] === gx && u[1] === gy && o.d1 === (d + 2) % 4;
     };
-    // The sections of the same corridor (see N.dungeon.firstSection) carry the name only once, in the middle square of what
+    // The sections of the same corridor (see N.dungeon.firstSegment) carry the name only once, in the middle square of what
     // is seen of the whole corridor, and its length is that of the whole corridor.
     const segments = new Map();
     for (const el of map.elementos.filter((e) => e.tipo === "pasillo")) {
@@ -5644,7 +5644,7 @@ window.Narrador = Narrador;
             (pq.calle ? "" : ' <button type="button" data-dg="puerta-quitar" ' + k + ' title="' + T("app.a_wall_is_left_where_it_was") + '">' + T("app.remove_from_the_map") + "</button>") + "</p>") + "</div>";
     };
     const typeName ={ sala: T("app.room_3"), pasillo: T("app.corridor_3"), escalera: T("app.stairs_2") };
-    // A corridor made of several sections (see N.dungeon.firstSection) appears once in the list, with the length of what is seen of all of it.
+    // A corridor made of several sections (see N.dungeon.firstSegment) appears once in the list, with the length of what is seen of all of it.
     const firstItem = (e) => e.tipo === "pasillo" ? DG.firstSegment(vis, e) : e;
     const hereRoot = (() => { const a = vis.elementos.find((x) => x.id === hereId); return a ? firstItem(a) : null; })();
     const corridorLength = (e) => { const r = firstItem(e); return vis.elementos.filter((x) => x.tipo === "pasillo" && firstItem(x) === r).reduce((n, x) => n + x.celdas.length, 0); };
@@ -8141,7 +8141,7 @@ window.Narrador = Narrador;
         const n = App.game.datos.nombre.replace(/[^\p{L}\p{N}_-]+/gu, "-");
         download("the-adventure-table-" + n + "-" + new Date().toISOString().slice(0, 10) + ".json", App.game.exportGame());
       }
-      else if (d.action === "exportar-aprendizaje") download("the-adventure-table-correcciones-" + (N.language.partida === "es" ? "" : N.language.partida + "-") + new Date().toISOString().slice(0, 10) + ".json", N.learning.exportGame());
+      else if (d.action === "exportar-aprendizaje") download("the-adventure-table-correcciones-" + (N.language.game === "es" ? "" : N.language.game + "-") + new Date().toISOString().slice(0, 10) + ".json", N.learning.exportGame());
       else if (d.action === "olvidar-todo") { if (confirm(T("app.forget_all_the_learned_corrections"))) { N.learning.deleteAll(); optionsDialog(); } }
       else if (d.forget) { N.learning.remove(d.forget); optionsDialog(); }
       else if (d.action === "importar-partida") chooseFile((t) => importGame(t));
