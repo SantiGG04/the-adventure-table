@@ -320,7 +320,7 @@ window.Narrador = Narrador;
       const gm = def.mapa && def.mapa.generador && def.mapa.generador.mazmorras;
       return gm && gm.rehacer && !hechas.includes(k + ":" + gm.rehacer);
     });
-    if (!pendientes.length || !N.mazmorra) return;
+    if (!pendientes.length || !N.dungeon) return;
     datos.mazmorras_rehechas = hechas.concat(pendientes.map(([k, def]) => k + ":" + def.mapa.generador.mazmorras.rehacer));
     let n = 0, respaldo = null;
     for (const [lista, def] of pendientes) {
@@ -329,9 +329,9 @@ window.Narrador = Narrador;
         !!(datos.mazmorras && datos.mazmorras.mapas.length);
       if (!hay) continue;
       if (respaldo === null) respaldo = p.saveBackup(true);   // reemplaza la de un cambio anterior (pedido del jugador)
-      n += await N.mazmorra.rehacer(p, lista, def, {
+      n += await N.dungeon.redo(p, lista, def, {
         execute: async (proc, entrada) => (await App.motor.execute(proc, entrada)).resultado,
-        dibujar: (nombre, id, lote, terreno, campos) => dibujarEntradaMazmorra(gm.entrada, nombre, id, lote, terreno, campos),
+        draw: (nombre, id, lote, terreno, campos) => dibujarEntradaMazmorra(gm.entrada, nombre, id, lote, terreno, campos),
         newId: U.newId,
       });
     }
@@ -478,7 +478,7 @@ window.Narrador = Narrador;
     if (actual && actual.repetible === false) return "";
     // Una tirada que dibujó en el plano de una mazmorra se rehace en su lugar (ver el clic en `data-reroll`); si después se
     // colocó otra cosa en ese plano, ya no se puede sacar lo suyo sin romper lo de después: no se ofrece.
-    if (e.mazmorra && N.mazmorra && !N.mazmorra.deshacible(App.partida.datos, e.mazmorra)) return "";
+    if (e.mazmorra && N.dungeon && !N.dungeon.undoable(App.partida.datos, e.mazmorra)) return "";
     // Si la tirada mantiene una parte (`conservar_al_repetir`), el paquete puede decir qué hace el botón (ej. «Tirar otros datos del lugar»).
     const c = Object.values(e.conservados || {}).find((x) => x && x.boton);
     return '<button type="button" class="primario tirar-de-nuevo" data-reroll="' + esc(e.id) + '" title="' + esc(c ? c.ayuda || c.boton : T("app.tirar_de_nuevo_con_los_mismos")) + '">' + esc(c ? c.boton : T("app.tirar_de_nuevo")) + "</button>";
@@ -1396,11 +1396,11 @@ window.Narrador = Narrador;
   // Si la tirada dibujó algo en un plano de mazmorra, se muestra ahí mismo (la más reciente de cada plano, con lo nuevo resaltado);
   // las anteriores dejan solo un botón para abrirlo.
   function pintarPlanoEnEntrada(e) {
-    if (!e.mazmorra || !N.mazmorra) return "";
+    if (!e.mazmorra || !N.dungeon) return "";
     return Object.keys(e.mazmorra.despues || {}).map((id) => pintarPlanoDeEntrada(e, id)).join("");
   }
   function pintarPlanoDeEntrada(e, id) {
-    const mapa = N.mazmorra.find(App.partida.datos, id);
+    const mapa = N.dungeon.find(App.partida.datos, id);
     if (!mapa) return "";
     const ultima = [...App.partida.datos.diario].reverse().find((x) => !x.descartada && x.mazmorra && x.mazmorra.despues && id in x.mazmorra.despues);
     if (ultima && ultima.id === e.id) {
@@ -3124,7 +3124,7 @@ window.Narrador = Narrador;
     let lineas, sugerencias = (info.sugerencias || []).slice(), error = null, cambioMapa = null, avisosAyuda = [], rastro = null, botones = null, conservados = null, ofertas = [];
     // Al reemplazar una tirada, lo que dibujó en el mapa de mazmorra se saca antes de volver a tirar (así no queda duplicado).
     if (info.reemplaza) App.partida.discard(info.reemplaza);
-    const marcaMapa = N.mazmorra ? N.mazmorra.mark(App.partida.datos) : null;
+    const marcaMapa = N.dungeon ? N.dungeon.mark(App.partida.datos) : null;
     App.marcaMapa = marcaMapa;   // lo que dibuje el mapa al crecer en el medio no es de esta tirada (ver dibujarEntradaMazmorra)
     // Si esta jugada cierra la escena abierta, se anota cuál (el diario ofrece «Reabrir escena» en ese mensaje).
     const escenaAntes = App.partida.currentScene(), abiertaAntes = !!(escenaAntes && escenaAntes.abierta);
@@ -3134,7 +3134,7 @@ window.Narrador = Narrador;
     let movio = [];
     try {
       const r = await App.motor.execute(proc, entrada);
-      if (marcaMapa) cambioMapa = N.mazmorra.diferencia(marcaMapa, App.partida.datos);
+      if (marcaMapa) cambioMapa = N.dungeon.difference(marcaMapa, App.partida.datos);
       lineas = r.lineas;
       avisosAyuda = r.avisos || [];
       rastro = { tiradas: r.tiradas || [], elegidos: r.elegidos || [] };   // qué salió, para las «Pistas»
@@ -3894,7 +3894,7 @@ window.Narrador = Narrador;
       ? T("app.mover_esta_partida_a_la_carpeta", { nombre: c.nombre })
       : T("app.mover_esta_partida_a_chrome_se", { nombre: c.nombre }))) return;
     if (id === App.partida.datos.id) App.partida.save();
-    try { await N.storage.mover(id, a); }
+    try { await N.storage.move(id, a); }
     catch (e) { alert(T("app.no_se_pudo_mover_la_partida", { x: (e && e.message) })); }
     liberado();
   }
@@ -4395,7 +4395,7 @@ window.Narrador = Narrador;
   // Devuelve { cfg, def, tamano, terreno } si el elemento puede tener plano (su tamaño está entre los del paquete), si no null.
   function infoAsentamiento(lista, el) {
     const def = App.contenido.estado.listas[lista], cfg = def && def.mapa && def.mapa.asentamiento;
-    if (!cfg || !N.asentamiento || !el) return null;
+    if (!cfg || !N.settlement || !el) return null;
     const campos = conCamposEfectivos(lista, el).campos;
     const tamano = String(campos[cfg.campo || "tamano"] || "");
     if (!tamano || !(cfg.tamanos || {})[tamano]) return null;
@@ -4412,10 +4412,10 @@ window.Narrador = Narrador;
   // Pone al día los espacios del plano de un asentamiento (a cada punto de interés que no tenía le da un espacio libre al azar;
   // los borrados, tachados o que se fueron a otro lado liberan el suyo) y devuelve { inf, plano, pt, sinLugar }, o null si no tiene plano.
   function espaciosDeAsentamiento(lista, el) {
-    const inf = infoAsentamiento(lista, el), plano = inf && N.asentamiento.ofPlace(App.partida.datos, el.id);
+    const inf = infoAsentamiento(lista, el), plano = inf && N.settlement.ofPlace(App.partida.datos, el.id);
     if (!plano) return null;
     const pt = puntosDeAsentamiento(lista, el, inf);
-    const r = N.asentamiento.sync(plano, pt.vivos.map((x) => x.id), pt.tachados.map((x) => x.id));
+    const r = N.settlement.sync(plano, pt.vivos.map((x) => x.id), pt.tachados.map((x) => x.id));
     if (r.cambio) App.partida.save();
     return { inf, plano, pt, withoutPlace: r.withoutPlace };
   }
@@ -4428,7 +4428,7 @@ window.Narrador = Narrador;
       const ids = new Set(Object.keys(App.contenido.estado.listas).flatMap((lk) => App.partida.list(lk).map((x) => x.id)));
       for (const m of mz.mapas.filter((x) => x.interior && !x.base && x.lugar && !ids.has(x.lugar))) N.interior.remove(App.partida.datos, m.lugar);
       // Los puntos de interés que se borraron dejan su sala.
-      if (N.mazmorra.olvidarPuntos(App.partida.datos, (id) => ids.has(id))) App.partida.save();
+      if (N.dungeon.forgetPoints(App.partida.datos, (id) => ids.has(id))) App.partida.save();
     }
     const st = App.partida && App.partida.datos.asentamientos;
     if (!st || !Array.isArray(st.planos) || !st.planos.length || !App.contenido) return;
@@ -4444,7 +4444,7 @@ window.Narrador = Narrador;
   // Si el plano quedó de otro tamaño o con otra cantidad de espacios que lo que admite el asentamiento ahora: un aviso (si no, "").
   function avisoPlanoAsentamiento(lista, el, inf, plano) {
     const cap = inf.def.capacidad ? App.partida.capacity(lista, el, inf.def) : null;
-    const nEsp = N.asentamiento.numerosDeEspacios(plano).length;
+    const nEsp = N.settlement.spaceNumbers(plano).length;
     const otroTam = plano.tamano && plano.tamano !== inf.tamano, otraCant = cap && cap.max !== nEsp;
     if (!otroTam && !otraCant) return "";
     return T("app.el_plano_se_hizo_cuando_era", { textoValorCampo: textoValorCampo(inf.def, inf.cfg.campo || "tamano", plano.tamano || inf.tamano).toLowerCase(), nEsp, x: (cap ? " " + T("app.y_ahora_admite_puntos_de_interes", { max: cap.max }) : "") });
@@ -4453,15 +4453,15 @@ window.Narrador = Narrador;
   // En la ficha de un punto de interés (un lugar «dentro» de un asentamiento con plano): en qué espacio del plano está, y para cambiarlo.
   function pintarEspacioFicha(lista, el) {
     const def = App.contenido.estado.listas[lista], cap = def && def.capacidad;
-    if (!cap || !N.asentamiento || !el) return "";
+    if (!cap || !N.settlement || !el) return "";
     const padreId = String((el.campos || {})[cap.dentro || "dentro"] || ""), padre = padreId && App.partida.list(lista).find((x) => x.id === padreId);
     const es = padre && espaciosDeAsentamiento(lista, padre);
     if (!es) return "";
-    const AS = N.asentamiento, titulo = "<h3>" + T("app.espacio_en_el_plano_de", { nombreVisible: esc(nombreVisible(lista, padre)) }) + "</h3>";
+    const AS = N.settlement, titulo = "<h3>" + T("app.espacio_en_el_plano_de", { nombreVisible: esc(nombreVisible(lista, padre)) }) + "</h3>";
     if (el.cerrado) return titulo + '<p class="suave"><small>' + T("app.esta_tachado_no_ocupa_ningun_espacio") + "</small></p>";
-    const mio = AS.espacioDe(es.plano, el.id), ocupa = {};
-    for (const x of es.pt.vivos) { const n = AS.espacioDe(es.plano, x.id); if (n) ocupa[n] = x; }
-    const opciones = (mio ? "" : '<option value="" selected>' + T("app.sin_espacio_el_plano_esta_lleno") + "</option>") + AS.numerosDeEspacios(es.plano).map((n) => {
+    const mio = AS.spaceOf(es.plano, el.id), ocupa = {};
+    for (const x of es.pt.vivos) { const n = AS.spaceOf(es.plano, x.id); if (n) ocupa[n] = x; }
+    const opciones = (mio ? "" : '<option value="" selected>' + T("app.sin_espacio_el_plano_esta_lleno") + "</option>") + AS.spaceNumbers(es.plano).map((n) => {
       const o = ocupa[n];
       const txt = T("app.espacio", { n }) + (!o ? " " + T("app.libre") : o.id === el.id ? " " + T("app.aca") : " " + T("app.se_intercambian", { nombreVisible: nombreVisible(lista, o) }));
       return '<option value="' + n + '"' + (n === mio ? " selected" : "") + ">" + esc(txt) + "</option>";
@@ -4477,7 +4477,7 @@ window.Narrador = Narrador;
     const titulo = inf.cfg.texto || T("app.plano_del_asentamiento");
     let estado = T("app.todavia_no_tiene_plano_es_opcional");
     if (plano) {
-      const nEsp = N.asentamiento.numerosDeEspacios(plano).length, nOcup = es.pt.vivos.length - es.withoutPlace.length, aviso = avisoPlanoAsentamiento(lista, el, inf, plano);
+      const nEsp = N.settlement.spaceNumbers(plano).length, nOcup = es.pt.vivos.length - es.withoutPlace.length, aviso = avisoPlanoAsentamiento(lista, el, inf, plano);
       estado = T("app.ya_tiene_plano_de_espacio_ocupado", { nOcup, nEsp }) +
         (es.withoutPlace.length ? " " + T("app.sin_espacio_por_falta_de_lugar", { sinLugar: es.withoutPlace.map((id) => { const x = es.pt.vivos.find((v) => v.id === id); return esc(x ? nombreVisible(lista, x) : id); }).join(", ") }) : "") +
         (aviso ? '</p><p class="aviso">' + esc(aviso) : "");
@@ -4491,7 +4491,7 @@ window.Narrador = Narrador;
   function generarPlanoAsentamiento(lista, el) {
     const inf = infoAsentamiento(lista, el);
     if (!inf) return null;
-    const AS = N.asentamiento;
+    const AS = N.settlement;
     const cap = inf.def.capacidad ? App.partida.capacity(lista, el, inf.def) : null;
     const plano = AS.generate(AS.params(inf.cfg, inf.tamano, inf.terreno), cap ? cap.max : 0);
     plano.tamano = inf.tamano;
@@ -4536,7 +4536,7 @@ window.Narrador = Narrador;
       if (padre && (info = infoAsentamiento(lista, padre))) break;
     }
     if (!info) return { tamano: "" };
-    const plano = N.asentamiento.ofPlace(App.partida.datos, padre.id), n = plano && N.asentamiento.espacioDe(plano, el.id);
+    const plano = N.settlement.ofPlace(App.partida.datos, padre.id), n = plano && N.settlement.spaceOf(plano, el.id);
     const e = n && (plano.edificios || []).find((x) => x.destacado && x.espacio === n);
     return { tamano: info.tamano, plano, edificio: e || null };
   }
@@ -4559,16 +4559,16 @@ window.Narrador = Narrador;
     const tipo = String(campos[ci.cfg.campo] || "") || N.packs.valueFromNotes(ci.def, ci.cfg.campo, el.notas);
     const ed = edificioDe(lista, el), e = ed.edificio;
     I.remove(datos, el.id);
-    const res = I.generate(datos, { nombre: nombreVisible(lista, el), lugar: el.id, cfg: ci.cfg, tipo, tamano: ed.tamano, w: e ? e.w : 1, h: e ? e.h : 1, frente: e ? I.frente(ed.plano, e) : 2 });
+    const res = I.generate(datos, { nombre: nombreVisible(lista, el), lugar: el.id, cfg: ci.cfg, tipo, tamano: ed.tamano, w: e ? e.w : 1, h: e ? e.h : 1, front: e ? I.front(ed.plano, e) : 2 });
     if (!res) return null;
     const raiz = res.raiz, gen = raiz.gen, ui = App.motor.ui;
-    const nHab = res.habitaciones.length;
+    const nHab = res.rooms.length;
     raiz.resumen = (tipo ? textoValorCampo(ci.def, ci.cfg.campo, tipo) + " · " : "") + nHab + (nHab === 1 ? " " + T("app.habitacion") : " " + T("app.habitaciones")) + (res.pisos > 1 ? " " + T("app.en_pisos", { pisos: res.pisos }) : "");
     let entrada = null;
     App.ocupado = true;
     App.motor.ui = Object.assign({}, ui, { question: async () => null, context: async () => null });
     try {
-      for (const h of res.habitaciones) {
+      for (const h of res.rooms) {
         if (!ci.cfg.procedimiento || !App.contenido.procedimientos[ci.cfg.procedimiento]) break;
         const r = await App.motor.execute(ci.cfg.procedimiento, { habitacion: h.nombre, medidas: h.medidas, entrada: h.entrada, lugar: nombreVisible(lista, el), ficha_lista: lista, ficha_id: el.id });
         const x = { lineas: (r.lineas || []).filter((l) => l.tipo !== "ayuda"), rastro: { tiradas: r.tiradas || [], elegidos: r.elegidos || [] }, sugerencias: r.sugerencias || [] };
@@ -4586,7 +4586,7 @@ window.Narrador = Narrador;
   function abrirInterior(lista, el) {
     const r = N.interior.ofPlace(App.partida.datos, el.id);
     if (!r) return false;
-    N.mazmorra.state(App.partida.datos).actual = r.id;
+    N.dungeon.state(App.partida.datos).actual = r.id;
     App.mz = Object.assign(App.mz || {}, { zoomManual: false });
     dialogoMazmorra({ sel: null });
     return true;
@@ -4611,19 +4611,19 @@ window.Narrador = Narrador;
   function dialogoAsentamiento(lista, id, op) {
     const el = App.partida.list(lista).find((x) => x.id === id), inf = infoAsentamiento(lista, el);
     const st = App.as = Object.assign({ zoom: null }, App.as && App.as.id === id ? App.as : {}, { id, lista, msg: "" }, op || {});
-    const plano = inf && N.asentamiento.ofPlace(App.partida.datos, id);
+    const plano = inf && N.settlement.ofPlace(App.partida.datos, id);
     const reabrir = () => { if (App.partida.list(lista).some((x) => x.id === id)) dialogoAsentamiento(lista, id); else return false; };
     if (!inf || !plano) { abrirLateral("asentamiento:" + id, T("app.plano"), '<div class="dlg-asentamiento"><h2>' + T("app.plano_del_asentamiento") + '</h2><p class="vacio">' + T("app.este_lugar_no_tiene_plano") + "</p></div>", reabrir); return; }
     const nombre = nombreVisible(lista, el);
     const tamTxt = textoValorCampo(inf.def, inf.cfg.campo || "tamano", inf.tamano);
-    const es = espaciosDeAsentamiento(lista, el), AS = N.asentamiento;
+    const es = espaciosDeAsentamiento(lista, el), AS = N.settlement;
     const ocupan = {};
-    for (const x of es.pt.vivos) { const n = AS.espacioDe(plano, x.id); if (n) ocupan[n] = nombreVisible(lista, x); }
-    const nEsp = AS.numerosDeEspacios(plano).length, nOcup = Object.keys(ocupan).length;
+    for (const x of es.pt.vivos) { const n = AS.spaceOf(plano, x.id); if (n) ocupan[n] = nombreVisible(lista, x); }
+    const nEsp = AS.spaceNumbers(plano).length, nOcup = Object.keys(ocupan).length;
     const sub = T("app.de_espacio_ocupado_por_puntos_de", { tamTxt, nOcup, nEsp });
     const aviso = avisoPlanoAsentamiento(lista, el, inf, plano);
     const colores = Object.assign({}, inf.cfg.colores || {}, ((inf.cfg.terrenos || {})[plano.terreno] || {}).colores || {});
-    const W = plano.lado * N.asentamiento.C, z = st.zoom || 1;
+    const W = plano.lado * N.settlement.C, z = st.zoom || 1;
     const P = st.paneles = st.paneles || {};
     const h = '<div class="dlg-asentamiento con-lienzo"><div class="mapa-cab"><h2>' + esc(nombre) + '</h2><span class="suave">' + esc(sub) + "</span>" +
       '<span class="mz-grupo"><button type="button" data-as="otro" data-lista="' + esc(lista) + '" data-id="' + esc(id) + '" title="' + T("app.tira_un_plano_nuevo_para_este") + '">' + T("app.otro_plano") + "</button></span>" +
@@ -4639,7 +4639,7 @@ window.Narrador = Narrador;
       (st.msg ? '<p class="mz-msg" role="status">' + esc(st.msg) + "</p>" : "") +
       controlesObjetoAs(plano, st) +
       // Las fichas del jugador van encima del dibujo (dentro del mismo svg, para que se muevan y escalen con él).
-      '<div class="as-lienzo' + (st.pieza ? " as-colocando" + (st.pieza.p.tipo === "terreno" ? " as-pintando" : "") : "") + '">' + AS.svg(plano, { colores, titulo: nombre, subtitulo: tamTxt, ancho: W * z, espacios: ocupan, resaltar: st.resaltar || 0 }).replace(/<\/svg>$/, marcoObjetoAs(plano, st.osel) + svgFichas(plano.fichas, AS.C, st.fsel) + "</svg>") + "</div></div>";
+      '<div class="as-lienzo' + (st.pieza ? " as-colocando" + (st.pieza.p.tipo === "terreno" ? " as-pintando" : "") : "") + '">' + AS.svg(plano, { colores, titulo: nombre, subtitle: tamTxt, ancho: W * z, espacios: ocupan, highlight: st.highlight || 0 }).replace(/<\/svg>$/, marcoObjetoAs(plano, st.osel) + svgFichas(plano.fichas, AS.C, st.fsel) + "</svg>") + "</div></div>";
     const previo = $(".as-lienzo"), pos = previo ? [previo.scrollLeft, previo.scrollTop] : null;
     abrirLateral("asentamiento:" + id, T("app.plano_2", { nombre }), h, reabrir, () => {
       $("#lateral-extra").innerHTML = [["fichas", T("app.fichas"), T("app.agregar_y_borrar_fichas_de_jugador")], ["piezas", T("app.piezas"), T("app.pintar_el_terreno_y_poner_casas")], ["notas", T("app.notas"), T("app.notas_de_cada_punto_de_interes")], ["ayuda", T("app.ayuda"), T("app.como_se_usa_el_plano")]]
@@ -4669,14 +4669,14 @@ window.Narrador = Narrador;
   const nombreObjetoAs = (ref, o) => ref.tipo === "cultivos" ? T("app.cultivo") : ref.tipo === "muelles" ? T("app.muelle") : o.destacado ? T("app.espacio_punto_de_interes", { espacio: o.espacio }) : o.forma === "carpa" ? T("app.carpa") : T("app.casa");
   // La construcción elegida: un marco en el dibujo y, arriba, los botones para moverla, cambiarle el tamaño o quitarla.
   function marcoObjetoAs(plano, ref) {
-    const AS = N.asentamiento, o = ref && AS.object(plano, ref), C = AS.C;
+    const AS = N.settlement, o = ref && AS.object(plano, ref), C = AS.C;
     if (!o) return "";
     let x0 = o.x, y0 = o.y, x1 = o.x + (o.w || 1), y1 = o.y + (o.h || 1);
     if (ref.tipo === "muelles") { const v = AS.DIR[o.d], fx = o.x + v[0] * (o.largo || 1), fy = o.y + v[1] * (o.largo || 1); x0 = Math.min(o.x, fx); y0 = Math.min(o.y, fy); x1 = Math.max(o.x, fx) + 1; y1 = Math.max(o.y, fy) + 1; }
     return '<rect class="as-sel" x="' + (x0 * C - 2) + '" y="' + (y0 * C - 2) + '" width="' + ((x1 - x0) * C + 4) + '" height="' + ((y1 - y0) * C + 4) + '" fill="none" stroke="#c2362b" stroke-width="2.5" stroke-dasharray="6 4"/>';
   }
   function controlesObjetoAs(plano, st) {
-    const AS = N.asentamiento, ref = st.osel, o = ref && AS.object(plano, ref);
+    const AS = N.settlement, ref = st.osel, o = ref && AS.object(plano, ref);
     if (!o) return "";
     const ejeX = ref.tipo === "muelles" ? AS.DIR[o.d][0] !== 0 : null;
     return '<p class="mz-mover as-elegido">' + T("app.mover_2", { nombreObjetoAs: esc(nombreObjetoAs(ref, o)) }) + " " + [["◀", -1, 0, T("app.a_la_izquierda")], ["▲", 0, -1, T("app.hacia_arriba")], ["▼", 0, 1, T("app.hacia_abajo")], ["▶", 1, 0, T("app.a_la_derecha")]].map(([t, dx, dy, tt]) => '<button type="button" data-as="omover" data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.un_cuadrado", { tt }) + '" aria-label="' + T("app.mover_3", { tt }) + '">' + t + "</button>").join("") +
@@ -4692,23 +4692,23 @@ window.Narrador = Narrador;
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
     const q = pt.matrixTransform(svg.getScreenCTM().inverse());
-    return [Math.floor(q.x / N.asentamiento.C), Math.floor(q.y / N.asentamiento.C)];
+    return [Math.floor(q.x / N.settlement.C), Math.floor(q.y / N.settlement.C)];
   }
   function pasoAsentamiento(plano) {
     const h = (App.asHist = App.asHist || {}), pila = (h[App.as.id] = h[App.as.id] || []);
-    pila.push(N.asentamiento.foto(plano));
+    pila.push(N.settlement.snapshot(plano));
     if (pila.length > 30) pila.shift();
   }
   function usarPiezaAs(ev) {
-    const AS = N.asentamiento, st = App.as, pl = st && AS.ofPlace(App.partida.datos, st.id), pz = st && st.pieza, c = celdaAsentamiento(ev);
+    const AS = N.settlement, st = App.as, pl = st && AS.ofPlace(App.partida.datos, st.id), pz = st && st.pieza, c = celdaAsentamiento(ev);
     if (!pl || !pz || !c) return;
     const [x, y] = c, repintar = (op) => dialogoAsentamiento(st.lista, st.id, op);
-    if (pz.p.tipo === "elegir") { const ref = AS.objetoEn(pl, x, y); repintar({ osel: ref, msg: ref ? "" : T("app.ahi_no_hay_ninguna_construccion") }); return; }
+    if (pz.p.tipo === "elegir") { const ref = AS.objectAt(pl, x, y); repintar({ osel: ref, msg: ref ? "" : T("app.ahi_no_hay_ninguna_construccion") }); return; }
     if (pz.p.tipo === "quitar") {
-      const ref = AS.objetoEn(pl, x, y);
+      const ref = AS.objectAt(pl, x, y);
       if (!ref) { repintar({ msg: T("app.ahi_no_hay_ninguna_construccion") }); return; }
       const nom = nombreObjetoAs(ref, AS.object(pl, ref));
-      pasoAsentamiento(pl); AS.quitarObjeto(pl, ref); App.partida.save();
+      pasoAsentamiento(pl); AS.removeObject(pl, ref); App.partida.save();
       repintar({ osel: null, msg: T("app.se_quito", { nom: nom.toLowerCase() }) });
       return;
     }
@@ -4736,8 +4736,8 @@ window.Narrador = Narrador;
 
   function pintarPlanoMazmorraFicha(lista, el) {
     const def = App.contenido.estado.listas[lista], cond = def && def.mapa && def.mapa.mazmorra;
-    if (!cond || !N.mazmorra || !(cond.valores || []).includes(String((el.campos || {})[cond.campo] || ""))) return "";
-    const m = N.mazmorra.ofPlace(App.partida.datos, el, false);
+    if (!cond || !N.dungeon || !(cond.valores || []).includes(String((el.campos || {})[cond.campo] || ""))) return "";
+    const m = N.dungeon.ofPlace(App.partida.datos, el, false);
     const n = m ? m.elementos.length : 0;
     return "<h3>" + T("app.plano_de_la_mazmorra") + "</h3><p>" + (n ? T("app.sala_s_pasillo_s_o_escalera", { n }) : T("app.todavia_no_hay_nada_dibujado")) + " " + T("app.las_tiradas_de_sala_y_pasillo") + "</p>" +
       '<p><button type="button" data-mz="ficha" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">' + T("app.abrir_el_plano_3") + "</button></p>";
@@ -4753,32 +4753,32 @@ window.Narrador = Narrador;
   }
   // El plano de entrada de un lugar de afuera: el de su mazmorra (según `mapa.mazmorra`) o su plano interior. null si no tiene.
   function planoDePadre(lista, padre) {
-    if (!padre || !N.mazmorra) return null;
+    if (!padre || !N.dungeon) return null;
     const datos = App.partida.datos, def = App.contenido.estado.listas[lista], cond = def && def.mapa && def.mapa.mazmorra;
     const esMz = cond && (cond.valores || []).includes(String(conCamposEfectivos(lista, padre).campos[cond.campo] || ""));
-    return N.mazmorra.planoDeLugar(datos, padre.id) || (esMz ? N.mazmorra.ofPlace(datos, padre, false) : null);
+    return N.dungeon.planOfPlace(datos, padre.id) || (esMz ? N.dungeon.ofPlace(datos, padre, false) : null);
   }
   // El lugar de afuera (el de «dentro») de un elemento, y su plano, si lo tiene: { padre, plano } o null.
   function padreConPlano(lista, el) {
     const cfg = configPuntosMz(lista);
     const pid = cfg && el ? String((el.campos || {})[cfg.dentro] || "") : "", padre = pid && App.partida.list(lista).find((x) => x.id === pid);
     const plano = padre && planoDePadre(lista, padre);
-    return plano ? { padre, plano } : null;
+    return plano ? { parentItem: padre, plano } : null;
   }
   // Un lugar recién anotado mientras estás en una mazmorra (el último lugar mencionado, `antes`, es la mazmorra o algo ligado a
   // ella): queda dentro de la mazmorra, con los datos de `mapa.mazmorra.puntos`, y ligado a donde «Estás acá». Si ya trae
   // otro tipo u otro «dentro», no se toca. Devuelve «S2 de «Cueva»» (para el aviso) o "".
   function ligarSiEnMazmorra(lista, el, antes) {
-    const cfg = configPuntosMz(lista), MZ = N.mazmorra, datos = App.partida.datos;
+    const cfg = configPuntosMz(lista), MZ = N.dungeon, datos = App.partida.datos;
     if (!cfg || !el || !antes || antes.id === el.id) return "";
-    const ligado = MZ.puntoDe(datos, antes.id);
+    const ligado = MZ.pointOf(datos, antes.id);
     const raiz = MZ.root(datos, planoDePadre(lista, antes) || (ligado && ligado.mapa));
     const a = raiz && raiz.aqui, mapa = a && MZ.find(datos, a.mapa), aquiId = mapa && MZ.here(datos, mapa);
     if (!aquiId || !raiz.lugar) return "";
     const campos = el.campos || {}, libre = (k, v) => !String(campos[k] || "") || String(campos[k]) === String(v);
     if (!Object.entries(cfg.campos).every(([k, v]) => libre(k, v)) || !libre(cfg.dentro, raiz.lugar)) return "";
     App.partida.edit(lista, el.id, { campos: Object.assign({}, campos, cfg.campos, { [cfg.dentro]: raiz.lugar }) });
-    MZ.ligarPunto(datos, el.id, mapa.id, aquiId);
+    MZ.linkPoint(datos, el.id, mapa.id, aquiId);
     const e = mapa.elementos.find((x) => x.id === aquiId);
     return (e ? e.etiqueta : "") + " " + T("app.de_3", { nombre: raiz.nombre.replace(/ · .*$/, "") });
   }
@@ -4793,15 +4793,15 @@ window.Narrador = Narrador;
   function pintarSalaFicha(lista, el) {
     const pp = padreConPlano(lista, el);
     if (!pp) return "";
-    const MZ = N.mazmorra, datos = App.partida.datos, raiz = MZ.root(datos, pp.plano), interior = !!raiz.interior;
-    const titulo = "<h3>" + (interior ? T("app.habitacion_2") : T("app.sala")) + " " + T("app.en_el_plano_de", { nombreVisible: esc(nombreVisible(lista, pp.padre)) }) + "</h3>";
-    const p = MZ.puntoDe(datos, el.id), mio = p && MZ.root(datos, p.mapa) === raiz ? p.mapa.id + "|" + p.el.id : "";
+    const MZ = N.dungeon, datos = App.partida.datos, raiz = MZ.root(datos, pp.plano), interior = !!raiz.interior;
+    const titulo = "<h3>" + (interior ? T("app.habitacion_2") : T("app.sala")) + " " + T("app.en_el_plano_de", { nombreVisible: esc(nombreVisible(lista, pp.parentItem)) }) + "</h3>";
+    const p = MZ.pointOf(datos, el.id), mio = p && MZ.root(datos, p.mapa) === raiz ? p.mapa.id + "|" + p.el.id : "";
     const niveles = MZ.levels(datos, raiz), varios = niveles.length > 1;
-    const nombreNivel = (n) => interior ? N.interior.nombrePiso(n) : MZ.nombreNivel(n);
+    const nombreNivel = (n) => interior ? N.interior.floorName(n) : MZ.levelName(n);
     const tipo = { sala: interior ? T("app.habitacion") : T("app.sala_2"), pasillo: T("app.pasillo"), escalera: T("app.escaleras") };
     let opciones = '<option value=""' + (mio ? "" : " selected") + ">" + T("app.ninguna_2") + "</option>";
     for (const m of niveles) {
-      const vis = MZ.vista(datos, m), els = vis.elementos.filter((e) => !e.apagado && !e.sigue);
+      const vis = MZ.view(datos, m), els = vis.elementos.filter((e) => !e.off && !e.sigue);
       if (mio && mio.startsWith(m.id + "|") && !els.some((e) => m.id + "|" + e.id === mio)) els.push(p.el);
       if (!els.length) continue;
       const ops = els.map((e) => '<option value="' + esc(m.id + "|" + e.id) + '"' + (m.id + "|" + e.id === mio ? " selected" : "") + ">" + esc(e.etiqueta + " (" + tipo[e.tipo] + ")") + "</option>").join("");
@@ -5113,7 +5113,7 @@ window.Narrador = Narrador;
 
   // Metros por cuadrado: 3 en las mazmorras; en el plano interior de un punto de interés, lo que dice el paquete (ej. 1,5).
   function escalaMazmorra(mapa) {
-    const r = mapa && N.mazmorra.root(App.partida.datos, mapa);
+    const r = mapa && N.dungeon.root(App.partida.datos, mapa);
     return (r && r.interior && Number(r.interior.escala)) || 3;
   }
   const metrosMz = (n, esc) => N.language.decimal(Math.round(n * esc * 10) / 10);
@@ -5124,10 +5124,10 @@ window.Narrador = Narrador;
   // de la ficha va en proporción al cuadrado de la mazmorra); `fsel`, la elegida; `compacto`, sin poder tocarlas (miniaturas).
   // Si hay más de una del mismo color, llevan su número.
   function svgFichas(fichas, C, fsel, compacto) {
-    const MZ = N.mazmorra, f = (n) => n.toFixed(1), k = C / MZ_C;
+    const MZ = N.dungeon, f = (n) => n.toFixed(1), k = C / MZ_C;
     let s = "";
     for (const fi of fichas || []) {
-      const col = MZ.COLORES.find((c) => c.id === fi.color) || MZ.COLORES[0], tam = MZ.TAMANOS.find((t) => t.id === fi.tam) || MZ.TAMANOS[1], r = tam.r * k;
+      const col = MZ.COLORS.find((c) => c.id === fi.color) || MZ.COLORS[0], tam = MZ.SIZES.find((t) => t.id === fi.tam) || MZ.SIZES[1], r = tam.r * k;
       const varias = fichas.filter((q) => q.color === fi.color).length > 1, nom = col.nombre + (varias ? " " + (fi.n || 1) : "");
       const claro = col.id === "blanco" || col.id === "amarillo";
       s += '<g class="mz-ficha-g' + (fsel === fi.id && !compacto ? " mz-ficha-sel" : "") + '"' + (compacto ? "" : ' data-mz-ficha="' + fi.id + '" tabindex="0"') + '><title>' + esc(T("app.ficha", { nom: nom.toLowerCase(), nombre: tam.nombre.toLowerCase() })) + '</title>' +
@@ -5142,11 +5142,11 @@ window.Narrador = Narrador;
   function tableroFichas(t) {
     const enAs = t ? !!t.closest(".as-lienzo") : !!$(".as-lienzo");
     if (enAs) {
-      const pl = App.as && N.asentamiento.ofPlace(App.partida.datos, App.as.id);
-      return pl ? { mapa: pl, C: N.asentamiento.C, st: App.as, repintar: (op) => dialogoAsentamiento(App.as.lista, App.as.id, op) } : null;
+      const pl = App.as && N.settlement.ofPlace(App.partida.datos, App.as.id);
+      return pl ? { mapa: pl, C: N.settlement.C, st: App.as, repintar: (op) => dialogoAsentamiento(App.as.lista, App.as.id, op) } : null;
     }
     if (t ? !t.closest(".mz-lienzo") : !$(".mz-lienzo")) return null;
-    const mp = N.mazmorra.current(App.partida.datos);
+    const mp = N.dungeon.current(App.partida.datos);
     return mp ? { mapa: mp, C: MZ_C, st: App.mz = App.mz || {}, repintar: (op) => dialogoMazmorra(op) } : null;
   }
 
@@ -5171,7 +5171,7 @@ window.Narrador = Narrador;
 
   // Tocar el plano con una pieza elegida: la pone en el cuadrado tocado; `lado` es el borde de ese cuadrado más cerca del toque.
   function colocarPiezaMz(ev, svg) {
-    const MZ = N.mazmorra, datos = App.partida.datos, mp = MZ.current(datos), pz = App.mz.pieza;
+    const MZ = N.dungeon, datos = App.partida.datos, mp = MZ.current(datos), pz = App.mz.pieza;
     if (!mp || !pz || !svg.getScreenCTM()) return;
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
@@ -5181,35 +5181,35 @@ window.Narrador = Narrador;
     // El círculo de una salida está sobre el borde: tocarlo es salir de ahí (para una sala, un pasillo o unas escaleras).
     const ts = ev.target.closest("[data-mz-salida]"), sal = ts && pz.p.tipo !== "puerta" && pz.p.tipo !== "salida" && mp.salidas.find((z) => String(z.id) === ts.dataset.mzSalida);
     if (sal) { x = sal.x; y = sal.y; }
-    const r = MZ.colocarPieza(datos, mp, pz.p, x, y, lado);
+    const r = MZ.placePiece(datos, mp, pz.p, x, y, lado);
     if (r.error) { dialogoMazmorra({ msg: r.error }); return; }
     App.partida.save();
-    App.mz.ajusteMapa = mp.id; App.mz.ajusteCant = MZ.vista(datos, mp).elementos.length;   // sin reajustar el zoom: la vista queda donde estaba
+    App.mz.ajusteMapa = mp.id; App.mz.ajusteCant = MZ.view(datos, mp).elementos.length;   // sin reajustar el zoom: la vista queda donde estaba
     if (r.el) dialogoMazmorra({ pieza: null, sel: r.el.id, libre: true, msg: T("app.listo_con_los_botones_de_abajo", { nombre: pz.nombre.toLowerCase(), etiqueta: r.el.etiqueta }) + (r.el.aviso ? " " + T("app.se", { aviso: r.el.aviso.replace(/^se /, "") }) : "") });
-    else dialogoMazmorra({ pieza: null, msg: T("app.listo_se_puede_deshacer", { nombre: pz.nombre.toLowerCase(), x: (r.salida ? T("app.la_proxima_tirada_sale_de_ahi") : "") }) });
+    else dialogoMazmorra({ pieza: null, msg: T("app.listo_se_puede_deshacer", { nombre: pz.nombre.toLowerCase(), x: (r.exit ? T("app.la_proxima_tirada_sale_de_ahi") : "") }) });
     repintarDiarioQuieto();
   }
 
   // El panel «Fichas» de un plano: color y tamaño de la ficha nueva, el botón para agregarla (`boton`: sus atributos data-) y el tacho.
   function panelFichasHtml(boton, donde) {
-    const MZ = N.mazmorra, z = App.mz || {};
-    return '<p class="mz-barra mz-fichas"><label>' + T("app.color") + ' <select data-mz-fcolor aria-label="' + T("app.color_de_la_ficha_nueva") + '">' + MZ.COLORES.map((c) => '<option value="' + c.id + '"' + (c.id === (z.fcolor || "rojo") ? " selected" : "") + ">" + c.nombre + "</option>").join("") + "</select></label> " +
-      "<label>" + T("app.tamano_2") + ' <select data-mz-ftam aria-label="' + T("app.tamano_de_la_ficha_nueva") + '">' + MZ.TAMANOS.map((t) => '<option value="' + t.id + '"' + (t.id === (Number(z.ftam) || 2) ? " selected" : "") + ">" + t.nombre + "</option>").join("") + "</select></label> " +
+    const MZ = N.dungeon, z = App.mz || {};
+    return '<p class="mz-barra mz-fichas"><label>' + T("app.color") + ' <select data-mz-fcolor aria-label="' + T("app.color_de_la_ficha_nueva") + '">' + MZ.COLORS.map((c) => '<option value="' + c.id + '"' + (c.id === (z.fcolor || "rojo") ? " selected" : "") + ">" + c.nombre + "</option>").join("") + "</select></label> " +
+      "<label>" + T("app.tamano_2") + ' <select data-mz-ftam aria-label="' + T("app.tamano_de_la_ficha_nueva") + '">' + MZ.SIZES.map((t) => '<option value="' + t.id + '"' + (t.id === (Number(z.ftam) || 2) ? " selected" : "") + ">" + t.nombre + "</option>").join("") + "</select></label> " +
       '<button type="button" ' + boton + ' title="' + T("app.pone_una_ficha_despues_se_arrastra", { donde }) + '">' + T("app.agregar_ficha") + "</button> " +
       '<span class="mz-tacho" title="' + T("app.arrastra_una_ficha_hasta_aca_para") + '">' + T("app.tacho") + "</span></p>";
   }
 
   function svgMazmorra(mapa, sel, op) {
     op = op || {};
-    const MZ = N.mazmorra, DIR = MZ.DIR, C = MZ_C, idGrilla = "mz-grilla" + (++mzSeq);
+    const MZ = N.dungeon, DIR = MZ.DIR, C = MZ_C, idGrilla = "mz-grilla" + (++mzSeq);
     const estilo = estiloMazmorra(mapa);   // «piedra», «cueva» (según el tipo de la ficha, lo dice el paquete) o «interior»
     const escM = escalaMazmorra(mapa);
     const aqui = op.compacto ? null : MZ.here(App.partida.datos, mapa);   // dónde está el jugador (solo en el plano grande)
-    mapa = MZ.vista(App.partida.datos, mapa);   // en una mazmorra generada, sin lo que todavía no exploraste (o apagado, con «Revelar»)
+    mapa = MZ.view(App.partida.datos, mapa);   // en una mazmorra generada, sin lo que todavía no exploraste (o apagado, con «Revelar»)
     const nuevo = (el) => (op.desde && el.id >= op.desde) || (op.grupo && el.g === op.grupo) ? " mz-nuevo" : "";
-    const apagado = (el) => (el.apagado ? " mz-apagado" : "");
+    const apagado = (el) => (el.off ? " mz-apagado" : "");
     // Con una pieza elegida para colocar (panel «Piezas»), más margen alrededor: lugar libre donde tocar.
-    const lim = MZ.limites(mapa), m = op.compacto ? 1 : App.mz && App.mz.pieza ? 6 : 2;
+    const lim = MZ.limits(mapa), m = op.compacto ? 1 : App.mz && App.mz.pieza ? 6 : 2;
     const atEl = (id) => (op.compacto ? "" : ' data-mz-el="' + id + '" tabindex="0"');
     const x0 = (lim.x0 - m) * C, y0 = (lim.y0 - m) * C, w = (lim.x1 - lim.x0 + 1 + 2 * m) * C, h = (lim.y1 - lim.y0 + 1 + 2 * m) * C;
     const zoom = (App.mz && App.mz.zoom) || 1;
@@ -5272,7 +5272,7 @@ window.Narrador = Narrador;
     // Los puntos de interés ligados (un pasillo de varios tramos los guarda en el primero): en dorado, con sus nombres al pasar el mouse.
     const puntosCache = new Map(), puntos = (el) => {
       if (op.compacto) return [];
-      const r = MZ.primerTramo(mapa, el);
+      const r = MZ.firstSegment(mapa, el);
       if (!puntosCache.has(r.id)) puntosCache.set(r.id, puntosDelElemento(r).map((p) => nombreVisible(p.lista, p.el)));
       return puntosCache.get(r.id);
     };
@@ -5352,10 +5352,10 @@ window.Narrador = Narrador;
     };
     // Salas
     for (const el of mapa.elementos.filter((e) => e.tipo === "sala")) {
-      const b = MZ.caja(el), bx = b.x * C, by = b.y * C, bw = b.w * C, bh = b.h * C, L = local(el, bx, by, bw, bh), sil = MZ.silueta(el.forma, el.id);
+      const b = MZ.box(el), bx = b.x * C, by = b.y * C, bw = b.w * C, bh = b.h * C, L = local(el, bx, by, bw, bh), sil = MZ.silhouette(el.forma, el.id);
       const ecx = bx + bw / 2, ecy = by + bh / 2;
-      const poly = sil.elipse ? null : sil.irregular ? hastaLasPuertas(sil.puntos.map(([u, v]) => L(u, v)), puertasDe(el)) : sil.puntos.map(([u, v]) => L(u, v));
-      if (sil.elipse) dentroDe[el.id] = (px, py) => ((px - ecx) / (bw / 2)) ** 2 + ((py - ecy) / (bh / 2)) ** 2 <= 1;
+      const poly = sil.ellipse ? null : sil.irregular ? hastaLasPuertas(sil.puntos.map(([u, v]) => L(u, v)), puertasDe(el)) : sil.puntos.map(([u, v]) => L(u, v));
+      if (sil.ellipse) dentroDe[el.id] = (px, py) => ((px - ecx) / (bw / 2)) ** 2 + ((py - ecy) / (bh / 2)) ** 2 <= 1;
       else {
         dentroDe[el.id] = (px, py) => {
           let d = false;
@@ -5368,10 +5368,10 @@ window.Narrador = Narrador;
       }
       let sh;
       if (cueva) {
-        const pc = sil.elipse ? Array.from({ length: 20 }, (_, i) => [ecx + (bw / 2) * Math.cos((i * Math.PI) / 10), ecy + (bh / 2) * Math.sin((i * Math.PI) / 10)]) : poly;
+        const pc = sil.ellipse ? Array.from({ length: 20 }, (_, i) => [ecx + (bw / 2) * Math.cos((i * Math.PI) / 10), ecy + (bh / 2) * Math.sin((i * Math.PI) / 10)]) : poly;
         const d = curva(partir(pc, true, (x, y, nx, ny) => { const r = ruido(x, y) * C * 0.15; return [x + nx * r, y + ny * r]; }), true);
         sh = (cls, extra) => '<path class="' + cls + '" d="' + d + '"' + extra + "/>";
-      } else if (sil.elipse) sh = (cls, extra) => '<ellipse class="' + cls + '" cx="' + f(ecx) + '" cy="' + f(ecy) + '" rx="' + f(bw / 2) + '" ry="' + f(bh / 2) + '"' + extra + "/>";
+      } else if (sil.ellipse) sh = (cls, extra) => '<ellipse class="' + cls + '" cx="' + f(ecx) + '" cy="' + f(ecy) + '" rx="' + f(bw / 2) + '" ry="' + f(bh / 2) + '"' + extra + "/>";
       else { const pts = P(poly); sh = (cls, extra) => '<polygon class="' + cls + '" points="' + pts + '"' + extra + "/>"; }
       const medida = (el.ancho === el.alto ? metrosMz(el.ancho, escM) + " m" : metrosMz(el.ancho, escM) + "×" + metrosMz(el.alto, escM) + " m");
       piso(el).p += '<g class="mz-el mz-sala' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(el.etiqueta + ": " + el.forma + ", " + medida + (el.superpone ? " " + T("app.se_superpone") : "") + tituloPuntos(el)) + "</title>" +
@@ -5413,7 +5413,7 @@ window.Narrador = Narrador;
     // que se ve de todo el pasillo, y su largo es el de todo el pasillo.
     const tramos = new Map();
     for (const el of mapa.elementos.filter((e) => e.tipo === "pasillo")) {
-      const r = MZ.primerTramo(mapa, el).id;
+      const r = MZ.firstSegment(mapa, el).id;
       if (!tramos.has(r)) tramos.set(r, []);
       tramos.get(r).push(el);
     }
@@ -5494,7 +5494,7 @@ window.Narrador = Narrador;
   // El lugar de una lista con `mapa.mazmorra` al que pertenece este plano (sin atarlo: solo mira). Si el plano no está atado
   // a ninguno (ej. «Mapa nuevo»), `el` es null y las condiciones de los botones ven un lugar de mentira de ese tipo.
   function lugarDeMazmorra(mapa) {
-    mapa = N.mazmorra.root(App.partida.datos, mapa);   // los otros niveles usan el lugar del plano de entrada
+    mapa = N.dungeon.root(App.partida.datos, mapa);   // los otros niveles usan el lugar del plano de entrada
     for (const [lista, def] of Object.entries(App.contenido.estado.listas)) {
       const cond = def.mapa && def.mapa.mazmorra;
       if (!cond || !(cond.valores || []).length) continue;
@@ -5507,7 +5507,7 @@ window.Narrador = Narrador;
   }
   // Línea bajo el nombre del plano: tipo y tamaño de la mazmorra, de la ficha de su lugar (campo del tipo y notas «Mazmorra: tipo. Tamaño»).
   function resumenMazmorra(mapa) {
-    const raiz = N.mazmorra.root(App.partida.datos, mapa);
+    const raiz = N.dungeon.root(App.partida.datos, mapa);
     if (raiz && raiz.resumen) return '<p class="mz-resumen suave">' + esc(raiz.resumen) + "</p>";
     const l = lugarDeMazmorra(mapa), el = l && l.el;
     if (!el) return "";
@@ -5532,8 +5532,8 @@ window.Narrador = Narrador;
   // «Generar»: corre el procedimiento del paquete (el tamaño: cuántas salas) y arma todo lo que falta, oculto. Desde cada salida
   // se corre el procedimiento que dice `desde` según de qué sale (sala, pasillo, escalera). Al diario va solo el tamaño.
   async function generarMazmorra(mapa) {
-    const MZ = N.mazmorra, datos = App.partida.datos, cfg = configGenerar(mapa), st = MZ.state(datos);
-    if (!cfg || App.ocupado || MZ.generada(datos, mapa)) return;
+    const MZ = N.dungeon, datos = App.partida.datos, cfg = configGenerar(mapa), st = MZ.state(datos);
+    if (!cfg || App.ocupado || MZ.generatedOne(datos, mapa)) return;
     const raiz = MZ.root(datos, mapa), estabaEn = st.actual, ui = App.motor.ui;
     App.ocupado = true;
     App.motor.currentPlan = true;
@@ -5548,9 +5548,9 @@ window.Narrador = Narrador;
       const desde = cfg.desde || {}, porDefecto = desde.sala || Object.values(desde)[0];
       res = await MZ.generate(datos, raiz, {
         salas: Number(r0.salas) || 0, tope: cfg.tope,
-        foto: () => JSON.stringify(datos.valores || {}),
+        snapshot: () => JSON.stringify(datos.valores || {}),
         restore: (f) => { datos.valores = JSON.parse(f); },
-        correr: async (m, salida) => {
+        run: async (m, salida) => {
           const de = m.elementos.find((e) => e.id === salida.de);
           const r = await App.motor.execute((de && desde[de.tipo]) || porDefecto, tipo ? { mz_tipo: tipo } : {});
           return { lineas: r.lineas, rastro: { tiradas: r.tiradas || [], elegidos: r.elegidos || [] }, sugerencias: r.sugerencias || [], ofertas: r.ofertas || [] };
@@ -5571,8 +5571,8 @@ window.Narrador = Narrador;
   // Avanzar en una mazmorra generada: se revela lo que había en esa salida y al diario va lo que hubiera dado la tirada
   // (con el plano chico, lo revelado resaltado). `info`: la jugada que lo pidió (texto, interpretación), si la hay.
   function revelarGrupo(mapa, gid, info) {
-    const MZ = N.mazmorra, datos = App.partida.datos, actualAntes = MZ.state(datos).actual;
-    const r = MZ.revelar(datos, mapa, gid);
+    const MZ = N.dungeon, datos = App.partida.datos, actualAntes = MZ.state(datos).actual;
+    const r = MZ.reveal(datos, mapa, gid);
     if (!r) return false;
     const despues = {};
     for (const m of MZ.levels(datos, mapa)) if (m.elementos.some((e) => e.g === gid)) despues[m.id] = m.cambios || 0;
@@ -5593,13 +5593,13 @@ window.Narrador = Narrador;
   // ¿Esta tirada avanza en una mazmorra generada? (los procedimientos de `generar.desde`, más los de `generar.avanzar`).
   // Devuelve el plano y el grupo que hay que revelar en vez de tirar, o null.
   function avanceGenerado(proc) {
-    const MZ = N.mazmorra;
+    const MZ = N.dungeon;
     if (!MZ || !proc || !App.motor) return null;
     const mp = App.motor.dungeonMap(false), cfg = mp && configGenerar(mp);
-    if (!cfg || !MZ.generada(App.partida.datos, mp)) return null;
+    if (!cfg || !MZ.generatedOne(App.partida.datos, mp)) return null;
     const procs = Object.values(cfg.desde || {}).concat(cfg.avanzar || []);
     if (!procs.includes(proc)) return null;
-    const gr = MZ.grupoParaAvanzar(App.partida.datos, mp);
+    const gr = MZ.groupToAdvance(App.partida.datos, mp);
     return gr ? { mapa: mp, grupo: gr } : null;
   }
 
@@ -5613,7 +5613,7 @@ window.Narrador = Narrador;
   }
 
   function dialogoMazmorra(op) {
-    const MZ = N.mazmorra, datos = App.partida.datos, st = MZ.state(datos);
+    const MZ = N.dungeon, datos = App.partida.datos, st = MZ.state(datos);
     App.mz = Object.assign({ sel: null, msg: "", zoom: 1 }, App.mz, { msg: "" }, op || {});
     const mapa = MZ.current(datos);
     if (!mapa) {
@@ -5626,14 +5626,14 @@ window.Narrador = Narrador;
       if (App.lat.volviendo) { if (!MZ.find(datos, mapaId)) return false; MZ.state(datos).actual = mapaId; }
       dialogoMazmorra({});
     };
-    const vis = MZ.vista(datos, mapa), gen = MZ.generada(datos, mapa), cfgGen = !gen && configGenerar(mapa);
+    const vis = MZ.view(datos, mapa), gen = MZ.generatedOne(datos, mapa), cfgGen = !gen && configGenerar(mapa);
     const sel = vis.elementos.some((e) => e.id === App.mz.sel) ? App.mz.sel : null;
     const aquiId = MZ.here(datos, mapa);
     const el = sel ? vis.elementos.find((e) => e.id === sel) : null;
     // Una puerta elegida en el plano (App.mz.psel = "x,y,d"): qué une y, con el candado abierto, correrla, hacerla secreta o quitarla.
     const pq = !el && App.mz.psel ? (() => { const [x, y, d] = App.mz.psel.split(",").map(Number); return vis.puertas.find((q) => !q.abertura && q.x === x && q.y === y && q.d === d) || null; })() : null;
     const fichaPuerta = () => {
-      const lados = MZ.ladosPuerta(vis, pq).filter(Boolean), k = 'data-pos="' + App.mz.psel + '"';
+      const lados = MZ.doorSides(vis, pq).filter(Boolean), k = 'data-pos="' + App.mz.psel + '"';
       const une = lados.length === 2 ? " " + T("app.entre_y", { x: lados[0].etiqueta, x2: lados[1].etiqueta }) : lados.length ? " " + T("app.de_5", { x: lados[0].etiqueta }) + (pq.calle ? T("app.a_la_calle") : T("app.da_afuera")) : "";
       const flechas = MZ.DIR[pq.d][0] !== 0 ? [["▲", 0, -1, T("app.hacia_arriba")], ["▼", 0, 1, T("app.hacia_abajo")]] : [["◀", -1, 0, T("app.a_la_izquierda")], ["▶", 1, 0, T("app.a_la_derecha")]];
       return '<div class="mz-ficha"><b>' + (pq.secreta ? T("app.puerta_secreta") : T("app.puerta")) + "</b>" + esc(une) + "." +
@@ -5645,7 +5645,7 @@ window.Narrador = Narrador;
     };
     const nombreTipo ={ sala: T("app.sala"), pasillo: T("app.pasillo_3"), escalera: T("app.escaleras_2") };
     // Un pasillo hecho de varios tramos (ver N.mazmorra.primerTramo) sale una vez en la lista, con el largo de lo que se ve de todo él.
-    const primero = (e) => e.tipo === "pasillo" ? MZ.primerTramo(vis, e) : e;
+    const primero = (e) => e.tipo === "pasillo" ? MZ.firstSegment(vis, e) : e;
     const aquiRaiz = (() => { const a = vis.elementos.find((x) => x.id === aquiId); return a ? primero(a) : null; })();
     const largoPasillo = (e) => { const r = primero(e); return vis.elementos.filter((x) => x.tipo === "pasillo" && primero(x) === r).reduce((n, x) => n + x.celdas.length, 0); };
     const escM = escalaMazmorra(mapa), mt = (n) => metrosMz(n, escM), interior = N.interior && N.interior.is(datos, mapa);
@@ -5676,7 +5676,7 @@ window.Narrador = Narrador;
     // derecha (x) o por abajo (y); un pasillo, por su punta, solo en el eje en el que va. Las escaleras no cambian de tamaño.
     const botonesTamano = (e) => {
       if (e.tipo === "escalera") return "";
-      const ejeX = e.tipo === "pasillo" ? N.mazmorra.DIR[e.d0][0] !== 0 : null;
+      const ejeX = e.tipo === "pasillo" ? N.dungeon.DIR[e.d0][0] !== 0 : null;
       return ' <span class="mz-tamano">' + T("app.tamano") + " " + [["+x", "x", 1, T("app.un_cuadrado_mas_ancho_crece_hacia")], ["−x", "x", -1, T("app.un_cuadrado_menos_de_ancho_se")], ["+y", "y", 1, T("app.un_cuadrado_mas_alto_crece_hacia")], ["−y", "y", -1, T("app.un_cuadrado_menos_de_alto_se")]]
         .map(([t, eje, k, tt]) => {
           const no = ejeX !== null && (eje === "x") !== ejeX;
@@ -5686,10 +5686,10 @@ window.Narrador = Narrador;
     const lista = vis.elementos.length
       ? '<ul class="mz-lista">' + vis.elementos.filter((e) => primero(e) === e || e.id === sel).map((e) => '<li><button type="button" class="enlace' + (e.id === sel ? " activo" : "") + '" data-mz-el="' + e.id + '">' + esc(e.etiqueta) + "</button> " + esc(nombreTipo[e.tipo] + (detalle(e) ? ": " + detalle(e) : "")) + (e.id === aquiId || e === aquiRaiz ? ' <span class="mz-aqui-lista">· ' + T("app.estas_aca_2") + "</span>" : "") + (e.superpone ? ' <span class="mz-aviso">' + T("app.se_superpone_2") + "</span>" : "") + "</li>").join("") + "</ul>"
       : '<p class="vacio">' + T("app.todavia_no_hay_nada_dibujado_tira") + "</p>";
-    const niveles = MZ.levels(datos, mapa).filter((x) => x === mapa || MZ.vista(datos, x).elementos.length), hayNivel = (dir) => niveles.some((x) => (x.nivel || 0) === (mapa.nivel || 0) + dir);
+    const niveles = MZ.levels(datos, mapa).filter((x) => x === mapa || MZ.view(datos, x).elementos.length), hayNivel = (dir) => niveles.some((x) => (x.nivel || 0) === (mapa.nivel || 0) + dir);
     const P = App.mz.paneles = App.mz.paneles || {};
     const panel = (cual, html) => '<div class="mapa-panel" data-mz-caja="' + cual + '"' + (P[cual] ? "" : " hidden") + ">" + html + "</div>";
-    const nombreNivel = (n) => interior ? N.interior.nombrePiso(n) : MZ.nombreNivel(n);
+    const nombreNivel = (n) => interior ? N.interior.floorName(n) : MZ.levelName(n);
     const cfgInt = interior ? configInteriores() : null;
     const h = '<div class="dlg-mazmorra con-lienzo"><div class="mapa-cab"><h2>' + (interior ? T("app.plano_interior") : T("app.mapa_de_mazmorra")) + '</h2>' +
       '<label class="mz-sel-mapa">' + T("app.mazmorra") + ' <select data-mz-mapa aria-label="' + T("app.que_mazmorra_ver") + '">' + st.mapas.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === mapa.id ? " selected" : "") + ">" + esc(x.nombre) + "</option>").join("") + "</select></label>" +
@@ -6367,7 +6367,7 @@ window.Narrador = Narrador;
         for (const [k, v] of Object.entries(res)) if (k !== "nombre" && k !== "notas" && defL && defL.campos && defL.campos[k] && v !== null && v !== undefined && v !== "") extra[k] = v;
         dentro = [{ nombre: res.nombre || T("app.mazmorra"), notas: res.notas || "", campos: Object.assign({}, gm.campos || {}, extra, { [padre]: item.extra.id }), extra: { generado: lote, id: idMz } }];
         // Como en «Agregar mazmorra»: el plano ya tiene su primera zona (la entrada), atado a esta mazmorra.
-        if (gm.entrada && N.mazmorra) await dibujarEntradaMazmorra(gm.entrada, res.nombre || T("app.mazmorra"), idMz, lote, h.terreno, extra);
+        if (gm.entrada && N.dungeon) await dibujarEntradaMazmorra(gm.entrada, res.nombre || T("app.mazmorra"), idMz, lote, h.terreno, extra);
       }
     }
     return { item, notable, dentro };
@@ -6378,14 +6378,14 @@ window.Narrador = Narrador;
   // Si pasa en medio de una tirada (el mapa crece al entrar en una casilla), ese plano no es de la tirada: no sale en su mensaje.
   // `campos` (opcional): los campos que devolvió el procedimiento de la mazmorra (ej. su tipo); llegan como parte de `entrada`.
   async function dibujarEntradaMazmorra(proc, nombre, lugarId, lote, terreno, campos) {
-    const MZ = N.mazmorra, datos = App.partida.datos, st = MZ.state(datos), antes = { actual: st.actual, visto: st.visto };
+    const MZ = N.dungeon, datos = App.partida.datos, st = MZ.state(datos), antes = { actual: st.actual, visto: st.visto };
     const marcaAntes = MZ.mark(datos);
     const mapa = MZ.createNew(datos, nombre, lugarId);
     mapa.generado = lote;
     App.motor.fixedMap = mapa;
     try { await App.motor.execute(proc, Object.assign({}, campos || {}, { terreno })); }
     catch (e) { console.warn("No se pudo dibujar la entrada de la mazmorra:", e); }
-    finally { App.motor.fixedMap = null; st.actual = antes.actual; st.visto = antes.visto; MZ.absorber(App.marcaMapa, marcaAntes, datos); }
+    finally { App.motor.fixedMap = null; st.actual = antes.actual; st.visto = antes.visto; MZ.absorb(App.marcaMapa, marcaAntes, datos); }
   }
 
   // El mapa crece (pedido del jugador: seguir explorando al llegar al límite): al moverte a una casilla cuyas vecinas
@@ -7599,16 +7599,16 @@ window.Narrador = Narrador;
     // Pintar el terreno del asentamiento (panel «Piezas»): tocando o arrastrando sobre los cuadrados (con el dedo también).
     let asPinta = null;
     const pintarAs = (ev) => {
-      const AS = N.asentamiento, pl = App.as && AS.ofPlace(App.partida.datos, App.as.id), c = celdaAsentamiento(ev);
+      const AS = N.settlement, pl = App.as && AS.ofPlace(App.partida.datos, App.as.id), c = celdaAsentamiento(ev);
       if (!pl || !c || c.join() === asPinta.ultima) return;
       asPinta.ultima = c.join();
-      if (!AS.pintar(pl, c[0], c[1], App.as.pieza.p.letra)) return;
+      if (!AS.render(pl, c[0], c[1], App.as.pieza.p.letra)) return;
       asPinta.cambio = true;
       dialogoAsentamiento(App.as.lista, App.as.id, {});
     };
     document.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || !(App.as && App.as.pieza && App.as.pieza.p.tipo === "terreno") || !ev.target.closest || !ev.target.closest(".as-lienzo") || ev.target.closest("[data-mz-ficha]")) return;
-      const pl = N.asentamiento.ofPlace(App.partida.datos, App.as.id);
+      const pl = N.settlement.ofPlace(App.partida.datos, App.as.id);
       if (!pl) return;
       pasoAsentamiento(pl);
       asPinta = { ultima: "", cambio: false };
@@ -7650,14 +7650,14 @@ window.Narrador = Narrador;
       if (!a.mov) return;
       App.mzArrastro = true;
       setTimeout(() => { App.mzArrastro = false; }, 50);   // el clic que sigue a soltar no debe seleccionar
-      const MZ = N.mazmorra, mp = MZ.current(App.partida.datos);
+      const MZ = N.dungeon, mp = MZ.current(App.partida.datos);
       const cx = Math.round(a.dx / MZ_C), cy = Math.round(a.dy / MZ_C);
       let msg = "", sel = null;
       if (mp && (cx || cy)) {
-        if (a.t.dataset.mzEl !== undefined) { sel = Number(a.t.dataset.mzEl); MZ.mover(mp, sel, cx, cy); msg = T("app.movido_se_puede_deshacer"); }
+        if (a.t.dataset.mzEl !== undefined) { sel = Number(a.t.dataset.mzEl); MZ.move(mp, sel, cx, cy); msg = T("app.movido_se_puede_deshacer"); }
         else if (a.t.dataset.mzPuerta !== undefined) {   // una puerta se corre solo a lo largo de su pared
           const [px, py, pd] = a.t.dataset.mzPuerta.split(",").map(Number), vert = MZ.DIR[pd][0] !== 0;
-          const q = MZ.moverPuerta(mp, px, py, pd, vert ? 0 : cx, vert ? cy : 0);
+          const q = MZ.moveDoor(mp, px, py, pd, vert ? 0 : cx, vert ? cy : 0);
           msg = q ? T("app.puerta_corrida_se_puede_deshacer") : T("app.la_puerta_tiene_que_seguir_sobre");
           App.partida.save();
           dialogoMazmorra({ msg, sel: null, psel: q ? q.x + "," + q.y + "," + q.d : a.t.dataset.mzPuerta });
@@ -7666,7 +7666,7 @@ window.Narrador = Narrador;
         }
         else {
           const q = mp.salidas.find((z) => z.id === Number(a.t.dataset.mzSalida));
-          msg = q && MZ.moverSalida(mp, q.id, q.x + cx, q.y + cy) ? T("app.puerta_corrida") : T("app.la_puerta_tiene_que_quedar_sobre");
+          msg = q && MZ.moveExit(mp, q.id, q.x + cx, q.y + cy) ? T("app.puerta_corrida") : T("app.la_puerta_tiene_que_quedar_sobre");
         }
         App.partida.save();
       }
@@ -7707,12 +7707,12 @@ window.Narrador = Narrador;
       if (!a.mov) return;
       App.mzArrastro = true;
       setTimeout(() => { App.mzArrastro = false; }, 50);
-      const MZ = N.mazmorra, tb = tableroFichas(a.t), mp = tb && tb.mapa, id = Number(a.t.dataset.mzFicha), f = mp && (mp.fichas || []).find((q) => q.id === id);
+      const MZ = N.dungeon, tb = tableroFichas(a.t), mp = tb && tb.mapa, id = Number(a.t.dataset.mzFicha), f = mp && (mp.fichas || []).find((q) => q.id === id);
       if (!tb) return;
       let msg = "", fsel = tb.st.fsel;
       if (f) {
-        if (ev.type === "pointerup" && sobreTacho(ev)) { MZ.quitarFicha(mp, id); if (fsel === id) fsel = null; msg = T("app.ficha_borrada"); }
-        else { MZ.moverFicha(mp, id, f.x + a.dx / tb.C, f.y + a.dy / tb.C); fsel = id; }
+        if (ev.type === "pointerup" && sobreTacho(ev)) { MZ.removeSheet(mp, id); if (fsel === id) fsel = null; msg = T("app.ficha_borrada"); }
+        else { MZ.moveSheet(mp, id, f.x + a.dx / tb.C, f.y + a.dy / tb.C); fsel = id; }
         App.partida.save();
       }
       tb.repintar({ msg, fsel });
@@ -7725,7 +7725,7 @@ window.Narrador = Narrador;
       const tb = tableroFichas();
       if (!tb || tb.st.fsel == null) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
-      if (N.mazmorra.quitarFicha(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.partida.save(); tb.repintar({ fsel: null, msg: T("app.ficha_borrada") }); repintarDiarioQuieto(); }
+      if (N.dungeon.removeSheet(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.partida.save(); tb.repintar({ fsel: null, msg: T("app.ficha_borrada") }); repintarDiarioQuieto(); }
     });
     // Flechas del teclado: mueven la ficha elegida un cuadrado (con Mayús, medio).
     document.addEventListener("keydown", (ev) => {
@@ -7734,11 +7734,11 @@ window.Narrador = Narrador;
       const tb = tableroFichas();
       if (!tb || tb.st.fsel == null) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
-      const MZ = N.mazmorra, f = (tb.mapa.fichas || []).find((q) => q.id === tb.st.fsel);
+      const MZ = N.dungeon, f = (tb.mapa.fichas || []).find((q) => q.id === tb.st.fsel);
       if (!f) return;
       ev.preventDefault();
       const paso = ev.shiftKey ? 0.5 : 1;
-      MZ.moverFicha(tb.mapa, f.id, f.x + flecha[0] * paso, f.y + flecha[1] * paso);
+      MZ.moveSheet(tb.mapa, f.id, f.x + flecha[0] * paso, f.y + flecha[1] * paso);
       App.partida.save();
       tb.repintar({});
       repintarDiarioQuieto();
@@ -7772,16 +7772,16 @@ window.Narrador = Narrador;
       if (t.matches("[data-as-espacio-de]")) {   // mover un punto de interés a otro espacio del plano
         const padre = App.partida.list(t.dataset.lista).find((x) => x.id === t.dataset.padre), n = Number(t.value);
         const es = padre && n && espaciosDeAsentamiento(t.dataset.lista, padre);
-        if (es && N.asentamiento.mover(es.plano, t.dataset.asEspacioDe, n, es.pt.vivos.map((x) => x.id))) { App.as = Object.assign(App.as || {}, { resaltar: n }); App.partida.change(); }
+        if (es && N.settlement.move(es.plano, t.dataset.asEspacioDe, n, es.pt.vivos.map((x) => x.id))) { App.as = Object.assign(App.as || {}, { highlight: n }); App.partida.change(); }
         return;
       }
       if (t.matches("[data-mz-punto-de]")) {   // ligar un punto de interés a otra sala del plano de su mazmorra
         const [m, e] = t.value ? t.value.split("|") : [null, null];
-        if (N.mazmorra.ligarPunto(App.partida.datos, t.dataset.mzPuntoDe, m, e)) App.partida.change();
+        if (N.dungeon.linkPoint(App.partida.datos, t.dataset.mzPuntoDe, m, e)) App.partida.change();
         return;
       }
       if (t.matches("[data-mz-nota]")) {   // notas del jugador en una sala o pasillo del plano
-        const mp = N.mazmorra.find(App.partida.datos, t.dataset.mapa), ne = mp && mp.elementos.find((x) => String(x.id) === t.dataset.mzNota);
+        const mp = N.dungeon.find(App.partida.datos, t.dataset.mapa), ne = mp && mp.elementos.find((x) => String(x.id) === t.dataset.mzNota);
         if (ne) { if (t.value.trim()) ne.nota = t.value; else delete ne.nota; App.partida.change(); }
         return;
       }
@@ -7804,8 +7804,8 @@ window.Narrador = Narrador;
       }
       const mzFoto = ev.target.closest("[data-mz-abrir]");
       if (mzFoto) {
-        const st = N.mazmorra.state(App.partida.datos);
-        if (N.mazmorra.find(App.partida.datos, mzFoto.dataset.mzAbrir)) { st.actual = mzFoto.dataset.mzAbrir; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
+        const st = N.dungeon.state(App.partida.datos);
+        if (N.dungeon.find(App.partida.datos, mzFoto.dataset.mzAbrir)) { st.actual = mzFoto.dataset.mzAbrir; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
         return;
       }
       const mzFi = ev.target.closest(".mz-lienzo [data-mz-ficha], .as-lienzo [data-mz-ficha]");
@@ -7819,13 +7819,13 @@ window.Narrador = Narrador;
       if (mzSvg && App.mzArrastro) return;
       if (mzSvg) {
         if (mzSvg.dataset.mzSalida !== undefined) {
-          const mp = N.mazmorra.current(App.partida.datos), sid = mzSvg.dataset.mzSalida;
+          const mp = N.dungeon.current(App.partida.datos), sid = mzSvg.dataset.mzSalida;
           if (mp && /^g\d+$/.test(sid)) { if (!App.ocupado) revelarGrupo(mp, Number(sid.slice(1)), null); }
-          else if (mp && N.mazmorra.elegirOrigen(mp, Number(sid))) { App.partida.save(); dialogoMazmorra({ msg: T("app.la_proxima_tirada_saldra_de_esa") }); }
+          else if (mp && N.dungeon.chooseOrigin(mp, Number(sid))) { App.partida.save(); dialogoMazmorra({ msg: T("app.la_proxima_tirada_saldra_de_esa") }); }
         }
         else {
           // En el dibujo (con el candado cerrado), tocar algo ya visto también dice que estás ahí; en la lista, solo lo elige.
-          const MZ = N.mazmorra, mp = MZ.current(App.partida.datos), id = Number(mzSvg.dataset.mzEl), el = mp && mp.elementos.find((e) => e.id === id);
+          const MZ = N.dungeon, mp = MZ.current(App.partida.datos), id = Number(mzSvg.dataset.mzEl), el = mp && mp.elementos.find((e) => e.id === id);
           let msg = "";
           if (el && mzSvg.closest(".mz-lienzo") && !(App.mz && App.mz.libre) && MZ.here(App.partida.datos, mp) !== id && MZ.setHere(App.partida.datos, mp, id)) { App.partida.save(); msg = T("app.estas_en", { etiqueta: el.etiqueta }); }
           dialogoMazmorra(msg ? { sel: id, psel: null, msg } : { sel: id, psel: null });
@@ -7838,7 +7838,7 @@ window.Narrador = Narrador;
       if (et) { ev.preventDefault(); dialogoEditar(et.dataset.verEtiqueta, et.dataset.id); return; }
       const esp = ev.target.closest && ev.target.closest(".as-ocupado[data-as-espacio]");
       if (esp && App.as) {   // un punto de interés en el plano: abre su ficha
-        const pl = N.asentamiento.ofPlace(App.partida.datos, App.as.id), pid = pl && pl.espacios && pl.espacios[esp.dataset.asEspacio];
+        const pl = N.settlement.ofPlace(App.partida.datos, App.as.id), pid = pl && pl.espacios && pl.espacios[esp.dataset.asEspacio];
         const pel = pid && App.partida.list(App.as.lista).find((x) => x.id === pid);
         if (pel) { ev.preventDefault(); clicPuntoDeInteres(App.as.lista, pel, pl); return; }
       }
@@ -7881,16 +7881,16 @@ window.Narrador = Narrador;
           return;
         }
         if (d.as === "ficha-nueva") {
-          const pl = App.as && N.asentamiento.ofPlace(App.partida.datos, App.as.id);
+          const pl = App.as && N.settlement.ofPlace(App.partida.datos, App.as.id);
           if (!pl) return;
           const pz = pl.plaza || [Math.floor(pl.lado / 2), Math.floor(pl.lado / 2)];
-          const fi = N.mazmorra.agregarFicha(pl, (App.mz && App.mz.fcolor) || "rojo", (App.mz && App.mz.ftam) || 2, { x: pz[0], y: pz[1] });
+          const fi = N.dungeon.addSheet(pl, (App.mz && App.mz.fcolor) || "rojo", (App.mz && App.mz.ftam) || 2, { x: pz[0], y: pz[1] });
           App.partida.save();
           dialogoAsentamiento(App.as.lista, App.as.id, { fsel: fi.id, msg: T("app.ficha_agregada_en_la_plaza_arrastrala") });
           return;
         }
         // Piezas puestas a mano (panel «Piezas»).
-        const asPl = App.as && N.asentamiento.ofPlace(App.partida.datos, App.as.id), AS = N.asentamiento, asRe = (op) => dialogoAsentamiento(App.as.lista, App.as.id, op);
+        const asPl = App.as && N.settlement.ofPlace(App.partida.datos, App.as.id), AS = N.settlement, asRe = (op) => dialogoAsentamiento(App.as.lista, App.as.id, op);
         if (d.as === "pieza") {
           const pz = (piezasAsentamiento()[Number(d.g)] || [])[1][Number(d.i)];
           asRe({ pieza: pz && !(App.as.pieza && App.as.pieza.nombre === pz.nombre) ? pz : null });
@@ -7900,14 +7900,14 @@ window.Narrador = Narrador;
         if (d.as === "olisto") { asRe({ osel: null }); return; }
         if (d.as === "deshacer") {
           const pila = App.asHist && App.asHist[App.as.id];
-          if (asPl && pila && pila.length) { AS.volverA(asPl, pila.pop()); App.partida.save(); asRe({ osel: null, msg: T("app.se_deshizo_el_ultimo_cambio") }); }
+          if (asPl && pila && pila.length) { AS.returnTo(asPl, pila.pop()); App.partida.save(); asRe({ osel: null, msg: T("app.se_deshizo_el_ultimo_cambio") }); }
           return;
         }
         if (d.as === "omover" || d.as === "otamano" || d.as === "oquitar") {
           const ref = App.as.osel;
           if (!asPl || !AS.object(asPl, ref)) return;
           pasoAsentamiento(asPl);
-          const ok = d.as === "omover" ? AS.moverObjeto(asPl, ref, Number(d.dx), Number(d.dy)) : d.as === "otamano" ? AS.redimensionarObjeto(asPl, ref, d.eje, Number(d.cambio)) : AS.quitarObjeto(asPl, ref);
+          const ok = d.as === "omover" ? AS.moveObject(asPl, ref, Number(d.dx), Number(d.dy)) : d.as === "otamano" ? AS.resizeObject(asPl, ref, d.eje, Number(d.cambio)) : AS.removeObject(asPl, ref);
           if (!ok) { App.asHist[App.as.id].pop(); asRe({ msg: d.as === "omover" ? T("app.no_se_puede_salir_del_plano") : T("app.no_se_puede_no_queda_mas") }); return; }
           App.partida.save();
           asRe(d.as === "oquitar" ? { osel: null, msg: T("app.quitado_se_puede_deshacer_desde_piezas") } : {});
@@ -7917,7 +7917,7 @@ window.Narrador = Narrador;
         if (!el) return;
         if (d.as === "otro" && !confirm(T("app.tirar_otro_plano_para_el_de", { nombreVisible: nombreVisible(d.lista, el) }))) return;
         if (d.as === "generar" || d.as === "otro") generarPlanoAsentamiento(d.lista, el);
-        dialogoAsentamiento(d.lista, d.id, d.as === "otro" ? { resaltar: 0 } : { zoom: null, resaltar: Number(d.espacio) || 0 });
+        dialogoAsentamiento(d.lista, d.id, d.as === "otro" ? { highlight: 0 } : { zoom: null, highlight: Number(d.espacio) || 0 });
         return;
       }
       if (d.mzPanel !== undefined) {
@@ -7931,11 +7931,11 @@ window.Narrador = Narrador;
       }
       if (d.mz !== undefined) {
         ev.preventDefault();
-        const MZ = N.mazmorra, datos = App.partida.datos, mp = MZ.current(datos);
+        const MZ = N.dungeon, datos = App.partida.datos, mp = MZ.current(datos);
         if (d.mz === "abrir") { dialogoMazmorra({ libre: false }); ajustarMazmorra(); }
         else if (d.mz === "plano") { const st = MZ.state(datos); if (MZ.find(datos, d.id)) { st.actual = d.id; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); } }
         else if (d.mz === "ver-punto") {   // desde la ficha de un punto de interés: el plano con su sala elegida
-          const p = MZ.puntoDe(datos, d.id);
+          const p = MZ.pointOf(datos, d.id);
           if (p) { MZ.state(datos).actual = p.mapa.id; App.partida.save(); dialogoMazmorra({ sel: p.el.id, libre: false }); }
         }
         else if (d.mz === "ficha") {
@@ -7945,24 +7945,24 @@ window.Narrador = Narrador;
         else if (d.mz === "nivel") {
           const dest = mp && MZ.levels(datos, mp).find((x) => (x.nivel || 0) === (mp.nivel || 0) + Number(d.dir));
           // Cambiar de nivel no toca el zoom: se marca el nivel como ya ajustado para que no se reajuste solo.
-          if (dest) { MZ.state(datos).actual = dest.id; App.partida.save(); dialogoMazmorra({ sel: null, ajusteMapa: dest.id, ajusteCant: MZ.vista(datos, dest).elementos.length }); }
+          if (dest) { MZ.state(datos).actual = dest.id; App.partida.save(); dialogoMazmorra({ sel: null, ajusteMapa: dest.id, ajusteCant: MZ.view(datos, dest).elementos.length }); }
         }
-        else if (d.mz === "deshacer") { const ok = mp && MZ.deshacer(mp); App.partida.save(); dialogoMazmorra({ sel: null, msg: ok ? T("app.se_deshizo_la_ultima_colocacion") : T("app.no_hay_nada_que_deshacer") }); repintarDiarioQuieto(); }
+        else if (d.mz === "deshacer") { const ok = mp && MZ.undo(mp); App.partida.save(); dialogoMazmorra({ sel: null, msg: ok ? T("app.se_deshizo_la_ultima_colocacion") : T("app.no_hay_nada_que_deshacer") }); repintarDiarioQuieto(); }
         else if (d.mz === "puerta-mover" || d.mz === "puerta-secreta" || d.mz === "puerta-quitar") {
           const [px, py, pd] = String(d.pos).split(",").map(Number);
           if (d.mz === "puerta-mover") {
-            const q = mp && MZ.moverPuerta(mp, px, py, pd, Number(d.dx), Number(d.dy));
+            const q = mp && MZ.moveDoor(mp, px, py, pd, Number(d.dx), Number(d.dy));
             if (q) App.partida.save();
             dialogoMazmorra(q ? { psel: q.x + "," + q.y + "," + q.d } : { msg: T("app.la_puerta_tiene_que_seguir_sobre") });
-          } else if (d.mz === "puerta-secreta") { if (mp && MZ.puertaSecreta(mp, px, py, pd, !!d.si)) App.partida.save(); dialogoMazmorra({}); }
-          else { if (mp && MZ.quitarPuerta(mp, px, py, pd, !!d.abierta)) App.partida.save(); dialogoMazmorra({ psel: null, msg: d.abierta ? T("app.quedo_un_paso_abierto_sin_puerta") : T("app.puerta_quitada_se_puede_deshacer") }); }
+          } else if (d.mz === "puerta-secreta") { if (mp && MZ.secretDoor(mp, px, py, pd, !!d.si)) App.partida.save(); dialogoMazmorra({}); }
+          else { if (mp && MZ.removeDoor(mp, px, py, pd, !!d.abierta)) App.partida.save(); dialogoMazmorra({ psel: null, msg: d.abierta ? T("app.quedo_un_paso_abierto_sin_puerta") : T("app.puerta_quitada_se_puede_deshacer") }); }
           repintarDiarioQuieto();
         }
         else if (d.mz === "borrar") { if (mp && MZ.remove(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({ sel: null, msg: T("app.quitado_del_mapa_se_puede_deshacer") }); repintarDiarioQuieto(); }
-        else if (d.mz === "mover") { if (mp && MZ.mover(mp, Number(d.id), Number(d.dx), Number(d.dy))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
-        else if (d.mz === "girar") { if (mp && MZ.girar(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
+        else if (d.mz === "mover") { if (mp && MZ.move(mp, Number(d.id), Number(d.dx), Number(d.dy))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
+        else if (d.mz === "girar") { if (mp && MZ.rotate(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
         else if (d.mz === "tamano") {
-          const ok = mp && MZ.redimensionar(mp, Number(d.id), d.eje, Number(d.cambio));
+          const ok = mp && MZ.resize(mp, Number(d.id), d.eje, Number(d.cambio));
           if (ok) App.partida.save();
           dialogoMazmorra({ msg: ok ? "" : T("app.no_se_puede_achicar_mas") });
           repintarDiarioQuieto();
@@ -7972,7 +7972,7 @@ window.Narrador = Narrador;
           dialogoMazmorra({ pieza: pz && !(App.mz.pieza && App.mz.pieza.nombre === pz.nombre) ? pz : null });
         }
         else if (d.mz === "pieza-no") dialogoMazmorra({ pieza: null });
-        else if (d.mz === "ficha-nueva") { if (mp) { const fi = MZ.agregarFicha(mp, App.mz.fcolor || "rojo", App.mz.ftam || 2); App.partida.save(); dialogoMazmorra({ fsel: fi.id, msg: T("app.ficha_agregada_arrastrala_adonde") }); repintarDiarioQuieto(); } }
+        else if (d.mz === "ficha-nueva") { if (mp) { const fi = MZ.addSheet(mp, App.mz.fcolor || "rojo", App.mz.ftam || 2); App.partida.save(); dialogoMazmorra({ fsel: fi.id, msg: T("app.ficha_agregada_arrastrala_adonde") }); repintarDiarioQuieto(); } }
         else if (d.mz === "nuevo") { MZ.createNew(datos, ""); App.partida.save(); dialogoMazmorra({ sel: null, msg: T("app.mapa_nuevo_vacio_la_proxima_sala") }); }
         else if (d.mz === "zoom" && d.paso === "uno") {
           // 100 % y centrado en «Estás acá» (si este nivel no lo tiene, en el medio del plano).
@@ -7984,7 +7984,7 @@ window.Narrador = Narrador;
         else if (d.mz === "zoom" && d.paso === "ajustar") { App.mz.zoomManual = false; ajustarMazmorra(); }
         else if (d.mz === "candado") dialogoMazmorra({ libre: !App.mz.libre });
         else if (d.mz === "generar") { if (mp) generarMazmorra(mp); }
-        else if (d.mz === "ver") { const gen = mp && MZ.generada(datos, mp); if (gen) { gen.ver = !gen.ver; App.partida.save(); dialogoMazmorra({ sel: null, msg: gen.ver ? T("app.se_ve_toda_la_mazmorra_lo") : T("app.lo_que_no_exploraste_vuelve_a") }); repintarDiarioQuieto(); } }
+        else if (d.mz === "ver") { const gen = mp && MZ.generatedOne(datos, mp); if (gen) { gen.ver = !gen.ver; App.partida.save(); dialogoMazmorra({ sel: null, msg: gen.ver ? T("app.se_ve_toda_la_mazmorra_lo") : T("app.lo_que_no_exploraste_vuelve_a") }); repintarDiarioQuieto(); } }
         else if (d.mz === "zoom") { const z = (App.mz && App.mz.zoom) || 1; dialogoMazmorra({ zoomManual: true, zoom: Math.min(3, Math.max(0.3, d.paso === "mas" ? z * 1.25 : z / 1.25)) }); }
         return;
       }
@@ -8094,7 +8094,7 @@ window.Narrador = Narrador;
         if (e && e.interp && !App.ocupado) {
           const it = U.clone(e.interp);
           it.contexto = null; // la nota previa ya está en el diario: no repetirla
-          const enPlano = !!(e.mazmorra && N.mazmorra && N.mazmorra.deshacible(App.partida.datos, e.mazmorra));
+          const enPlano = !!(e.mazmorra && N.dungeon && N.dungeon.undoable(App.partida.datos, e.mazmorra));
           // Lo escrito en los carteles de texto vuelve precargado, y lo que la tirada marcó para mantener se mantiene.
           ejecutarInterp(it, { forzar: true, libres: e.libres || null, conservados: e.conservados || null, reemplaza: enPlano ? e.id : undefined });
         }
@@ -8273,7 +8273,7 @@ window.Narrador = Narrador;
       }
       else if (d.accionMz !== undefined) {
         // Desde el plano de una mazmorra: el plano queda abierto al lado y se repinta; el resultado sale en el diario (con el plano chico).
-        const mapa = N.mazmorra.current(App.partida.datos), l = mapa && lugarDeMazmorra(mapa);
+        const mapa = N.dungeon.current(App.partida.datos), l = mapa && lugarDeMazmorra(mapa);
         const a = l && (App.contenido.estado.listas[l.lista].acciones || [])[Number(d.accionMz)];
         if (a && !App.ocupado) {
           cerrarDialogo();
@@ -8286,13 +8286,13 @@ window.Narrador = Narrador;
         const el = App.partida.list(d.entrarMz).find((x) => x.id === d.id);
         if (el) {
           dialogoEditar(d.entrarMz, el.id);
-          const m = N.mazmorra.ofPlace(App.partida.datos, el, true), st = N.mazmorra.state(App.partida.datos);
+          const m = N.dungeon.ofPlace(App.partida.datos, el, true), st = N.dungeon.state(App.partida.datos);
           st.actual = m.id; st.visto = el.id;
           // Al entrar por primera vez, el jugador queda en lo primero que se ve del plano de entrada (la entrada).
-          const raiz = N.mazmorra.root(App.partida.datos, m);
+          const raiz = N.dungeon.root(App.partida.datos, m);
           if (!raiz.aqui) {
-            const pri = raiz.elementos.find((e) => !N.mazmorra.oculto(App.partida.datos, raiz, e, true));
-            if (pri) N.mazmorra.setHere(App.partida.datos, raiz, pri.id);
+            const pri = raiz.elementos.find((e) => !N.dungeon.isHidden(App.partida.datos, raiz, e, true));
+            if (pri) N.dungeon.setHere(App.partida.datos, raiz, pri.id);
           }
           App.partida.save();
           dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra();
@@ -8324,7 +8324,7 @@ window.Narrador = Narrador;
         if (m) {
           const lista = m.dataset.lista, cfg = configMapa(lista), l = cfg.ultimoLote;
           const n = App.partida.removeBatch(lista, d.deshacerOk);
-          if (N.mazmorra) N.mazmorra.quitarGenerados(App.partida.datos, d.deshacerOk, (id) => App.partida.list(lista).some((x) => x.id === id));
+          if (N.dungeon) N.dungeon.removeGenerated(App.partida.datos, d.deshacerOk, (id) => App.partida.list(lista).some((x) => x.id === id));
           // Se vuelve al tamaño de mapa y a la configuración de generación que había antes (o a ninguno). La ubicación (📍)
           // vuelve a la de por defecto solo si su casilla era de lo deshecho.
           if (l && l.tamAntes) cfg.tam = l.tamAntes; else delete cfg.tam;
@@ -8371,7 +8371,7 @@ window.Narrador = Narrador;
         reconstruir();
         dialogoPaquetes();
       } else if (t.dataset.mzMapa !== undefined) {
-        N.mazmorra.state(App.partida.datos).actual = t.value;
+        N.dungeon.state(App.partida.datos).actual = t.value;
         App.partida.save();
         dialogoMazmorra({ sel: null });
       } else if (t.dataset.cxCentro !== undefined) {

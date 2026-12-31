@@ -396,7 +396,7 @@ window.Narrador = Narrador;
 
       // Mueve una partida (y su copia de antes del cambio) a «chrome» o «carpeta»: primero la escribe en el lugar
       // nuevo, comprueba que quedó bien, y recién ahí la borra del anterior.
-      async mover(id, destino) {
+      async move(id, destino) {
         await A.listo();
         if (A.placeOf(id) === destino) return;
         if (destino === "carpeta" && !carpetaLista) throw new Error(T("almacen.la_carpeta_no_esta_disponible"));

@@ -222,7 +222,7 @@
         await S2.elegirCarpeta(dir); await S2.listo();
         igual([S2.placeOf("a"), S2.placeOf("b"), JSON.parse(S2.read("narrador.partida.b")).nombre, S2.read("narrador.partida.b").indexOf("\n"), dir.archivos.has("_datos del Narrador.json")],
           ["chrome", "carpeta", "Bosque", -1, true], "al elegir carpeta: sus partidas se suman (si una está en los dos lugares, queda la más nueva) y se copian ahí los datos compartidos");
-        await S2.mover("a", "carpeta");
+        await S2.move("a", "carpeta");
         const copias = () => dir.subs.get("_copias de antes del cambio");
         igual([S2.placeOf("a"), dir.archivos.get("Aventura.json") === S2.read("narrador.partida.a"), copias().archivos.has("Aventura.json"), dir.archivos.has("vieja copia.json"), S2.space().some((x) => x.clave.endsWith(".a"))],
           ["carpeta", true, true, true, false], "mover a la carpeta: la partida y su copia de antes del cambio quedan como archivos (y dejan de ocupar lugar en el navegador)");
@@ -242,7 +242,7 @@
         const S3 = await nuevo({ dir });
         igual([S3.carpeta().lista, S3.placeOf("a"), JSON.parse(S3.read("narrador.partida.a")).nombre, S3.read("narrador.respaldo.a") !== null], [true, "carpeta", "Aventura II", true],
           "al volver a abrir, las partidas de la carpeta se leen de ahí");
-        await S3.mover("a", "chrome");
+        await S3.move("a", "chrome");
         igual([S3.placeOf("a"), dir.archivos.has("Aventura II.json"), copias().archivos.size, S3.read("narrador.partida.a") !== null], ["chrome", false, 0, true], "mover al navegador saca sus archivos de la carpeta");
         S3.drop("narrador.partida.b"); await S3.listo();
         igual([dir.archivos.has("Bosque Norte.json"), dir.archivos.has("exportada.json"), S3.placeOf("b")], [false, false, "chrome"], "borrar una partida de la carpeta borra su archivo y sus copias viejas (si no, volvería)");
@@ -887,21 +887,21 @@
       }
       if (e.datos && e.datos.frase && !c.textos[e.datos.frase]) malos.push(id + ": falta la frase " + e.datos.frase);
     }
-    const sil = (f) => JSON.stringify(N.mazmorra.silueta(f, 1));
+    const sil = (f) => JSON.stringify(N.dungeon.silhouette(f, 1));
     for (const e of entradas(c.tablas.xp_mz_sala)) {
       if (sil(e.datos.forma) === sil("rectangular") && !/rectangular|cuadrad/.test(e.datos.forma)) malos.push("sala " + e.datos.forma + ": el plano no la dibuja");
       if (!e.datos.nombre || !e.datos.salidas || !e.datos.da) malos.push("sala " + e.texto + ": faltan datos");
     }
     igual(malos, [], "todo lo encadenado existe y pasa el tipo; cada medida tiene su frase; cada forma de sala se dibuja");
     igual([textos.filter((x) => /\?\s*$/.test(x)), textos.filter((x) => /\bda[ñn]o\b|salvaci[oó]n|puntos de golpe|\bPG\b/i.test(x))], [[], []], "los resultados afirman y no resuelven mecánicas (ni daño ni tiradas de salvación)");
-    igual(N.mazmorra.silueta("irregular", 3).puntos.length, 14, "el plano dibuja la forma «irregular» como una cueva");
+    igual(N.dungeon.silhouette("irregular", 3).puntos.length, 14, "el plano dibuja la forma «irregular» como una cueva");
     const p = partidaDePrueba(["exploracion"]);
     const tirar = async (id, tipo, tiradas) => { secuencia(tiradas); return (await new N.Engine(c, p, uiFalsa([])).execute(id, { tipo })).lineas.map((l) => l.texto); };
     igual(await tirar("tam", "cripta", [20]), ["Tamaño de la mazmorra (Cripta) · d20: 20 → Necrópolis (de 22 a 50 salas)"], "lo más grande de una cripta es una necrópolis");
     igual(await tirar("tam", "cloacas", [20]), ["Tamaño de la mazmorra (Cloacas) · d20: 20 → Laberinto bajo la ciudad (de 45 a 80 salas)"], "lo más grande de las cloacas también tiene límite");
     igual(await tirar("sala", "cloacas", [7]), ["Sala (Cloacas) · d20: 7 → Cisterna circular: (1d6 + 2) cuadrados de 3 m de diámetro; salidas: 1d6"], "cada tipo tiene sus salas (en las cloacas, cisternas)");
     // El plano dice de qué mazmorra es: el nombre de su mapa de entrada y el lugar al que está atado (para leer el tipo de la ficha).
-    N.mazmorra.createNew(p.datos, "Mina Vieja", "lugar-1");
+    N.dungeon.createNew(p.datos, "Mina Vieja", "lugar-1");
     const vp = new N.Engine(c, p, uiFalsa([])).planView();
     igual([vp.raiz, vp.lugar], ["Mina Vieja", "lugar-1"], "el plano dice el nombre y el lugar de su mazmorra");
     await pruebasRehacerMazmorras();
@@ -913,14 +913,14 @@
   // generador de Lugares, como hace la app al abrir la partida.
   async function pruebasRehacerMazmorras() {
     const c = N.packs.combine(["basico", "palabras", "pnj", "exploracion"]);   // la entrada usa palabras de los otros paquetes libres
-    const MZ = N.mazmorra, defL = c.estado.listas.lugares, gmz = defL.mapa.generador.mazmorras;
+    const MZ = N.dungeon, defL = c.estado.listas.lugares, gmz = defL.mapa.generador.mazmorras;
     U.randomSource = null;   // dados de verdad
     igual(!!gmz.rehacer, true, "el generador de Lugares pide rehacer las mazmorras de las partidas en curso");
     const rehacer = async (p) => {
       const m = new N.Engine(c, p, uiFalsa([]));
-      return MZ.rehacer(p, "lugares", defL, {
+      return MZ.redo(p, "lugares", defL, {
         execute: async (proc, ent) => (await m.execute(proc, ent)).resultado,
-        dibujar: async (nombre, id, lote, terreno, campos) => {
+        draw: async (nombre, id, lote, terreno, campos) => {
           const plano = MZ.createNew(p.datos, nombre, id);
           plano.generado = lote;
           m.fixedMap = plano;
@@ -961,7 +961,7 @@
         { id: "o1", nombre: "Posada", notas: "", campos: { tipo: "locacion", dentro: "c1", loc_tipo: "posada" }, cerrado: false });
       MZ.createNew(p4.datos, "Mina", "v1");
       let ri = null;
-      for (let i = 0; i < 30 && !(ri && MZ.levels(p4.datos, ri).length > 1); i++) { N.interior.remove(p4.datos, "o1"); ri = N.interior.generate(p4.datos, { nombre: "Posada", lugar: "o1", cfg: ci, tipo: "posada", tamano: "ciudad", w: 2, h: 2, frente: 2 }).raiz; }
+      for (let i = 0; i < 30 && !(ri && MZ.levels(p4.datos, ri).length > 1); i++) { N.interior.remove(p4.datos, "o1"); ri = N.interior.generate(p4.datos, { nombre: "Posada", lugar: "o1", cfg: ci, tipo: "posada", tamano: "ciudad", w: 2, h: 2, front: 2 }).raiz; }
       const nPisos = MZ.levels(p4.datos, ri).length;
       p4.datos.diario.push({ id: "d4", tipo: "jugada", mazmorra: { creados: [], pasos: {}, despues: { [ri.id]: 1 }, desde: {} } });
       await rehacer(p4);
@@ -1590,7 +1590,7 @@
     seccion("Plano de un asentamiento (opcional)");
     {
       U.randomSource = null;   // dados de verdad: se revisa que se cumpla siempre
-      const AS = N.asentamiento, defL = c.estado.listas.lugares, cfgA = defL.mapa.asentamiento;
+      const AS = N.settlement, defL = c.estado.listas.lugares, cfgA = defL.mapa.asentamiento;
       const ids = (campo) => defL.campos[campo].valores.map((v) => v.id).filter(Boolean);
       igual([ids("tamano").filter((t) => !cfgA.tamanos[t]), ids("terreno").filter((t) => !cfgA.terrenos[t]), cfgA.campo, cfgA.terreno], [[], [], "tamano", "terreno"], "el paquete dice cuánto lleva cada tamaño y cada terreno de Lugares");
       const problemas = [];
@@ -1633,7 +1633,7 @@
       igual(problemas.slice(0, 5), [], "100 planos (5 tamaños × 5 terrenos × 4): tantos espacios como puntos de interés, edificios sin encimarse y dando a una calle (o, en las manzanas, pegados a otro; los espacios siempre a una calle), agua y muelles solo en la costa, cultivos enteros, muralla en ciudades, y el dibujo siempre igual");
       igual([conAgua, sinAgua, muelles > 0, murallas], [20, 80, true, 40], "la costa trae agua (y muelles); las ciudades y metrópolis, muralla");
       // Autotile: una sola casilla queda redonda (4 esquinas curvas); un cuadrado de 2×2, también (4); una L lleva además el rincón relleno.
-      const arcos = (celdas) => (AS.contorno(4, (x, y) => celdas.includes(x + "," + y)).match(/A/g) || []).length;
+      const arcos = (celdas) => (AS.outline(4, (x, y) => celdas.includes(x + "," + y)).match(/A/g) || []).length;
       igual([arcos(["1,1"]), arcos(["1,1", "2,1", "1,2", "2,2"]), arcos(["1,1", "2,1", "1,2"]), arcos([])], [4, 4, 6, 0], "contorno unido: esquinas sueltas redondeadas y rincones rellenos");
       // Guardar, buscar y borrar el plano de un lugar.
       const d0 = {};
@@ -1644,70 +1644,70 @@
       const pe = AS.generate(AS.params(cfgA, "asentamiento", "pradera"), 4);   // 4 espacios
       const ocupantes = () => Object.values(pe.espacios || {}).sort();
       let sy = AS.sync(pe, ["a", "b", "c"], []);
-      igual([sy.cambio, sy.withoutPlace, ocupantes(), new Set(Object.keys(pe.espacios)).size, Object.keys(pe.espacios).every((k) => AS.numerosDeEspacios(pe).includes(Number(k)))], [true, [], ["a", "b", "c"], 3, true], "tres puntos de interés toman tres espacios distintos del plano");
+      igual([sy.cambio, sy.withoutPlace, ocupantes(), new Set(Object.keys(pe.espacios)).size, Object.keys(pe.espacios).every((k) => AS.spaceNumbers(pe).includes(Number(k)))], [true, [], ["a", "b", "c"], 3, true], "tres puntos de interés toman tres espacios distintos del plano");
       const antes = JSON.stringify(pe.espacios);
       sy = AS.sync(pe, ["a", "b", "c"], []);
       igual([sy.cambio, JSON.stringify(pe.espacios) === antes], [false, true], "sincronizar de nuevo no mueve a nadie");
       sy = AS.sync(pe, ["a", "b", "c", "d", "e", "f"], []);
-      igual([ocupantes().length, sy.withoutPlace.length, pe.espacios[AS.espacioDe(pe, "a")]], [4, 2, "a"], "con más puntos que espacios, los que no entran quedan sin espacio y los que ya estaban no se mueven");
+      igual([ocupantes().length, sy.withoutPlace.length, pe.espacios[AS.spaceOf(pe, "a")]], [4, 2, "a"], "con más puntos que espacios, los que no entran quedan sin espacio y los que ya estaban no se mueven");
       sy = AS.sync(pe, ["b", "c", "d", "e", "f"], []);
-      igual([AS.espacioDe(pe, "a"), ocupantes().includes("a"), sy.withoutPlace.length, ocupantes().length], [0, false, 1, 4], "un lugar borrado libera su espacio y lo toma uno que estaba sin lugar");
+      igual([AS.spaceOf(pe, "a"), ocupantes().includes("a"), sy.withoutPlace.length, ocupantes().length], [0, false, 1, 4], "un lugar borrado libera su espacio y lo toma uno que estaba sin lugar");
       // Tachar: su espacio queda libre para otros, pero si nadie lo tomó vuelve al destachar.
       const pt2 = AS.generate(AS.params(cfgA, "asentamiento", "pradera"), 4);
       AS.sync(pt2, ["a", "b"], []);
-      const ea = AS.espacioDe(pt2, "a");
+      const ea = AS.spaceOf(pt2, "a");
       AS.sync(pt2, ["b"], ["a"]);
-      igual(AS.espacioDe(pt2, "a"), ea, "un lugar tachado conserva su espacio mientras nadie lo necesite");
+      igual(AS.spaceOf(pt2, "a"), ea, "un lugar tachado conserva su espacio mientras nadie lo necesite");
       AS.sync(pt2, ["b", "c", "d"], ["a"]);
-      igual([AS.espacioDe(pt2, "a") === ea, AS.espacioDe(pt2, "c") !== ea, AS.espacioDe(pt2, "d") !== ea], [true, true, true], "los que llegan toman primero los espacios realmente libres");
+      igual([AS.spaceOf(pt2, "a") === ea, AS.spaceOf(pt2, "c") !== ea, AS.spaceOf(pt2, "d") !== ea], [true, true, true], "los que llegan toman primero los espacios realmente libres");
       AS.sync(pt2, ["b", "c", "d", "e"], ["a"]);
-      igual([AS.espacioDe(pt2, "e"), AS.espacioDe(pt2, "a")], [ea, 0], "sin espacios libres, uno nuevo toma el de un tachado");
+      igual([AS.spaceOf(pt2, "e"), AS.spaceOf(pt2, "a")], [ea, 0], "sin espacios libres, uno nuevo toma el de un tachado");
       AS.sync(pt2, ["b", "c", "d", "e", "a"], []);
-      igual([AS.espacioDe(pt2, "a"), Object.keys(pt2.espacios).length], [0, 4], "al destachar, si su espacio fue tomado y no hay otro libre, queda sin espacio");
+      igual([AS.spaceOf(pt2, "a"), Object.keys(pt2.espacios).length], [0, 4], "al destachar, si su espacio fue tomado y no hay otro libre, queda sin espacio");
       {
         // Piezas a mano (pedido del jugador, 2026-12-13): pintar el terreno y poner, mover, agrandar y quitar construcciones.
         const pp = { lado: 6, celdas: ["......", "......", "......", "~~~~~~", "~~~~~~", "~~~~~~"], edificios: [], cultivos: [], muelles: [], espacios: {} };
-        const foto = AS.foto(pp);
-        igual([AS.pintar(pp, 1, 1, "T"), pp.celdas[1], AS.pintar(pp, 1, 1, "T"), AS.pintar(pp, 9, 1, "T"), AS.pintar(pp, 0, 0, "x")], [true, ".T....", false, false, false], "pintar un cuadrado de bosque (no fuera del plano ni con una letra que no es terreno)");
+        const foto = AS.snapshot(pp);
+        igual([AS.render(pp, 1, 1, "T"), pp.celdas[1], AS.render(pp, 1, 1, "T"), AS.render(pp, 9, 1, "T"), AS.render(pp, 0, 0, "x")], [true, ".T....", false, false, false], "pintar un cuadrado de bosque (no fuera del plano ni con una letra que no es terreno)");
         const rc = AS.place(pp, { tipo: "casa" }, 5, 0);
         igual([rc.ref, pp.edificios[0]], [{ tipo: "edificios", i: 0 }, { x: 4, y: 0, w: 2, h: 2 }], "una casa de 2 × 2, sin salirse del plano");
         const re2 = AS.place(pp, { tipo: "espacio" }, 0, 0);
-        igual([pp.edificios[1].destacado, pp.edificios[1].espacio, AS.numerosDeEspacios(pp)], [true, 1, [1]], "un punto de interés suma un espacio con el número siguiente");
-        igual([AS.redimensionarObjeto(pp, rc.ref, "x", 1), AS.redimensionarObjeto(pp, rc.ref, "y", 1), pp.edificios[0].h, AS.redimensionarObjeto(pp, rc.ref, "x", -1), pp.edificios[0].w], [false, true, 3, true, 1], "+x no se sale del plano; +y y −x cambian el tamaño");
-        igual([AS.moverObjeto(pp, rc.ref, -1, 0), pp.edificios[0].x, AS.moverObjeto(pp, rc.ref, 0, -1)], [true, 3, false], "mover una casa (sin salirse del plano)");
+        igual([pp.edificios[1].destacado, pp.edificios[1].espacio, AS.spaceNumbers(pp)], [true, 1, [1]], "un punto de interés suma un espacio con el número siguiente");
+        igual([AS.resizeObject(pp, rc.ref, "x", 1), AS.resizeObject(pp, rc.ref, "y", 1), pp.edificios[0].h, AS.resizeObject(pp, rc.ref, "x", -1), pp.edificios[0].w], [false, true, 3, true, 1], "+x no se sale del plano; +y y −x cambian el tamaño");
+        igual([AS.moveObject(pp, rc.ref, -1, 0), pp.edificios[0].x, AS.moveObject(pp, rc.ref, 0, -1)], [true, 3, false], "mover una casa (sin salirse del plano)");
         const rm = AS.place(pp, { tipo: "muelle" }, 2, 2), m = pp.muelles[0];
         igual([rm.ref && rm.ref.tipo, m && [m.x, m.y, m.d, m.largo], AS.place(pp, { tipo: "muelle" }, 0, 0).error ? "no" : ""], ["muelles", [2, 2, 2, 3], "no"], "un muelle sale de la orilla hacia el agua (y no lejos de ella)");
-        igual([AS.objetoEn(pp, 2, 4), AS.objetoEn(pp, 0, 1), AS.objetoEn(pp, 1, 2)], [{ tipo: "muelles", i: 0 }, re2.ref, null], "qué construcción hay en un cuadrado");
-        igual([AS.redimensionarObjeto(pp, rm.ref, "x", 1), AS.redimensionarObjeto(pp, rm.ref, "y", -1), m.largo], [false, true, 2], "un muelle se acorta o alarga solo hacia el agua");
+        igual([AS.objectAt(pp, 2, 4), AS.objectAt(pp, 0, 1), AS.objectAt(pp, 1, 2)], [{ tipo: "muelles", i: 0 }, re2.ref, null], "qué construcción hay en un cuadrado");
+        igual([AS.resizeObject(pp, rm.ref, "x", 1), AS.resizeObject(pp, rm.ref, "y", -1), m.largo], [false, true, 2], "un muelle se acorta o alarga solo hacia el agua");
         pp.espacios = { 1: "a" };
-        igual([AS.quitarObjeto(pp, re2.ref), pp.edificios.length, pp.espacios], [true, 1, {}], "quitar un espacio deja sin espacio a lo que lo ocupaba");
-        AS.volverA(pp, foto);
+        igual([AS.removeObject(pp, re2.ref), pp.edificios.length, pp.espacios], [true, 1, {}], "quitar un espacio deja sin espacio a lo que lo ocupaba");
+        AS.returnTo(pp, foto);
         igual([pp.celdas[1], pp.edificios.length, pp.muelles.length], ["......", 0, 0], "volver a la foto deshace todo");
       }
       // Mover.
       const pm = AS.generate(AS.params(cfgA, "asentamiento", "pradera"), 4);
       pm.espacios = { 1: "a", 2: "b" };
-      igual([AS.mover(pm, "a", 3, ["a", "b"]), pm.espacios], [true, { 2: "b", 3: "a" }], "mover a un espacio libre");
-      igual([AS.mover(pm, "a", 2, ["a", "b"]), pm.espacios], [true, { 2: "a", 3: "b" }], "mover a uno ocupado: se intercambian");
-      igual([AS.mover(pm, "a", 2, ["a", "b"]), AS.mover(pm, "a", 9, ["a", "b"]), AS.mover(pm, "a", 0, ["a", "b"])], [false, false, false], "mover al mismo espacio o a uno que no existe no hace nada");
+      igual([AS.move(pm, "a", 3, ["a", "b"]), pm.espacios], [true, { 2: "b", 3: "a" }], "mover a un espacio libre");
+      igual([AS.move(pm, "a", 2, ["a", "b"]), pm.espacios], [true, { 2: "a", 3: "b" }], "mover a uno ocupado: se intercambian");
+      igual([AS.move(pm, "a", 2, ["a", "b"]), AS.move(pm, "a", 9, ["a", "b"]), AS.move(pm, "a", 0, ["a", "b"])], [false, false, false], "mover al mismo espacio o a uno que no existe no hace nada");
       pm.espacios = { 2: "b" };
-      AS.mover(pm, "z", 2, ["b", "z"]);
+      AS.move(pm, "z", 2, ["b", "z"]);
       igual(pm.espacios, { 2: "z" }, "uno sin espacio que elige uno ocupado: el otro lo pierde (después se le da otro libre)");
       // Dibujo: los ocupados se ven distintos, con su número, y se puede resaltar uno.
-      const sv0 = AS.svg(pe, { colores: cfgA.colores, titulo: "P" }), sv1 = AS.svg(pe, { colores: cfgA.colores, titulo: "P", espacios: { 1: "Posada del Cuervo", 3: "Banco" }, resaltar: 3 });
-      igual([(sv0.match(/as-ocupado/g) || []).length, (sv1.match(/as-ocupado/g) || []).length, sv1.includes("Espacio 1: Posada del Cuervo"), sv1.includes("Espacio 2: libre"), (sv1.match(/data-as-espacio="/g) || []).length, sv1.includes(AS.COLORES.resalte), sv0.includes(AS.COLORES.resalte)], [0, 2, true, true, 4, true, false], "el plano muestra ocupados (con su nombre) y libres, y el aro del resaltado");
+      const sv0 = AS.svg(pe, { colores: cfgA.colores, titulo: "P" }), sv1 = AS.svg(pe, { colores: cfgA.colores, titulo: "P", espacios: { 1: "Posada del Cuervo", 3: "Banco" }, highlight: 3 });
+      igual([(sv0.match(/as-ocupado/g) || []).length, (sv1.match(/as-ocupado/g) || []).length, sv1.includes("Espacio 1: Posada del Cuervo"), sv1.includes("Espacio 2: libre"), (sv1.match(/data-as-espacio="/g) || []).length, sv1.includes(AS.COLORS.resalte), sv0.includes(AS.COLORS.resalte)], [0, 2, true, true, 4, true, false], "el plano muestra ocupados (con su nombre) y libres, y el aro del resaltado");
       // 2026-12-12: fichas del jugador también en el plano del asentamiento (caen en la plaza; el plano no tiene «cursor»).
-      const pf = { lado: 10, plaza: [4, 6] }, MZ = N.mazmorra;
-      const f1 = MZ.agregarFicha(pf, "azul", 3, { x: pf.plaza[0], y: pf.plaza[1] }), f2 = MZ.agregarFicha(pf, "azul", 1, { x: 4, y: 6 });
+      const pf = { lado: 10, plaza: [4, 6] }, MZ = N.dungeon;
+      const f1 = MZ.addSheet(pf, "azul", 3, { x: pf.plaza[0], y: pf.plaza[1] }), f2 = MZ.addSheet(pf, "azul", 1, { x: 4, y: 6 });
       igual([f1.x, f1.y, f1.tam, f1.n, f2.n, f2.x === f1.x && f2.y === f1.y, pf.fichas.length], [4.5, 6.5, 3, 1, 2, false, 2], "una ficha nueva cae en el cuadrado de origen que se le da (la segunda, al lado)");
-      igual([MZ.agregarFicha({ lado: 3 }, "rojo", 2).x, MZ.quitarFicha(pf, f1.id), pf.fichas.length], [0.5, true, 1], "sin origen ni cursor, en el cuadrado 0,0; y se borran igual que en la mazmorra");
+      igual([MZ.addSheet({ lado: 3 }, "rojo", 2).x, MZ.removeSheet(pf, f1.id), pf.fichas.length], [0.5, true, 1], "sin origen ni cursor, en el cuadrado 0,0; y se borran igual que en la mazmorra");
     }
 
     // Parte 3 (2026-12-12): el plano interior de un punto de interés (js/interior.js), guardado como un plano de mazmorra.
     seccion("Plano interior de un punto de interés");
     {
       U.randomSource = null;
-      const I = N.interior, MZ = N.mazmorra, defL = c.estado.listas.lugares, ci = defL.mapa.asentamiento.interiores;
+      const I = N.interior, MZ = N.dungeon, defL = c.estado.listas.lugares, ci = defL.mapa.asentamiento.interiores;
       const tiposLoc = defL.campos.loc_tipo.valores.map((v) => v.id).filter(Boolean), tams = Object.keys(ci.ajuste);
       const tamOk = (h) => ["grande", "mediana", "chica", undefined].includes(h.tamano);
       const recetas = Object.values(ci.tipos);
@@ -1719,7 +1719,7 @@
       const k = (x, y) => x + "," + y;
       for (const tipo of [...tiposLoc, ""]) for (const tam of tams) for (let n = 0; n < 3; n++) {
         const datos = {}, w = 1 + U.random(3), h = 1 + U.random(3), frente = U.random(4) - 1;
-        const res = I.generate(datos, { nombre: "Lugar", lugar: "L1", cfg: ci, tipo, tamano: tam, w, h, frente });
+        const res = I.generate(datos, { nombre: "Lugar", lugar: "L1", cfg: ci, tipo, tamano: tam, w, h, front: frente });
         const mal = (m) => problemas.push((tipo || "sin tipo") + "/" + tam + ": " + m);
         if (!res) { mal("no se generó"); continue; }
         total++;
@@ -1754,13 +1754,13 @@
         }
         // Grupos: uno por habitación (menos la de entrada); al principio se ve solo la de entrada; revelando, se llega a todas.
         const nHab = niv.reduce((s, m) => s + salas(m).length, 0);
-        if (res.habitaciones.length !== nHab || raiz.gen.grupos.length !== nHab - 1) mal("grupos: " + raiz.gen.grupos.length + " para " + nHab + " habitaciones");
-        if (MZ.vista(datos, raiz).elementos.filter((e) => e.tipo === "sala").length !== 1) mal("al entrar se ve más que la habitación de entrada");
+        if (res.rooms.length !== nHab || raiz.gen.grupos.length !== nHab - 1) mal("grupos: " + raiz.gen.grupos.length + " para " + nHab + " habitaciones");
+        if (MZ.view(datos, raiz).elementos.filter((e) => e.tipo === "sala").length !== 1) mal("al entrar se ve más que la habitación de entrada");
         let vueltas = 0;
-        for (let g; (g = MZ.pendientes(datos, raiz)[0]) && vueltas < 200; vueltas++) MZ.revelar(datos, MZ.find(datos, g.mapa), g.id);
+        for (let g; (g = MZ.pendingOnes(datos, raiz)[0]) && vueltas < 200; vueltas++) MZ.reveal(datos, MZ.find(datos, g.mapa), g.id);
         if (vueltas !== raiz.gen.grupos.length || raiz.gen.grupos.some((g) => !g.visto)) mal("no se llega a todas las habitaciones (" + vueltas + " de " + raiz.gen.grupos.length + ")");
         // Cantidad de habitaciones de la planta baja, según el tipo y el tamaño del asentamiento.
-        const rc = I.receta(ci, tipo), [a0, b0] = I.range(rc.cantidad), aj = ci.ajuste[tam], n0 = salas(raiz).length;
+        const rc = I.recipe(ci, tipo), [a0, b0] = I.range(rc.cantidad), aj = ci.ajuste[tam], n0 = salas(raiz).length;
         if (n0 < Math.max(1, a0 + aj) || n0 > Math.max(1, b0 + aj)) mal("planta baja con " + n0 + " habitaciones (" + rc.cantidad + " " + (aj >= 0 ? "+" : "") + aj + ")");
         if (salas(raiz)[0].etiqueta !== (rc.siempre || [])[0].nombre) mal("la de entrada no es la primera de la receta");
         if (I.ofPlace(datos, "L1") !== raiz || MZ.ofPlace(datos, { id: "L1", nombre: "Lugar" }, false)) mal("el plano interior se confunde con el plano de una mazmorra");
@@ -1768,12 +1768,12 @@
       igual([problemas.slice(0, 5), total, conPisos > 20], [[], (tiposLoc.length + 1) * tams.length * 3, true], "interiores de todos los tipos y tamaños: llenan el edificio, puertas entre habitaciones, la de la calle en su lado, escaleras unidas, se revelan hasta la última");
       // Para dónde da la calle, según el plano del asentamiento.
       const pl = { celdas: ["......", ".=hh..", ".=hh..", "......"] };
-      igual([I.frente(pl, { x: 2, y: 1, w: 2, h: 2 }), I.frente({ celdas: ["....", ".hh.", ".hh.", "=ooo"] }, { x: 1, y: 1, w: 2, h: 2 }), I.frente(null, null)], [3, 2, 2], "el frente es el lado con más calle o plaza");
-      igual([I.nombrePiso(0), I.nombrePiso(1), I.nombrePiso(-1), I.range("3-5"), I.range("2")], ["planta baja", "planta alta", "sótano", [3, 5], [2, 2]], "nombres de los pisos y rangos");
+      igual([I.front(pl, { x: 2, y: 1, w: 2, h: 2 }), I.front({ celdas: ["....", ".hh.", ".hh.", "=ooo"] }, { x: 1, y: 1, w: 2, h: 2 }), I.front(null, null)], [3, 2, 2], "el frente es el lado con más calle o plaza");
+      igual([I.floorName(0), I.floorName(1), I.floorName(-1), I.range("3-5"), I.range("2")], ["planta baja", "planta alta", "sótano", [3, 5], [2, 2]], "nombres de los pisos y rangos");
       // Borrar.
       const dB = {};
-      I.generate(dB, { nombre: "B", lugar: "LB", cfg: ci, tipo: "templo", tamano: "ciudad", w: 2, h: 2, frente: 2 });
-      I.generate(dB, { nombre: "C", lugar: "LC", cfg: ci, tipo: "posada", tamano: "aldea", w: 2, h: 2, frente: 2 });
+      I.generate(dB, { nombre: "B", lugar: "LB", cfg: ci, tipo: "templo", tamano: "ciudad", w: 2, h: 2, front: 2 });
+      I.generate(dB, { nombre: "C", lugar: "LC", cfg: ci, tipo: "posada", tamano: "aldea", w: 2, h: 2, front: 2 });
       const antes = dB.mazmorras.mapas.length, nC = dB.mazmorras.mapas.filter((m) => m.lugar === "LC" || (m.base && MZ.find(dB, m.base).lugar === "LC")).length;
       igual([I.remove(dB, "LB") > 0, dB.mazmorras.mapas.length, !!I.ofPlace(dB, "LC")], [true, nC, true], "borrar el interior de un lugar se lleva sus pisos y deja los otros (" + antes + " planos antes)");
       // La habitación en el diario: nombre y medidas, cómo es y quién hay; en la de entrada siempre hay alguien.
@@ -1970,22 +1970,22 @@
 
     seccion("Mapa de mazmorra (cuadrados)");
     {
-      const MZ = N.mazmorra, dd = {};
-      const M2caja = (mz, e) => { const b = mz.caja(e); return [b.w, b.h]; };
+      const MZ = N.dungeon, dd = {};
+      const M2caja = (mz, e) => { const b = mz.box(e); return [b.w, b.h]; };
       const mp = MZ.createNew(dd, "Prueba");
       igual([mp.nombre, mp.cursor], ["Prueba", { x: 0, y: 0, d: 2 }], "mapa nuevo: la entrada está en (0, 0) mirando hacia abajo");
       const s1 = MZ.placeRoom(mp, { forma: "rectangular", ancho: 3, alto: 2, salidas: 3 });
       igual([s1.celdas.length, s1.etiqueta, mp.salidas.length, mp.puertas.length, mp.cursor], [6, "S1", 2, 1, { x: 0, y: 2, d: 2 }], "sala de 3 × 2 con 3 salidas: 6 cuadrados, la entrada y 2 salidas sin usar (la del fondo es el origen)");
       const p1 = MZ.placeCorridor(mp, { largo: 2, giro: "der" });
       igual([p1.celdas, p1.d1, mp.cursor, mp.salidas.length], [[[0, 2], [0, 3]], 3, { x: -1, y: 3, d: 3 }, 2], "pasillo de 2 que gira a la derecha: gasta la salida del fondo y sigue hacia la izquierda de la pantalla");
-      igual(MZ.deshacer(mp) && [mp.elementos.length, mp.cursor, mp.salidas.length], [1, { x: 0, y: 2, d: 2 }, 2], "deshacer vuelve al estado anterior (origen y salidas)");
+      igual(MZ.undo(mp) && [mp.elementos.length, mp.cursor, mp.salidas.length], [1, { x: 0, y: 2, d: 2 }, 2], "deshacer vuelve al estado anterior (origen y salidas)");
       mp.cursor = { x: 0, y: 0, d: 2 };
       mp.salidas = [];
       igual(MZ.placeRoom(mp, { forma: "cuadrada", ancho: 2 }).superpone, true, "una sala que cae sobre otra queda marcada como superpuesta");
       const t = MZ.createNew(dd, "T");
       MZ.placeCorridor(t, { largo: 1, cruce: "T" });
       igual([t.salidas.length, t.salidas.map((s) => s.d).sort()], [2, [1, 3]], "pasillo con bifurcación en T: solo salen los dos costados");
-      MZ.elegirOrigen(t, t.salidas[1].id);
+      MZ.chooseOrigin(t, t.salidas[1].id);
       igual(t.cursor, { x: t.salidas[1].x, y: t.salidas[1].y, d: t.salidas[1].d }, "elegir una salida la deja como origen de lo próximo");
       MZ.placeStairs(t, {});
       igual([t.elementos[t.elementos.length - 1].tipo, t.salidas.length], ["escalera", 1], "la escalera gasta su salida y no sigue");
@@ -2006,7 +2006,7 @@
         const e1 = n1.elementos[n1.elementos.length - 1], r2 = MZ.changeLevel(dn, n1, 1), l0 = n0.elementos[n0.elementos.length - 1];
         igual([r2.mapa === n0, r2.nuevo, l0.tipo, l0.llegada, e1.etiqueta, l0.etiqueta, l0.superpone, MZ.state(dn).actual], [true, false, "escalera", true, "E2", "E2", false, n0.id], "subir al nivel de entrada: la escalera nueva sigue la numeración de toda la mazmorra (E2, no otra E1) y la llegada lleva su nombre, sin pisar nada");
         igual([MZ.levels(dn, n1).map((m) => m.id), MZ.root(dn, n1) === n0], [[n0.id, n1.id], true], "los niveles de una mazmorra: el de entrada y los otros");
-        const cambio = MZ.diferencia(antes, dn);
+        const cambio = MZ.difference(antes, dn);
         igual(MZ.undoChange(dn, cambio) && [MZ.state(dn).mapas.length, n0.elementos.length], [1, 1], "deshacer la tirada saca la escalera, el plano del otro nivel y la llegada");
       }
       // «Tirar de nuevo» sobre una tirada que dibujó en el plano: se rehace en su lugar solo si después no se colocó nada más ahí.
@@ -2015,17 +2015,17 @@
         MZ.placeRoom(mr, { forma: "cuadrada", ancho: 2, salidas: 2 });
         const m1 = MZ.mark(dr);
         MZ.placeRoom(mr, { forma: "cuadrada", ancho: 2, salidas: 2 });
-        const c1 = MZ.diferencia(m1, dr);
-        igual([MZ.deshacible(dr, c1), MZ.deshacible(dr, null)], [true, false], "la última sala colocada se puede sacar para volver a tirarla");
+        const c1 = MZ.difference(m1, dr);
+        igual([MZ.undoable(dr, c1), MZ.undoable(dr, null)], [true, false], "la última sala colocada se puede sacar para volver a tirarla");
         const m2 = MZ.mark(dr), cursor1 = JSON.stringify(mr.cursor);
         MZ.placeCorridor(mr, { largo: 2 });
-        const c2 = MZ.diferencia(m2, dr);
-        igual([MZ.deshacible(dr, c1), MZ.undoChange(dr, c1), mr.elementos.length], [false, false, 3], "con algo colocado después, la sala anterior ya no se saca (no se rompe lo de después)");
+        const c2 = MZ.difference(m2, dr);
+        igual([MZ.undoable(dr, c1), MZ.undoChange(dr, c1), mr.elementos.length], [false, false, 3], "con algo colocado después, la sala anterior ya no se saca (no se rompe lo de después)");
         igual([MZ.undoChange(dr, c2), mr.elementos.length, JSON.stringify(mr.cursor)], [true, 2, cursor1], "sacar el último pasillo vuelve el plano a la salida desde donde se tiró");
         const m3 = MZ.mark(dr);
         MZ.placeCorridor(mr, { largo: 3 });
-        const c3 = MZ.diferencia(m3, dr);
-        igual([MZ.deshacible(dr, c3), MZ.undoChange(dr, c3), mr.elementos.length, JSON.stringify(mr.cursor)], [true, true, 2, cursor1], "lo que se tiró de nuevo también se puede volver a tirar (otra vez desde el mismo lugar)");
+        const c3 = MZ.difference(m3, dr);
+        igual([MZ.undoable(dr, c3), MZ.undoChange(dr, c3), mr.elementos.length, JSON.stringify(mr.cursor)], [true, true, 2, cursor1], "lo que se tiró de nuevo también se puede volver a tirar (otra vez desde el mismo lugar)");
       }
       // Si debajo (o encima) de la escalera ya hay algo dibujado en el otro nivel, la llegada va al cuadrado libre más cercano.
       {
@@ -2046,7 +2046,7 @@
         igual(MZ.stairsDoNotFit(dq, q0, "baja"), "", "unas escaleras que bajan a un nivel que todavía no existe entran");
         MZ.placeStairs(q0, { sentido: "baja" }, dq);
         const q1 = MZ.crossStairs(dq, q0).mapa;
-        igual([MZ.trasEscaleras(q1), MZ.stairsDoNotFit(dq, q1, "sube"), MZ.stairsDoNotFit(dq, q1, "baja")], [true, "se acaban de cruzar otras escaleras", "se acaban de cruzar otras escaleras"], "justo después de cruzar unas escaleras no entran otras (se vuelve a tirar)");
+        igual([MZ.beyondStairs(q1), MZ.stairsDoNotFit(dq, q1, "sube"), MZ.stairsDoNotFit(dq, q1, "baja")], [true, "se acaban de cruzar otras escaleras", "se acaban de cruzar otras escaleras"], "justo después de cruzar unas escaleras no entran otras (se vuelve a tirar)");
         igual([MZ.stairsDoNotFit(dq, q1, "sube", 2), MZ.stairsDoNotFit(dq, q1, "sube", 5)], ["hay otras escaleras muy cerca", ""], "al final de un pasillo largo sí entran; a pocos pasos de otras escaleras (bajar, subir y volver a bajar), no");
         // En el nivel −1, debajo de la sala de arriba: unas escaleras que suben caerían dentro de ella (la llegada está en (0, 5)).
         q1.cursor = { x: 0, y: 1, d: 2 };
@@ -2078,8 +2078,8 @@
         gen.generado = "lote1";
         MZ.placeStairs(gen, {});
         MZ.changeLevel(dg, gen, 1);
-        MZ.absorber(marca, antesGen, dg);
-        const c = MZ.diferencia(marca, dg);
+        MZ.absorb(marca, antesGen, dg);
+        const c = MZ.difference(marca, dg);
         igual([c.creados, Object.keys(c.despues)], [[], [mio.id]], "lo que generó el mapa al crecer no es de la tirada");
         igual(MZ.undoChange(dg, c) && [MZ.state(dg).mapas.length, mio.elementos.length], [3, 0], "volver a tirar saca solo lo de la tirada");
         // Partidas de antes del arreglo: a la tirada se le sacan esos planos al abrir la partida.
@@ -2089,7 +2089,7 @@
         gen2.generado = "lote2";
         MZ.placeStairs(gen2, {});
         MZ.changeLevel(dg, gen2, -1);
-        const vieja = { id: "e1", mazmorra: MZ.diferencia(marca2, dg) }, otra = { id: "e2", mazmorra: { actualAntes: null, creados: [gen2.id], pasos: {}, despues: { [gen2.id]: 2 }, desde: { [gen2.id]: 1 } } };
+        const vieja = { id: "e1", mazmorra: MZ.difference(marca2, dg) }, otra = { id: "e2", mazmorra: { actualAntes: null, creados: [gen2.id], pasos: {}, despues: { [gen2.id]: 2 }, desde: { [gen2.id]: 1 } } };
         dg.diario = [vieja, otra];
         igual([MZ.dropGeneratedFromRolls(dg), Object.keys(vieja.mazmorra.despues), vieja.mazmorra.creados, "mazmorra" in otra], [2, [mio.id], [], false], "al abrir la partida, a la tirada se le sacan los planos que generó el mapa (y si no queda nada, el cambio entero)");
         igual(MZ.dropGeneratedFromRolls({ diario: [{ mazmorra: { creados: ["mz1"], despues: { mz1: 1 } } }] }), 0, "sin mapas de mazmorra no toca nada");
@@ -2107,30 +2107,30 @@
         const dp = {}, pl = MZ.createNew(dp, "Lateral");
         MZ.placeCorridor(pl, { largo: 2, lado: "der", por_lado: true });
         igual([pl.cursor, pl.salidas.length], [{ x: -1, y: 1, d: 3 }, 2], "pasillo con puerta a la derecha y por_lado: lo próximo sale de la derecha y lo de adelante queda pendiente");
-        MZ.deshacer(pl);
+        MZ.undo(pl);
         MZ.placeCorridor(pl, { largo: 2, lado: "der" });
         igual(pl.cursor, { x: 0, y: 2, d: 2 }, "sin por_lado, sigue de frente");
       }
       // Los polígonos regulares tienen un lado plano contra la pared de entrada y llenan toda la caja.
-      const planos = ["pentagonal", "hexagonal", "octogonal"].map((fm) => { const p = MZ.silueta(fm).puntos; return [p.filter((q) => Math.abs(q[1]) < 1e-9).length, Math.min(...p.map((q) => q[0])).toFixed(2), Math.max(...p.map((q) => q[0])).toFixed(2), Math.max(...p.map((q) => q[1])).toFixed(2)].join("/"); });
+      const planos = ["pentagonal", "hexagonal", "octogonal"].map((fm) => { const p = MZ.silhouette(fm).puntos; return [p.filter((q) => Math.abs(q[1]) < 1e-9).length, Math.min(...p.map((q) => q[0])).toFixed(2), Math.max(...p.map((q) => q[0])).toFixed(2), Math.max(...p.map((q) => q[1])).toFixed(2)].join("/"); });
       igual(planos, ["2/0.00/1.00/1.00", "2/0.00/1.00/1.00", "2/0.00/1.00/1.00"], "pentágono, hexágono y octógono: un lado plano en la entrada y tocan los bordes de la caja");
-      igual([MZ.silueta("Circular").elipse, MZ.silueta("Pentagonal").puntos.length, MZ.silueta("de cueva irregular", 3).puntos.length], [true, 5, 14], "siluetas por forma");
+      igual([MZ.silhouette("Circular").ellipse, MZ.silhouette("Pentagonal").puntos.length, MZ.silhouette("de cueva irregular", 3).puntos.length], [true, 5, 14], "siluetas por forma");
       igual(MZ.remove(t, t.elementos[0].id) && t.elementos.length, 1, "quitar un elemento");
       const g = MZ.createNew(dd, "G");
       const sg = MZ.placeRoom(g, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
       const antes = JSON.stringify(sg.celdas.map((c) => c.join(",")).sort());
-      MZ.mover(g, sg.id, 2, 1);
+      MZ.move(g, sg.id, 2, 1);
       igual([sg.celdas[0], g.salidas[0].y, g.puertas[0].x, g.cursor.y], [[3, 1], 3, 2, 3], "mover una sala arrastra sus salidas, su puerta y el origen");
-      MZ.mover(g, sg.id, -2, -1);
-      for (let k = 0; k < 4; k++) MZ.girar(g, sg.id);
+      MZ.move(g, sg.id, -2, -1);
+      for (let k = 0; k < 4; k++) MZ.rotate(g, sg.id);
       igual([JSON.stringify(sg.celdas.map((c) => c.join(",")).sort()), sg.d, g.cursor], [antes, 2, { x: 0, y: 2, d: 2 }], "cuatro giros de 90° dejan todo como estaba (celdas, dirección y origen)");
-      MZ.girar(g, sg.id);
+      MZ.rotate(g, sg.id);
       igual([M2caja(MZ, sg), sg.d, g.salidas[0].d], [[2, 3], 3, 3], "un giro de 90°: la caja de 3 × 2 pasa a 2 × 3 y las salidas giran con la sala");
       // Reemplazar una tirada saca lo que dibujó (una sola vez), salvo que el mapa haya cambiado por otro lado después.
       const q2 = partidaDePrueba([]);
       const a0 = MZ.mark(q2.datos);
       MZ.placeRoom(MZ.current(q2.datos, true), { forma: "cuadrada", ancho: 2 });
-      const ch = MZ.diferencia(a0, q2.datos);
+      const ch = MZ.difference(a0, q2.datos);
       igual([ch.creados.length, Object.values(ch.pasos)], [1, [1]], "una tirada que abre un mapa y coloca una sala: el cambio recuerda el mapa creado");
       const e1 = q2.annotate({ tipo: "jugada", texto: "sala", mazmorra: ch });
       q2.discard(e1.id);
@@ -2139,13 +2139,13 @@
       const a1 = MZ.mark(q2.datos);
       MZ.placeRoom(m5, { forma: "cuadrada", ancho: 2 });
       MZ.placeCorridor(m5, { largo: 2 });
-      const ch2 = MZ.diferencia(a1, q2.datos);
+      const ch2 = MZ.difference(a1, q2.datos);
       const e2 = q2.annotate({ tipo: "jugada", texto: "sala y pasillo", mazmorra: ch2 });
       q2.discard(e2.id);
       igual([m5.elementos.length, q2.datos.mazmorras.mapas.length, e2.mazmorra], [0, 1, undefined], "reemplazar una tirada que colocó dos cosas las saca a las dos y deja el mapa");
       const a2 = MZ.mark(q2.datos);
       MZ.placeRoom(m5, { forma: "cuadrada", ancho: 2 });
-      const e3 = q2.annotate({ tipo: "jugada", texto: "sala", mazmorra: MZ.diferencia(a2, q2.datos) });
+      const e3 = q2.annotate({ tipo: "jugada", texto: "sala", mazmorra: MZ.difference(a2, q2.datos) });
       MZ.placeCorridor(m5, { largo: 1 });
       q2.discard(e3.id);
       igual(m5.elementos.length, 2, "si después se colocó otra cosa, reemplazar la primera tirada no toca el mapa");
@@ -2179,12 +2179,12 @@
         const a = MZ.placeCorridor(dt, { largo: 1, lado: "der" });   // sigue de frente (abajo) y sale otro a un costado
         const b = MZ.placeCorridor(dt, { largo: 2, giro: "izq" });
         const c = MZ.placeCorridor(dt, { largo: 1 });
-        MZ.elegirOrigen(dt, dt.salidas.find((q) => q.de === a.id).id);
+        MZ.chooseOrigin(dt, dt.salidas.find((q) => q.de === a.id).id);
         const d = MZ.placeCorridor(dt, { largo: 1 });
         igual([a.etiqueta, b.etiqueta, b.sigue, c.etiqueta, c.sigue, d.etiqueta, d.sigue], ["P1", "P1", a.id, "P1", a.id, "P2", undefined], "un pasillo que sigue de frente a otro (aunque doble) es un tramo del mismo (P1); el que sale por un costado es otro (P2)");
-        igual([MZ.primerTramo(dt, c) === a, MZ.primerTramo(dt, d) === d], [true, true], "primerTramo: el primer tramo de cada pasillo");
+        igual([MZ.firstSegment(dt, c) === a, MZ.firstSegment(dt, d) === d], [true, true], "primerTramo: el primer tramo de cada pasillo");
         MZ.remove(dt, a.id);
-        igual(MZ.primerTramo(dt, c) === b, true, "si se borra el primer tramo, el primero pasa a ser el más viejo que queda");
+        igual(MZ.firstSegment(dt, c) === b, true, "si se borra el primer tramo, el primero pasa a ser el más viejo que queda");
         const ds = MZ.createNew(dd, "Tramo y sala");
         MZ.placeCorridor(ds, { largo: 1 });
         bloque(ds, [[-1, 1], [1, 1]]);   // la sala de 2 × 2 no entra pegada a la salida (0, 1): se aleja un cuadrado
@@ -2240,8 +2240,8 @@
       const dm = MZ.createNew(dd, "Puerta");
       const sm = MZ.placeRoom(dm, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
       const idSalida = dm.salidas[0].id;
-      igual([MZ.moverSalida(dm, idSalida, 1, 2), dm.salidas[0].x, dm.cursor.x], [true, 1, 1], "una salida se corre a otro cuadrado de la misma pared (y el origen la acompaña)");
-      igual([MZ.moverSalida(dm, idSalida, 5, 2), MZ.moverSalida(dm, idSalida, 1, 3), sm.id > 0], [false, false, true], "no se puede correr una salida lejos de su pared");
+      igual([MZ.moveExit(dm, idSalida, 1, 2), dm.salidas[0].x, dm.cursor.x], [true, 1, 1], "una salida se corre a otro cuadrado de la misma pared (y el origen la acompaña)");
+      igual([MZ.moveExit(dm, idSalida, 5, 2), MZ.moveExit(dm, idSalida, 1, 3), sm.id > 0], [false, false, true], "no se puede correr una salida lejos de su pared");
       // Varias mazmorras: cada lugar tiene su mapa y las tiradas van al del último lugar mencionado.
       const q3 = partidaDePrueba([]).datos, stm = MZ.state(q3);
       const mA = MZ.createNew(q3, "Mina"), mB = MZ.createNew(q3, "Cripta");
@@ -2259,22 +2259,22 @@
 
     seccion("Mazmorra generada entera (Generar, Revelar)");
     {
-      const MZ = N.mazmorra, dg = {};
+      const MZ = N.dungeon, dg = {};
       const r = MZ.createNew(dg, "Gen");
       MZ.placeRoom(r, { forma: "cuadrada", ancho: 2, salidas: 3 });   // la entrada: una sala con 2 salidas sin usar
       let corridas = 0;
-      const res = await MZ.generate(dg, r, { salas: 5, correr: async (m) => { corridas++; MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 2 }); return { lineas: [{ tipo: "narrado", texto: "Una sala." }, { tipo: "ayuda", texto: "En el plano…" }], ofertas: corridas === 1 ? [{ intencion: "mz_pasa_algo", parametros: { probabilidad: "improbable" } }] : [] }; } });
+      const res = await MZ.generate(dg, r, { salas: 5, run: async (m) => { corridas++; MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 2 }); return { lineas: [{ tipo: "narrado", texto: "Una sala." }, { tipo: "ayuda", texto: "En el plano…" }], ofertas: corridas === 1 ? [{ intencion: "mz_pasa_algo", parametros: { probabilidad: "improbable" } }] : [] }; } });
       const r1 = MZ.find(dg, r.id), todos = r1.elementos;
       igual([res.salas, todos.filter((e) => e.tipo === "sala").length, todos.some((e) => e.superpone), r1.salidas.length, r1.historial.length], [4, 5, false, 0, 0], "generar arma las salas que faltan (5 en total, contando la de entrada), sin superponer nada; lo que sobra queda cerrado y no se deshace de a pedazos");
-      igual(await MZ.generate(dg, r1, { correr: async () => null }), null, "una mazmorra ya generada no se vuelve a generar");
-      const v = MZ.vista(dg, r1);
-      igual([v.elementos.length, v.salidas.filter((s) => s.grupo).length, MZ.pendientes(dg, r1).length], [1, 2, 2], "lo generado queda oculto: se ve la entrada, con sus 2 salidas sin explorar");
+      igual(await MZ.generate(dg, r1, { run: async () => null }), null, "una mazmorra ya generada no se vuelve a generar");
+      const v = MZ.view(dg, r1);
+      igual([v.elementos.length, v.salidas.filter((s) => s.grupo).length, MZ.pendingOnes(dg, r1).length], [1, 2, 2], "lo generado queda oculto: se ve la entrada, con sus 2 salidas sin explorar");
       igual(r1.gen.grupos[0].lineas, [{ tipo: "narrado", texto: "Una sala." }], "cada parte guarda lo que dijo su tirada (sin los avisos del plano)");
       igual([r1.gen.grupos[0].ofertas, r1.gen.grupos[1].ofertas], [[{ intencion: "mz_pasa_algo", parametros: { probabilidad: "improbable" } }], undefined], "cada parte guarda lo que su tirada dejó para elegir (ej. «¿Pasa algo?»), para ofrecerlo al revelarla, no al generar");
-      const g1 = MZ.grupoParaAvanzar(dg, r1);
+      const g1 = MZ.groupToAdvance(dg, r1);
       igual([g1.x, g1.y], [r1.cursor.x, r1.cursor.y], "lo próximo sale de la salida elegida");
-      const deG1 = todos.filter((e) => e.g === g1.id).length, rv = MZ.revelar(dg, r1, g1.id);
-      igual([MZ.vista(dg, r1).elementos.length, rv.grupo.visto, MZ.revelar(dg, r1, g1.id)], [1 + deG1, true, null], "revelar muestra lo de esa salida (una sola vez)");
+      const deG1 = todos.filter((e) => e.g === g1.id).length, rv = MZ.reveal(dg, r1, g1.id);
+      igual([MZ.view(dg, r1).elementos.length, rv.grupo.visto, MZ.reveal(dg, r1, g1.id)], [1 + deG1, true, null], "revelar muestra lo de esa salida (una sola vez)");
       // Dónde estás (pedido del jugador, 2026-12-10): queda solo en lo último revelado; se cambia tocando algo ya visto, no algo oculto.
       const deG1ult = todos.filter((e) => e.g === g1.id && !e.auto).pop(), oculto1 = todos.find((e) => e.g && e.g !== g1.id);
       igual([MZ.here(dg, r1), MZ.setHere(dg, r1, oculto1.id), MZ.here(dg, r1)], [deG1ult.id, false, deG1ult.id], "«estás acá» queda en lo último que se reveló; no se puede poner en algo sin explorar");
@@ -2287,39 +2287,39 @@
         MZ.setHere(da, ma, sa.id);
         const marcaA = MZ.mark(da), pa = MZ.placeCorridor(ma, { largo: 2 });
         MZ.setHere(da, ma, pa.id);
-        const cambioA = MZ.diferencia(marcaA, da);
+        const cambioA = MZ.difference(marcaA, da);
         igual([MZ.here(da, ma), MZ.undoChange(da, cambioA), MZ.here(da, ma)], [pa.id, true, sa.id], "al deshacer una tirada, «estás acá» vuelve a donde estaba");
-        MZ.setHere(da, ma, sa.id); MZ.placeCorridor(ma, { largo: 1 }); const pb = ma.elementos[ma.elementos.length - 1]; MZ.setHere(da, ma, pb.id); MZ.deshacer(ma);
+        MZ.setHere(da, ma, sa.id); MZ.placeCorridor(ma, { largo: 1 }); const pb = ma.elementos[ma.elementos.length - 1]; MZ.setHere(da, ma, pb.id); MZ.undo(ma);
         igual(MZ.here(da, ma), null, "si lo que marcaba se quitó del plano, no se muestra");
       }
       {
         // Puntos de interés ligados a una sala (pedido del jugador, 2026-12-16).
         const dp = {}, mp = MZ.createNew(dp, "Cueva", "L1"), s1 = MZ.placeRoom(mp, { forma: "cuadrada", ancho: 2, salidas: 1 });
         const p1 = MZ.placeCorridor(mp, { largo: 2 }), s2 = MZ.placeRoom(mp, { forma: "cuadrada", ancho: 2, salidas: 1 });
-        igual([MZ.planoDeLugar(dp, "L1") === mp, MZ.planoDeLugar(dp, "otro"), MZ.puntoDe(dp, "P1")], [true, null, null], "el plano de un lugar; un lugar sin ligar no está en ninguna sala");
-        MZ.ligarPunto(dp, "P1", mp.id, s1.id); MZ.ligarPunto(dp, "P2", mp.id, s1.id);
-        igual([s1.puntos, MZ.puntoDe(dp, "P2").el.id], [["P1", "P2"], s1.id], "una sala puede tener varios puntos de interés");
-        MZ.ligarPunto(dp, "P1", mp.id, s2.id);
-        igual([s1.puntos, s2.puntos, MZ.puntoDe(dp, "P1").el.id], [["P2"], ["P1"], s2.id], "al ligarlo a otra sala deja la anterior");
-        igual([MZ.ligarPunto(dp, "P1", mp.id, "no-existe"), MZ.puntoDe(dp, "P1").el.id], [false, s2.id], "a un elemento que no existe no se liga (y queda donde estaba)");
-        MZ.ligarPunto(dp, "P1", null);
-        igual([s2.puntos, MZ.puntoDe(dp, "P1")], [undefined, null], "sin sala, se desliga");
-        MZ.ligarPunto(dp, "P3", mp.id, p1.id);
-        igual(MZ.puntoDe(dp, "P3").el.id, MZ.primerTramo(mp, p1).id, "en un pasillo, va en su primer tramo");
-        igual([MZ.olvidarPuntos(dp, (id) => id !== "P2"), s1.puntos], [1, undefined], "un lugar borrado deja su sala");
-        MZ.ligarPunto(dp, "P4", mp.id, s2.id); MZ.deshacer(mp);
-        igual([MZ.puntoDe(dp, "P4"), MZ.puntoDe(dp, "P3").el.id], [null, MZ.primerTramo(mp, p1).id], "si la sala se quita del plano (Deshacer), se lleva sus puntos de interés; lo que queda conserva los suyos");
+        igual([MZ.planOfPlace(dp, "L1") === mp, MZ.planOfPlace(dp, "otro"), MZ.pointOf(dp, "P1")], [true, null, null], "el plano de un lugar; un lugar sin ligar no está en ninguna sala");
+        MZ.linkPoint(dp, "P1", mp.id, s1.id); MZ.linkPoint(dp, "P2", mp.id, s1.id);
+        igual([s1.puntos, MZ.pointOf(dp, "P2").el.id], [["P1", "P2"], s1.id], "una sala puede tener varios puntos de interés");
+        MZ.linkPoint(dp, "P1", mp.id, s2.id);
+        igual([s1.puntos, s2.puntos, MZ.pointOf(dp, "P1").el.id], [["P2"], ["P1"], s2.id], "al ligarlo a otra sala deja la anterior");
+        igual([MZ.linkPoint(dp, "P1", mp.id, "no-existe"), MZ.pointOf(dp, "P1").el.id], [false, s2.id], "a un elemento que no existe no se liga (y queda donde estaba)");
+        MZ.linkPoint(dp, "P1", null);
+        igual([s2.puntos, MZ.pointOf(dp, "P1")], [undefined, null], "sin sala, se desliga");
+        MZ.linkPoint(dp, "P3", mp.id, p1.id);
+        igual(MZ.pointOf(dp, "P3").el.id, MZ.firstSegment(mp, p1).id, "en un pasillo, va en su primer tramo");
+        igual([MZ.forgetPoints(dp, (id) => id !== "P2"), s1.puntos], [1, undefined], "un lugar borrado deja su sala");
+        MZ.linkPoint(dp, "P4", mp.id, s2.id); MZ.undo(mp);
+        igual([MZ.pointOf(dp, "P4"), MZ.pointOf(dp, "P3").el.id], [null, MZ.firstSegment(mp, p1).id], "si la sala se quita del plano (Deshacer), se lleva sus puntos de interés; lo que queda conserva los suyos");
         const s3 = mp.elementos.find((e) => e.id === s1.id);
-        MZ.ligarPunto(dp, "P5", mp.id, s3.id); MZ.remove(mp, s3.id);
-        igual(MZ.puntoDe(dp, "P5"), null, "«Quitar del mapa» se lleva sus puntos de interés");
-        MZ.deshacer(mp);
-        igual(MZ.puntoDe(dp, "P5") && MZ.puntoDe(dp, "P5").el.id, s1.id, "y «Deshacer» los trae de vuelta");
+        MZ.linkPoint(dp, "P5", mp.id, s3.id); MZ.remove(mp, s3.id);
+        igual(MZ.pointOf(dp, "P5"), null, "«Quitar del mapa» se lleva sus puntos de interés");
+        MZ.undo(mp);
+        igual(MZ.pointOf(dp, "P5") && MZ.pointOf(dp, "P5").el.id, s1.id, "y «Deshacer» los trae de vuelta");
       }
       r1.gen.ver = true;
-      const vt = MZ.vista(dg, r1);
-      igual([vt.elementos.length, vt.elementos.filter((e) => e.apagado).length, todos.some((e) => e.apagado)], [todos.length, todos.length - 1 - deG1, false], "con «Revelar» se ve todo y lo no explorado va apagado (sin tocar el plano guardado)");
+      const vt = MZ.view(dg, r1);
+      igual([vt.elementos.length, vt.elementos.filter((e) => e.off).length, todos.some((e) => e.off)], [todos.length, todos.length - 1 - deG1, false], "con «Revelar» se ve todo y lo no explorado va apagado (sin tocar el plano guardado)");
       r1.gen.ver = false;
-      igual(MZ.vista(dg, r1).elementos.length, 1 + deG1, "«Ocultar» vuelve a esconder lo no explorado");
+      igual(MZ.view(dg, r1).elementos.length, 1 + deG1, "«Ocultar» vuelve a esconder lo no explorado");
 
       // Si lo que sale no entra, se vuelve a tirar desde esa salida.
       const dc = {}, rc = MZ.createNew(dc, "Choque");
@@ -2327,14 +2327,14 @@
       const pared = []; for (let x = -20; x <= 20; x++) pared.push([x, 3]);
       rc.elementos.push({ id: rc.sig++, tipo: "pasillo", celdas: pared, d0: 1, d1: 1, etiqueta: "Pared", superpone: false });
       let intentos = 0;
-      await MZ.generate(dc, rc, { salas: 0, correr: async (m) => { intentos++; if (intentos < 3) MZ.placeRoom(m, { forma: "cuadrada", ancho: 10 }); else MZ.placeCorridor(m, { largo: 1, ciego: true }); return { lineas: [] }; } });
+      await MZ.generate(dc, rc, { salas: 0, run: async (m) => { intentos++; if (intentos < 3) MZ.placeRoom(m, { forma: "cuadrada", ancho: 10 }); else MZ.placeCorridor(m, { largo: 1, ciego: true }); return { lineas: [] }; } });
       const rc1 = MZ.find(dc, rc.id);
       igual([intentos, rc1.elementos.some((e) => e.superpone), rc1.elementos.filter((e) => e.g).map((e) => e.tipo)], [3, false, ["pasillo"]], "una sala que no entra se vuelve a tirar hasta que salga algo que entre");
 
       // Si una salida nunca sirve, se rehace también la tirada que la abrió.
       const dp = {}, rp = MZ.createNew(dp, "Padre");
       let padre = 0, hijo = 0;
-      await MZ.generate(dp, rp, { salas: 0, correr: async (m, s) => {
+      await MZ.generate(dp, rp, { salas: 0, run: async (m, s) => {
         if (s.x === 0 && s.y === 0) { padre++; MZ.placeCorridor(m, { largo: 1, ciego: padre > 1 }); return { lineas: [] }; }
         hijo++; return null;
       } });
@@ -2346,21 +2346,21 @@
       MZ.placeCorridor(ru, { largo: 1 });
       ru.elementos.push({ id: ru.sig++, tipo: "sala", forma: "cuadrada", ancho: 2, alto: 1, d: 2, celdas: [[0, 1], [1, 1]], etiqueta: "S9", superpone: false });
       let tiradas = 0;
-      await MZ.generate(du, ru, { salas: 0, correr: async () => { tiradas++; return null; } });
+      await MZ.generate(du, ru, { salas: 0, run: async () => { tiradas++; return null; } });
       const ru1 = MZ.find(du, ru.id);
       igual([tiradas, ru1.puertas.some((q) => q.x === 0 && q.y === 1 && q.d === 0), ru1.salidas.length], [0, true, 0], "un pasillo que termina justo antes de otra cosa se une a ella con una puerta");
       // …y si es otro pasillo, con una abertura (sin puerta).
       const dv = {}, rw = MZ.createNew(dv, "Unir pasillos");
       MZ.placeCorridor(rw, { largo: 1 });
       rw.elementos.push({ id: rw.sig++, tipo: "pasillo", celdas: [[-1, 1], [0, 1], [1, 1]], d0: 1, d1: 1, etiqueta: "P9", superpone: false });
-      await MZ.generate(dv, rw, { salas: 0, correr: async () => null });
+      await MZ.generate(dv, rw, { salas: 0, run: async () => null });
       igual(MZ.find(dv, rw.id).puertas.some((q) => q.x === 0 && q.y === 1 && q.d === 0 && q.abertura), true, "un pasillo que termina justo antes de otro pasillo se une a él con una abertura");
       // Un pasillo que se acortaría (choca) no entra: se vuelve a tirar (si no, el texto diría «sigue 15 m y se abre en T» y no).
       const dz = {}, rz = MZ.createNew(dz, "Sin acortar");
       MZ.placeCorridor(rz, { largo: 1 });
       rz.elementos.push({ id: rz.sig++, tipo: "sala", forma: "cuadrada", ancho: 1, alto: 1, d: 2, celdas: [[0, 4]], etiqueta: "S9", superpone: false });
       let tiradasZ = 0;
-      await MZ.generate(dz, rz, { salas: 0, correr: async (m) => { tiradasZ++; MZ.placeCorridor(m, tiradasZ === 1 ? { largo: 5, cruce: "T" } : { largo: 1, ciego: true }); return { lineas: [] }; } });
+      await MZ.generate(dz, rz, { salas: 0, run: async (m) => { tiradasZ++; MZ.placeCorridor(m, tiradasZ === 1 ? { largo: 5, cruce: "T" } : { largo: 1, ciego: true }); return { lineas: [] }; } });
       const rz1 = MZ.find(dz, rz.id);
       igual([tiradasZ, rz1.elementos.some((e) => e.choca), rz1.elementos.filter((e) => e.g).map((e) => e.celdas.length)], [2, false, [1]], "al generar, un pasillo que choca y se acortaría se vuelve a tirar");
       // Una mazmorra que empieza con unas escaleras sin cruzar (la entrada «Unas escaleras bajan…»): lo primero que se genera es cruzarlas.
@@ -2368,8 +2368,8 @@
         const de = {}, re = MZ.createNew(de, "Sótanos");
         MZ.placeStairs(re, { sentido: "baja" }, de);
         let cruzo = 0;
-        const res = await MZ.generate(de, re, { salas: 1, correr: async (m) => { if (MZ.crossStairs(de, m)) cruzo++; MZ.placeRoom(MZ.current(de), { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
-        const r1 = MZ.find(de, re.id), niv = MZ.levels(de, r1), sv = MZ.vista(de, r1).salidas;
+        const res = await MZ.generate(de, re, { salas: 1, run: async (m) => { if (MZ.crossStairs(de, m)) cruzo++; MZ.placeRoom(MZ.current(de), { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
+        const r1 = MZ.find(de, re.id), niv = MZ.levels(de, r1), sv = MZ.view(de, r1).salidas;
         igual([cruzo, res.salas, niv.length, r1.salidas.length, r1.puertas.length, sv.length, sv[0] && sv[0].grupo], [1, 1, 2, 0, 0, 1, 1], "unas escaleras de entrada sin cruzar: «Generar» las cruza y sigue en el otro nivel (antes no generaba nada); en el plano queda su salida sin explorar");
       }
       // Pasillos pegados de costado a otro (pedido del jugador, 2026-12-11): al generar no entran.
@@ -2384,12 +2384,12 @@
         const ds2 = {}, ms2 = MZ.createNew(ds2, "Dobla y se une");
         pas(ms2, [[1, 1], [1, 2]], 2, 2);
         const ps2 = MZ.placeCorridor(ms2, { largo: 2, giro: "izq" });
-        igual([MZ.pegadoDeCostado(mq, [pq]), MZ.pegadoDeCostado(mr, [pr]), MZ.pegadoDeCostado(ms2, [ps2])], [true, false, false], "pegado de costado: dos pasillos que corren lado a lado sí; una punta contra el costado de otro o uno que dobla y se une a otro, no");
+        igual([MZ.sideBySide(mq, [pq]), MZ.sideBySide(mr, [pr]), MZ.sideBySide(ms2, [ps2])], [true, false, false], "pegado de costado: dos pasillos que corren lado a lado sí; una punta contra el costado de otro o uno que dobla y se une a otro, no");
         const dg2 = {}, rg2 = MZ.createNew(dg2, "No pegar");
         MZ.placeCorridor(rg2, { largo: 1 });
         pas(rg2, [[1, 2], [1, 3], [1, 4]], 2, 2);
         let tiradasP = 0;
-        await MZ.generate(dg2, rg2, { salas: 0, correr: async (m) => { tiradasP++; MZ.placeCorridor(m, tiradasP === 1 ? { largo: 3, ciego: true } : { largo: 1, ciego: true }); return { lineas: [] }; } });
+        await MZ.generate(dg2, rg2, { salas: 0, run: async (m) => { tiradasP++; MZ.placeCorridor(m, tiradasP === 1 ? { largo: 3, ciego: true } : { largo: 1, ciego: true }); return { lineas: [] }; } });
         igual([tiradasP, MZ.find(dg2, rg2.id).elementos.filter((e) => e.g).map((e) => e.celdas.length)], [2, [1]], "al generar, un pasillo que correría pegado de costado a otro se vuelve a tirar");
       }
       // Escaleras y niveles al generar (pedido del jugador, 2026-12-11): unas escaleras tienen que llevar a una sala en el nivel
@@ -2400,24 +2400,24 @@
         // Del otro lado, solo un pasillo sin salida: no entra, y se vuelve a tirar esa salida.
         const da = {}, ra = MZ.createNew(da, "Escaleras a nada");
         let na = 0;
-        await MZ.generate(da, ra, { salas: 0, correr: async (m) => { na++; if (na === 1) bajar(da, m, (o) => MZ.placeCorridor(o, { largo: 1, ciego: true })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
+        await MZ.generate(da, ra, { salas: 0, run: async (m) => { na++; if (na === 1) bajar(da, m, (o) => MZ.placeCorridor(o, { largo: 1, ciego: true })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
         igual([na, MZ.levels(da, MZ.find(da, ra.id)).length, salasDe(da, ra)], [2, 1, 1], "al generar, unas escaleras que del otro lado no llevan a ninguna sala se vuelven a tirar");
         // Lo del otro lado va primero (antes que otra salida más vieja de arriba), hasta que aparece una sala allá.
         const db = {}, rb = MZ.createNew(db, "Primero lo de abajo");
         MZ.placeRoom(rb, { forma: "cuadrada", ancho: 2, salidas: 3 });
         const dondeB = [];
         let nb = 0;
-        await MZ.generate(db, rb, { salas: 0, correr: async (m) => { nb++; dondeB.push(m.id === rb.id ? "arriba" : "abajo"); if (nb === 1) bajar(db, m, (o) => MZ.placeCorridor(o, { largo: 1 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
+        await MZ.generate(db, rb, { salas: 0, run: async (m) => { nb++; dondeB.push(m.id === rb.id ? "arriba" : "abajo"); if (nb === 1) bajar(db, m, (o) => MZ.placeCorridor(o, { largo: 1 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
         igual([dondeB, MZ.levels(db, MZ.find(db, rb.id)).length, salasDe(db, rb)], [["arriba", "abajo", "arriba"], 2, 3], "al generar, lo que hay del otro lado de unas escaleras se genera antes que las otras salidas, y con una sala allá, entran");
         // Una mazmorra de 2 salas tiene un solo nivel: unas escaleras que abrirían otro se vuelven a tirar.
         const dc = {}, rc = MZ.createNew(dc, "Un nivel");
         let nc = 0;
-        await MZ.generate(dc, rc, { salas: 2, correr: async (m) => { nc++; if (nc === 1) bajar(dc, m, (o) => MZ.placeRoom(o, { forma: "cuadrada", ancho: 2, salidas: 1 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: nc === 2 ? 2 : 1 }); return { lineas: [] }; } });
+        await MZ.generate(dc, rc, { salas: 2, run: async (m) => { nc++; if (nc === 1) bajar(dc, m, (o) => MZ.placeRoom(o, { forma: "cuadrada", ancho: 2, salidas: 1 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: nc === 2 ? 2 : 1 }); return { lineas: [] }; } });
         igual([nc, MZ.levels(dc, MZ.find(dc, rc.id)).length, salasDe(dc, rc)], [3, 1, 2], "al generar, no más de un nivel cada 10 salas: lo que abriría uno de más se vuelve a tirar");
         // (En colocarSala, «salidas» cuenta la puerta por la que se entra.) Si la única salida da siempre escaleras, después de 4 tiradas entran igual (si no, la mazmorra quedaría sin salas).
         const dd = {}, rd = MZ.createNew(dd, "Única salida");
         let nd = 0;
-        await MZ.generate(dd, rd, { salas: 2, correr: async (m) => { nd++; if (m.id === rd.id) bajar(dd, m, (o) => MZ.placeRoom(o, { forma: "cuadrada", ancho: 2, salidas: 2 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
+        await MZ.generate(dd, rd, { salas: 2, run: async (m) => { nd++; if (m.id === rd.id) bajar(dd, m, (o) => MZ.placeRoom(o, { forma: "cuadrada", ancho: 2, salidas: 2 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
         igual([nd, MZ.levels(dd, MZ.find(dd, rd.id)).length, salasDe(dd, rd)], [6, 2, 2], "al generar, si la única salida no entra por el límite de niveles, después de 4 tiradas entra igual");
       }
 
@@ -2431,13 +2431,13 @@
         mx.currentPlan = true;
         await mx.execute("mz_nueva", {});
         const rid = MZ.state(px.datos).mapas[0].id, r0 = (await mx.execute("mz_generar", { mz_tipo: tt })).resultado || {};
-        await MZ.generate(px.datos, MZ.find(px.datos, rid), { salas: Number(r0.salas) || 0, foto: () => JSON.stringify(px.datos.valores), restore: (f) => { px.datos.valores = JSON.parse(f); },
-          correr: async (mp, s) => { const de = mp.elementos.find((e) => e.id === s.de); return { lineas: (await mx.execute(de && de.tipo === "pasillo" ? "mz_pasillo" : "mz_tras_puerta", { mz_tipo: tt })).lineas }; } });
+        await MZ.generate(px.datos, MZ.find(px.datos, rid), { salas: Number(r0.salas) || 0, snapshot: () => JSON.stringify(px.datos.valores), restore: (f) => { px.datos.valores = JSON.parse(f); },
+          run: async (mp, s) => { const de = mp.elementos.find((e) => e.id === s.de); return { lineas: (await mx.execute(de && de.tipo === "pasillo" ? "mz_pasillo" : "mz_tras_puerta", { mz_tipo: tt })).lineas }; } });
         const niv = MZ.levels(px.datos, MZ.find(px.datos, rid));
         for (const mp of niv) { const vistas = new Set(); for (const e of mp.elementos) { if (e.superpone) choques++; for (const [x, y] of e.celdas) { if (vistas.has(x + "," + y)) choques++; vistas.add(x + "," + y); } } }
         for (const mp of niv) for (const e of mp.elementos) {
           if (e.choca) acortados++;
-          if (e === mp.elementos[0] && MZ.pegadoDeCostado(mp, mp.elementos)) pegados++;
+          if (e === mp.elementos[0] && MZ.sideBySide(mp, mp.elementos)) pegados++;
           if (e.tipo !== "pasillo") continue;
           const u = e.celdas[e.celdas.length - 1], v = MZ.DIR[e.d1];
           if (mp.elementos.some((o) => o.tipo === "pasillo" && o.celdas[0][0] === u[0] + v[0] && o.celdas[0][1] === u[1] + v[1] && o.d0 === e.d1 && o.etiqueta !== e.etiqueta)) otroNombre++;
@@ -2471,8 +2471,8 @@
           if (g.lineas.filter((l) => /ya estaba: no se tira/.test(l.texto)).length === (Number(rz.datos.salas) > 0 ? 2 : 1)) sinTirar++;
           // Y la mazmorra generada tiene esa cantidad de salas (o menos, si no entraron).
           const rid = rz.id, tt = g.resultado.mz_tipo;
-          await MZ.generate(px.datos, rz, { salas: Number(g.resultado.salas) || 0, foto: () => JSON.stringify(px.datos.valores), restore: (f) => { px.datos.valores = JSON.parse(f); },
-            correr: async (mp, s) => { const de = mp.elementos.find((e) => e.id === s.de); return { lineas: (await mx.execute(de && de.tipo === "pasillo" ? "mz_pasillo" : "mz_tras_puerta", { mz_tipo: tt })).lineas }; } });
+          await MZ.generate(px.datos, rz, { salas: Number(g.resultado.salas) || 0, snapshot: () => JSON.stringify(px.datos.valores), restore: (f) => { px.datos.valores = JSON.parse(f); },
+            run: async (mp, s) => { const de = mp.elementos.find((e) => e.id === s.de); return { lineas: (await mx.execute(de && de.tipo === "pasillo" ? "mz_pasillo" : "mz_tras_puerta", { mz_tipo: tt })).lineas }; } });
           const n = MZ.levels(px.datos, MZ.find(px.datos, rid)).reduce((k, mp) => k + mp.elementos.filter((e) => e.tipo === "sala").length, 0);
           if (Number(g.resultado.salas) > 0 && n > Number(g.resultado.salas)) malas++;
           total++;
@@ -2668,55 +2668,55 @@
         await mz.execute("mz_tras_puerta", { mz_tipo: "neutro" });
         const az = MZ.current(pz.datos), idz = MZ.here(pz.datos, az), elz = idz && az.elementos.find((e) => e.id === idz);
         igual([!!elz, !!elz && !elz.auto, !!elz && elz.id >= (antesZ.sigs[az.id] || 1)], [true, true, true], "una tirada en el plano deja «estás acá» en algo que dibujó ella");
-        const chz = MZ.diferencia(antesZ, pz.datos);
+        const chz = MZ.difference(antesZ, pz.datos);
         MZ.undoChange(pz.datos, chz);
         igual(MZ.here(pz.datos, MZ.current(pz.datos)), aquiAntesZ, "reemplazar esa tirada lo vuelve a donde estaba");
       }
       {
         // Piezas a mano (pedido del jugador, 2026-12-13): elegir una pieza y tocar el plano; +x −x +y −y con el candado abierto.
-        const dp = {}, mp = MZ.createNew(dp, "Piezas"), M2caja = (mz, e) => { const b = mz.caja(e); return [b.w, b.h]; };
+        const dp = {}, mp = MZ.createNew(dp, "Piezas"), M2caja = (mz, e) => { const b = mz.box(e); return [b.w, b.h]; };
         MZ.placeRoom(mp, { forma: "cuadrada", ancho: 2, salidas: 2 });
         const cur0 = Object.assign({}, mp.cursor), sal0 = mp.salidas.find((s) => s.x === cur0.x && s.y === cur0.y);
-        const rs = MZ.colocarPieza(dp, mp, { tipo: "sala", forma: "circular" }, 10, 10);
+        const rs = MZ.placePiece(dp, mp, { tipo: "sala", forma: "circular" }, 10, 10);
         igual([rs.el && rs.el.forma, rs.el && M2caja(MZ, rs.el), rs.el && rs.el.celdas[0], rs.el && rs.el.movido, mp.cursor], ["circular", [3, 3], [9, 9], true, cur0], "una sala suelta: de 3 × 3, centrada en lo tocado, y la próxima tirada sigue saliendo de donde salía");
-        igual(MZ.colocarPieza(dp, mp, { tipo: "pasillo", forma: "recto" }, 10, 10).error ? "ocupado" : "", "ocupado", "un pasillo suelto no va sobre algo ya dibujado");
-        const rp = MZ.colocarPieza(dp, mp, { tipo: "pasillo", forma: "T" }, sal0.x, sal0.y);
+        igual(MZ.placePiece(dp, mp, { tipo: "pasillo", forma: "recto" }, 10, 10).error ? "ocupado" : "", "ocupado", "un pasillo suelto no va sobre algo ya dibujado");
+        const rp = MZ.placePiece(dp, mp, { tipo: "pasillo", forma: "T" }, sal0.x, sal0.y);
         igual([rp.el && rp.el.celdas[0], rp.el && rp.el.d0, rp.el && rp.el.movido, mp.salidas.filter((s) => s.de === (rp.el && rp.el.id)).length], [[sal0.x, sal0.y], sal0.d, undefined, 2], "tocando una salida, el pasillo sale de ahí (unido, con su cruce en T)");
-        MZ.deshacer(mp);
+        MZ.undo(mp);
         igual([mp.cursor, mp.elementos.length], [cur0, 2], "deshacer lo saca y vuelve el origen a donde estaba");
         rs.el = mp.elementos.find((e) => e.id === rs.el.id);   // «Deshacer» vuelve a armar los elementos
-        const rq = MZ.colocarPieza(dp, mp, { tipo: "puerta" }, 11, 10, 1);
-        igual([rq.puerta && [rq.puerta.x, rq.puerta.y, rq.puerta.d], MZ.colocarPieza(dp, mp, { tipo: "puerta" }, 12, 10, 3).error ? "ya" : ""], [[11, 10, 1], "ya"], "una puerta en el borde tocado (y no dos en el mismo borde, se toque de un lado o del otro)");
+        const rq = MZ.placePiece(dp, mp, { tipo: "puerta" }, 11, 10, 1);
+        igual([rq.puerta && [rq.puerta.x, rq.puerta.y, rq.puerta.d], MZ.placePiece(dp, mp, { tipo: "puerta" }, 12, 10, 3).error ? "ya" : ""], [[11, 10, 1], "ya"], "una puerta en el borde tocado (y no dos en el mismo borde, se toque de un lado o del otro)");
         {
           // Elegir una puerta ya puesta (pedido del jugador, 2026-12-13): correrla por su pared, hacerla secreta, sin hoja o quitarla.
           const dq = {}, mq = MZ.createNew(dq, "Puertas");
-          const sa = MZ.colocarPieza(dq, mq, { tipo: "sala", forma: "cuadrada" }, 10, 10).el;   // 3 × 3, de (9, 9) a (11, 11)
-          MZ.colocarPieza(dq, mq, { tipo: "puerta" }, 11, 10, 1);
-          igual([!!MZ.puertaEn(mq, 12, 10, 3), MZ.ladosPuerta(mq, MZ.puertaEn(mq, 11, 10, 1)).map((e) => e && e.id)], [true, [sa.id, null]], "la puerta se encuentra desde los dos lados; de un lado la sala, del otro nada");
-          igual([MZ.moverPuerta(mq, 11, 10, 1, 1, 0), MZ.moverPuerta(mq, 11, 10, 1, 0, 3)], [null, null], "no se corre de costado ni fuera de la pared");
-          const qm = MZ.moverPuerta(mq, 12, 10, 3, 0, 1);
+          const sa = MZ.placePiece(dq, mq, { tipo: "sala", forma: "cuadrada" }, 10, 10).el;   // 3 × 3, de (9, 9) a (11, 11)
+          MZ.placePiece(dq, mq, { tipo: "puerta" }, 11, 10, 1);
+          igual([!!MZ.doorAt(mq, 12, 10, 3), MZ.doorSides(mq, MZ.doorAt(mq, 11, 10, 1)).map((e) => e && e.id)], [true, [sa.id, null]], "la puerta se encuentra desde los dos lados; de un lado la sala, del otro nada");
+          igual([MZ.moveDoor(mq, 11, 10, 1, 1, 0), MZ.moveDoor(mq, 11, 10, 1, 0, 3)], [null, null], "no se corre de costado ni fuera de la pared");
+          const qm = MZ.moveDoor(mq, 12, 10, 3, 0, 1);
           igual(qm && [qm.x, qm.y, qm.d], [11, 11, 1], "se corre un cuadrado sobre la misma pared (nombrada desde afuera)");
-          igual([MZ.puertaSecreta(mq, 11, 11, 1, true), qm.secreta, MZ.puertaSecreta(mq, 11, 11, 1, true)], [true, true, false], "se hace secreta (y no dos veces)");
-          igual([MZ.quitarPuerta(mq, 11, 11, 1, true), qm.abertura, qm.secreta], [true, true, undefined], "sin hoja: queda un paso abierto");
-          MZ.deshacer(mq);
-          igual([MZ.quitarPuerta(mq, 11, 11, 1), mq.puertas.length], [true, 0], "quitarla la saca del plano");
-          MZ.deshacer(mq); MZ.deshacer(mq); MZ.deshacer(mq);
+          igual([MZ.secretDoor(mq, 11, 11, 1, true), qm.secreta, MZ.secretDoor(mq, 11, 11, 1, true)], [true, true, false], "se hace secreta (y no dos veces)");
+          igual([MZ.removeDoor(mq, 11, 11, 1, true), qm.abertura, qm.secreta], [true, true, undefined], "sin hoja: queda un paso abierto");
+          MZ.undo(mq);
+          igual([MZ.removeDoor(mq, 11, 11, 1), mq.puertas.length], [true, 0], "quitarla la saca del plano");
+          MZ.undo(mq); MZ.undo(mq); MZ.undo(mq);
           igual(mq.puertas.map((q) => [q.x, q.y, q.d, !!q.secreta]), [[11, 10, 1, false]], "deshacer la vuelve a donde estaba");
         }
-        const rx = MZ.colocarPieza(dp, mp, { tipo: "salida", secreta: true }, 10, 9, 0);
-        igual([rx.salida && [rx.salida.x, rx.salida.y, rx.salida.d, rx.salida.secreta, rx.salida.de], mp.cursor], [[10, 8, 0, true, rs.el.id], { x: 10, y: 8, d: 0 }], "un pasaje secreto en la pared tocada, afuera; la próxima tirada sale de ahí");
-        igual(MZ.colocarPieza(dp, mp, { tipo: "salida" }, 20, 20, 0).error ? "no" : "", "no", "una salida tiene que ir en la pared de algo");
-        const re = MZ.colocarPieza(dp, mp, { tipo: "escalera", sentido: "baja" }, 20, 20);
+        const rx = MZ.placePiece(dp, mp, { tipo: "salida", secreta: true }, 10, 9, 0);
+        igual([rx.exit && [rx.exit.x, rx.exit.y, rx.exit.d, rx.exit.secreta, rx.exit.de], mp.cursor], [[10, 8, 0, true, rs.el.id], { x: 10, y: 8, d: 0 }], "un pasaje secreto en la pared tocada, afuera; la próxima tirada sale de ahí");
+        igual(MZ.placePiece(dp, mp, { tipo: "salida" }, 20, 20, 0).error ? "no" : "", "no", "una salida tiene que ir en la pared de algo");
+        const re = MZ.placePiece(dp, mp, { tipo: "escalera", sentido: "baja" }, 20, 20);
         igual([re.el && !!re.el.conecta, MZ.state(dp).actual, MZ.levels(dp, mp).length], [true, mp.id, 2], "unas escaleras que bajan abren el nivel de abajo, sin cambiar de plano");
         // Tamaño de una sala: crece por la derecha (con su puerta de esa pared) y se achica sin perder lo que está en las otras.
-        igual([MZ.redimensionar(mp, rs.el.id, "x", 1), M2caja(MZ, rs.el), rq.puerta.x, rx.salida.x], [true, [4, 3], 12, 10], "+x: la sala crece a la derecha y se lleva la puerta de esa pared");
-        MZ.redimensionar(mp, rs.el.id, "x", -1); MZ.redimensionar(mp, rs.el.id, "x", -1); MZ.redimensionar(mp, rs.el.id, "y", 1);
-        igual([M2caja(MZ, rs.el), rs.el.ancho, rs.el.alto, rq.puerta.x, rx.salida.x], [[2, 4], 2, 4, 10, 10], "−x dos veces y +y: 2 × 4, la puerta sigue en la pared derecha");
-        igual([MZ.redimensionar(mp, rs.el.id, "x", -1), MZ.redimensionar(mp, rs.el.id, "x", -1)], [true, false], "no se achica a menos de un cuadrado");
-        const rl = MZ.colocarPieza(dp, mp, { tipo: "pasillo", forma: "recto" }, 30, 0);
+        igual([MZ.resize(mp, rs.el.id, "x", 1), M2caja(MZ, rs.el), rq.puerta.x, rx.exit.x], [true, [4, 3], 12, 10], "+x: la sala crece a la derecha y se lleva la puerta de esa pared");
+        MZ.resize(mp, rs.el.id, "x", -1); MZ.resize(mp, rs.el.id, "x", -1); MZ.resize(mp, rs.el.id, "y", 1);
+        igual([M2caja(MZ, rs.el), rs.el.ancho, rs.el.alto, rq.puerta.x, rx.exit.x], [[2, 4], 2, 4, 10, 10], "−x dos veces y +y: 2 × 4, la puerta sigue en la pared derecha");
+        igual([MZ.resize(mp, rs.el.id, "x", -1), MZ.resize(mp, rs.el.id, "x", -1)], [true, false], "no se achica a menos de un cuadrado");
+        const rl = MZ.placePiece(dp, mp, { tipo: "pasillo", forma: "recto" }, 30, 0);
         const sl = mp.salidas.find((s) => s.de === rl.el.id);
-        igual([MZ.redimensionar(mp, rl.el.id, "y", 1), MZ.redimensionar(mp, rl.el.id, "x", 1), rl.el.celdas.length, sl && [sl.x, sl.y]], [false, true, 4, [34, 0]], "un pasillo se alarga por la punta, solo en su eje, y su salida lo acompaña");
-        igual(MZ.redimensionar(mp, re.el.id, "x", 1), false, "las escaleras no cambian de tamaño");
+        igual([MZ.resize(mp, rl.el.id, "y", 1), MZ.resize(mp, rl.el.id, "x", 1), rl.el.celdas.length, sl && [sl.x, sl.y]], [false, true, 4, [34, 0]], "un pasillo se alarga por la punta, solo en su eje, y su salida lo acompaña");
+        igual(MZ.resize(mp, re.el.id, "x", 1), false, "las escaleras no cambian de tamaño");
       }
       {
         // Pasaje escondido (pedido del jugador, 2026-12-12): si el contenido de una sala o un pasillo dice «pasaje escondido», el
@@ -2725,7 +2725,7 @@
         const curS = Object.assign({}, ms.cursor), sec = MZ.placeSecret(ms);
         igual([sec && { x: sec.x, y: sec.y, d: sec.d, de: sec.de, secreta: sec.secreta }, ms.cursor, ms.salidas.length],
           [{ x: 2, y: 1, d: 1, de: ss.id, secreta: true }, curS, 2], "la salida secreta va en el medio de la pared más lejos de la entrada y de la otra salida; lo próximo sigue saliendo de donde salía");
-        MZ.elegirOrigen(ms, sec.id);
+        MZ.chooseOrigin(ms, sec.id);
         const ps = MZ.placeCorridor(ms, { largo: 2 }), qs = ms.puertas.find((q) => q.x === 2 && q.y === 1);
         igual([!!ps, qs && qs.d, qs && qs.secreta, qs && !qs.abertura, ms.salidas.some((x) => x.secreta)], [true, 3, true, true, false], "al usarla, la puerta de ese borde queda secreta (con hoja, aunque dé a un pasillo)");
         const mc = MZ.createNew(ds, "Ciego");
@@ -2749,13 +2749,13 @@
         const dg2 = {}, rg = MZ.createNew(dg2, "Gen secreta");
         MZ.placeRoom(rg, { forma: "cuadrada", ancho: 2, salidas: 2 });
         let ng = 0;
-        await MZ.generate(dg2, rg, { salas: 3, correr: async (m) => { ng++; MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); if (ng === 1) MZ.placeSecret(m); return { lineas: [] }; } });
+        await MZ.generate(dg2, rg, { salas: 3, run: async (m) => { ng++; MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); if (ng === 1) MZ.placeSecret(m); return { lineas: [] }; } });
         const rg1 = MZ.find(dg2, rg.id), gs = rg1.gen.grupos;
         igual([gs.length, gs.map((g) => !!g.secreta), rg1.puertas.filter((q) => q.secreta).map((q) => q.g)], [2, [false, true], [2]], "al generar, la sala de detrás del pasaje secreto sale enseguida y su puerta queda secreta");
-        const vs0 = MZ.vista(dg2, rg1).salidas.filter((x) => x.secreta).length;
-        MZ.revelar(dg2, rg1, 1);
-        const vs1 = MZ.vista(dg2, rg1).salidas.filter((x) => x.secreta).length;
-        igual([vs0, vs1, MZ.vista(dg2, rg1).puertas.some((q) => q.secreta)], [0, 1, false], "la salida secreta aparece al explorar la sala que la tiene; su puerta, al explorar lo de detrás");
+        const vs0 = MZ.view(dg2, rg1).salidas.filter((x) => x.secreta).length;
+        MZ.reveal(dg2, rg1, 1);
+        const vs1 = MZ.view(dg2, rg1).salidas.filter((x) => x.secreta).length;
+        igual([vs0, vs1, MZ.view(dg2, rg1).puertas.some((q) => q.secreta)], [0, 1, false], "la salida secreta aparece al explorar la sala que la tiene; su puerta, al explorar lo de detrás");
       }
       {
         // Dos mazmorras con el mismo nombre (bug del jugador, 2026-12-10: «Tras una puerta» en una Mina dibujó la sala en otra
@@ -2795,7 +2795,7 @@
     igual(r.lineas.filter((l) => l.tipo !== "narrado").map((l) => l.texto.split(" · ")[0]).slice(-5), ["Entrada de la mazmorra (Cueva)", "Sala (Cueva)", "Medida de la sala (× 3 m)", "Salidas de la sala", "Contenido de la sala (Cueva)", "Palabras: Aspecto", "Palabras: Ánimo"].slice(-5), "la entrada le pasa el tipo a lo que encadena: la sala y su contenido salen de la columna de la cueva");
     {
       // Lo que salió al dibujar cada cosa queda guardado en ella (pedido del jugador, 2026-12-12): la entrada en el plano y el contenido en la sala.
-      const mzN = N.mazmorra.current(p.datos);
+      const mzN = N.dungeon.current(p.datos);
       igual([mzN.notas, mzN.elementos[0].notas], [["La boca se abre directo a una caverna."], ["Contenido de la sala: Hongos o musgo que brillan.", "Cómo es: Antiguo / Acogedor."]], "el plano guarda lo de la entrada, y la sala lo suyo (contenido y detalle), sin mezclar la descripción de la sala con la entrada");
     }
     r = await ev("mz_sala", {}, [1, 2, 3, 4, 61, 1, 2]);
@@ -2826,10 +2826,10 @@
     delete p.datos.opciones.mz_prob_sala;
     // El tipo de la mazmorra sale de su ficha: una mazmorra anotada como cripta tira en la columna de la cripta.
     {
-      const antes = (p.datos.ultimos || {}).lugares, stz = N.mazmorra.state(p.datos), mapaAntes = stz.actual;
+      const antes = (p.datos.ultimos || {}).lugares, stz = N.dungeon.state(p.datos), mapaAntes = stz.actual;
       const cr = p.add("lugares", { nombre: "Cripta del Eco", campos: { tipo: "mazmorra", mz_tipo: "cripta" } });
       p.mention("lugares", "Cripta del Eco");
-      N.mazmorra.createNew(p.datos, "Cripta del Eco", cr.id).datos = { salas: 10 };
+      N.dungeon.createNew(p.datos, "Cripta del Eco", cr.id).datos = { salas: 10 };
       r = await ev("mz_sala", {}, [18, 1, 2, 56, 1, 2]);
       igual([r.lineas[0].texto.split(" · ")[0], narrado(r)], ["Sala (Cripta)", ["Celda cuadrada, de 6 m de lado; tiene 2 salidas.", "Contenido de la sala: Un sarcófago o una tumba principal.", "Cómo es: Antiguo / Acogedor."]], "una mazmorra con Tipo de mazmorra en la ficha usa las tablas de ese tipo (sala y rasgo propio de la cripta)");
       r = await ev("mz_pasillo", {}, [1, 1, 1, 4, 18, 1, 2, 1]);
@@ -2843,8 +2843,8 @@
     igual([r.lineas[0].tipo, r.lineas[0].texto.startsWith("Con esta sala pasás el total de la mazmorra")], ["ayuda", true], "al pasar el total de salas avisa que las salidas que faltan se toman como cerradas");
     // Mientras queden salas, una sala o un pasillo que cerrarían la última salida sin explorar se vuelven a tirar.
     {
-      const stz = N.mazmorra.state(p.datos), mapaAntes = stz.actual;
-      const planoNuevo = (salas, vistas) => { N.mazmorra.createNew(p.datos, "Prueba de salidas").datos = { salas, vistas }; };
+      const stz = N.dungeon.state(p.datos), mapaAntes = stz.actual;
+      const planoNuevo = (salas, vistas) => { N.dungeon.createNew(p.datos, "Prueba de salidas").datos = { salas, vistas }; };
       planoNuevo(10, 0);
       r = await ev("mz_sala", {}, [1, 2, 3, 1, 4, 5, 1, 2]);
       igual(r.lineas.find((l) => l.texto.startsWith("Salidas de la sala")).texto, "Salidas de la sala · 1d6: 1 [se vuelve a tirar: quedan 9 salas por ver y no hay otra salida sin explorar] → 4", "sala sin salidas nuevas cuando no hay otra salida y quedan salas: se vuelve a tirar");
@@ -2865,7 +2865,7 @@
     r = await ev("mz_pasillo", {}, [1, 2, 89, 100, 7, 8]);
     igual(r.lineas.map((l) => l.texto), ["Pasillo (Fortaleza en ruinas) · d20: 1 → El pasillo sigue recto 1d4 × 3 m.", "Medida del pasillo (× 3 m) · 1d4: 2", "El pasillo sigue recto 6 m.", "Contenido de la sala (Fortaleza en ruinas) · d100: 89 y 100, el menor: 89 → Hay una trampa.", "Contenido del pasillo: Hay una trampa.", "Trampas · d100: 7 → Rodillo", "Trampas · d100: 8 → Rampa", "Trampa: Rodillo / Rampa."], "pasillo: medida tirada, contenido (el de la sala, el menor de dos tiradas: la línea muestra las dos) y lo que encadena (una trampa) están en el texto");
     {
-      const mzP = N.mazmorra.current(p.datos);
+      const mzP = N.dungeon.current(p.datos);
       igual(mzP.elementos[mzP.elementos.length - 1].notas, ["Contenido del pasillo: Hay una trampa.", "Trampa: Rodillo / Rampa."], "el pasillo guarda su contenido y lo que encadena");
     }
     r = await ev("mz_pasillo", { mz_tipo: "mina" }, [18, 1, 1, 1]);
@@ -2881,10 +2881,10 @@
     {
       // El pasaje escondido de un pasillo que lleva a una sala queda en el pasillo (antes se dibujaba en la sala, porque el
       // contenido del pasillo se tiraba después de ella).
-      const stz2 = N.mazmorra.state(p.datos), antes2 = stz2.actual;
-      N.mazmorra.createNew(p.datos, "Prueba de pasaje en pasillo").datos = { salas: 10 };
+      const stz2 = N.dungeon.state(p.datos), antes2 = stz2.actual;
+      N.dungeon.createNew(p.datos, "Prueba de pasaje en pasillo").datos = { salas: 10 };
       r = await ev("mz_pasillo", {}, [16, 97, 100, 17, 1, 2, 1, 1, 1]);
-      const mq = N.mazmorra.current(p.datos), pas = mq.elementos.find((e) => e.tipo === "pasillo"), sal = mq.elementos.find((e) => e.tipo === "sala");
+      const mq = N.dungeon.current(p.datos), pas = mq.elementos.find((e) => e.tipo === "pasillo"), sal = mq.elementos.find((e) => e.tipo === "sala");
       const sec = mq.salidas.filter((x) => x.secreta);
       igual([narrado(r)[1], !!pas, !!sal, sec.length, sec.length ? sec[0].de === pas.id : null], ["Contenido del pasillo: Una pared suena hueca: hay un pasaje escondido.", true, true, 1, true],
         "un pasillo que lleva a una sala: si su contenido es un pasaje escondido, la salida secreta queda en el pasillo, no en la sala");
@@ -2894,19 +2894,19 @@
     igual(r.lineas.map((l) => l.texto.split(" · ")[0]).slice(0, 2), ["Qué hay tras una puerta (Fortaleza en ruinas)", "Un pasillo."], "puerta (no hay tabla de puerta): directo a qué hay del otro lado");
     // Lo que hay al otro lado de unas escaleras va en el plano de ese nivel, no en otra puerta del plano de arriba.
     {
-      const stz = N.mazmorra.state(p.datos), mapaAntes = stz.actual;
-      const arriba = Object.assign(N.mazmorra.createNew(p.datos, "Prueba de niveles"), { datos: { salas: 10 } });
-      N.mazmorra.placeRoom(arriba, { forma: "cuadrada", ancho: 2, salidas: 3 });
+      const stz = N.dungeon.state(p.datos), mapaAntes = stz.actual;
+      const arriba = Object.assign(N.dungeon.createNew(p.datos, "Prueba de niveles"), { datos: { salas: 10 } });
+      N.dungeon.placeRoom(arriba, { forma: "cuadrada", ancho: 2, salidas: 3 });
       const salidasArriba = arriba.salidas.length;
       // Unas escaleras que da una tirada solo se muestran (dicen si suben o bajan); se cruzan con la tirada que sigue (pedido del jugador, 2026-12-10).
       r = await ev("mz_tras_puerta", {}, [5]);
-      igual([N.mazmorra.current(p.datos).nombre, arriba.elementos.map((e) => e.tipo), arriba.elementos[1].sentido, (r.botones || []).length], ["Prueba de niveles", ["sala", "escalera"], "baja", 0], "tras una puerta → escaleras que bajan: se dibujan con su sentido y el nivel no cambia solo");
+      igual([N.dungeon.current(p.datos).nombre, arriba.elementos.map((e) => e.tipo), arriba.elementos[1].sentido, (r.botones || []).length], ["Prueba de niveles", ["sala", "escalera"], "baja", 0], "tras una puerta → escaleras que bajan: se dibujan con su sentido y el nivel no cambia solo");
       r = await ev("mz_tras_puerta", {}, [1, 7, 1, 1]);
-      const abajo = N.mazmorra.current(p.datos);
+      const abajo = N.dungeon.current(p.datos);
       igual([abajo.nombre, abajo.elementos.map((e) => e.tipo), arriba.elementos.map((e) => e.tipo), arriba.salidas.length], ["Prueba de niveles · nivel −1", ["escalera", "pasillo"], ["sala", "escalera"], salidasArriba - 1], "la tirada siguiente cruza las escaleras: el pasillo va en el plano del nivel −1, pegado a la escalera (y no dibuja otra puerta)");
       igual(r.lineas.some((l) => l.texto === "Plano: lo que sigue se dibuja en «Prueba de niveles · nivel −1» (plano nuevo)."), true, "el texto avisa en qué plano sigue");
       // Puerta en la pared del pasillo: lo de atrás sale de esa pared.
-      const lat = Object.assign(N.mazmorra.createNew(p.datos, "Prueba de niveles lateral"), { datos: { salas: 10 } });
+      const lat = Object.assign(N.dungeon.createNew(p.datos, "Prueba de niveles lateral"), { datos: { salas: 10 } });
       r = await ev("mz_pasillo", {}, [6, 1, 1, 7, 17, 1, 2, 5, 1, 2]);
       const sala = lat.elementos.find((e) => e.tipo === "sala");
       igual([lat.elementos[0].tipo, sala && sala.d, lat.puertas.some((q) => q.x === -1 && q.y === 0 && q.d === 1), lat.salidas.some((q) => q.x === 0 && q.y === 1 && q.d === 2)], ["pasillo", 3, true, true], "puerta en la pared derecha del pasillo: se marca y la sala de atrás sale de ese costado (lo de adelante queda pendiente)");
@@ -2914,19 +2914,19 @@
     }
     // Escaleras que encontró el jugador (2026-12-09): suben o bajan según la frase; si no lo dice, pregunta. Cambian un nivel y sigue qué hay tras una puerta.
     {
-      const stz = N.mazmorra.state(p.datos), mapaAntes = stz.actual;
-      N.mazmorra.createNew(p.datos, "Prueba de escaleras").datos = { salas: 10 };
+      const stz = N.dungeon.state(p.datos), mapaAntes = stz.actual;
+      N.dungeon.createNew(p.datos, "Prueba de escaleras").datos = { salas: 10 };
       r = await ev("mz_escaleras", { texto: "Subo por las escaleras" }, [1, 7, 1, 1]);
-      igual([N.mazmorra.current(p.datos).nombre, narrado(r).slice(0, 2)], ["Prueba de escaleras · nivel +1", ["Subís un nivel.", "Un pasillo."]], "«subo las escaleras»: un nivel arriba y qué hay al llegar");
+      igual([N.dungeon.current(p.datos).nombre, narrado(r).slice(0, 2)], ["Prueba de escaleras · nivel +1", ["Subís un nivel.", "Un pasillo."]], "«subo las escaleras»: un nivel arriba y qué hay al llegar");
       let preg = "";
       r = await ev("mz_escaleras", {}, [1, 7, 1, 1], { question: async (q) => { preg = q.texto; return "baja"; } });
-      igual([preg, N.mazmorra.current(p.datos).nombre, narrado(r)[0]], ["¿Subís o bajás?", "Prueba de escaleras", "Bajás un nivel."], "escaleras sin decir para dónde: pregunta, y al bajar vuelve al nivel de entrada");
+      igual([preg, N.dungeon.current(p.datos).nombre, narrado(r)[0]], ["¿Subís o bajás?", "Prueba de escaleras", "Bajás un nivel."], "escaleras sin decir para dónde: pregunta, y al bajar vuelve al nivel de entrada");
       stz.mapas = stz.mapas.filter((m) => !m.nombre.startsWith("Prueba de escaleras")); stz.actual = mapaAntes;
     }
     r = await ev("mz_evento", {}, [30]);
     igual(/^Oráculo de sí\/no \(Probable/.test(r.lineas[0].texto), true, "¿Pasa algo? en la mazmorra: pregunta al oráculo con Probable por defecto");
     {
-      const mapas = N.mazmorra.state(p.datos).mapas, m0 = mapas[0];
+      const mapas = N.dungeon.state(p.datos).mapas, m0 = mapas[0];
       igual([mapas.length >= 1, m0.nombre, m0.elementos.some((e) => e.tipo === "sala"), m0.elementos.some((e) => e.tipo === "pasillo")], [true, "Cueva", true, true], "las tiradas de la mazmorra dibujan el mapa (se abre con «Mazmorra nueva», con su sala y su pasillo)");
     }
 
@@ -4441,9 +4441,9 @@
     igual([p.currentScene().expectativa, p.sceneNotes(1).map((e) => e.texto), p.journalEntry("id12").significado, p.previousQuestion("¿Nela miente?").resultado], ["Llegamos al faro de noche", ["El mar está en calma"], "Dice la verdad, pero tiene miedo.", "Sí, pero…"], "scene, journal, interpretation and answered question are read");
     igual([N.Game.notesText(p.find("pnjs", "Nela Orto")), p.sceneAnnotations(1).map((x) => x.lista + ":" + x.a.texto)], ["Cuida el faro\n\nPerdió la llave", ["pnjs:Perdió la llave", "lugares:La puerta está trabada"]], "notes, annotations and log lines are read");
     igual(N.connections.all(p, c).filter((x) => !x.derived).map((x) => [N.connections.item(p, x.a).nombre, N.connections.item(p, x.b).nombre, x.fuerza, x.tipo, x.nota]), [["Nela Orto", "Dovik", 4, "familia", "hermanos"]], "connections are read");
-    const plano = N.mazmorra.current(p.datos);
-    igual([plano.nombre, N.mazmorra.countRooms(p.datos, plano), plano.elementos.map((e) => e.tipo + " " + e.etiqueta), plano.puertas.length, plano.datos.salas], ["Cloacas", 2, ["pasillo P1", "pasillo P1", "sala S1", "sala S2"], 3, 19], "the dungeon plan is read: rooms, corridors, doors and its own values");
-    igual(N.mazmorra.deshacer(plano) && [plano.elementos.length, plano.cursor], [3, { x: 1, y: 3, d: 1 }], "the undo history saved in the plan still works");
+    const plano = N.dungeon.current(p.datos);
+    igual([plano.nombre, N.dungeon.countRooms(p.datos, plano), plano.elementos.map((e) => e.tipo + " " + e.etiqueta), plano.puertas.length, plano.datos.salas], ["Cloacas", 2, ["pasillo P1", "pasillo P1", "sala S1", "sala S2"], 3, 19], "the dungeon plan is read: rooms, corridors, doors and its own values");
+    igual(N.dungeon.undo(plano) && [plano.elementos.length, plano.cursor], [3, { x: 1, y: 3, d: 1 }], "the undo history saved in the plan still works");
 
     // Jugar con las dos cosas.
     const jugar = async (texto, dados) => {

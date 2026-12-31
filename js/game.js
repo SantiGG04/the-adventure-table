@@ -51,7 +51,7 @@ window.Narrador = Narrador;
       p.separateAnnotations();
       p.separateContextAnnotations();
       p.ensureSceneNotes();
-      if (N.mazmorra) { N.mazmorra.dropGeneratedFromRolls(p.datos); N.mazmorra.joinOldSegments(p.datos); }   // does not save: it is saved with the next change
+      if (N.dungeon) { N.dungeon.dropGeneratedFromRolls(p.datos); N.dungeon.joinOldSegments(p.datos); }   // does not save: it is saved with the next change
       return p;
     }
 
@@ -177,7 +177,7 @@ window.Narrador = Narrador;
       const def = (this.byDungeon || {})[k];
       if (!def) return null;
       const m = this.planOfValues ? this.planOfValues() : null;
-      return { def, raiz: m ? N.mazmorra.root(this.datos, m) : null };
+      return { def, raiz: m ? N.dungeon.root(this.datos, m) : null };
     }
 
     // Is it still unknown? (a value of the dungeon, if there is none or if it has not been rolled yet). The panel shows «—».
@@ -192,7 +192,7 @@ window.Narrador = Narrador;
         const x = (dg.raiz.datos || {})[dg.def.mazmorra];
         if (x !== undefined) return x;
         // `cuenta_salas`: until it is saved, it is the rooms of the plan that can already be seen.
-        return dg.def.cuenta_salas ? N.mazmorra.countRooms(this.datos, dg.raiz, true) : dg.def.inicial || 0;
+        return dg.def.cuenta_salas ? N.dungeon.countRooms(this.datos, dg.raiz, true) : dg.def.inicial || 0;
       }
       const v = this.datos.valores[k];
       return v !== undefined ? v : def && def.inicial !== undefined ? def.inicial : 0;
@@ -259,14 +259,14 @@ window.Narrador = Narrador;
         if (ks.length) this.fieldAliases[k] = ks;
       }
       this.byDungeon = {};
-      for (const [k, def] of Object.entries((c && c.estado && c.estado.valores) || {})) if (def.mazmorra && N.mazmorra) this.byDungeon[k] = def;
+      for (const [k, def] of Object.entries((c && c.estado && c.estado.valores) || {})) if (def.mazmorra && N.dungeon) this.byDungeon[k] = def;
       this.passValuesToDungeons();
     }
 
     // Earlier games, with a single value for all the dungeons: what it said stays in the current plan as `<field>_antes`
     // (it could belong to another one: the pack decides whether it is useful). Those already generated whole have the rooms that were built.
     passValuesToDungeons() {
-      const ks = Object.keys(this.byDungeon), DG = N.mazmorra;
+      const ks = Object.keys(this.byDungeon), DG = N.dungeon;
       if (!ks.length) return;
       const st = this.datos.mazmorras, act = st && st.mapas.length ? DG.root(this.datos, DG.current(this.datos)) : null;
       for (const k of ks) {
@@ -821,7 +821,7 @@ window.Narrador = Narrador;
       if (!e) return;
       e.descartada = true;
       // If the roll had drawn something on a dungeon map, it is removed (only once).
-      if (e.mazmorra && N.mazmorra) { N.mazmorra.undoChange(this.datos, e.mazmorra); delete e.mazmorra; }
+      if (e.mazmorra && N.dungeon) { N.dungeon.undoChange(this.datos, e.mazmorra); delete e.mazmorra; }
       this.datos.preguntas = this.datos.preguntas.filter((p) => p.diario !== id);
       this.change();
     }

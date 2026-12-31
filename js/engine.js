@@ -59,8 +59,8 @@ window.Narrador = Narrador;
       // MZ.stairsDoNotFit). It is used to reroll a result with stairs (`repetir_si`).
       Object.defineProperty(ctx, "__functions", { enumerable: false, value: {
         escalera_no_entra: (direction, len, side) => {
-          const data = engine.partida && engine.partida.datos, map = N.mazmorra && data ? engine.dungeonMap(false) : null;
-          return map ? N.mazmorra.stairsDoNotFit(data, map, String(direction || ""), len, String(side || "")) : "";
+          const data = engine.partida && engine.partida.datos, map = N.dungeon && data ? engine.dungeonMap(false) : null;
+          return map ? N.dungeon.stairsDoNotFit(data, map, String(direction || ""), len, String(side || "")) : "";
         },
       } });
       // Last name mentioned from each list (e.g. ultimo.lugares). A roll that comes from an intent brings in
@@ -87,7 +87,7 @@ window.Narrador = Narrador;
     // The dungeon plan where its values are saved (e.g. how many rooms it has): the same one where the next thing will be
     // placed, but it only looks: it opens none and does not change the current one. Null if there is none (or if the last one named has no plan).
     planOfValues() {
-      const DG = N.mazmorra, data = this.partida && this.partida.datos;
+      const DG = N.dungeon, data = this.partida && this.partida.datos;
       if (!DG || !data || !data.mazmorras) return null;
       if (this.fixedMap) return this.fixedMap;
       const st = data.mazmorras, act = st.mapas.length ? DG.current(data) : null;
@@ -108,7 +108,7 @@ window.Narrador = Narrador;
     }
 
     dungeonMap(create) {
-      const DG = N.mazmorra, data = this.partida && this.partida.datos;
+      const DG = N.dungeon, data = this.partida && this.partida.datos;
       if (!DG || !data) return null;
       if (this.fixedMap) return this.fixedMap;   // when generating the map: it is drawn on the plan of the newly created dungeon
       if (this.currentPlan) return DG.current(data, !!create);   // when generating a whole dungeon: the current plan (it follows the stairs)
@@ -119,7 +119,7 @@ window.Narrador = Narrador;
     }
 
     planView() {
-      const DG = N.mazmorra, map = this.dungeonMap(false);
+      const DG = N.dungeon, map = this.dungeonMap(false);
       if (!map) return null;
       const c = map.cursor, root = DG.root(this.partida.datos, map) || map;
       return {
@@ -848,7 +848,7 @@ window.Narrador = Narrador;
       // or "nivel" (`cambio`: how many levels it goes up (+) or down (−); what follows is drawn on the plan of that level; with `pendiente: true`, it crosses the stairs left by the previous roll, if any: they go up or down according to their `sentido`).
       // All the other fields are expressions. It rolls nothing: it only lays out what the pack already resolved.
       if (p.colocar !== undefined) {
-        const DG = N.mazmorra, data = this.partida && this.partida.datos;
+        const DG = N.dungeon, data = this.partida && this.partida.datos;
         if (!DG || !data) return;
         const v = (k) => (p[k] === undefined ? undefined : E.evaluate(String(p[k]), ctx));
         const type = p.colocar;

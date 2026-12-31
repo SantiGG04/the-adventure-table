@@ -74,7 +74,7 @@ window.Narrador = Narrador;
 
   function botones(lista) {
     return lista.length ? '<div class="ayuda-botones">' + lista.map((b) => '<button type="button" data-ayuda-op="' + b.op + '"' + (b.v !== undefined ? ' data-ayuda-v="' + esc(b.v) + '"' : "") +
-      (b.primario ? ' class="primario"' : "") + (b.apagado ? " disabled" : "") + ">" + esc(b.texto) + "</button>").join("") + "</div>" : "";
+      (b.primario ? ' class="primario"' : "") + (b.off ? " disabled" : "") + ">" + esc(b.texto) + "</button>").join("") + "</div>" : "";
   }
 
   function aviso(o) {
@@ -297,7 +297,7 @@ window.Narrador = Narrador;
       t.innerHTML = '<div class="ayuda-progreso">' + T("ayuda.paso_de", { titulo: esc(tut.t.titulo || tut.id), x: (tut.i + 1), n }) + "</div>" +
         (paso.titulo ? '<b class="ayuda-titulo">' + esc(paso.titulo) + "</b>" : "") + '<div class="ayuda-texto">' + A.format(paso.texto) + "</div>" +
         (paso.donde && !el ? '<p class="ayuda-nota-chica">' + T("ayuda.no_encuentro_eso_en_pantalla_ahora") + "</p>" : "") +
-        botones([{ texto: T("ayuda.anterior"), op: "tut-ant", apagado: tut.i === 0 }].concat(paso.ejemplo ? [{ texto: T("ayuda.probar", { ejemplo: paso.ejemplo }), op: "ejemplo", v: paso.ejemplo }] : [],
+        botones([{ texto: T("ayuda.anterior"), op: "tut-ant", off: tut.i === 0 }].concat(paso.ejemplo ? [{ texto: T("ayuda.probar", { ejemplo: paso.ejemplo }), op: "ejemplo", v: paso.ejemplo }] : [],
           [{ texto: ultimo ? T("ayuda.terminar") : T("ayuda.siguiente"), op: "tut-sig", primario: true }, { texto: T("ayuda.salir"), op: "tut-salir" }]));
       t.hidden = false;
       // La tarjeta se pone del lado opuesto al elemento resaltado, para no taparlo.
