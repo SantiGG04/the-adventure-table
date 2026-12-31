@@ -4219,8 +4219,7 @@
       o = o || {};
       const sources = [{ text: question, weight: 3 }].concat(o.more || []);
       const entries = Object.entries(notes).map(([p, t]) => O.entry(p, t));
-      const hidden = new Set(entries.filter((e) => e.hidden).map((e) => O.titleKey(e.path)).concat((o.hidden || []).map(O.titleKey)));
-      return O.block(O.search(entries, sources).map((f) => Object.assign({ raw: notes[f.entry.path] }, f)), sources, o.already || [], hidden, N.language.textsIn(o.language || "es"));
+      return O.block(O.search(entries, sources).map((f) => Object.assign({ raw: notes[f.entry.path] }, f)), sources, o.already || [], N.language.textsIn(o.language || "es"));
     };
 
     // Names
@@ -4253,9 +4252,12 @@
     const both = { "Mara Vell.md": "Posadera.", "El duque.md": "Manda.\n## Verdad\nMató al rey. #secreto" };
     const b = block(both, "¿Qué le dice el duque a Mara Vell?");
     equal([b.used.map((x) => x.title), /duque|rey/i.test(b.text)], [["Mara Vell"], false], "of a secret note nothing goes: neither its text nor its title");
-    const links = block({ "Mara Vell.md": "Posadera. Le teme a [[El duque traidor]].\nSirve a [[Gente/El duque traidor.md|un noble]].\nVio al duque. Sabe lo de El duque traidor.\nCocina bien.\nVer [El duque traidor](El%20duque%20traidor.md).", "El duque traidor.md": "#secreto" }, "¿Mara Vell?");
-    equal([/traidor/i.test(links.text), links.used[0].text], [false, "Posadera. Sirve a un noble. Vio al duque. Cocina bien."], "another note that names a secret one: that phrase does not go, so its title is not told");
-    equal(block({ "Mara Vell.md": "Va a [[Cripta]].\nCocina." }, "¿Mara Vell?", { hidden: ["DM/Cripta.md"] }).used[0].text, "Cocina.", "…nor that of a note in an excluded folder");
+    const links = block({ "Mara Vell.md": "Posadera. Le teme a [[El duque traidor]].\nVer [El duque traidor](El%20duque%20traidor.md).", "El duque traidor.md": "Mató al rey. #secreto" }, "¿El duque traidor y Mara Vell?");
+    equal([links.used.map((x) => x.title), links.used[0].text.includes("Le teme a El duque traidor."), links.text.includes("rey")], [["Mara Vell"], true, false], "another note that names or links to a secret one goes whole; the secret one does not");
+    equal(block({ "The Red Duke.md": "He did it. #secret", "Mara Vell.md": "Afraid of [[The Red Duke]]." }, "What does Mara Vell know?", { language: "en" }).used.map((x) => x.text), ["Afraid of The Red Duke."], "the same in English");
+    const alone = { "El duque.md": "#secreto" };
+    equal([block(alone, "¿Quién es el duque?"), block(alone, "¿Quién es nadie?")], [{ text: "", used: [] }, { text: "", used: [] }], "asking for a secret note gives the same as asking for one that does not exist");
+    equal(["es", "en"].map((l) => /Si otra nota la nombra, esa otra sí se usa\.|If another note mentions it, that other note is still used\./.test(N.language.at(l, "app.a_note_with_the_tag_secret"))), [true, true], "Options says so, in both languages");
 
     // Cleaning
     const dirty = "---\nedad: 40\n---\n![[retrato.png]]\n> [!info] Ficha\n**Posadera** de [[Robledal|la aldea]] y prima de [[Gente/Ana Torres]]. #pnj\n- [ ] Tiene _una_ ==deuda== ^abc\n%% borrar\nesto %%\n```js\nconst x = 1;\n```\nCobra `1d6` monedas[^1]. ![mapa](a (1).png)\n<!-- nada -->\n| Oficio | Edad |\n|---|---|\n| Cocina | 40 |\nVer [su libro](https://ejemplo.test/x).\n%% sin cerrar\nEsto tampoco";
@@ -4337,7 +4339,7 @@
       F.permission = "granted"; F.gone = true;
       equal((await ask("¿Mara Vell?")).reason, "missing", "a folder that is no longer there is told");
       F.gone = false; F.unreadable.add("Lugares/Cala Honda.md"); F.put("Lugares/Cala Honda.md", "x"); F.put("Gente/Mara Vell.md", "Nació en [[Cala Honda]].\nCocina.");
-      equal([(await ask("Mara Vell en Cala Honda")).used.map((x) => x.text), V.progress("g").summary.unread], [["Cocina."], 1], "a note that cannot be read may be secret: it does not go, nor is its title told");
+      equal([(await ask("Mara Vell en Cala Honda")).used.map((x) => x.text), V.progress("g").summary.unread], [["Nació en Cala Honda. Cocina."], 1], "a note that cannot be read may be secret: it does not go");
       equal(Array.from(new Set(F.log.modes)), ["read"], "the only permission used is that of reading");
 
       // A folder that takes long

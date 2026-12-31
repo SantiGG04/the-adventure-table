@@ -2050,7 +2050,7 @@ Narrador.language.add("es", {
   "app.this_browser_will_not_remember_the_folder": "El navegador no pudo guardar esta conexión: dura hasta que cierres la página.",
   "app.excluded_folders_that_are_gone": "Ya no está: {folders}. Por las dudas, no se usa ninguna nota. Si la renombraste, marcá la nueva; después destildá esta.",
   "app.folders_that_are_not_used": "Carpetas para excluir ({x})",
-  "app.a_note_with_the_tag_secret": "Una nota con la etiqueta #secreto o #secret nunca se manda, tampoco si la etiqueta está en una sola sección.",
+  "app.a_note_with_the_tag_secret": "Una nota con la etiqueta #secreto o #secret nunca se manda, tampoco si la etiqueta está en una sola sección. Si otra nota la nombra, esa otra sí se usa.",
   "app.the_permission_was_not_given": "No se dio el permiso. La interpretación funciona igual, sin tus notas. Si el navegador ya no lo pregunta, elegí la carpeta de nuevo en Opciones.",
   "app.disconnect_the_notes_from_this_game": "¿Desconectar las notas de esta partida? En la carpeta no cambia nada. Se olvida qué carpetas excluiste.",
 });

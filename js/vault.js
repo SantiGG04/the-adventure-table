@@ -66,9 +66,9 @@ window.Narrador = Narrador;
     }
 
     // Goes over the folder: the list of what there is, and the text only of the notes that are new or changed (by their date and
-    // size). Of the excluded folders it only takes the names, so as not to tell them if another note links to one.
+    // size). The notes of the excluded folders are not opened.
     async function walk(ix, excluded) {
-      const notes = [], folders = [], hidden = new Set();
+      const notes = [], folders = [];
       let unread = 0;
       async function enter(dir, path) {
         const inside = [];
@@ -76,9 +76,7 @@ window.Narrador = Narrador;
           if (name.startsWith(".")) continue;   // .obsidian, .trash…
           const p = path ? path + "/" + name : name;
           if (handle.kind === "directory") { folders.push(p); inside.push([handle, p]); }
-          else if (/\.md$/i.test(name)) {
-            if (isExcluded(p, excluded)) hidden.add(N.notes.titleKey(p)); else notes.push({ path: p, handle });
-          }
+          else if (/\.md$/i.test(name) && !isExcluded(p, excluded)) notes.push({ path: p, handle });
         }
         // A folder inside that cannot be opened does not stop the rest, unless the permission was lost.
         await Promise.all(inside.map(([d, p]) => enter(d, p).catch((e) => { if (reasonOf(e) === "permission") throw e; unread++; })));
@@ -95,15 +93,15 @@ window.Narrador = Narrador;
           else files.set(path, { stamp, handle, entry: N.notes.entry(path, await readNote(handle)) });
         } catch (e) {
           if (reasonOf(e) === "permission") throw e;
-          if (reasonOf(e) !== "missing") { unread++; hidden.add(N.notes.titleKey(path)); }   // it is not known whether it is secret
+          if (reasonOf(e) !== "missing") unread++;   // it is not known whether it is secret: it is not used
         }
         if (++ix.done % 50 === 0 && V.onProgress) V.onProgress(ix.game);
       });
       let secret = 0;
-      for (const { entry } of files.values()) if (entry.hidden) { secret++; hidden.add(N.notes.titleKey(entry.path)); }
+      for (const { entry } of files.values()) if (entry.hidden) secret++;
       ix.files = files;
       ix.summary = { notes: files.size - secret, secret, unread, folders: folders.sort((a, b) => a.localeCompare(b)), missing };
-      return { files, hidden, missing, excluded };
+      return { files, missing };
     }
 
     // The folder as it is now. Whoever asks while it is being read waits for one more round, which is shared: this way they also
@@ -199,12 +197,12 @@ window.Narrador = Narrador;
         try { raw = await readNote(now.files.get(f.entry.path).handle); }
         catch (e) { if (reasonOf(e) === "permission") throw e; continue; }
         // The text is the one of this very moment: the tag may have just been added.
-        if (N.notes.isSecret(raw)) now.hidden.add(N.notes.titleKey(f.entry.path)); else found.push(Object.assign({ raw }, f));
+        if (!N.notes.isSecret(raw)) found.push(Object.assign({ raw }, f));
       }
       // If meanwhile it was disconnected, changed for another folder or something else was excluded, what was found is no longer valid.
       const after = await saved(game);
       if (!after || after.id !== con.id || after.excluidas.join("\n") !== con.excluidas.join("\n")) throw because("changed");
-      return Object.assign({ reason: "" }, N.notes.block(found, sources, already, now.hidden, T));
+      return Object.assign({ reason: "" }, N.notes.block(found, sources, already, T));
     }
 
     // What the notes add to a request: { text, used: [{ path, title, text }], reason }. It never fails: if the notes could not be

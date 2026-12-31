@@ -135,24 +135,16 @@ window.Narrador = Narrador;
   const BLOCKS = /^[ \t>]*(`{3,}(?![^\n]*`)|~{3,})[\s\S]*?(?:^[ \t>]*\1[`~]*[ \t]*$|(?![\s\S]))|%%[\s\S]*?(?:%%|(?![\s\S]))|<!--[\s\S]*?(?:-->|(?![\s\S]))|<%[\s\S]*?(?:%>|(?![\s\S]))/gm;
 
   const fileName = (target) => target.split("#")[0].split("/").pop().replace(/\.md$/i, "").trim();
-  function decoded(url) { try { return decodeURIComponent(url); } catch (e) { return url; } }
-
-  // The text of a line without the marks of the format. `hidden`: the keys of the titles that cannot be told; a link that shows one
-  // leaves OUT in its place, and the phrase it is in is not used.
-  const OUT = "\uE000";
-  function cleanLine(line, hidden) {
-    const link = (target, shown) => {
-      const title = keyOf(fileName(target));
-      return title.trim() && hidden.has(title) && keyOf(shown).includes(title) ? OUT : shown;
-    };
-    const text = line.replace(/\uE000/g, "")
+  // The text of a line without the marks of the format.
+  function cleanLine(line) {
+    const text = line
       .replace(/!\[\[[^\]]*\]\]/g, " ")
       .replace(/!\[[^\]]*\](?:\((?:[^()]|\([^()]*\))*\)|\[[^\]]*\])/g, " ")
       .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (m, target, alias) => {
         const [, part] = target.split("#"), name = fileName(target);
-        return link(target, (alias || "").trim() || [name, part && part.replace(/^\^.*/, "")].filter(Boolean).join(", "));
+        return (alias || "").trim() || [name, part && part.replace(/^\^.*/, "")].filter(Boolean).join(", ");
       })
-      .replace(/\[([^\]]*)\]\(((?:[^()]|\([^()]*\))*)\)/g, (m, shown, url) => link(decoded(url), shown))
+      .replace(/\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
       .replace(/\[\^[^\]]*\]:?/g, "")
       .replace(/`+[^`]*`+/g, " ")
       .replace(/<?\bhttps?:\/\/[^\s>)]+>?/gi, " ")
@@ -167,32 +159,18 @@ window.Narrador = Narrador;
       .replace(/\\([^\p{L}\p{N}\s])/gu, "$1");
     const cells = /^\s*\|/.test(text) ? text.split("|").map((c) => c.trim()).filter(Boolean).join(", ") : text;
     const res = cells.replace(/\s+/g, " ").replace(/ ([,.;:!?])/g, "$1").trim();
-    return /[\p{L}\p{N}\uE000]/u.test(res) ? res : "";
-  }
-
-  // Does the text link to a hidden note, or write its title in full? The latter only counts with two words or more: one alone
-  // («Elena») can be anything.
-  function saysHidden(text, hidden) {
-    if (text.includes(OUT)) return true;
-    if (!hidden.size) return false;
-    const words = wordsOf(text);
-    for (let i = 0; i < words.length; i++) {
-      let t = " " + words[i] + " ";
-      for (let j = i + 1; j < Math.min(words.length, i + 12); j++) { t += words[j] + " "; if (hidden.has(t)) return true; }
-    }
-    return false;
+    return /[\p{L}\p{N}]/u.test(res) ? res : "";
   }
 
   // The note already clean: [{ title, level, phrases }], a section for each heading (the first one, without it). Each phrase keeps
   // its order, so that the ones that go together are known.
-  O.sections = function (raw, hidden) {
-    const secrets = hidden || new Set();
+  O.sections = function (raw) {
     const res = [{ title: "", level: 0, phrases: [] }];
     for (const line of split(raw).body.replace(BLOCKS, "\n").split("\n")) {
       const h = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
-      const text = cleanLine(h ? h[2] : line, secrets);
-      if (h) res.push({ title: saysHidden(text, secrets) ? "" : text, level: h[1].length, phrases: [] });
-      else if (text) res[res.length - 1].phrases.push(...text.split(/(?<=[.!?…])\s+/).filter((f) => !saysHidden(f, secrets)));
+      const text = cleanLine(h ? h[2] : line);
+      if (h) res.push({ title: text, level: h[1].length, phrases: [] });
+      else if (text) res[res.length - 1].phrases.push(...text.split(/(?<=[.!?…])\s+/));
     }
     return res;
   };
@@ -202,10 +180,10 @@ window.Narrador = Narrador;
   const unnumbered = (heading) => heading.replace(/^\d+[.)]?\s+/, "");   // «1. The forge»
 
   O.titleOf = (path) => String(path || "").split("/").pop().replace(/\.md$/i, "").trim();
-  O.titleKey = (path) => keyOf(O.titleOf(path));
 
   // What the search needs to know of a note, without its text: { path, title, names: [{ words, kind, key }], hidden }.
-  // `kind`: "title" (the title or an alias) or "heading".
+  // `kind`: "title" (the title or an alias) or "heading". A secret note (`hidden`) has no names: it is as if it did not exist. What
+  // other notes say about it is theirs, and goes like the rest.
   O.entry = function (path, raw) {
     const title = O.titleOf(path);
     if (O.isSecret(raw)) return { path, title, names: [], hidden: true };
@@ -325,14 +303,14 @@ window.Narrador = Narrador;
   // What is added to the context: { text, used: [{ path, title, text }] }, with everything within the limit.
   // `found`: what `search` returned, each with the text of the note just read (`raw`). `already`: what is already being sent.
   // `T`: the texts of the game's language.
-  O.block = function (found, sources, already, hidden, T) {
+  O.block = function (found, sources, already, T) {
     const used = [], names = new Set(found.flatMap((f) => Array.from(f.keys)));
     let text = T("notes.prior_information"), said = already.map(keyOf).join("|");
     for (const f of found) {
       const start = "\n" + T("query.note_2", { name: crop(f.entry.title, O.LIMITS.title), excerpt: "" });
       const room = Math.min(O.LIMITS.note, O.LIMITS.total - text.length - start.length);
       if (room < 60) break;
-      const part = excerpt(O.sections(f.raw, hidden), f, names, sources, said, room);
+      const part = excerpt(O.sections(f.raw), f, names, sources, said, room);
       if (!part) continue;
       text += start + part;
       said += "|" + keyOf(part);

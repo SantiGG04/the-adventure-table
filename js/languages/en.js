@@ -2050,7 +2050,7 @@ Narrador.language.add("en", {
   "app.this_browser_will_not_remember_the_folder": "The browser could not save this connection: it lasts until you close the page.",
   "app.excluded_folders_that_are_gone": "No longer there: {folders}. To be safe, no notes are used. If you renamed it, tick the new one, then untick this one.",
   "app.folders_that_are_not_used": "Folders to exclude ({x})",
-  "app.a_note_with_the_tag_secret": "A note with the tag #secreto or #secret is never sent, even if the tag is only in one section.",
+  "app.a_note_with_the_tag_secret": "A note with the tag #secreto or #secret is never sent, even if the tag is only in one section. If another note mentions it, that other note is still used.",
   "app.the_permission_was_not_given": "Permission was not given. Interpretation still works, without your notes. If the browser no longer asks, choose the folder again in Options.",
   "app.disconnect_the_notes_from_this_game": "Disconnect the notes from this game? Nothing changes in the folder. The folders you excluded are forgotten.",
 });
