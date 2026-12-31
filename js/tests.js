@@ -4540,6 +4540,8 @@
       const waits = q.of(G, e.id).waiting;
       ready({ data: { a: 1 }, notice: "permission" }); await asks;
       equal([waits, sentSoFar, q.of(G, e.id)], [true, [{ a: 1 }], { waiting: false, propuesta: "Idea", error: "", notice: "permission" }], "while it is being prepared it waits; what has to be told comes with the answer");
+      q.cancel(G, e.id);
+      equal(q.of(G, e.id).notice, "permission", "closing the box does not take it away: it is about the proposal that stays");
       asks = q.ask(G, e.id, later, op); q.cancel(G, e.id); ready({ data: { a: 2 } }); await asks;
       asks = q.ask(G, e.id, later, op); q.cancelAll(); ready({ data: { a: 3 } }); await asks;
       equal([sentSoFar.length, q.of(G, e.id)], [1, { waiting: false, propuesta: "Idea", error: "" }], "canceled (or with the AI turned off) while it was being prepared, nothing is sent");

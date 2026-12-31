@@ -170,7 +170,8 @@ window.Narrador = Narrador;
     return /[\p{L}\p{N}\uE000]/u.test(res) ? res : "";
   }
 
-  // Does the text link to a hidden note or write its title in full? The latter, only those of two words or more: one alone («Elena») can be anything.
+  // Does the text link to a hidden note, or write its title in full? The latter only counts with two words or more: one alone
+  // («Elena») can be anything.
   function saysHidden(text, hidden) {
     if (text.includes(OUT)) return true;
     if (!hidden.size) return false;

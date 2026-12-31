@@ -30,6 +30,8 @@ Download the repository, open `index.html` in Chrome, Edge or Firefox, and click
 
 **AI suggestions (optional).** Load a model in [LM Studio](https://lmstudio.ai), enable CORS and start the server. Then turn on **Interpret with AI** in the app's options. I test with Gemma 4 12B. Turn the server off when you finish: while it is on, other pages open in your browser could also send requests to it.
 
+**Obsidian notes (optional).** With AI suggestions on, each game can connect a folder of notes in the options (Chrome or Edge on a computer). The app looks for the notes named in the roll by title, alias or heading, and sends the model only those excerpts. It never writes to the folder. Notes tagged `#secret` or `#secreto` are never sent, and you can exclude folders.
+
 ## How it works
 
 1. The interpreter compares your question with its patterns and with your past corrections. This is text comparison, not a language model.
@@ -64,10 +66,6 @@ Open `tests.html` to run more than 1,100 checks of the engine and the packages. 
 - The English version is new and has been played less.
 - `js/app.js` has more than 8,000 lines and should be split.
 - Small models sometimes take a word too literally.
-
-## What comes next
-
-Using Obsidian notes as context, finding the ones that matter for each question.
 
 ## License
 

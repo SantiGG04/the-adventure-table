@@ -304,10 +304,10 @@ window.Narrador = Narrador;
   // the answer.
   C.create = function (store, onChange) {
     const requests = new Map();   // roll → { waiting, error, cut }: the one in progress, or the last one if it failed
-    const notices = new Map();    // roll → what has to be said about its last request
+    const notices = new Map();    // roll → what has to be said about its last request, as long as its proposal is there
     const keyOf = (game, id) => JSON.stringify([game, id]);
     // Whatever arrives late (an answer or an error) is ignored: its request is no longer the one of that roll.
-    const stop = (key) => { const r = requests.get(key); requests.delete(key); notices.delete(key); if (r && r.waiting) r.cut.abort(); return !!r; };
+    const stop = (key) => { const r = requests.get(key); requests.delete(key); if (r && r.waiting) r.cut.abort(); return !!r; };
     const stopThose = (which) => { for (const key of Array.from(requests.keys())) if (which(...JSON.parse(key))) stop(key); };
     store.onForget = (game, ids) => stopThose((g, id) => g === game && (!ids || ids.includes(id)));
     return {
@@ -320,6 +320,7 @@ window.Narrador = Narrador;
       async ask(game, id, data, options) {
         const key = keyOf(game, id), r = { waiting: true, error: "", cut: new AbortController() };
         stop(key);
+        notices.delete(key);
         requests.set(key, r);
         onChange(game, id);
         let text = "", failure = "";
@@ -345,7 +346,7 @@ window.Narrador = Narrador;
       // Stops waiting (or clears the error). If there was an earlier proposal, it is shown again.
       cancel(game, id) { if (stop(keyOf(game, id))) onChange(game, id); },
       cancelAll() { stopThose(() => true); },
-      discard(game, id) { stop(keyOf(game, id)); store.save(game, id, "propuesta", ""); onChange(game, id); },
+      discard(game, id) { stop(keyOf(game, id)); notices.delete(keyOf(game, id)); store.save(game, id, "propuesta", ""); onChange(game, id); },
     };
   };
 
