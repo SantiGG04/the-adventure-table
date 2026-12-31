@@ -16,7 +16,15 @@ En orden de importancia:
 Mantené la escala del lugar: en una aldea pasan cosas de aldea. Ahí, "poder" puede ser quién manda en la cocina.
 Dá una sola respuesta, de una a tres oraciones cortas, con un detalle concreto.
 Puede ser algo normal: no agregues misterio ni peligro si nadie lo pide.
-Respetá el tono del contexto. Escribí solo la respuesta.`;
+Respetá el tono del contexto. Escribí solo la respuesta.
+
+Ejemplo
+Lo que ya pasó: La taberna está llena de gente que ganó en los juegos de azar.
+Pregunta: ¿De qué se trataban los juegos?
+Palabras: Negociar / Poder
+Respuesta: Eran apuestas en varias rondas. En cada una, los jugadores revelaban cuánto poder real tenía su mano.`;
+
+
 
 const TIPOS = {
   persona: `La respuesta describe a una persona. Dale un motivo humano y creíble, sin conflicto obligatorio.
