@@ -17,7 +17,7 @@
   const T = N.language.t;
   const I = {};
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-  const azar = (n) => N.utiles.azar(n);
+  const azar = (n) => N.utils.random(n);
   const prob = (p) => p > 0 && azar(10000) <= Math.round(p * 10000);
   const entre = (a, b) => (b <= a ? a : a + azar(b - a + 1) - 1);
   const mezclar = (xs) => { for (let i = xs.length - 1; i > 0; i--) { const j = azar(i + 1) - 1; [xs[i], xs[j]] = [xs[j], xs[i]]; } return xs; };
@@ -53,7 +53,7 @@
   }
 
   // Los pisos del edificio: [{ nivel, habitaciones }], la planta baja primero. `tamano`: el del asentamiento (para `ajuste`).
-  I.elegir = function (cfg, receta, tamano) {
+  I.choose = function (cfg, receta, tamano) {
     const aj = Number(((cfg && cfg.ajuste) || {})[tamano]) || 0;
     const pisos = [{ nivel: 0, habitaciones: elegirPiso(receta, aj) }];
     for (const p of receta.pisos || []) {
@@ -145,7 +145,7 @@
     if (!MZ || !receta) return null;
     const med = Object.assign({ grande: 20, mediana: 12, chica: 6 }, cfg.medidas || {});
     const peso = (t) => Math.max(MIN * MIN, Number(med[t]) || Number(med.mediana) || 12);
-    const pisos = I.elegir(cfg, receta, op.tamano);
+    const pisos = I.choose(cfg, receta, op.tamano);
     const planta = pisos[0].habitaciones;
     const area = planta.reduce((s, h) => s + peso(h.tamano), 0);
     const { W, H } = I.medidas(area, op.w, op.h, Math.max(...pisos.map((p) => p.habitaciones.length)));
@@ -267,7 +267,7 @@
     }
     for (const m of Object.values(mapas)) { m.salidas = []; m.historial = []; m.cambios = (m.cambios || 0) + 1; }
     raiz.gen = { grupos: grupos.map(({ els, ...g }) => g), ver: false };
-    MZ.estado(datos).actual = raiz.id;
+    MZ.state(datos).actual = raiz.id;
     raiz.aqui = { mapa: raiz.id, el: rb[0].el.id };
     const metros = (el) => { const f = (n) => N.language.decimal(Math.round(n * escala * 10) / 10); return f(el.ancho) + " × " + f(el.alto) + " m"; };
     // Las habitaciones en el orden de sus grupos (la de entrada primero).
@@ -281,7 +281,7 @@
   };
 
   // ¿Es el plano (o su planta baja) el interior de un lugar?
-  I.es = function (datos, mapa) {
+  I.is = function (datos, mapa) {
     const r = mapa && N.mazmorra && N.mazmorra.raiz(datos, mapa);
     return !!(r && r.interior);
   };
@@ -289,14 +289,14 @@
   // El plano interior de un lugar (la planta baja), o null.
   I.deLugar = function (datos, lugarId) {
     if (!N.mazmorra || !lugarId) return null;
-    return N.mazmorra.estado(datos).mapas.find((m) => m.interior && !m.base && m.lugar === lugarId) || null;
+    return N.mazmorra.state(datos).mapas.find((m) => m.interior && !m.base && m.lugar === lugarId) || null;
   };
 
   // Borra el plano interior de un lugar (con sus pisos). Devuelve cuántos planos se borraron.
-  I.borrar = function (datos, lugarId) {
+  I.remove = function (datos, lugarId) {
     const r = I.deLugar(datos, lugarId);
     if (!r) return 0;
-    const st = N.mazmorra.estado(datos), antes = st.mapas.length;
+    const st = N.mazmorra.state(datos), antes = st.mapas.length;
     st.mapas = st.mapas.filter((m) => m.id !== r.id && m.base !== r.id);
     if (!st.mapas.some((m) => m.id === st.actual)) st.actual = st.mapas.length ? st.mapas[st.mapas.length - 1].id : null;
     return antes - st.mapas.length;

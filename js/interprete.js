@@ -8,7 +8,7 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utiles;
+  const U = N.utils;
 
   // Intención siempre disponible: anotar en el diario sin tirar nada.
   const NOTA = { id: "nota", texto: T("interprete.nota_sin_tirar"), procedimiento: null, patrones: [], repetible: false };
@@ -34,7 +34,7 @@ window.Narrador = Narrador;
     let mejor = null, largo = 0;
     for (const c of candidatos) {
       for (const f of c.frases) {
-        const n = U.normalizar(f);
+        const n = U.normalizeText(f);
         if (n.length > largo && contienePalabras(texto, n)) { mejor = c.id; largo = n.length; }
       }
     }
@@ -94,10 +94,10 @@ window.Narrador = Narrador;
       if (i > 0 && /[\p{L}\p{N}]/u.test(texto[i - 1])) continue; // ej. un mail
       const resto = texto.slice(i + 1);
       let nombre = null, existe = null;
-      for (const el of partida.lista(lista)) {
+      for (const el of partida.list(lista)) {
         // El nombre, o un alias (ej. el código de una casilla: #1307).
         for (const n of [el.nombre].concat(partida.aliasDe ? partida.aliasDe(lista, el) : [])) {
-          if (n.length > (nombre ? nombre.length : 0) && U.normalizar(resto.slice(0, n.length)) === U.normalizar(n) && !/[\p{L}\p{N}]/u.test(resto[n.length] || "")) {
+          if (n.length > (nombre ? nombre.length : 0) && U.normalizeText(resto.slice(0, n.length)) === U.normalizeText(n) && !/[\p{L}\p{N}]/u.test(resto[n.length] || "")) {
             nombre = resto.slice(0, n.length);
             existe = el;
           }
@@ -107,7 +107,7 @@ window.Narrador = Narrador;
         const m = /^[\p{L}\p{N}_'-]+/u.exec(resto);
         if (!m) continue;
         nombre = m[0];
-        existe = partida.buscar(lista, nombre.replace(/_/g, " "));
+        existe = partida.find(lista, nombre.replace(/_/g, " "));
       }
       res.push({ marca: texto[i], lista, nombre: existe ? existe.nombre : nombre.replace(/_/g, " "), existe: existe || null, desde: i, hasta: i + 1 + nombre.length });
       i += nombre.length;
@@ -128,7 +128,7 @@ window.Narrador = Narrador;
     base += texto.slice(ultimo);
     plantilla += texto.slice(ultimo);
     base = base.replace(/[¿¡]/g, "").replace(/\s+/g, " ").trim();
-    return { base, norm: U.normalizar(base), plantilla, menciones };
+    return { base, norm: U.normalizeText(base), plantilla, menciones };
   }
 
   // Lo que reconocen los patrones de sugerencia del paquete: [{ lista, nombre }] (con las mayúsculas del jugador).
@@ -161,7 +161,7 @@ window.Narrador = Narrador;
     const d = def || {};
     let el = d.aqui && partida.ubicacion ? partida.ubicacion(lista) : null;
     const nombre = el ? null : partida.datos.ultimos ? partida.datos.ultimos[lista] || null : null;
-    if (!el && nombre) el = partida.buscar(lista, nombre);
+    if (!el && nombre) el = partida.find(lista, nombre);
     if (el && d.subir && d.hasta) el = partida.subir(lista, el, d.subir, d.hasta);
     // Con `filtro` ({ campo, valores }, ej. solo los marcadores de subtipo «conflicto»): si el último mencionado no lo
     // cumple, vale el más nuevo sin tachar que sí lo cumple (o nada).
@@ -179,8 +179,8 @@ window.Narrador = Narrador;
   function nombreSinMarca(marca, base, norm, c, partida) {
     const lista = listaDeMarca(marca, c);
     if (!lista) return null;
-    const nombres = partida.lista(lista).map((e) => e.nombre).sort((a, b) => b.length - a.length);
-    const conocido = nombres.find((n) => contienePalabras(norm, U.normalizar(n)));
+    const nombres = partida.list(lista).map((e) => e.nombre).sort((a, b) => b.length - a.length);
+    const conocido = nombres.find((n) => contienePalabras(norm, U.normalizeText(n)));
     if (conocido) return conocido;
     const capturado = capturasSugerencia(base, norm, c).find((x) => x.lista === lista);
     return capturado ? capturado.nombre : null;
@@ -188,13 +188,13 @@ window.Narrador = Narrador;
 
   const I = {};
 
-  I.intenciones = intenciones;
+  I.intents = intenciones;
 
   // Busca una intención por id. Con `paquete` (el del botón que la pide), si dos paquetes tienen una con ese id, usa
   // la del propio paquete o, si no tiene, la de los paquetes que requiere (el de más prioridad); si no, la que gana.
   // Así el botón «Pregunta de sí o no» del Básico usa la del Básico aunque otro paquete, más arriba, tenga otra.
   // Un id «x@paquete» (una tirada guardada) cuyo paquete ya no está activo vuelve a la intención `x` que gane.
-  I.buscar = function (c, id, paquete) {
+  I.find = function (c, id, paquete) {
     if (!id) return null;
     const todas = intenciones(c);
     const base = (i) => i.base || i.id;
@@ -233,8 +233,8 @@ window.Narrador = Narrador;
 
   // Para sugerir opciones a partir de una frase ya interpretada: la clave con la que se aprende
   // y las tablas cuyos temas coinciden (de la más cercana a la menos).
-  I.clave = function (texto, c, partida) {
-    return U.clavePregunta(textoBase(texto, c, partida).plantilla);
+  I.key = function (texto, c, partida) {
+    return U.questionKey(textoBase(texto, c, partida).plantilla);
   };
   I.tablasPorTemas = function (texto, c, partida) {
     return tablasPorTemas(textoBase(texto, c, partida).norm, c);
@@ -260,8 +260,8 @@ window.Narrador = Narrador;
       let puntos = 0;
       const i = temas.indexOf(t.id);
       if (i >= 0) puntos += i === 0 ? 10 : 5;
-      for (const p of t.pistas || []) if (empieza(U.normalizar(p))) puntos += 3;
-      const suyas = U.normalizar([t.nombre, t.grupo || ""].concat(t.sinonimos || []).join(" ")).split(/[^a-z0-9ñ]+/).filter((w) => w.length >= 4);
+      for (const p of t.pistas || []) if (empieza(U.normalizeText(p))) puntos += 3;
+      const suyas = U.normalizeText([t.nombre, t.grupo || ""].concat(t.sinonimos || []).join(" ")).split(/[^a-z0-9ñ]+/).filter((w) => w.length >= 4);
       for (const w of palabras) if (suyas.some((s) => s.startsWith(w.slice(0, 5)) && w.startsWith(s.slice(0, 5)))) puntos += 1;
       if (puntos > 0) res.push({ id: t.id, puntos });
     }
@@ -309,7 +309,7 @@ window.Narrador = Narrador;
   // Si el mensaje empieza con la marca de nota, devuelve el resto; si no, null.
   // Si la marca es la de una mención (# o @), tiene que ir seguida de un espacio:
   // así "# El guardia miente" es una nota y "#taberna" sigue siendo un lugar.
-  I.marcaNota = function (texto, marca) {
+  I.noteMark = function (texto, marca) {
     if (!marca) return null;
     const t = String(texto).trimStart();
     if (!t.startsWith(marca)) return null;
@@ -350,11 +350,11 @@ window.Narrador = Narrador;
     const todas = intenciones(c);
     // Una intención `literal` (ej. las tiradas de dados con `"1d10+3`) se reconoce por su patrón sobre el texto tal cual:
     // no se le quitan los atajos de los ejes (un `+` o un `-` son parte de lo escrito) y ninguna otra intención compite.
-    const textoLiteral = U.normalizar(String(textoOriginal).trim());
+    const textoLiteral = U.normalizeText(String(textoOriginal).trim());
     const literal = todas.find((it) => it.literal && !it.sombra && patronesDe(it, c).some((p) => { try { return new RegExp(p).test(textoLiteral); } catch (e) { return false; } }));
     const atajos = literal ? { texto: String(textoOriginal).trim(), ejes: {} } : I.extraerAtajos(textoOriginal, c);
     const { base, norm, plantilla, menciones } = textoBase(atajos.texto, c, partida);
-    const clave = U.clavePregunta(plantilla);
+    const clave = U.questionKey(plantilla);
 
     // Elegir intención por puntaje.
     let elegida = literal || null, mejor = 0;
@@ -371,15 +371,15 @@ window.Narrador = Narrador;
     if (!elegida) elegida = todas.find((i) => i.id === c.interprete.por_defecto) || NOTA;
 
     // Una corrección anterior del jugador con una frase parecida manda sobre los patrones (no sobre una intención literal).
-    const aprendido = !literal && op.aprendizaje ? op.aprendizaje.buscar(clave, c) : null;
+    const aprendido = !literal && op.aprendizaje ? op.aprendizaje.find(clave, c) : null;
     if (aprendido) elegida = todas.find((i) => i.id === aprendido.intencion) || elegida;
 
     const ejes = {};
     Object.assign(ejes, atajos.ejes);
     // Si la frase no se parece a ninguna corregida pero nombra algo ya corregido ("el cofre"), eso orienta
     // la tabla solo cuando los patrones no la deciden.
-    const porPalabras = !aprendido && op.aprendizaje && op.aprendizaje.buscarPorPalabras ? op.aprendizaje.buscarPorPalabras(clave, c, elegida.id) : null;
-    const parametros = I.parametros(elegida, base, norm, undefined, menciones, c, { ejes, fijos: aprendido ? aprendido.parametros : null, palabras: porPalabras ? porPalabras.parametros : null, partida });
+    const porPalabras = !aprendido && op.aprendizaje && op.aprendizaje.searchByWords ? op.aprendizaje.searchByWords(clave, c, elegida.id) : null;
+    const parametros = I.params(elegida, base, norm, undefined, menciones, c, { ejes, fijos: aprendido ? aprendido.parametros : null, palabras: porPalabras ? porPalabras.parametros : null, partida });
     const usoPalabras = !!porPalabras && Object.entries(porPalabras.parametros).some(([k, v]) => parametros[k] === v);
     const res = { texto: textoOriginal, base, clave, intencion: elegida.id, parametros, menciones, ejes, aprendido: !!aprendido || usoPalabras };
     res.propuesta = I.resumenAprendible(res, c);
@@ -389,8 +389,8 @@ window.Narrador = Narrador;
   // Calcula los parámetros de una intención (también se usa al corregirla a mano).
   // extra: { ejes: { "tabla.eje": valor } elegidos con atajo, fijos: { parametro: valor } aprendidos,
   //          partida: para las menciones `sin_marca` }.
-  I.parametros = function (intencion, base, norm, patron, menciones, c, extra) {
-    if (norm === undefined) norm = U.normalizar(base);
+  I.params = function (intencion, base, norm, patron, menciones, c, extra) {
+    if (norm === undefined) norm = U.normalizeText(base);
     if (patron === undefined) {
       patron = null;
       for (const p of intencion.patrones || []) {
@@ -451,7 +451,7 @@ window.Narrador = Narrador;
   // El procedimiento a ejecutar para una intención con sus parámetros (puede ser "{catalogo}").
   I.procedimiento = function (intencion, parametros) {
     if (!intencion || !intencion.procedimiento) return null;
-    return N.expresiones.interpolar(intencion.procedimiento, Object.assign(Object.create(null), parametros));
+    return N.expressions.interpolate(intencion.procedimiento, Object.assign(Object.create(null), parametros));
   };
 
   // Qué conviene anotar en las listas: menciones desconocidas (@Brakk, #coliseo) y lo que reconozcan
@@ -462,13 +462,13 @@ window.Narrador = Narrador;
     const res = [];
     const agregar = (lista, nombre) => {
       nombre = String(nombre || "").trim();
-      if (!nombre || partida.buscar(lista, nombre)) return;
-      if (res.some((s) => s.lista === lista && U.normalizar(s.nombre) === U.normalizar(nombre))) return;
+      if (!nombre || partida.find(lista, nombre)) return;
+      if (res.some((s) => s.lista === lista && U.normalizeText(s.nombre) === U.normalizeText(nombre))) return;
       res.push({ lista, nombre });
     };
     for (const m of menciones) if (!m.existe) agregar(m.lista, m.nombre);
     for (const s of capturasSugerencia(base, norm, c)) {
-      if (!menciones.some((x) => U.normalizar(x.nombre) === U.normalizar(s.nombre))) {
+      if (!menciones.some((x) => U.normalizeText(x.nombre) === U.normalizeText(s.nombre))) {
         const antes = res.length;
         agregar(s.lista, s.nombre);
         if (res.length > antes) res[res.length - 1].deFrase = true; // sale de un patrón de la frase, no de una mención explícita
@@ -489,8 +489,8 @@ window.Narrador = Narrador;
     const candidatos = [];
     for (const [lista, def] of Object.entries(c.estado.listas)) {
       if (!def.mencion) continue;
-      for (const el of partida.lista(lista)) {
-        const n = U.normalizar(el.nombre);
+      for (const el of partida.list(lista)) {
+        const n = U.normalizeText(el.nombre);
         if (n.length >= 3 && n.length === String(el.nombre).length) candidatos.push({ lista, marca: def.mencion, nombre: el.nombre, n });
       }
     }

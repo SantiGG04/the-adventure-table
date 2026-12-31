@@ -6,9 +6,9 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utiles;
+  const U = N.utils;
   const $ = (s, r) => (r || document).querySelector(s);
-  const esc = U.escaparHtml;
+  const esc = U.escapeHtml;
   // «Tabla: Clima» → «Clima», para las listas donde ya se sabe que son tablas.
   const sinTabla = (t) => { const p = T("app.tabla_3", { nombre: "" }); return t.startsWith(p) ? t.slice(p.length) : t; };
 
@@ -31,13 +31,13 @@ window.Narrador = Narrador;
 
   function leerPreferencias() {
     let guardadas = null;
-    try { guardadas = JSON.parse(N.almacen.leer(CLAVE_PREFERENCIAS)); } catch (e) { /* sin almacenamiento */ }
+    try { guardadas = JSON.parse(N.storage.read(CLAVE_PREFERENCIAS)); } catch (e) { /* sin almacenamiento */ }
     // "#" era la marca de nota anterior; se confundía con los #lugares.
-    if (U.esObjeto(guardadas) && guardadas.marcaNota === "#") guardadas.marcaNota = PREFERENCIAS.marcaNota;
-    if (U.esObjeto(guardadas) && mudarPrefsDeMisTablas(guardadas)) {
-      try { N.almacen.escribir(CLAVE_PREFERENCIAS, JSON.stringify(guardadas)); } catch (e) { /* sin almacenamiento */ }
+    if (U.isObject(guardadas) && guardadas.marcaNota === "#") guardadas.marcaNota = PREFERENCIAS.marcaNota;
+    if (U.isObject(guardadas) && mudarPrefsDeMisTablas(guardadas)) {
+      try { N.storage.write(CLAVE_PREFERENCIAS, JSON.stringify(guardadas)); } catch (e) { /* sin almacenamiento */ }
     }
-    return Object.assign({}, PREFERENCIAS, U.esObjeto(guardadas) ? guardadas : {});
+    return Object.assign({}, PREFERENCIAS, U.isObject(guardadas) ? guardadas : {});
   }
 
   // Mis tablas («exploracion-variantes») se repartió el 2026-12-10: el encuentro fue al Básico, «Crear un PNJ» al paquete PNJ
@@ -60,13 +60,13 @@ window.Narrador = Narrador;
       p.favoritos = res;
       cambio = true;
     }
-    if (U.esObjeto(p.gruposAtajos) && Object.keys(p.gruposAtajos).some((k) => nueva(k) !== k)) {
+    if (U.isObject(p.gruposAtajos) && Object.keys(p.gruposAtajos).some((k) => nueva(k) !== k)) {
       const res = {};
       for (const [k, v] of Object.entries(p.gruposAtajos)) { const n = nueva(k); if (!(n in res) || n === k) res[n] = v; }
       p.gruposAtajos = res;
       cambio = true;
     }
-    if (U.esObjeto(p.plegadas) && "valores:exploracion-variantes" in p.plegadas) {
+    if (U.isObject(p.plegadas) && "valores:exploracion-variantes" in p.plegadas) {
       if (!("valores:exploracion" in p.plegadas)) p.plegadas["valores:exploracion"] = p.plegadas["valores:exploracion-variantes"];
       delete p.plegadas["valores:exploracion-variantes"];
       cambio = true;
@@ -76,7 +76,7 @@ window.Narrador = Narrador;
 
   // Devuelve si se pudo (en la base de datos se escribe un instante después: ver N.almacen.listo).
   function guardarPreferencias() {
-    try { N.almacen.escribir(CLAVE_PREFERENCIAS, JSON.stringify(App.prefs)); return true; } catch (e) { return false; /* sin almacenamiento */ }
+    try { N.storage.write(CLAVE_PREFERENCIAS, JSON.stringify(App.prefs)); return true; } catch (e) { return false; /* sin almacenamiento */ }
   }
 
   // Un campo de «Preferencias de este navegador» (en Opciones): se guarda solo, sin tocar lo demás de la ventana.
@@ -84,7 +84,7 @@ window.Narrador = Narrador;
   function guardarCampoPreferencia(campo) {
     const casilla = campo.type === "checkbox", ilegible = !!(campo.validity && campo.validity.badInput);
     const igual = casilla ? campo.checked === campo.defaultChecked : !ilegible && campo.value === campo.defaultValue;
-    const r = igual ? {} : N.preferencias.cambiar(App.prefs, campo.name, casilla ? campo.checked : campo.value, ilegible);
+    const r = igual ? {} : N.preferences.change(App.prefs, campo.name, casilla ? campo.checked : campo.value, ilegible);
     const fila = campo.closest(".opcion"), error = r.error || "";
     fila.querySelector(".pref-error").textContent = error ? T("app.no_se_guardo", { error }) : "";
     if (error) campo.setAttribute("aria-invalid", "true"); else campo.removeAttribute("aria-invalid");
@@ -100,8 +100,8 @@ window.Narrador = Narrador;
 
   // «Guardado ✓» al lado del campo, por un momento y recién cuando quedó escrito.
   async function avisarPreferencia(fila, pudo) {
-    await N.almacen.listo();
-    if (!pudo || N.almacen.error()) {
+    await N.storage.listo();
+    if (!pudo || N.storage.error()) {
       fila.querySelector(".pref-error").textContent = T("app.no_se_pudo_guardar_en_este");
       return;
     }
@@ -130,10 +130,10 @@ window.Narrador = Narrador;
     document.documentElement.lang = N.language.actual;
     N.language.apply(document);
     // Primero, dónde está todo: la base de datos del navegador (y la carpeta, si se eligió una).
-    await N.almacen.iniciar();
-    N.almacen.alCambiarEstado = () => avisoGuardado();
-    window.addEventListener("beforeunload", (ev) => { if (N.almacen.hayPendientes()) { ev.preventDefault(); ev.returnValue = ""; } });
-    if (N.almacen.carpeta() && !N.almacen.carpeta().lista && N.almacen.ultimaEnCarpeta()) await pedirPermisoCarpeta();
+    await N.storage.iniciar();
+    N.storage.alCambiarEstado = () => avisoGuardado();
+    window.addEventListener("beforeunload", (ev) => { if (N.storage.hayPendientes()) { ev.preventDefault(); ev.returnValue = ""; } });
+    if (N.storage.carpeta() && !N.storage.carpeta().lista && N.storage.ultimaEnCarpeta()) await pedirPermisoCarpeta();
     App.prefs = leerPreferencias();
     await N.paquetes.cargarTodo(["paquetes/indice.js"]);
     const ultima = N.Partida.ultimaId();
@@ -148,7 +148,7 @@ window.Narrador = Narrador;
 
   async function partidaNuevaEn(nombre, lugar) {
     const p = N.Partida.nueva(nombre, N.paquetes.ordenPorDefecto());
-    if (lugar === "carpeta") await N.almacen.ponerLugar(p.datos.id, "carpeta");
+    if (lugar === "carpeta") await N.storage.ponerLugar(p.datos.id, "carpeta");
     return nuevaPartida(nombre, p);
   }
 
@@ -211,16 +211,16 @@ window.Narrador = Narrador;
   // 30 minutos de juego, si cambió algo. Van a «_copias automáticas», en la carpeta; quedan las últimas 3 de cada tipo.
   const MINUTOS_COPIA_AUTO = 30;
   function copiasAutoActivas(p) {
-    const c = N.almacen.carpeta();
-    return !!(p && c && c.lista) && p.datos.copiasAutomaticas !== false && N.almacen.lugarDe(p.datos.id) === "carpeta";
+    const c = N.storage.carpeta();
+    return !!(p && c && c.lista) && p.datos.copiasAutomaticas !== false && N.storage.lugarDe(p.datos.id) === "carpeta";
   }
   function hacerCopiaAuto(p, tipo, texto) {
-    N.almacen.copiaAuto(p.datos.id, tipo, texto).catch((e) => console.warn("No se pudo hacer la copia automática:", e));
+    N.storage.copiaAuto(p.datos.id, tipo, texto).catch((e) => console.warn("No se pudo hacer la copia automática:", e));
   }
   // Cómo estaba guardada antes de abrirla (abrir la guarda de nuevo y puede convertirla al formato nuevo).
   function copiaAlAbrir(p) {
     if (!copiasAutoActivas(p)) return;
-    const t = N.almacen.leer("narrador.partida." + p.datos.id);
+    const t = N.storage.read("narrador.partida." + p.datos.id);
     if (t) hacerCopiaAuto(p, "abrir", t);
   }
   function copiaDuranteSiToca() {
@@ -300,7 +300,7 @@ window.Narrador = Narrador;
     for (const [lista, def] of Object.entries(App.contenido.estado.listas || {})) {
       const ks = Object.keys(def.campos || {}).filter((k) => def.campos[k].desde_notas);
       if (!ks.length) continue;
-      for (const el of p.lista(lista)) for (const k of ks) {
+      for (const el of p.list(lista)) for (const k of ks) {
         const v = (el.campos || {})[k];
         if (v !== undefined && v !== null && v !== "") continue;
         const x = N.paquetes.valorDesdeNotas(def, k, el.notas);
@@ -325,14 +325,14 @@ window.Narrador = Narrador;
     let n = 0, respaldo = null;
     for (const [lista, def] of pendientes) {
       const gm = def.mapa.generador.mazmorras;
-      const hay = p.lista(lista).some((it) => Object.entries(gm.campos || {}).every(([ck, v]) => String(((it.campos || {})[ck]) ?? "") === String(v))) ||
+      const hay = p.list(lista).some((it) => Object.entries(gm.campos || {}).every(([ck, v]) => String(((it.campos || {})[ck]) ?? "") === String(v))) ||
         !!(datos.mazmorras && datos.mazmorras.mapas.length);
       if (!hay) continue;
       if (respaldo === null) respaldo = p.guardarRespaldo(true);   // reemplaza la de un cambio anterior (pedido del jugador)
       n += await N.mazmorra.rehacer(p, lista, def, {
         ejecutar: async (proc, entrada) => (await App.motor.ejecutar(proc, entrada)).resultado,
         dibujar: (nombre, id, lote, terreno, campos) => dibujarEntradaMazmorra(gm.entrada, nombre, id, lote, terreno, campos),
-        nuevoId: U.nuevoId,
+        newId: U.newId,
       });
     }
     p.save();
@@ -402,7 +402,7 @@ window.Narrador = Narrador;
     if (!App.partida || !texto) return esc(texto);
     const hallados = [];
     for (const k of Object.keys(App.contenido.estado.listas)) {
-      for (const it of App.partida.lista(k)) {
+      for (const it of App.partida.list(k)) {
         const n = String(it.nombre || "");
         if (n.length < 3) continue;
         let desde = texto.indexOf(n);
@@ -515,7 +515,7 @@ window.Narrador = Narrador;
 
   // Nivel de un campo «relaciones» con un elemento (el guardado o, si no hay, el `defecto` del campo) y su texto.
   function nivelRelacion(cd, valor, id) {
-    const rel = U.esObjeto(valor) ? valor : {};
+    const rel = U.isObject(valor) ? valor : {};
     return rel[id] !== undefined && rel[id] !== null && rel[id] !== "" ? String(rel[id]) : String(cd.defecto || "");
   }
   function textoNivel(cd, nivel) {
@@ -545,7 +545,7 @@ window.Narrador = Narrador;
   function elegidosVarios(cd, valor) {
     const ids = Array.isArray(valor) ? valor.map(String) : [];
     const res = [];
-    for (const l of cd.listas || []) for (const el of App.partida.lista(l)) if (ids.indexOf(el.id) >= 0) res.push({ lista: l, el });
+    for (const l of cd.listas || []) for (const el of App.partida.list(l)) if (ids.indexOf(el.id) >= 0) res.push({ lista: l, el });
     return res;
   }
 
@@ -608,7 +608,7 @@ window.Narrador = Narrador;
   // Debajo del selector de un campo cuyos valores tienen `descripcion` (ej. el subtipo de un marcador): un desplegable
   // «? Qué hace cada uno» con el texto y la descripción de cada valor (como el de los botones de la ficha).
   function queHaceValores(d) {
-    const vals = (d.valores || []).filter((v) => U.esObjeto(v) && v.descripcion);
+    const vals = (d.valores || []).filter((v) => U.isObject(v) && v.descripcion);
     if (!vals.length) return "";
     return '<details class="que-hace"' + (App.queHaceAbierto ? " open" : "") + "><summary>" + T("app.que_hace_cada_uno") + "</summary><ul>" +
       vals.map((v) => "<li><b>" + esc(v.texto || v.id) + ":</b> " + esc(v.descripcion) + "</li>").join("") + "</ul></details>";
@@ -634,7 +634,7 @@ window.Narrador = Narrador;
     let crecio = true;
     while (crecio) {
       crecio = false;
-      for (const it of App.partida.lista(lista)) if (!res.has(it.id) && res.has((it.campos || {})[ck])) { res.add(it.id); crecio = true; }
+      for (const it of App.partida.list(lista)) if (!res.has(it.id) && res.has((it.campos || {})[ck])) { res.add(it.id); crecio = true; }
     }
     return res;
   }
@@ -652,7 +652,7 @@ window.Narrador = Narrador;
       let filas = "";
       for (const l of d.listas || []) {
         const ldef = App.contenido.estado.listas[l] || {};
-        for (const it of App.partida.lista(l)) {
+        for (const it of App.partida.list(l)) {
           const v = nivelRelacion(d, valor, it.id);
           if ((propio && propio.lista === l && propio.id === it.id) || (it.cerrado && v === def0)) continue;
           const quien = nombreVisible(l, it);
@@ -670,7 +670,7 @@ window.Narrador = Narrador;
       let ops = "";
       for (const l of d.listas || []) {
         const ldef = App.contenido.estado.listas[l] || {};
-        for (const it of App.partida.lista(l)) {
+        for (const it of App.partida.list(l)) {
           if ((propio && propio.lista === l && propio.id === it.id) || (it.cerrado && elegidos.indexOf(it.id) < 0)) continue;
           ops += '<label class="varios-op' + (it.cerrado ? ' cerrado" title="' + T("app.tachado") : "") + '"><input type="checkbox" name="campo-' + esc(k) + '" value="' + esc(it.id) + '"' + (elegidos.indexOf(it.id) >= 0 ? " checked" : "") + "> " +
             (ldef.mencion ? '<span class="marca">' + esc(ldef.mencion) + "</span>" : "") + esc(nombreVisible(l, it)) + "</label>";
@@ -688,7 +688,7 @@ window.Narrador = Narrador;
     if (d.tipo === "lista") {
       const v = valor !== undefined && valor !== null ? String(valor) : "";
       const fuera = propio && propio.lista === d.lista ? conDescendientes(d.lista, propio.id) : new Set();
-      const ops = App.partida.lista(d.lista).filter((it) => !fuera.has(it.id) && (!it.cerrado || it.id === v) && (!perezoso || it.id === v));
+      const ops = App.partida.list(d.lista).filter((it) => !fuera.has(it.id) && (!it.cerrado || it.id === v) && (!perezoso || it.id === v));
       return '<select name="campo-' + esc(k) + '" ' + (atributos || "") + (perezoso ? ' data-perezoso="1"' : "") + ' title="' + nombre + '" aria-label="' + nombre + '">' +
         '<option value="">' + (nombreSiVacio ? nombre + "…" : T("app.sin_dato")) + "</option>" +
         ops.map((it) => '<option value="' + esc(it.id) + '"' + (it.id === v ? " selected" : "") + ">" + esc(nombreVisible(d.lista, it)) + (it.cerrado ? " " + T("app.tachado_2") : "") + "</option>").join("") + "</select>";
@@ -743,7 +743,7 @@ window.Narrador = Narrador;
   // con `entrada.lista`, `entrada.id`, `entrada.campo` y `entrada.cuanto` (+1 o −1), más lo que diga su `entrada`.
   function moverBarra(lista, id, ck, delta) {
     if (App.ocupado) return;
-    const el = App.partida.lista(lista).find((x) => x.id === id);
+    const el = App.partida.list(lista).find((x) => x.id === id);
     const cd = el && ((App.contenido.estado.listas[lista] || {}).campos || {})[ck];
     if (!cd) return;
     const b = N.barra(App.contenido, lista, el, ck);
@@ -803,7 +803,7 @@ window.Narrador = Narrador;
       }
       if (s.tipo === "mover") {
         // «¿Mover !Hilo con esta nota?» con −1 / +1 por cada barra que se ve en el panel (un conflicto: Ganar y Perder).
-        const it = App.partida.lista(s.lista).find((x) => x.id === s.id);
+        const it = App.partida.list(s.lista).find((x) => x.id === s.id);
         const ficha = it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.abrir_ficha") + "</button>" : "";
         const conEsta = e.tipo === "jugada" ? T("app.con_esta_tirada") : T("app.con_esta_nota");
         if (s.estado === "anotada") h += '<div class="sugerencia hecha">✓ ' + esc(it ? nombreVisible(s.lista, it) : s.nombre) + ": " + esc(s.hecho || "") + ", " + conEsta + ficha + "</div>";
@@ -849,7 +849,7 @@ window.Narrador = Narrador;
         return;
       }
       if (s.tipo === "nota-en") {
-        const it = App.partida.lista(s.lista).find((x) => x.id === s.id);
+        const it = App.partida.list(s.lista).find((x) => x.id === s.id);
         const ficha = it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.abrir_ficha") + "</button>" : "";
         if (s.estado === "anotada") {
           // Se muestra la nota misma en un cuadro (como las notas de escena). Si después se corrigió en la ficha, va el texto
@@ -874,13 +874,13 @@ window.Narrador = Narrador;
         return;
       }
       if (s.estado === "anotada") {
-        const it = s.nombre ? App.partida.buscar(s.lista, s.nombre) : null;
+        const it = s.nombre ? App.partida.find(s.lista, s.nombre) : null;
         h += '<div class="sugerencia hecha">' + T("app.anotado_en", { lista, nombre: esc(s.nombre) }) + (s.enSala ? T("app.en", { enSala: esc(s.enSala) }) : "") +
           (it ? ' <button type="button" data-editar="' + esc(s.lista) + '" data-id="' + esc(it.id) + '">' + T("app.abrir_ficha") + "</button>" : "") + "</div>";
       }
       else if (!s.estado && def) {
         // Con `s.id` (sugerencia «sobre» algo que ya existe) se completa ese elemento: los campos parten de los suyos.
-        const sobre = s.id ? App.partida.lista(s.lista).find((x) => x.id === s.id) : null;
+        const sobre = s.id ? App.partida.list(s.lista).find((x) => x.id === s.id) : null;
         const vals = sobre ? Object.assign({}, sobre.campos, s.campos) : s.campos;
         if (sobre) for (const k of s.vaciar || []) vals[k] = "";
         h += '<form class="sugerencia" data-entrada="' + esc(e.id) + '" data-i="' + i + '">' +
@@ -908,7 +908,7 @@ window.Narrador = Narrador;
 
   // ---- Interpretar con IA (opcional; ver js/consulta.js) ----
   // Solo si está js/interpretacion.js y el jugador la prendió en Opciones.
-  const opcionesIA = () => Object.assign({}, N.consulta.DEFECTO, App.prefs.ia);
+  const opcionesIA = () => Object.assign({}, N.consulta.DEFAULTS, App.prefs.ia);
   const iaPrendida = () => N.consulta.hay() && !!opcionesIA().activa;
   const consultaIA = N.consulta.crear((id) => {
     // Se cambia solo esta parte del cuadro: lo que el jugador esté escribiendo al lado no se toca.
@@ -926,7 +926,7 @@ window.Narrador = Narrador;
   // La parte de la IA en el cuadro de «Interpretación»: el botón, la espera, la propuesta o el error.
   function pintarIA(id) {
     if (!iaPrendida()) return "";
-    const s = consultaIA.de(id);
+    const s = consultaIA.of(id);
     const boton = (op, texto, titulo) => '<button type="button" data-ia="' + op + '" data-id="' + esc(id) + '" title="' + esc(titulo) + '">' + texto + "</button>";
     const pedir = boton("pedir", T("app.interpretar_con_ia"), T("app.pedirle_una_idea_a_la_ia"));
     let h = "";
@@ -942,7 +942,7 @@ window.Narrador = Narrador;
   }
 
   // Lo que se le manda a la IA para esa entrada: lo mismo para el pedido y para «Ver qué se manda».
-  const datosIA = (e) => N.consulta.datos(App.partida, App.contenido, e, App.prefs.pistas);
+  const datosIA = (e) => N.consulta.data(App.partida, App.contenido, e, App.prefs.pistas);
 
   // «Ver qué se manda», plegado: se arma recién al abrirlo y se actualiza con cada cambio de la partida.
   function pintarEnvioIA(id) {
@@ -1056,7 +1056,7 @@ window.Narrador = Narrador;
     // Mensaje de cierre de escena: mientras siga siendo la última y esté cerrada, se puede reabrir.
     // Los cierres hechos antes de que existiera la marca se reconocen por la intención «Fin de escena» o ese texto (el último de esa escena).
     const ult = App.partida.escenaActual();
-    const esCierre = (x) => x.tipo === "jugada" && !x.descartada && (x.cierraEscena || (ult && x.escena === ult.numero && (U.normalizar(x.texto || "") === "fin de escena" || U.normalizar(x.interpretacion || "") === "fin de escena" || (x.interp && x.interp.intencion === "fin_escena"))));
+    const esCierre = (x) => x.tipo === "jugada" && !x.descartada && (x.cierraEscena || (ult && x.escena === ult.numero && (U.normalizeText(x.texto || "") === "fin de escena" || U.normalizeText(x.interpretacion || "") === "fin de escena" || (x.interp && x.interp.intencion === "fin_escena"))));
     if (e.tipo === "jugada" && esCierre(e) && ult && !ult.abierta && ult.numero === e.escena &&
         App.partida.datos.diario.filter(esCierre).pop() === e) {
       h += '<button type="button" class="reabrir-escena" data-reabrir-escena="' + esc(ult.numero) + '" title="' + T("app.cancela_el_cierre_la_escena_vuelve") + '">' + T("app.reabrir_escena") + "</button>";
@@ -1199,7 +1199,7 @@ window.Narrador = Narrador;
     const g = e && e.botones ? e.botones[gi] : null;
     if (!g) return;
     g.abierto = !g.abierto;
-    App.partida.cambio();
+    App.partida.change();
     repintarDiarioQuieto();
   }
 
@@ -1313,7 +1313,7 @@ window.Narrador = Narrador;
     const e = App.partida.entradaDiario(id);
     if (!e) return;
     e.pistas = !e.pistas;
-    App.partida.cambio();
+    App.partida.change();
     repintarDiarioQuieto();
   }
 
@@ -1387,7 +1387,7 @@ window.Narrador = Narrador;
         const it = interpretar(texto);
         it.intencion = "nota"; it.parametros = {}; it.aprendido = false;
         e.interp = guardable(it);
-        App.partida.cambio();
+        App.partida.change();
       }
     }
     repintarDiarioQuieto();
@@ -1400,7 +1400,7 @@ window.Narrador = Narrador;
     return Object.keys(e.mazmorra.despues || {}).map((id) => pintarPlanoDeEntrada(e, id)).join("");
   }
   function pintarPlanoDeEntrada(e, id) {
-    const mapa = N.mazmorra.buscar(App.partida.datos, id);
+    const mapa = N.mazmorra.find(App.partida.datos, id);
     if (!mapa) return "";
     const ultima = [...App.partida.datos.diario].reverse().find((x) => !x.descartada && x.mazmorra && x.mazmorra.despues && id in x.mazmorra.despues);
     if (ultima && ultima.id === e.id) {
@@ -1590,11 +1590,11 @@ window.Narrador = Narrador;
   // Varias palabras = tienen que estar todas (sin distinguir mayúsculas ni tildes). Las marcas @ # ! del principio se ignoran.
 
   function palabrasBusqueda() {
-    return U.normalizar(App.busqueda || "").split(/\s+/).map((p) => p.replace(/^[@#!%]+/, "")).filter(Boolean);
+    return U.normalizeText(App.busqueda || "").split(/\s+/).map((p) => p.replace(/^[@#!%]+/, "")).filter(Boolean);
   }
 
   function coincideBusqueda(texto, palabras) {
-    const t = U.normalizar(texto);
+    const t = U.normalizeText(texto);
     return palabras.every((p) => t.includes(p));
   }
 
@@ -1605,8 +1605,8 @@ window.Narrador = Narrador;
     for (const [ck, cd] of campos) {
       let v = (it.campos || {})[ck];
       if (cd.tipo === "relaciones") {
-        for (const [id, nv] of Object.entries(U.esObjeto(v) ? v : {})) {
-          for (const l of cd.listas || []) { const o = App.partida.lista(l).find((x) => x.id === id); if (o) { partes.push(o.nombre, textoNivel(cd, String(nv))); break; } }
+        for (const [id, nv] of Object.entries(U.isObject(v) ? v : {})) {
+          for (const l of cd.listas || []) { const o = App.partida.list(l).find((x) => x.id === id); if (o) { partes.push(o.nombre, textoNivel(cd, String(nv))); break; } }
         }
         continue;
       }
@@ -1615,7 +1615,7 @@ window.Narrador = Narrador;
       if (cd.tipo === "varios") {
         for (const x of elegidosVarios(cd, v)) partes.push(x.el.nombre);
       } else if (cd.tipo === "lista") {
-        const o = App.partida.lista(cd.lista).find((x) => x.id === v);
+        const o = App.partida.list(cd.lista).find((x) => x.id === v);
         if (o) partes.push(nombreVisible(cd.lista, o));
       } else if (cd.tipo === "texto") partes.push(v);
       else { const o = (cd.valores || []).find((x) => x.id === v); partes.push(o ? o.texto : v); }
@@ -1660,7 +1660,7 @@ window.Narrador = Narrador;
   function etiquetasNota(n) {
     const res = new Map();
     for (const m of etiquetasDe(n.titulo).concat(etiquetasDe(App.partida.textoNota(n)))) {
-      const k = m.lista + "|" + U.normalizar(m.nombre);
+      const k = m.lista + "|" + U.normalizeText(m.nombre);
       if (!res.has(k)) res.set(k, m);
     }
     return res;
@@ -1824,7 +1824,7 @@ window.Narrador = Narrador;
   function etiquetaEscena(n, corta) {
     if (!n.escena) return "";
     const s = escenaDeNota(n), estado = s ? (s.abierta ? T("app.abierta") : T("app.cerrada")) : "";
-    const yaDice = N.language.everyone("app.escena", { escena: n.escena }).some((t) => U.normalizar(n.titulo || "") === U.normalizar(t));
+    const yaDice = N.language.everyone("app.escena", { escena: n.escena }).some((t) => U.normalizeText(n.titulo || "") === U.normalizeText(t));
     return ' <small class="suave">' + (yaDice && estado ? estado : (corta ? T("app.escena_corta", { escena: esc(n.escena) }) : T("app.escena_minuscula", { escena: esc(n.escena) })) + (estado ? " · " + estado : "")) + "</small>";
   }
 
@@ -2004,7 +2004,7 @@ window.Narrador = Narrador;
   // campo, con una línea fina con el nombre del grupo (`grupo` del valor, o su `texto`) antes de cada uno.
   function pintarAgrupados(lista, def, items, pintar) {
     const cd = (def.campos || {})[def.agrupar] || {};
-    const vals = (cd.valores || []).map((v) => U.esObjeto(v) ? v : { id: String(v), texto: String(v) });
+    const vals = (cd.valores || []).map((v) => U.isObject(v) ? v : { id: String(v), texto: String(v) });
     const pos = (it) => { const i = vals.findIndex((v) => String(v.id) === valorEfectivo(lista, it.campos, def.agrupar)); return i < 0 ? vals.length : i; };
     const orden = items.map((it, i) => ({ it, i, g: pos(it) })).sort((a, b) => a.g - b.g || a.i - b.i);
     let h = "", ant = null;
@@ -2043,7 +2043,7 @@ window.Narrador = Narrador;
         const sin = p.sinValor(k), no = sin ? " disabled" : "";
         cont += '<div class="valor"><span class="nombre-valor"' + atributoTitulo(def.descripcion) + ">" + esc(nombre) + '</span><div class="contador">' +
           '<button data-valor="' + esc(k) + '" data-delta="-1" title="' + T("app.bajar_2") + '" aria-label="' + T("app.bajar", { nombre: esc(nombre) }) + '"' + no + '>−</button>' +
-          '<span class="numero">' + esc(sin ? "—" : p.valor(k, def)) + "</span>" +
+          '<span class="numero">' + esc(sin ? "—" : p.value(k, def)) + "</span>" +
           '<button data-valor="' + esc(k) + '" data-delta="1" title="' + T("app.subir_2") + '" aria-label="' + T("app.subir", { nombre: esc(nombre) }) + '"' + no + '>+</button></div></div>';
       }
       const d = paqueteDe(pid);
@@ -2052,7 +2052,7 @@ window.Narrador = Narrador;
 
     for (const [k, def] of Object.entries(c.estado.listas)) {
       // Los tachados van al final (en cada grupo y entre los hijos), sin cambiar el orden de los demás.
-      const todos = p.lista(k).slice().sort((a, b) => (a.cerrado ? 1 : 0) - (b.cerrado ? 1 : 0));
+      const todos = p.list(k).slice().sort((a, b) => (a.cerrado ? 1 : 0) - (b.cerrado ? 1 : 0));
       // El jugador puede ocultar los tachados de cada lista (botón de la cabecera, se recuerda). Buscando se ven igual.
       const nTachados = todos.filter((x) => x.cerrado).length;
       const ocultos = !!nTachados && !palabras.length && !!(App.prefs.ocultarTachados || {})[k];
@@ -2066,7 +2066,7 @@ window.Narrador = Narrador;
           if (cd2.tipo === "lista" && cd2.lista === k && k2 !== k) apuntan.push({ lista: k2, campo: ck2, texto: def2.texto || k2 });
         }
       }
-      const nombresQueApuntan = (a, it) => p.lista(a.lista).filter((x) => !x.cerrado && (x.campos || {})[a.campo] === it.id).map((x) => x.nombre);
+      const nombresQueApuntan = (a, it) => p.list(a.lista).filter((x) => !x.cerrado && (x.campos || {})[a.campo] === it.id).map((x) => x.nombre);
       // Búsqueda: los que coinciden, más los lugares que los contienen (para que se vea dónde están).
       let visibles = null;
       if (palabras.length) {
@@ -2323,14 +2323,14 @@ window.Narrador = Narrador;
   function textoFiltroAtajo(a) {
     const partes = [a.texto, grupoDeAtajo(a), a.grupo || "", descripcionAtajo(a).replace(/\[\[|\]\]/g, "")];
     for (const x of tiradasAtajo(a)) partes.push(x.nombre);
-    return U.normalizar(partes.join(" "));
+    return U.normalizeText(partes.join(" "));
   }
 
   // ¿Todas las palabras de `q` empiezan alguna palabra de `texto`? (como la lupa: «lug» encuentra «lugar» y «lugares»).
   function coincideFiltro(q, texto) {
-    const palabras = U.normalizar(q || "").split(/\s+/).filter(Boolean);
+    const palabras = U.normalizeText(q || "").split(/\s+/).filter(Boolean);
     if (!palabras.length) return true;
-    const ws = U.normalizar(texto || "").split(/[^a-z0-9ñ]+/).filter(Boolean);
+    const ws = U.normalizeText(texto || "").split(/[^a-z0-9ñ]+/).filter(Boolean);
     return palabras.every((p) => ws.some((w) => w.startsWith(p)));
   }
 
@@ -2359,9 +2359,9 @@ window.Narrador = Narrador;
   // Resultados de la lupa: opciones de los menús (nombre, grupo o descripción) y tablas (nombre, tema o sinónimos),
   // con las palabras escritas al comienzo de alguna palabra del texto.
   function htmlHalladasMenu(q) {
-    const palabras = U.normalizar(q).split(/\s+/).filter(Boolean);
+    const palabras = U.normalizeText(q).split(/\s+/).filter(Boolean);
     if (!palabras.length) return "";
-    const coincide = (texto) => { const ws = U.normalizar(texto).split(/[^a-z0-9ñ]+/).filter(Boolean); return palabras.every((p) => ws.some((w) => w.startsWith(p))); };
+    const coincide = (texto) => { const ws = U.normalizeText(texto).split(/[^a-z0-9ñ]+/).filter(Boolean); return palabras.every((p) => ws.some((w) => w.startsWith(p))); };
     const atajos = App.contenido.interprete.atajos;
     const ops = [];
     atajos.forEach((a, i) => { if (coincide([a.texto, grupoDeAtajo(a) || ""].join(" "))) ops.push('<li><button type="button" data-atajo="' + i + '">' + esc(a.texto) + ' <small class="suave">' + T("app.menu", { nombreCorto: esc(nombreCorto(a.paquete)) }) + "</small></button></li>"); });
@@ -2400,7 +2400,7 @@ window.Narrador = Narrador;
       // arriba del resultado, como si se hubiera escrito la pregunta, y con él la tirada sale en la ficha de lo que nombra.
       if (a.texto_jugador) it.texto = String(a.texto_jugador);
       it.intencion = intencion.id;
-      it.parametros = Object.assign(N.interprete.parametros(intencion, "", undefined, null, [], App.contenido, { partida: App.partida }), params);
+      it.parametros = Object.assign(N.interprete.params(intencion, "", undefined, null, [], App.contenido, { partida: App.partida }), params);
       // `defecto_opcion` en un parámetro: si el atajo no trae valor, arranca con lo que diga esa opción de la partida (ej. la probabilidad de Opciones).
       // El atajo puede cambiar qué opción usa: `defecto_opcion: { probabilidad: "otra_opcion" }` (ej. el «¿Pasa algo?» de una casilla de mar).
       const ops = App.motor ? App.motor.opciones() : {};
@@ -2503,7 +2503,7 @@ window.Narrador = Narrador;
 
   // Con `paquete` (el del botón que la pide), prefiere la intención de ese paquete (ver N.interprete.buscar).
   function intencionDe(id, paquete) {
-    return N.interprete.buscar(App.contenido, id, paquete) || undefined;
+    return N.interprete.find(App.contenido, id, paquete) || undefined;
   }
 
   function listaDeMarca(marca) {
@@ -2527,8 +2527,8 @@ window.Narrador = Narrador;
       }
       if (aqui && els.includes(aqui)) { els.splice(els.indexOf(aqui), 1); els.unshift(aqui); }
       const ops = els.map((e) => ({ id: App.partida.nombreUnico(lista, e), texto: (e === aqui ? "📍 " : "") + nombreVisible(lista, e) }));
-      if (v && !ops.some((o) => U.normalizar(o.id) === U.normalizar(v))) {
-        const el = lista ? App.partida.buscar(lista, v) : null;
+      if (v && !ops.some((o) => U.normalizeText(o.id) === U.normalizeText(v))) {
+        const el = lista ? App.partida.find(lista, v) : null;
         const igual = el ? ops.find((o) => o.id === App.partida.nombreUnico(lista, el)) : null;
         if (igual) igual.id = v; else ops.unshift({ id: v, texto: v });
       }
@@ -2623,7 +2623,7 @@ window.Narrador = Narrador;
     };
     const grupos = new Map();
     let h = "";
-    for (const i of N.interprete.intenciones(App.contenido)) {
+    for (const i of N.interprete.intents(App.contenido)) {
       if (i.oculta && i.id !== elegida) continue; // las ocultas no se ofrecen (solo se ve la que ya está elegida)
       if (sin && i.id === sin) continue;
       if (!i.paquete) { h = filas(i) + h; continue; }
@@ -2649,7 +2649,7 @@ window.Narrador = Narrador;
     if (App.ocupado) return;
     const e = App.partida.entradaDiario(id);
     if (!e || !e.interp || !e.interp.pendiente) return;
-    const nuevo = U.clonar(e.interp);
+    const nuevo = U.clone(e.interp);
     const intencion = intencionDe(nuevo.intencion);
     if (alCambiar && !tiraAlElegir(selectoresDe(intencion))) return;
     const caja = document.querySelector('[data-pendiente="' + CSS.escape(id) + '"]');
@@ -2680,7 +2680,7 @@ window.Narrador = Narrador;
   }
 
   function interpretar(texto) {
-    return N.interprete.interpretar(texto, App.contenido, App.partida, { aprendizaje: N.aprendizaje });
+    return N.interprete.interpretar(texto, App.contenido, App.partida, { aprendizaje: N.learning });
   }
 
   // Lo que se guarda en el diario para poder corregirlo después.
@@ -2698,7 +2698,7 @@ window.Narrador = Narrador;
     const corregida = N.interprete.resumenAprendible(final, App.contenido);
     const propuesta = it.propuesta || N.interprete.resumenAprendible(it, App.contenido);
     if (JSON.stringify(corregida) === JSON.stringify(propuesta)) return null;
-    return N.aprendizaje.registrar({ texto: it.texto, clave: it.clave, propuesta, corregida, paquetes: App.partida.datos.paquetes.slice() });
+    return N.learning.register({ texto: it.texto, clave: it.clave, propuesta, corregida, paquetes: App.partida.datos.paquetes.slice() });
   }
 
   // Aviso en la tirada corregida: se aprendió (o no) y un clic cambia la decisión.
@@ -2715,13 +2715,13 @@ window.Narrador = Narrador;
     if (!e || !e.aprendizaje) return;
     const a = e.aprendizaje;
     if (activar && !a.activo) {
-      const r = N.aprendizaje.registrar(a.ejemplo);
+      const r = N.learning.register(a.ejemplo);
       if (r) a.anterior = r.anterior;
     } else if (!activar && a.activo) {
-      N.aprendizaje.olvidar({ ejemplo: a.ejemplo, anterior: a.anterior });
+      N.learning.forget({ ejemplo: a.ejemplo, anterior: a.anterior });
     }
     a.activo = activar;
-    App.partida.cambio();
+    App.partida.change();
     pintarDiario();
   }
 
@@ -2770,7 +2770,7 @@ window.Narrador = Narrador;
     const { id, grupo } = partirIntencion(valor);
     it.intencion = id;
     it.soloGrupo = grupo;
-    it.parametros = N.interprete.parametros(intencionDe(id), it.base, undefined, undefined, it.menciones, App.contenido, { ejes: it.ejes, partida: App.partida });
+    it.parametros = N.interprete.params(intencionDe(id), it.base, undefined, undefined, it.menciones, App.contenido, { ejes: it.ejes, partida: App.partida });
     soltarTablaDeOtroGrupo(intencionDe(id), it.parametros, grupo);
     it.aprendido = false;
     pintarInterpretacion();
@@ -2828,9 +2828,9 @@ window.Narrador = Narrador;
       // «> Escena N: texto» (o «Escena actual: texto») es lo mismo que «> texto»: nota de la escena.
       const mEsc = /^([^:\n]{1,60}):\s*(\S[\s\S]*)$/.exec(cuerpo);
       const escNum = App.partida.escenaActual();
-      const tituloEsc = mEsc ? U.normalizar(mEsc[1].trim()) : "";
+      const tituloEsc = mEsc ? U.normalizeText(mEsc[1].trim()) : "";
       const comoEscena = [].concat(escNum ? N.language.everyone("app.escena_2", { numero: escNum.numero }) : [], N.language.everyone("app.escena_actual"), N.language.everyone("app.escena_sola"));
-      const esEscena = mEsc && comoEscena.some((t) => tituloEsc === U.normalizar(t));
+      const esEscena = mEsc && comoEscena.some((t) => tituloEsc === U.normalizeText(t));
       if (esEscena) cuerpo = mEsc[2].trim();
       if (!esEscena && /^[^:\n]{1,60}:\s*\S/.test(cuerpo)) {
         const r = App.partida.anotarContexto(cuerpo);
@@ -2853,13 +2853,13 @@ window.Narrador = Narrador;
     let dbl = !comoNota && /^([^\s\w])\1\s*(\S[\s\S]*)$/.exec(crudo);
     if (!dbl && !comoNota) {
       const uno = /^([^\s\w])\s*([^:\n]+?)\s*:\s*(\S[\s\S]*)$/.exec(crudo), lu = uno ? listaDeMarca(uno[1]) : null;
-      if (lu && App.partida.buscar(lu, uno[2])) dbl = [crudo, uno[1], uno[2] + ": " + uno[3]];
+      if (lu && App.partida.find(lu, uno[2])) dbl = [crudo, uno[1], uno[2] + ": " + uno[3]];
     }
     const listaDbl = dbl ? listaDeMarca(dbl[1]) : null;
     if (listaDbl) {
       const i = dbl[2].indexOf(":"), nombre = (i < 0 ? dbl[2] : dbl[2].slice(0, i)).trim(), notas = i < 0 ? "" : dbl[2].slice(i + 1).trim();
       if (!nombre) return;
-      const existe = App.partida.buscar(listaDbl, nombre);
+      const existe = App.partida.find(listaDbl, nombre);
       limpiarEntrada();
       const rotulo = App.contenido.estado.listas[listaDbl].texto || listaDbl;
       if (existe) {
@@ -2876,7 +2876,7 @@ window.Narrador = Narrador;
       pintarDiario();
       return;
     }
-    const marcada = N.interprete.marcaNota(crudo, App.prefs.marcaNota);
+    const marcada = N.interprete.noteMark(crudo, App.prefs.marcaNota);
     if (comoNota || marcada !== null) {
       const texto = marcada !== null ? marcada : crudo;
       limpiarEntrada();
@@ -2927,7 +2927,7 @@ window.Narrador = Narrador;
     const foto = new Map();
     for (const [k, def] of Object.entries(App.contenido.estado.listas)) {
       const cks = Object.entries(def.campos || {}).filter(([, cd]) => cd && cd.tipo === "barra" && cd.al_mover && cd.al_mover.nota_como).map(([ck]) => ck);
-      if (cks.length) for (const el of App.partida.lista(k)) foto.set(el.id, cks.map((ck) => String((el.campos || {})[ck] || 0)).join("|"));
+      if (cks.length) for (const el of App.partida.list(k)) foto.set(el.id, cks.map((ck) => String((el.campos || {})[ck] || 0)).join("|"));
     }
     return foto;
   }
@@ -2960,7 +2960,7 @@ window.Narrador = Narrador;
       for (const x of menciones.slice().reverse()) sin = sin.slice(0, x.desde) + " " + sin.slice(x.hasta);
       // Mismo orden que `normalizar` (sin ¿¡, espacios simples), para que las posiciones de `norm` valgan también sobre `sin`.
       sin = sin.replace(/[¿¡]/g, "").replace(/\s+/g, " ").trim();
-      const m = registrables[0], reg = App.contenido.estado.listas[m.lista].registro, norm = U.normalizar(sin);
+      const m = registrables[0], reg = App.contenido.estado.listas[m.lista].registro, norm = U.normalizeText(sin);
       for (const d of reg.deducir || []) {
         let re;
         try { re = new RegExp(d.patron); } catch (e) { continue; }
@@ -3146,7 +3146,7 @@ window.Narrador = Narrador;
       const listasProp = new Set(r.sugerencias.map((s) => s.lista));
       sugerencias = sugerencias.filter((x) => !(x.deFrase && listasProp.has(x.lista)));
       for (const s of r.sugerencias) {
-        const igual = s.nombre ? sugerencias.find((x) => x.lista === s.lista && U.normalizar(x.nombre) === U.normalizar(s.nombre)) : null;
+        const igual = s.nombre ? sugerencias.find((x) => x.lista === s.lista && U.normalizeText(x.nombre) === U.normalizeText(s.nombre)) : null;
         if (!igual) sugerencias.push(s);
         else if (s.campos) igual.campos = Object.assign({}, igual.campos, s.campos); // ej. la relación elegida en la etiqueta
       }
@@ -3196,7 +3196,7 @@ window.Narrador = Narrador;
     const viejo = e.interp;
     let nuevo;
     if (campo === "intencion") nuevo = interpConIntencion(viejo, valor);
-    else { nuevo = U.clonar(viejo); nuevo.parametros[campo] = valor; }
+    else { nuevo = U.clone(viejo); nuevo.parametros[campo] = valor; }
     nuevo.aprendido = false;
     const aprendio = viejo.texto ? aprenderCorreccion(viejo, nuevo) : null; // lo lanzado con un botón no tiene frase de la que aprender
     ejecutarInterp(nuevo, { reemplaza: id, forzar: true, aprendio });
@@ -3204,7 +3204,7 @@ window.Narrador = Narrador;
 
   // La misma frase, entendida con otra intención (`valor` como en el desplegable de corrección: «id» o «id::tema»).
   function interpConIntencion(viejo, valor) {
-    const nuevo = U.clonar(viejo);
+    const nuevo = U.clone(viejo);
     const elegida = partirIntencion(valor);
     nuevo.soloGrupo = elegida.grupo;
     const ejes = Object.assign({}, viejo.ejes);
@@ -3214,7 +3214,7 @@ window.Narrador = Narrador;
     }
     nuevo.intencion = elegida.id;
     nuevo.ejes = ejes;
-    nuevo.parametros = N.interprete.parametros(intencionDe(elegida.id), viejo.base, undefined, undefined, viejo.menciones, App.contenido, { ejes, partida: App.partida });
+    nuevo.parametros = N.interprete.params(intencionDe(elegida.id), viejo.base, undefined, undefined, viejo.menciones, App.contenido, { ejes, partida: App.partida });
     soltarTablaDeOtroGrupo(intencionDe(elegida.id), nuevo.parametros, elegida.grupo);
     nuevo.aprendido = false;
     return nuevo;
@@ -3271,7 +3271,7 @@ window.Narrador = Narrador;
       const t = c.tablas[id];
       return t ? { id, texto: T("app.tabla_3", { nombre: t.nombre }), aprender: { intencion: tablas.intencion, parametros: { [tablas.parametro]: id } } } : null;
     };
-    for (const e of N.aprendizaje.parecidas(N.interprete.clave(proponer.texto, c, App.partida), c)) {
+    for (const e of N.learning.similarOnes(N.interprete.key(proponer.texto, c, App.partida), c)) {
       const co = e.corregida;
       const fija = fijas.find((o) => o.aprender && o.aprender.intencion === co.intencion);
       if (fija) poner(fija);
@@ -3313,8 +3313,8 @@ window.Narrador = Narrador;
     const ap = q.proponer && q.aprender[valor];
     if (!ap) return;
     const c = App.contenido;
-    const r = N.aprendizaje.registrar({
-      texto: q.proponer.texto, clave: N.interprete.clave(q.proponer.texto, c, App.partida), propuesta: null,
+    const r = N.learning.register({
+      texto: q.proponer.texto, clave: N.interprete.key(q.proponer.texto, c, App.partida), propuesta: null,
       corregida: { intencion: ap.intencion, parametros: ap.parametros || {} }, paquetes: App.partida.datos.paquetes.slice(),
     });
     // La tirada que sale de esta pregunta lleva el aviso «se recordará… / No aprender» (ver correr).
@@ -3358,10 +3358,10 @@ window.Narrador = Narrador;
     if (s.tipo === "nombre") {
       const nuevo = form.texto.value.trim();
       if (!nuevo) { form.texto.focus(); return; }
-      const el = App.partida.lista(s.lista).find((x) => x.id === s.id);
+      const el = App.partida.list(s.lista).find((x) => x.id === s.id);
       if (el) { s.nombre = el.nombre; s.texto = nuevo; App.partida.editar(s.lista, el.id, { nombre: nuevo }); App.partida.mencionar(s.lista, nuevo, el.id); }
       s.estado = "anotada";
-      App.partida.cambio();
+      App.partida.change();
       pintarDiario();
       return;
     }
@@ -3371,7 +3371,7 @@ window.Narrador = Narrador;
       s.estado = "anotada";
       // En una nota o tirada, un marcador recién marcado («!Hilo») ofrece moverlo con ese mensaje (si la tirada no lo movió ya).
       if ((e.tipo === "nota" && !e.aviso) || e.tipo === "jugada") e.sugerencias = e.sugerencias.concat(sugerenciasMover(e.texto, e.sugerencias, e.movio));
-      App.partida.cambio();
+      App.partida.change();
       pintarDiario();
       return;
     }
@@ -3379,7 +3379,7 @@ window.Narrador = Narrador;
       // Mueve una barra del marcador con su `al_mover` (como el − / + del panel), con el texto del mensaje (el de ahora, por si
       // se corrigió; una tirada, «pregunta → respuesta») como `entrada.<nota_como>`: no pregunta «¿Qué pasó?». Queda hecho;
       // para mover más, el panel o la ficha.
-      const el = App.partida.lista(s.lista).find((x) => x.id === s.id);
+      const el = App.partida.list(s.lista).find((x) => x.id === s.id);
       const ck = boton && boton.dataset.moverCampo, delta = boton ? Number(boton.dataset.delta) : 0;
       const cd = el && ck && ((App.contenido.estado.listas[s.lista] || {}).campos || {})[ck];
       const am = cd && cd.al_mover && App.contenido.procedimientos[cd.al_mover.procedimiento] ? cd.al_mover : null;
@@ -3387,7 +3387,7 @@ window.Narrador = Narrador;
       const nombre = N.rotuloBarra(App.contenido, s.lista, el, ck) || cd.texto || ck;
       s.estado = "anotada";
       s.hecho = nombre + (delta > 0 ? " +1" : " −1");
-      App.partida.cambio();
+      App.partida.change();
       pintarDiario();
       const entrada = Object.assign({ texto: "" }, am.entrada || {}, { lista: s.lista, id: el.id, campo: ck, cuanto: delta });
       // (De la pregunta de una tirada se sacan los atajos que escribió el jugador, ej. el «+» de la probabilidad.)
@@ -3397,16 +3397,16 @@ window.Narrador = Narrador;
       return;
     }
     if (s.tipo === "campos") {
-      const el = App.partida.lista(s.lista).find((x) => x.id === s.id);
+      const el = App.partida.list(s.lista).find((x) => x.id === s.id);
       if (el) App.partida.editar(s.lista, el.id, { campos: Object.assign({}, el.campos, s.campos) });
       s.estado = "anotada";
-      App.partida.cambio();
+      App.partida.change();
       pintarDiario();
       return;
     }
     if (s.tipo === "nota-en") {
       const texto = form.notas.value.trim();
-      const el = App.partida.lista(s.lista).find((x) => x.id === s.id);
+      const el = App.partida.list(s.lista).find((x) => x.id === s.id);
       const def = App.contenido.estado.listas[s.lista];
       // Si la lista tiene registro, la nota va ahí; si no, en un cuadro aparte de la ficha (con «↩ ver en el diario»).
       const anotar = () => {
@@ -3423,16 +3423,16 @@ window.Narrador = Narrador;
       s.texto = texto;
       s.estado = "anotada";
       if (b) s.boton = b.texto;
-      App.partida.cambio();
+      App.partida.change();
       pintarDiario();
       if (!corre) return;
-      const cuantas = () => { const x = App.partida.lista(s.lista).find((y) => y.id === s.id) || {}; return (x.anotaciones || []).length + (x.registro || []).length; };
+      const cuantas = () => { const x = App.partida.list(s.lista).find((y) => y.id === s.id) || {}; return (x.anotaciones || []).length + (x.registro || []).length; };
       const antes = cuantas();
       const entrada = Object.assign({ texto: "" }, b.entrada || {}, { lista: s.lista, id: el.id });
       if (adentro) entrada[b.nota_como] = texto;
       await correr(b.procedimiento, entrada, { texto: "", interpretacion: b.texto });
       // Si el procedimiento no anotó nada (ej. el hilo ya estaba lleno), lo escrito no se pierde: se anota aparte.
-      if (adentro && cuantas() === antes) { anotar(); App.partida.cambio(); pintarDiario(); }
+      if (adentro && cuantas() === antes) { anotar(); App.partida.change(); pintarDiario(); }
       return;
     }
     if (s.tipo === "registro") {
@@ -3440,7 +3440,7 @@ window.Narrador = Narrador;
       if (!texto) { form.texto.focus(); return; }
       App.partida.agregarRegistro(s.lista, s.id, { texto, origen: form.origen ? form.origen.value : "", diario: form.dataset.entrada });
       s.estado = "anotada";
-      App.partida.cambio();
+      App.partida.change();
       pintarDiario();
       return;
     }
@@ -3448,8 +3448,8 @@ window.Narrador = Narrador;
     if (!nombre) { form.nombre.focus(); return; }
     const campos = leerCampos(form, s.lista);
     const notas = form.notas ? form.notas.value.trim() : (s.notas || "");
-    const sobre = s.id ? App.partida.lista(s.lista).find((x) => x.id === s.id) : null;
-    const previo = sobre || App.partida.buscar(s.lista, nombre);
+    const sobre = s.id ? App.partida.list(s.lista).find((x) => x.id === s.id) : null;
+    const previo = sobre || App.partida.find(s.lista, nombre);
     if (sobre) {
       // Completa el elemento que ya existía (ej. la casilla): nombre, campos y notas nuevos; lo que no se toca se conserva.
       const notaVieja = String(sobre.notas || "");
@@ -3470,11 +3470,11 @@ window.Narrador = Narrador;
     if (!sobre && previo && notas && !N.Partida.textoNotas(previo).includes(notas)) App.partida.anotarEn(s.lista, previo.id, { texto: notas, diario: form.dataset.entrada });
     s.notas = notas;
     // Una casilla se menciona por su nombre o, si otra se llama igual (ej. dos «Lago»), por su código.
-    App.partida.mencionar(s.lista, sobre ? App.partida.nombreUnico(s.lista, App.partida.lista(s.lista).find((x) => x.id === sobre.id) || sobre) : nombre, (sobre || nuevo || previo).id);
+    App.partida.mencionar(s.lista, sobre ? App.partida.nombreUnico(s.lista, App.partida.list(s.lista).find((x) => x.id === sobre.id) || sobre) : nombre, (sobre || nuevo || previo).id);
     s.nombre = nombre;
     s.campos = campos;
     s.estado = "anotada";
-    App.partida.cambio();
+    App.partida.change();
     pintarDiario();
   }
 
@@ -3483,7 +3483,7 @@ window.Narrador = Narrador;
     const s = e && e.sugerencias ? e.sugerencias[Number(form.dataset.i)] : null;
     if (!s) return;
     s.estado = "descartada";
-    App.partida.cambio();
+    App.partida.change();
     pintarDiario();
   }
 
@@ -3708,7 +3708,7 @@ window.Narrador = Narrador;
     fila(T("app.afirmacion_pregunta"), T("app.si_el_mensaje_tiene_algo_antes"));
     fila(T("app.nombretabla"), T("app.tira_en_una_tabla_o_usa"));
     // Convenciones que declaran las intenciones de los paquetes (`convencion: { escribir, descripcion, ejemplo }`), ej. las tiradas de dados.
-    for (const it of N.interprete.intenciones(App.contenido)) {
+    for (const it of N.interprete.intents(App.contenido)) {
       if (it.sombra || !it.convencion || !it.convencion.escribir) continue;
       fila(it.convencion.escribir, it.convencion.descripcion || "", it.convencion.ejemplo || true);
     }
@@ -3735,8 +3735,8 @@ window.Narrador = Narrador;
   function dialogoPartidas() {
     const lista = N.Partida.listarGuardadas();
     let h = '<div class="dlg-partidas"><h2>' + T("app.partidas") + "</h2>";
-    const c = N.almacen.carpeta(), conCarpeta = !!(c && c.lista);
-    const lugarAbierta = N.almacen.lugarDe(App.partida.datos.id);
+    const c = N.storage.carpeta(), conCarpeta = !!(c && c.lista);
+    const lugarAbierta = N.storage.lugarDe(App.partida.datos.id);
     h += '<form id="form-nueva" class="nueva-partida"><input name="nombre" placeholder="' + T("app.nombre_de_la_partida_nueva") + '" required>' +
       (conCarpeta ? '<select name="lugar" aria-label="' + T("app.donde_se_guarda_la_partida_nueva") + '" title="' + T("app.donde_se_guarda_la_partida_nueva") + '"><option value="chrome"' + (lugarAbierta === "chrome" ? " selected" : "") + ">" + T("app.en_chrome") + '</option><option value="carpeta"' + (lugarAbierta === "carpeta" ? " selected" : "") + ">" + T("app.en_la_carpeta") + "</option></select>" : "") +
       '<button class="primario">' + T("app.nueva_partida") + "</button></form>";
@@ -3755,7 +3755,7 @@ window.Narrador = Narrador;
       } else {
         h += '<b class="partida-nombre" title="' + esc(p.nombre) + '">' + esc(p.nombre) + "</b>";
       }
-      const enCarpeta = p.lugar === "carpeta", archivo = enCarpeta ? N.almacen.archivoDe(p.id) : null;
+      const enCarpeta = p.lugar === "carpeta", archivo = enCarpeta ? N.storage.archivoDe(p.id) : null;
       const mover = conCarpeta ? ' <button type="button" class="enlace" data-mover-partida="' + esc(p.id) + '" data-a="' + (enCarpeta ? "chrome" : "carpeta") + '" title="' + (enCarpeta ? T("app.guardarla_en_chrome_y_sacarla_de") : T("app.guardarla_como_archivo_en_la_carpeta", { nombre: esc(c.nombre) })) + '">' + (enCarpeta ? T("app.mover_a_chrome") : T("app.mover_a_la_carpeta")) + "</button>" : "";
       const copias = enCarpeta && conCarpeta ? ' · <button type="button" class="enlace" data-copias-partida="' + esc(p.id) + '" title="' + T("app.ver_las_copias_automaticas_de_esta") + '">' + T("app.copias") + (p.copiasAutomaticas ? "" : " " + T("app.apagadas")) + "</button>" : "";
       const donde = c ? '<span class="partida-lugar" title="' + (enCarpeta ? esc(T("app.archivo_en_la_carpeta", { archivo: (archivo || ""), nombre: c.nombre })) : T("app.guardada_en_chrome")) + '">' + (enCarpeta ? T("app.en_la_carpeta_2") : T("app.en_chrome_2")) + "</span>" + (mover ? " ·" + mover : "") + copias : "";
@@ -3788,7 +3788,7 @@ window.Narrador = Narrador;
   // Borra para siempre (con sus copias automáticas, si estaba en la carpeta).
   async function borrarDePapelera(ids) {
     for (const id of ids) {
-      if (N.almacen.lugarDe(id) === "carpeta") { try { await N.almacen.borrarCopiasAuto(id); } catch (e) { console.warn(e); } }
+      if (N.storage.lugarDe(id) === "carpeta") { try { await N.storage.borrarCopiasAuto(id); } catch (e) { console.warn(e); } }
       N.Partida.borrarParaSiempre(id);
     }
     liberado();
@@ -3801,7 +3801,7 @@ window.Narrador = Narrador;
     const p = N.Partida.listarGuardadas().find((x) => x.id === id);
     if (!p) { dialogoPartidas(); return; }
     let copias = [], error = "";
-    try { copias = await N.almacen.copiasAuto(id); } catch (e) { error = (e && e.message) || String(e); }
+    try { copias = await N.storage.copiasAuto(id); } catch (e) { error = (e && e.message) || String(e); }
     let h = '<div class="dlg-partidas"><h2>' + T("app.copias_automaticas_de", { nombre: esc(p.nombre) }) + "</h2>";
     h += "<p>" + T("app.mientras_esten_prendidas_se_guarda_una", { MINUTOS_COPIA_AUTO }) + "</p>";
     h += '<div class="carpeta-guardado"><span>' + (p.copiasAutomaticas ? T("app.prendidas_en_esta_partida") : T("app.apagadas_en_esta_partida")) + '</span><button type="button" data-copias-auto="' + esc(id) + '" data-si="' + (p.copiasAutomaticas ? "no" : "si") + '">' + (p.copiasAutomaticas ? T("app.apagar") : T("app.prender")) + "</button></div>";
@@ -3830,17 +3830,17 @@ window.Narrador = Narrador;
 
   async function restaurarCopiaAuto(archivo, fecha) {
     let t = null;
-    try { t = await N.almacen.leerCopiaAuto(archivo); } catch (e) { /* abajo */ }
+    try { t = await N.storage.leerCopiaAuto(archivo); } catch (e) { /* abajo */ }
     if (!t) { alert(T("app.no_se_pudo_leer_esa_copia")); return; }
     let nombre = "";
     try { nombre = JSON.parse(t).nombre; } catch (e) { /* sin nombre */ }
     // Con «-» y «.» (no «/» ni «:», que no van en los nombres de archivo: la partida va a la carpeta).
     nombre = T("app.copia_del", { nombre: (nombre || T("app.partida")), fecha: fecha.slice(8, 10), fecha2: fecha.slice(5, 7), fecha3: fecha.slice(0, 4), fecha4: fecha.slice(11) });
-    const id = U.nuevoId();
+    const id = U.newId();
     try {
-      await N.almacen.ponerLugar(id, "carpeta");
+      await N.storage.ponerLugar(id, "carpeta");
       N.Partida.guardarComoNueva(t, nombre, id);
-      await N.almacen.listo();
+      await N.storage.listo();
     } catch (e) { alert(T("app.no_se_pudo_restaurar_la_copia", { x: (e && e.message) })); return; }
     dialogoPartidas();
     alert(T("app.listo_la_copia_quedo_como_otra", { nombre }));
@@ -3848,7 +3848,7 @@ window.Narrador = Narrador;
 
   async function descargarCopiaAuto(archivo) {
     let t = null;
-    try { t = await N.almacen.leerCopiaAuto(archivo); } catch (e) { /* abajo */ }
+    try { t = await N.storage.leerCopiaAuto(archivo); } catch (e) { /* abajo */ }
     if (t) descargar(archivo, JSON.stringify(JSON.parse(t), null, 2)); else alert(T("app.no_se_pudo_leer_esa_copia"));
   }
 
@@ -3856,7 +3856,7 @@ window.Narrador = Narrador;
   // Cada partida se guarda en Chrome (su base de datos) o, si el jugador eligió una carpeta, puede ir ahí como archivo.
   // Solo en los navegadores que dejan usar carpetas (Chrome, Edge en la compu; no en el celular).
   function pintarCarpeta(c) {
-    if (!N.almacen.hayCarpetaPosible()) return "";
+    if (!N.storage.hayCarpetaPosible()) return "";
     let h = '<div class="carpeta-guardado">';
     if (!c) h += "<span>" + T("app.las_partidas_se_guardan_en_chrome") + '</span><button type="button" data-elegir-carpeta>' + T("app.elegir_carpeta") + "</button>";
     else if (!c.lista) h += "<span>" + T("app.carpeta_chrome_necesita_tu_permiso_para", { nombre: esc(c.nombre) }) + '</span><button type="button" class="primario" data-permiso-carpeta>' + T("app.dar_permiso") + '</button><button type="button" data-elegir-carpeta>' + T("app.elegir_otra") + "</button>";
@@ -3869,32 +3869,32 @@ window.Narrador = Narrador;
   }
 
   async function elegirCarpeta() {
-    const c = N.almacen.carpeta();
+    const c = N.storage.carpeta();
     if (c && c.lista && N.Partida.listarGuardadas().some((p) => p.lugar === "carpeta") &&
       !confirm(T("app.las_partidas_que_estan_en_la", { nombre: c.nombre }))) return;
     App.partida.save();
-    try { await N.almacen.elegirCarpeta(); }
+    try { await N.storage.elegirCarpeta(); }
     catch (e) { if (!e || e.name !== "AbortError") alert(T("app.no_se_pudo_usar_esa_carpeta", { x: (e && e.message) })); return; }
     // Con la carpeta nueva pueden cambiar las partidas y los datos compartidos: se vuelve a abrir todo.
-    await N.almacen.listo();
+    await N.storage.listo();
     location.reload();
   }
 
   async function darPermisoCarpeta() {
     let r;
-    try { r = await N.almacen.darPermiso(); } catch (e) { alert(T("app.no_se_pudo_abrir_la_carpeta", { x: (e && e.message) })); return; }
-    if (r === "conectada") { App.partida.save(); await N.almacen.listo(); location.reload(); }
+    try { r = await N.storage.darPermiso(); } catch (e) { alert(T("app.no_se_pudo_abrir_la_carpeta", { x: (e && e.message) })); return; }
+    if (r === "conectada") { App.partida.save(); await N.storage.listo(); location.reload(); }
     else avisoGuardado();
   }
 
   async function moverPartida(id, a) {
-    const c = N.almacen.carpeta();
+    const c = N.storage.carpeta();
     if (!c) return;
     if (!confirm(a === "carpeta"
       ? T("app.mover_esta_partida_a_la_carpeta", { nombre: c.nombre })
       : T("app.mover_esta_partida_a_chrome_se", { nombre: c.nombre }))) return;
     if (id === App.partida.datos.id) App.partida.save();
-    try { await N.almacen.mover(id, a); }
+    try { await N.storage.mover(id, a); }
     catch (e) { alert(T("app.no_se_pudo_mover_la_partida", { x: (e && e.message) })); }
     liberado();
   }
@@ -3902,7 +3902,7 @@ window.Narrador = Narrador;
   // Al abrir el Narrador, si la última partida está en la carpeta y Chrome no recuerda el permiso.
   function pedirPermisoCarpeta() {
     return new Promise((fin) => {
-      const c = N.almacen.carpeta();
+      const c = N.storage.carpeta();
       let hecho = false;
       const d = $("#dialogo");
       let alEscape = null; // qué hace la tecla Esc en el cartel que se está viendo
@@ -3919,7 +3919,7 @@ window.Narrador = Narrador;
         abrirDialogo("<h2>" + T("app.tu_partida_esta_en_una_carpeta") + "</h2><p>" + T("app.la_ultima_partida_que_usaste_esta", { nombre: esc(c.nombre) }) +
           "</p>" +
           '<div class="carpeta-guardado"><button type="button" class="primario" data-x="si">' + T("app.abrir_la_carpeta") + '</button><button type="button" data-x="no">' + T("app.seguir_sin_la_carpeta") + "</button></div>", (cont) => {
-          cont.querySelector('[data-x="si"]').addEventListener("click", async () => { try { await N.almacen.darPermiso(); } catch (e) { /* sigue sin carpeta */ } salir(); });
+          cont.querySelector('[data-x="si"]').addEventListener("click", async () => { try { await N.storage.darPermiso(); } catch (e) { /* sigue sin carpeta */ } salir(); });
           cont.querySelector('[data-x="no"]').addEventListener("click", confirmarSalida);
           cont.querySelector("[data-cerrar-dialogo]").addEventListener("click", confirmarSalida);
           cont.querySelector('[data-x="si"]').focus();
@@ -3969,15 +3969,15 @@ window.Narrador = Narrador;
           botones: '<button type="button" class="enlace" data-respaldo-partida="' + esc(id) + '" title="' + T("app.bajarla_como_archivo_sirve_para") + '">' + T("app.descargar") + '</button> · <button type="button" class="enlace peligro" data-borrar-respaldo="' + esc(id) + '">' + T("app.borrar_2") + "</button>" });
       } else if (k === "narrador.paquetes.importados" || k === "narrador.paquetes.editados") {
         let d = {};
-        try { d = JSON.parse(N.almacen.leer(k)) || {}; } catch (e) { /* dañado: cuenta entero abajo */ }
+        try { d = JSON.parse(N.storage.read(k)) || {}; } catch (e) { /* dañado: cuenta entero abajo */ }
         let suma = 0;
         for (const [id, v] of Object.entries(d)) {
           const t = JSON.stringify(v).length; suma += t;
           filas.push({ tam: t, texto: (k.endsWith("importados") ? T("app.paquete_importado_o_creado") : T("app.tu_version_del_paquete")) + " " + N.language.quotes((v && v.nombre) || id), nota: T("app.se_maneja_en_la_ventana_paquetes") });
         }
         propios += Math.max(0, it.tam - suma);
-      } else if (Object.values(N.aprendizaje.CLAVES).includes(k)) {
-        const id = Object.keys(N.aprendizaje.CLAVES).find((x) => N.aprendizaje.CLAVES[x] === k);
+      } else if (Object.values(N.learning.KEYS).includes(k)) {
+        const id = Object.keys(N.learning.KEYS).find((x) => N.learning.KEYS[x] === k);
         filas.push({ tam: it.tam, texto: T("app.lo_aprendido_de_tus_correcciones") + (id === "es" ? "" : " (" + N.language.AVAILABLE.find((x) => x.id === id).texto + ")"), nota: T("app.sirve_en_todas_las_partidas_si"),
           botones: '<button type="button" class="enlace peligro" data-borrar-aprendizaje="' + k + '">' + T("app.borrar_2") + "</button>" });
       } else if (k.startsWith("narrador.")) propios += it.tam;
@@ -4005,8 +4005,8 @@ window.Narrador = Narrador;
   function pintarEspacio(lista) {
     const filas = filasEspacio(lista), total = filas.reduce((s, f) => s + f.tam, 0);
     // En la base de datos de Chrome el lugar sobra: se muestra lo que ocupa, sin barra.
-    if (N.almacen.modo === "chrome") {
-      const e = N.almacen.error(), mal = !!(e && e.lugar === "chrome");
+    if (N.storage.modo === "chrome") {
+      const e = N.storage.error(), mal = !!(e && e.lugar === "chrome");
       let h = '<details id="espacio-usado" class="espacio-usado' + (mal ? " lleno" : "") + '"' + (mal ? " open" : "") + "><summary>" + T("app.espacio_usado_en_chrome", { tamTexto: tamTexto(total) }) + "</summary>";
       h += '<p class="suave" id="espacio-cuota"></p>';
       if (mal) h += '<p class="espacio-aviso">' + T("app.chrome_no_pudo_guardar_lo_ultimo") + "</p>";
@@ -4035,7 +4035,7 @@ window.Narrador = Narrador;
   function liberado() {
     const abiertos = ["#espacio-usado", "#papelera"].filter((s) => { const e = $(s); return !!(e && e.open); });
     if (App.partida.sinLugar) App.partida.save();
-    N.almacen.reintentar();
+    N.storage.reintentar();
     dialogoPartidas();
     for (const s of abiertos) { const e = $(s); if (e) e.open = true; }
   }
@@ -4043,13 +4043,13 @@ window.Narrador = Narrador;
   // Arriba de todo mientras no se esté guardando: sin lugar en la cajita chica del navegador (modo de antes), o
   // un error al escribir en la base de datos de Chrome o en la carpeta.
   function avisoGuardado() {
-    const e = N.almacen.error(), sinLugar = !!(App.partida && App.partida.sinLugar);
+    const e = N.storage.error(), sinLugar = !!(App.partida && App.partida.sinLugar);
     let a = $("#aviso-sin-lugar");
     if (!e && !sinLugar) { if (a) a.remove(); return; }
     let h;
     if (sinLugar) h = T("app.no_se_esta_guardando_el_navegador") + ' <button type="button" data-ver-espacio>' + T("app.libera_lugar") + "</button>.";
     else if (e.lugar === "carpeta") {
-      const c = N.almacen.carpeta();
+      const c = N.storage.carpeta();
       h = T("app.no_se_esta_guardando_en_la", { x: (c ? " " + N.language.quotes(esc(c.nombre)) : ""), x2: (e.nombre === "NotAllowedError" ? T("app.falta_el_permiso_para_usarla") : T("app.no_se_pudo_escribir_la_moviste")) }) +
         ' <button type="button" data-permiso-carpeta>' + T("app.volver_a_intentar") + "</button> · " + T("app.por_las_dudas_exporta_la_partida");
     } else h = T("app.no_se_esta_guardando_y_lo", { x: (e.nombre === "QuotaExceededError" ? T("app.chrome_se_quedo_sin_lugar") : T("app.chrome_no_pudo_guardar", { mensaje: esc(e.mensaje) })) }) +
@@ -4126,12 +4126,12 @@ window.Narrador = Narrador;
       } else if (o.tipo === "procedimiento" || o.tipo === "tabla" || o.tipo === "eleccion") {
         const lista = o.tipo === "procedimiento" ? Object.values(App.contenido.procedimientos).map((p) => ({ id: p.id, texto: p.nombre || p.id }))
           : o.tipo === "tabla" ? Object.values(App.contenido.tablas).map((t) => ({ id: t.id, texto: t.nombre }))
-          : (o.valores || []).map((x) => (U.esObjeto(x) ? x : { id: x, texto: x }));
+          : (o.valores || []).map((x) => (U.isObject(x) ? x : { id: x, texto: x }));
         h += '<select name="' + esc(o.id) + '">' + lista.map((x) => '<option value="' + esc(x.id) + '"' + (String(x.id) === String(v) ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") + "</select>";
       } else if (o.tipo === "pesos") {
         // Un número por cada entrada de la tabla (ej. cuánto pesa cada Tema).
         h += '<span class="pesos">' + entradasPesos(o).map((e) => {
-          const peso = U.esObjeto(v) && v[e.id] !== undefined ? v[e.id] : e.peso;
+          const peso = U.isObject(v) && v[e.id] !== undefined ? v[e.id] : e.peso;
           return "<label>" + esc(e.texto) + ' <input type="number" min="0" step="1" name="' + esc(o.id + "." + e.id) + '" value="' + esc(peso) + '"></label>';
         }).join("") + "</span>";
       } else {
@@ -4149,9 +4149,9 @@ window.Narrador = Narrador;
       filaPreferencia(T("app.marca_de_nota_al_principio_del"), '<input name="marcaNota" maxlength="3" size="4" value="' + esc(App.prefs.marcaNota) + '">') +
       htmlOpcionesIA() +
       "<h3>" + T("app.pistas_para_interpretar_que_pesa_mas") + "</h3><p><small>" + T("app.cada_dato_suma_puntos_segun_estas") + "</small></p>" +
-      Object.keys(N.pistas.PESOS).map((k) => filaPreferencia(N.pistas.TEXTOS_PESOS[k], '<input type="number" min="0" step="' + (k === "decaimiento" ? "0.05" : "1") + '" name="pp-' + k + '" placeholder="' + N.pistas.PESOS[k] + '" value="' + esc(((App.prefs.pistas || {})[k] === undefined) ? "" : App.prefs.pistas[k]) + '">')).join("") + "</form>";
+      Object.keys(N.pistas.WEIGHTS).map((k) => filaPreferencia(N.pistas.TEXTOS_PESOS[k], '<input type="number" min="0" step="' + (k === "decaimiento" ? "0.05" : "1") + '" name="pp-' + k + '" placeholder="' + N.pistas.WEIGHTS[k] + '" value="' + esc(((App.prefs.pistas || {})[k] === undefined) ? "" : App.prefs.pistas[k]) + '">')).join("") + "</form>";
 
-    const ejemplos = N.aprendizaje.datos().ejemplos;
+    const ejemplos = N.learning.data().ejemplos;
     h += "<h2>" + T("app.correcciones_aprendidas", { nEjemplos: ejemplos.length }) + "</h2><p><small>" + T("app.cuando_corregis_que_tipo_de_pregunta") + "</small></p>";
     if (ejemplos.length) {
       h += '<ul class="paquetes">' + ejemplos.slice().reverse().slice(0, 50).map((e) => {
@@ -4181,14 +4181,14 @@ window.Narrador = Narrador;
   async function elegirIdioma(id) {
     if (!puedeDejarLateral()) { $("#elegir-idioma").value = N.language.actual; return; }
     if (!N.language.save(id)) { alert(T("app.no_se_pudo_guardar_el_idioma")); return; }
-    await N.almacen.listo();
+    await N.storage.listo();
     location.reload();
   }
 
   // Las opciones de la IA, con la guía para preparar LM Studio. Sin js/interpretacion.js no hay nada que elegir.
   function htmlOpcionesIA() {
     if (!N.consulta.hay()) return "";
-    const o = opcionesIA(), D = N.consulta.DEFECTO;
+    const o = opcionesIA(), D = N.consulta.DEFAULTS;
     return "<h3>" + T("app.interpretar_con_ia") + "</h3><p><small>" + T("app.suma_un_boton_al_cuadro_de") +
       "</small></p>" +
       filaPreferencia(T("app.interpretar_con_ia_experimental"), '<input type="checkbox" name="iaActiva"' + (o.activa ? " checked" : "") + ">") +
@@ -4222,7 +4222,7 @@ window.Narrador = Narrador;
     const rangosTexto = (rs) => rs.map((r) => r[0] === r[1] ? r[0] : r[0] + "–" + r[1]).join(", ");
     const rangosDe = (c) => c && c.modo === "condicion" ? N.rangosCelda(t, c.valores, ops) : null;
     // El `detalle` (ej. «15% sí») solo si sale de la celda: sin tirada no hay nada que mostrar.
-    const detalleDe = (c) => { try { return t.detalle && !/\btirada\b/.test(t.detalle) ? N.expresiones.interpolar(t.detalle, Object.assign(Object.create(null), { celda: c.valores })) : ""; } catch (e) { return ""; } };
+    const detalleDe = (c) => { try { return t.detalle && !/\btirada\b/.test(t.detalle) ? N.expressions.interpolate(t.detalle, Object.assign(Object.create(null), { celda: c.valores })) : ""; } catch (e) { return ""; } };
     if (t.ejes.length === 1 && t.resultados.length) {
       const filas = t.ejes[0].valores.map((v) => ({ v, c: t.celdasN[v.id], rs: rangosDe(t.celdasN[v.id]) }));
       if (filas.every((f) => f.rs)) {
@@ -4286,7 +4286,7 @@ window.Narrador = Narrador;
     const def = App.contenido.estado.listas[lista], cond = def && def.mapa && def.mapa.mazmorra;
     if (!cond || !el) return [];
     const ids = conDescendientes(lista, el.id);
-    return App.partida.lista(lista).filter((x) => x.id !== el.id && ids.has(x.id) && !x.cerrado && (cond.valores || []).includes(String((x.campos || {})[cond.campo] || "")));
+    return App.partida.list(lista).filter((x) => x.id !== el.id && ids.has(x.id) && !x.cerrado && (cond.valores || []).includes(String((x.campos || {})[cond.campo] || "")));
   }
   // `mazmorra` en las expresiones `si` de las acciones: el nombre de la mazmorra que hay dentro («» si no hay), para cambiar «Agregar» por «Cambiar».
   const nombreMazmorraEn = (lista, el) => { const m = mazmorrasEn(lista, el)[0]; return m ? App.partida.nombreUnico(lista, m) : ""; };
@@ -4297,14 +4297,14 @@ window.Narrador = Narrador;
     const ctx = { el: conCamposEfectivos(lista, el), aqui: App.partida.ubicacion(lista) === el, ultimo: esUltimo, mazmorra: nombreMazmorraEn(lista, el) };
     return ((def && def.acciones) || []).map((a, i) => [a, i]).filter(([a]) => {
       if (!a.si) return true;
-      try { return !!N.expresiones.evaluar(a.si, ctx); } catch (e) { return false; }
+      try { return !!N.expressions.evaluate(a.si, ctx); } catch (e) { return false; }
     }).map(([a, i]) => [a, i, esPrincipal(a, ctx)]);
   }
   // ¿El botón de una acción va en naranja (recomendado ahora)? `principal` es true/false o una condición, con el mismo
   // contexto que `si` (ej. «Explorar» solo si la casilla todavía no tiene rasgo). Pueden ir varios en naranja, o ninguno.
   function esPrincipal(a, ctx) {
     if (a.secundaria) return false;
-    if (typeof a.principal === "string") { try { return !!N.expresiones.evaluar(a.principal, ctx); } catch (e) { return false; } }
+    if (typeof a.principal === "string") { try { return !!N.expressions.evaluate(a.principal, ctx); } catch (e) { return false; } }
     return a.principal === true;
   }
   function pintarAccionesFicha(lista, el) {
@@ -4356,8 +4356,8 @@ window.Narrador = Narrador;
   // (y, con `como`, también `entrada.<como>` y `entrada.<como>_id`, como en las acciones de la ficha).
   function alAgregar(lista, el) {
     const aa = (App.contenido.estado.listas[lista] || {}).al_agregar;
-    if (!el || !U.esObjeto(aa) || !App.contenido.procedimientos[aa.procedimiento]) return;
-    if (aa.si) { try { if (!N.expresiones.evaluar(aa.si, { el: conCamposEfectivos(lista, el) })) return; } catch (e) { return; } }
+    if (!el || !U.isObject(aa) || !App.contenido.procedimientos[aa.procedimiento]) return;
+    if (aa.si) { try { if (!N.expressions.evaluate(aa.si, { el: conCamposEfectivos(lista, el) })) return; } catch (e) { return; } }
     const nombre = App.partida.nombreUnico(lista, el);
     App.partida.mencionar(lista, nombre, el.id);
     const entrada = { texto: "", lista, id: el.id, nombre };
@@ -4367,10 +4367,10 @@ window.Narrador = Narrador;
 
   // Buscador de la ventana Tablas: las tablas cuyo nombre, tema (grupo) o sinónimos tienen una palabra que empieza así.
   function buscarTablas(q) {
-    const palabras = U.normalizar(q).split(/\s+/).filter(Boolean);
+    const palabras = U.normalizeText(q).split(/\s+/).filter(Boolean);
     if (!palabras.length) return [];
     return Object.values(App.contenido.tablas).filter((t) => {
-      const texto = U.normalizar([t.nombre, t.grupo || "", ...(t.sinonimos || [])].join(" "));
+      const texto = U.normalizeText([t.nombre, t.grupo || "", ...(t.sinonimos || [])].join(" "));
       const ws = texto.split(/[^a-z0-9ñ]+/).filter(Boolean);
       return palabras.every((p) => ws.some((w) => w.startsWith(p)));
     });
@@ -4405,7 +4405,7 @@ window.Narrador = Narrador;
   // Los puntos de interés de un asentamiento: los lugares de su misma lista cuyo campo «dentro» (el de `capacidad.dentro`) lo nombra.
   function puntosDeAsentamiento(lista, el, inf) {
     const dentro = (inf.def.capacidad && inf.def.capacidad.dentro) || "dentro";
-    const todos = App.partida.lista(lista).filter((x) => x.id !== el.id && String((x.campos || {})[dentro] || "") === el.id);
+    const todos = App.partida.list(lista).filter((x) => x.id !== el.id && String((x.campos || {})[dentro] || "") === el.id);
     return { dentro, vivos: todos.filter((x) => !x.cerrado), tachados: todos.filter((x) => x.cerrado) };
   }
 
@@ -4425,8 +4425,8 @@ window.Narrador = Narrador;
     // Los planos interiores de los lugares que se borraron (los tachados lo conservan).
     const mz = App.partida && App.partida.datos.mazmorras;
     if (mz && N.interior && App.contenido) {
-      const ids = new Set(Object.keys(App.contenido.estado.listas).flatMap((lk) => App.partida.lista(lk).map((x) => x.id)));
-      for (const m of mz.mapas.filter((x) => x.interior && !x.base && x.lugar && !ids.has(x.lugar))) N.interior.borrar(App.partida.datos, m.lugar);
+      const ids = new Set(Object.keys(App.contenido.estado.listas).flatMap((lk) => App.partida.list(lk).map((x) => x.id)));
+      for (const m of mz.mapas.filter((x) => x.interior && !x.base && x.lugar && !ids.has(x.lugar))) N.interior.remove(App.partida.datos, m.lugar);
       // Los puntos de interés que se borraron dejan su sala.
       if (N.mazmorra.olvidarPuntos(App.partida.datos, (id) => ids.has(id))) App.partida.save();
     }
@@ -4435,7 +4435,7 @@ window.Narrador = Narrador;
     for (const pl of st.planos.slice()) {
       for (const [lk, def] of Object.entries(App.contenido.estado.listas)) {
         if (!def.mapa || !def.mapa.asentamiento) continue;
-        const el = App.partida.lista(lk).find((x) => x.id === pl.lugar);
+        const el = App.partida.list(lk).find((x) => x.id === pl.lugar);
         if (el) { espaciosDeAsentamiento(lk, el); break; }
       }
     }
@@ -4454,7 +4454,7 @@ window.Narrador = Narrador;
   function pintarEspacioFicha(lista, el) {
     const def = App.contenido.estado.listas[lista], cap = def && def.capacidad;
     if (!cap || !N.asentamiento || !el) return "";
-    const padreId = String((el.campos || {})[cap.dentro || "dentro"] || ""), padre = padreId && App.partida.lista(lista).find((x) => x.id === padreId);
+    const padreId = String((el.campos || {})[cap.dentro || "dentro"] || ""), padre = padreId && App.partida.list(lista).find((x) => x.id === padreId);
     const es = padre && espaciosDeAsentamiento(lista, padre);
     if (!es) return "";
     const AS = N.asentamiento, titulo = "<h3>" + T("app.espacio_en_el_plano_de", { nombreVisible: esc(nombreVisible(lista, padre)) }) + "</h3>";
@@ -4493,7 +4493,7 @@ window.Narrador = Narrador;
     if (!inf) return null;
     const AS = N.asentamiento;
     const cap = inf.def.capacidad ? App.partida.capacidad(lista, el, inf.def) : null;
-    const plano = AS.generar(AS.parametros(inf.cfg, inf.tamano, inf.terreno), cap ? cap.max : 0);
+    const plano = AS.generar(AS.params(inf.cfg, inf.tamano, inf.terreno), cap ? cap.max : 0);
     plano.tamano = inf.tamano;
     plano.terreno = inf.terreno;
     // Las fichas del jugador pasan al plano nuevo (si el plano es más chico, las que quedaban afuera van al borde).
@@ -4532,7 +4532,7 @@ window.Narrador = Narrador;
     let padre = el, info = null;
     for (let i = 0; i < 6 && padre; i++) {
       const pid = String((padre.campos || {})[dentro] || "");
-      padre = pid ? App.partida.lista(lista).find((x) => x.id === pid) : null;
+      padre = pid ? App.partida.list(lista).find((x) => x.id === pid) : null;
       if (padre && (info = infoAsentamiento(lista, padre))) break;
     }
     if (!info) return { tamano: "" };
@@ -4558,7 +4558,7 @@ window.Narrador = Narrador;
     const campos = conCamposEfectivos(lista, el).campos;
     const tipo = String(campos[ci.cfg.campo] || "") || N.paquetes.valorDesdeNotas(ci.def, ci.cfg.campo, el.notas);
     const ed = edificioDe(lista, el), e = ed.edificio;
-    I.borrar(datos, el.id);
+    I.remove(datos, el.id);
     const res = I.generar(datos, { nombre: nombreVisible(lista, el), lugar: el.id, cfg: ci.cfg, tipo, tamano: ed.tamano, w: e ? e.w : 1, h: e ? e.h : 1, frente: e ? I.frente(ed.plano, e) : 2 });
     if (!res) return null;
     const raiz = res.raiz, gen = raiz.gen, ui = App.motor.ui;
@@ -4586,7 +4586,7 @@ window.Narrador = Narrador;
   function abrirInterior(lista, el) {
     const r = N.interior.deLugar(App.partida.datos, el.id);
     if (!r) return false;
-    N.mazmorra.estado(App.partida.datos).actual = r.id;
+    N.mazmorra.state(App.partida.datos).actual = r.id;
     App.mz = Object.assign(App.mz || {}, { zoomManual: false });
     dialogoMazmorra({ sel: null });
     return true;
@@ -4609,10 +4609,10 @@ window.Narrador = Narrador;
   const AYUDA_FICHAS = T("app.las_fichas_se_arrastran_siempre_para");
 
   function dialogoAsentamiento(lista, id, op) {
-    const el = App.partida.lista(lista).find((x) => x.id === id), inf = infoAsentamiento(lista, el);
+    const el = App.partida.list(lista).find((x) => x.id === id), inf = infoAsentamiento(lista, el);
     const st = App.as = Object.assign({ zoom: null }, App.as && App.as.id === id ? App.as : {}, { id, lista, msg: "" }, op || {});
     const plano = inf && N.asentamiento.deLugar(App.partida.datos, id);
-    const reabrir = () => { if (App.partida.lista(lista).some((x) => x.id === id)) dialogoAsentamiento(lista, id); else return false; };
+    const reabrir = () => { if (App.partida.list(lista).some((x) => x.id === id)) dialogoAsentamiento(lista, id); else return false; };
     if (!inf || !plano) { abrirLateral("asentamiento:" + id, T("app.plano"), '<div class="dlg-asentamiento"><h2>' + T("app.plano_del_asentamiento") + '</h2><p class="vacio">' + T("app.este_lugar_no_tiene_plano") + "</p></div>", reabrir); return; }
     const nombre = nombreVisible(lista, el);
     const tamTxt = textoValorCampo(inf.def, inf.cfg.campo || "tamano", inf.tamano);
@@ -4722,7 +4722,7 @@ window.Narrador = Narrador;
   // El texto de un valor de un campo con opciones (ej. «pueblo» → «Pueblo»); si no está entre las opciones, el valor tal cual.
   function textoValorCampo(def, campo, valor) {
     const d = def && def.campos && def.campos[campo];
-    const v = d && (d.valores || []).find((x) => U.esObjeto(x) && String(x.id) === String(valor));
+    const v = d && (d.valores || []).find((x) => U.isObject(x) && String(x.id) === String(valor));
     return v ? String(v.texto || valor) : String(valor || "");
   }
 
@@ -4761,7 +4761,7 @@ window.Narrador = Narrador;
   // El lugar de afuera (el de «dentro») de un elemento, y su plano, si lo tiene: { padre, plano } o null.
   function padreConPlano(lista, el) {
     const cfg = configPuntosMz(lista);
-    const pid = cfg && el ? String((el.campos || {})[cfg.dentro] || "") : "", padre = pid && App.partida.lista(lista).find((x) => x.id === pid);
+    const pid = cfg && el ? String((el.campos || {})[cfg.dentro] || "") : "", padre = pid && App.partida.list(lista).find((x) => x.id === pid);
     const plano = padre && planoDePadre(lista, padre);
     return plano ? { padre, plano } : null;
   }
@@ -4773,7 +4773,7 @@ window.Narrador = Narrador;
     if (!cfg || !el || !antes || antes.id === el.id) return "";
     const ligado = MZ.puntoDe(datos, antes.id);
     const raiz = MZ.raiz(datos, planoDePadre(lista, antes) || (ligado && ligado.mapa));
-    const a = raiz && raiz.aqui, mapa = a && MZ.buscar(datos, a.mapa), aquiId = mapa && MZ.aqui(datos, mapa);
+    const a = raiz && raiz.aqui, mapa = a && MZ.find(datos, a.mapa), aquiId = mapa && MZ.aqui(datos, mapa);
     if (!aquiId || !raiz.lugar) return "";
     const campos = el.campos || {}, libre = (k, v) => !String(campos[k] || "") || String(campos[k]) === String(v);
     if (!Object.entries(cfg.campos).every(([k, v]) => libre(k, v)) || !libre(cfg.dentro, raiz.lugar)) return "";
@@ -4786,7 +4786,7 @@ window.Narrador = Narrador;
   function puntosDelElemento(e) {
     const ids = (e && e.puntos) || [], r = [];
     if (!ids.length) return r;
-    for (const lk of Object.keys(App.contenido.estado.listas)) for (const x of App.partida.lista(lk)) if (ids.includes(x.id) && !x.cerrado) r.push({ lista: lk, el: x });
+    for (const lk of Object.keys(App.contenido.estado.listas)) for (const x of App.partida.list(lk)) if (ids.includes(x.id) && !x.cerrado) r.push({ lista: lk, el: x });
     return r;
   }
   // En la ficha de un punto de interés dentro de una mazmorra: en qué sala está, y para cambiarla.
@@ -4796,7 +4796,7 @@ window.Narrador = Narrador;
     const MZ = N.mazmorra, datos = App.partida.datos, raiz = MZ.raiz(datos, pp.plano), interior = !!raiz.interior;
     const titulo = "<h3>" + (interior ? T("app.habitacion_2") : T("app.sala")) + " " + T("app.en_el_plano_de", { nombreVisible: esc(nombreVisible(lista, pp.padre)) }) + "</h3>";
     const p = MZ.puntoDe(datos, el.id), mio = p && MZ.raiz(datos, p.mapa) === raiz ? p.mapa.id + "|" + p.el.id : "";
-    const niveles = MZ.niveles(datos, raiz), varios = niveles.length > 1;
+    const niveles = MZ.levels(datos, raiz), varios = niveles.length > 1;
     const nombreNivel = (n) => interior ? N.interior.nombrePiso(n) : MZ.nombreNivel(n);
     const tipo = { sala: interior ? T("app.habitacion") : T("app.sala_2"), pasillo: T("app.pasillo"), escalera: T("app.escaleras") };
     let opciones = '<option value=""' + (mio ? "" : " selected") + ">" + T("app.ninguna_2") + "</option>";
@@ -4823,7 +4823,7 @@ window.Narrador = Narrador;
     for (const [lk, def] of Object.entries(App.contenido.estado.listas)) {
       for (const [campo, d] of Object.entries(def.campos || {})) {
         if (d.lista !== lista) continue;
-        const items = App.partida.lista(lk).filter((x) => {
+        const items = App.partida.list(lk).filter((x) => {
           if (lk === lista && x.id === el.id) return false;
           const v = (x.campos || {})[campo];
           return Array.isArray(v) ? v.includes(el.id) : v === el.id;
@@ -4838,7 +4838,7 @@ window.Narrador = Narrador;
   }
 
   function dialogoEditar(lista, id) {
-    const el = App.partida.lista(lista).find((x) => x.id === id);
+    const el = App.partida.list(lista).find((x) => x.id === id);
     if (!el) return false;
     const def = App.contenido.estado.listas[lista];
     if (!def) return false;
@@ -4864,10 +4864,10 @@ window.Narrador = Narrador;
   // que del otro lado está sin dato: las relaciones distintas de cada lado pueden ser a propósito.
   function reciprocosRelaciones(lista, id, k, d, antes, despues, soloUnLado) {
     const defs = App.contenido.estado.listas, res = [];
-    const pre = U.esObjeto(antes[k]) ? antes[k] : {}, act = U.esObjeto(despues[k]) ? despues[k] : {};
+    const pre = U.isObject(antes[k]) ? antes[k] : {}, act = U.isObject(despues[k]) ? despues[k] : {};
     const def0 = String(d.defecto || "");
     const ids = Array.from(new Set(Object.keys(pre).concat(Object.keys(act))));
-    const yo = App.partida.lista(lista).find((x) => x.id === id) || {};
+    const yo = App.partida.list(lista).find((x) => x.id === id) || {};
     for (const l of d.listas || []) {
       const dl = (defs[l] && defs[l].campos) || {};
       const ck = dl[k] && dl[k].tipo === "relaciones" && (dl[k].listas || []).includes(lista) ? k
@@ -4877,7 +4877,7 @@ window.Narrador = Narrador;
       for (const nid of ids) {
         const viejo = nivelRelacion(d, pre, nid), nuevo = nivelRelacion(d, act, nid);
         if (viejo === nuevo) continue;
-        const t = App.partida.lista(l).find((x) => x.id === nid);
+        const t = App.partida.list(l).find((x) => x.id === nid);
         if (!t || (l === lista && nid === id) || (nuevo !== def0 && t.cerrado)) continue;
         const actual = nivelRelacion(dl[ck], (t.campos || {})[ck], id);
         if (actual === nuevo || (nuevo === def0 && actual !== viejo) || (soloUnLado && actual !== d0)) continue;
@@ -4903,12 +4903,12 @@ window.Narrador = Narrador;
         if (!ck && d.conexion) ck = Object.keys(dl).find((x) => dl[x].tipo === "varios" && (dl[x].listas || []).includes(lista) && dl[x].conexion && dl[x].conexion.tipo === d.conexion.tipo) || null;
         if (!ck) continue;
         for (const [nid, accion] of cambios) {
-          const t = App.partida.lista(l).find((x) => x.id === nid);
+          const t = App.partida.list(l).find((x) => x.id === nid);
           if (!t || (accion === "agregar" && t.cerrado) || (l === lista && nid === id)) continue;
           const ya = (t.campos || {})[ck];
           const esta = Array.isArray(ya) && ya.includes(id);
           if ((accion === "agregar") === esta) continue;   // del otro lado ya coincide
-          res.push({ lista: l, id: nid, campo: ck, accion, texto: dl[ck].texto || ck, nombre: nombreVisible(l, t), origen: id, nombreOrigen: nombreVisible(lista, App.partida.lista(lista).find((x) => x.id === id) || {}) });
+          res.push({ lista: l, id: nid, campo: ck, accion, texto: dl[ck].texto || ck, nombre: nombreVisible(l, t), origen: id, nombreOrigen: nombreVisible(lista, App.partida.list(lista).find((x) => x.id === id) || {}) });
         }
       }
     }
@@ -4919,7 +4919,7 @@ window.Narrador = Narrador;
   function desparejados() {
     const res = [];
     for (const lk of Object.keys(App.contenido.estado.listas)) {
-      for (const e of App.partida.lista(lk)) {
+      for (const e of App.partida.list(lk)) {
         if (e.cerrado) continue;
         res.push(...reciprocosPosibles(lk, e.id, {}, e.campos || {}, true));
       }
@@ -4939,7 +4939,7 @@ window.Narrador = Narrador;
   }
 
   function dialogoReciprocos(lista, id, recip) {
-    const el = App.partida.lista(lista).find((x) => x.id === id);
+    const el = App.partida.list(lista).find((x) => x.id === id);
     const yo = el ? nombreVisible(lista, el) : T("app.este_elemento");
     abrirDialogo("<h2>" + T("app.reflejar_el_cambio_en_la_otra") + '</h2><form id="form-reciprocos" data-lista="' + esc(lista) + '" data-id="' + esc(id) + '">' +
       '<p class="ayuda">' + T("app.cambiaste_las_relaciones_o_conexiones", { yo: esc(yo) }) + "</p>" +
@@ -4953,26 +4953,26 @@ window.Narrador = Narrador;
   // js/conexiones.js; acá solo se dibuja y se editan. Sirve, por ejemplo, para pensar «el PNJ más lógico» para algo:
   // se ven los vecinos de un elemento ordenados por intensidad, y «Elegir uno» tira un dado ponderado por esa intensidad.
 
-  const CX = N.conexiones;
+  const CX = N.connections;
   const COLORES_LISTA = ["#d08a5a", "#7fc4e4", "#9ad07f", "#d9c35f", "#c79be0", "#e08f9c", "#8fd1c4"];
 
   function claveRef(r) { return r.lista + ":" + r.id; }
   function leerRef(t) { const i = String(t || "").indexOf(":"); return i < 0 ? null : { lista: t.slice(0, i), id: t.slice(i + 1) }; }
   function nombreRef(r) {
-    const el = CX.elemento(App.partida, r);
+    const el = CX.item(App.partida, r);
     return el ? nombreVisible(r.lista, el) : T("app.borrado");
   }
   function textoLista(l) { const d = App.contenido.estado.listas[l]; return (d && d.texto) || l; }
   function colorLista(l) { return COLORES_LISTA[Math.max(0, Object.keys(App.contenido.estado.listas).indexOf(l)) % COLORES_LISTA.length]; }
-  function puntos(f) { return "●".repeat(f) + "○".repeat(CX.FUERZA_MAX - f); }
+  function puntos(f) { return "●".repeat(f) + "○".repeat(CX.MAX_STRENGTH - f); }
 
-  function todasConexiones() { return CX.todas(App.partida, App.contenido); }
+  function todasConexiones() { return CX.all(App.partida, App.contenido); }
 
   // Todos los elementos que se pueden conectar, agrupados por lista, como <option value="lista:id">.
   function opcionesElementos(seleccionado, excluir) {
     let h = "";
     for (const [lk, def] of Object.entries(App.contenido.estado.listas)) {
-      const items = App.partida.lista(lk).filter((e) => !e.cerrado && !(excluir && excluir.lista === lk && excluir.id === e.id));
+      const items = App.partida.list(lk).filter((e) => !e.cerrado && !(excluir && excluir.lista === lk && excluir.id === e.id));
       if (!items.length) continue;
       h += '<optgroup label="' + esc(def.texto || lk) + '">' + items.map((e) => '<option value="' + esc(lk + ":" + e.id) + '"' + (lk + ":" + e.id === seleccionado ? " selected" : "") + ">" + esc(nombreVisible(lk, e)) + "</option>").join("") + "</optgroup>";
     }
@@ -4992,9 +4992,9 @@ window.Narrador = Narrador;
   // En la ficha de un elemento: sus conexiones más fuertes y un acceso al mapa.
   function pintarConexionesFicha(lista, el) {
     const nodo = { lista, id: el.id };
-    const vec = CX.vecinos(todasConexiones(), nodo, nombreRef);
+    const vec = CX.neighbors(todasConexiones(), nodo, nombreRef);
     return "<h3>" + T("app.conexiones") + "</h3>" + (vec.length
-      ? '<ul class="cx-ficha">' + vec.slice(0, 8).map((v) => '<li><span class="cx-puntos" title="' + esc(CX.NOMBRES_FUERZA[v.conexion.fuerza]) + '">' + puntos(v.conexion.fuerza) + "</span> " + esc(nombreRef(v.con)) +
+      ? '<ul class="cx-ficha">' + vec.slice(0, 8).map((v) => '<li><span class="cx-puntos" title="' + esc(CX.STRENGTH_NAMES[v.conexion.fuerza]) + '">' + puntos(v.conexion.fuerza) + "</span> " + esc(nombreRef(v.con)) +
         (v.conexion.tipo ? ' <small class="suave">' + esc(v.conexion.tipo) + "</small>" : "") + "</li>").join("") + (vec.length > 8 ? '<li class="suave">' + T("app.y_mas", { x: (vec.length - 8) }) + "</li>" : "") + "</ul>"
       : '<p class="vacio">' + T("app.sin_conexiones_todavia") + "</p>") +
       '<p><button type="button" data-cx="abrir" data-lista="' + esc(lista) + '" data-id="' + esc(el.id) + '">' + T("app.abrir_el_mapa_de_relaciones") + "</button></p>";
@@ -5005,7 +5005,7 @@ window.Narrador = Narrador;
     const W = 760, H = 560, cx = W / 2, cy = H / 2;
     const pos = new Map();
     pos.set(claveRef(centro), { ref: centro, x: cx, y: cy, centro: true });
-    const v1 = CX.vecinos(todas, centro, nombreRef).slice(0, 18);
+    const v1 = CX.neighbors(todas, centro, nombreRef).slice(0, 18);
     const n = v1.length;
     v1.forEach((v, i) => {
       const ang = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, n);
@@ -5014,7 +5014,7 @@ window.Narrador = Narrador;
     if (prof >= 2) {
       let total = 0;
       for (const p of Array.from(pos.values()).filter((q) => !q.centro)) {
-        const hijos = CX.vecinos(todas, p.ref, nombreRef).filter((v) => !pos.has(claveRef(v.con))).slice(0, 5);
+        const hijos = CX.neighbors(todas, p.ref, nombreRef).filter((v) => !pos.has(claveRef(v.con))).slice(0, 5);
         hijos.forEach((v, j) => {
           if (total >= 24 || pos.has(claveRef(v.con))) return;
           total++;
@@ -5070,9 +5070,9 @@ window.Narrador = Narrador;
     for (const c of todas) {
       const a = dis.pos.get(claveRef(c.a)), b = dis.pos.get(claveRef(c.b));
       if (!a || !b) continue;
-      const color = CX.colorDeTipo(c.tipo), grosor = 1 + c.fuerza * 1.6;
+      const color = CX.colorOfType(c.tipo), grosor = 1 + c.fuerza * 1.6;
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      s += '<g class="cx-linea"><title>' + esc(T("app.intensidad", { nombreRef: nombreRef(c.a), nombreRef2: nombreRef(c.b), tipo: (c.tipo || T("app.sin_tipo")), fuerza: c.fuerza, x: CX.NOMBRES_FUERZA[c.fuerza] })) + "</title>" +
+      s += '<g class="cx-linea"><title>' + esc(T("app.intensidad", { nombreRef: nombreRef(c.a), nombreRef2: nombreRef(c.b), tipo: (c.tipo || T("app.sin_tipo")), fuerza: c.fuerza, x: CX.STRENGTH_NAMES[c.fuerza] })) + "</title>" +
         '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + color + '" stroke-width="' + grosor.toFixed(1) + '" stroke-linecap="round" opacity=".8"/>' +
         '<text x="' + mx.toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" class="cx-fuerza" text-anchor="middle">' + c.fuerza + "</text></g>";
     }
@@ -5092,7 +5092,7 @@ window.Narrador = Narrador;
     let mejor = null;
     for (const [k, n] of cuenta) if (!mejor || n > mejor.n) mejor = { k, n };
     if (mejor) return leerRef(mejor.k);
-    for (const lk of Object.keys(App.contenido.estado.listas)) { const e = App.partida.lista(lk).find((x) => !x.cerrado); if (e) return { lista: lk, id: e.id }; }
+    for (const lk of Object.keys(App.contenido.estado.listas)) { const e = App.partida.list(lk).find((x) => !x.cerrado); if (e) return { lista: lk, id: e.id }; }
     return null;
   }
 
@@ -5103,7 +5103,7 @@ window.Narrador = Narrador;
   // Estilo del dibujo del plano: «piedra» (paredes de bloques) o «cueva» (borde irregular, rayado por fuera). Lo dice el paquete en
   // `mapa.mazmorra.estilos: { campo, valores: { valor del campo: estilo }, defecto }`, según la ficha del lugar del plano; sin eso, piedra.
   function estiloMazmorra(mapa) {
-    if (N.interior && N.interior.es(App.partida.datos, mapa)) return "interior";   // el plano interior de un punto de interés
+    if (N.interior && N.interior.is(App.partida.datos, mapa)) return "interior";   // el plano interior de un punto de interés
     const l = lugarDeMazmorra(mapa), def = l && App.contenido.estado.listas[l.lista];
     const cfg = def && def.mapa && def.mapa.mazmorra && def.mapa.mazmorra.estilos;
     if (!cfg) return "piedra";
@@ -5435,7 +5435,7 @@ window.Narrador = Narrador;
     // Escaleras: un tramo derecho con peldaños de lado a lado
     // ↑ si sube de nivel, ↓ si baja (la de llegada, al revés de la que se cruzó); sin flecha si no cambia de nivel.
     const flechaEscalera = (el) => {
-      const s = el.sentido || (el.conecta && (() => { const o = MZ.buscar(App.partida.datos, el.conecta.mapa); return o ? ((o.nivel || 0) < (mapa.nivel || 0) ? "baja" : "sube") : null; })());
+      const s = el.sentido || (el.conecta && (() => { const o = MZ.find(App.partida.datos, el.conecta.mapa); return o ? ((o.nivel || 0) < (mapa.nivel || 0) ? "baja" : "sube") : null; })());
       return s === "sube" ? " ↑" : s === "baja" ? " ↓" : "";
     };
     for (const el of mapa.elementos.filter((e) => e.tipo === "escalera")) {
@@ -5499,8 +5499,8 @@ window.Narrador = Narrador;
       const cond = def.mapa && def.mapa.mazmorra;
       if (!cond || !(cond.valores || []).length) continue;
       const esMz = (x) => (cond.valores || []).includes(String(conCamposEfectivos(lista, x).campos[cond.campo] || ""));
-      const els = App.partida.lista(lista);
-      const el = mapa.lugar ? els.find((x) => x.id === mapa.lugar) : els.find((x) => esMz(x) && U.normalizar(x.nombre) === U.normalizar(mapa.nombre));
+      const els = App.partida.list(lista);
+      const el = mapa.lugar ? els.find((x) => x.id === mapa.lugar) : els.find((x) => esMz(x) && U.normalizeText(x.nombre) === U.normalizeText(mapa.nombre));
       return { lista, el: el || null, filtro: el || { id: "", nombre: mapa.nombre, campos: { [cond.campo]: cond.valores[0] } } };
     }
     return null;
@@ -5523,7 +5523,7 @@ window.Narrador = Narrador;
   // ---- Mazmorra generada entera (ver N.mazmorra.generar) ----
   // Qué dice el paquete para generar la mazmorra de este plano (`mapa.mazmorra.generar` de su lista), o null.
   function configGenerar(mapa) {
-    if (N.interior && N.interior.es(App.partida.datos, mapa)) return null;   // un plano interior ya nace generado
+    if (N.interior && N.interior.is(App.partida.datos, mapa)) return null;   // un plano interior ya nace generado
     const l = mapa && lugarDeMazmorra(mapa), def = l && App.contenido.estado.listas[l.lista];
     const g = def && def.mapa && def.mapa.mazmorra && def.mapa.mazmorra.generar;
     return g && g.procedimiento && App.contenido.procedimientos[g.procedimiento] ? g : null;
@@ -5532,7 +5532,7 @@ window.Narrador = Narrador;
   // «Generar»: corre el procedimiento del paquete (el tamaño: cuántas salas) y arma todo lo que falta, oculto. Desde cada salida
   // se corre el procedimiento que dice `desde` según de qué sale (sala, pasillo, escalera). Al diario va solo el tamaño.
   async function generarMazmorra(mapa) {
-    const MZ = N.mazmorra, datos = App.partida.datos, cfg = configGenerar(mapa), st = MZ.estado(datos);
+    const MZ = N.mazmorra, datos = App.partida.datos, cfg = configGenerar(mapa), st = MZ.state(datos);
     if (!cfg || App.ocupado || MZ.generada(datos, mapa)) return;
     const raiz = MZ.raiz(datos, mapa), estabaEn = st.actual, ui = App.motor.ui;
     App.ocupado = true;
@@ -5558,7 +5558,7 @@ window.Narrador = Narrador;
       });
     } catch (e) { error = e; }
     finally { App.motor.planoActual = false; App.motor.ui = ui; App.ocupado = false; }
-    if (MZ.buscar(datos, estabaEn) && MZ.raiz(datos, MZ.buscar(datos, estabaEn)) === MZ.raiz(datos, MZ.buscar(datos, raiz.id))) st.actual = estabaEn;
+    if (MZ.find(datos, estabaEn) && MZ.raiz(datos, MZ.find(datos, estabaEn)) === MZ.raiz(datos, MZ.find(datos, raiz.id))) st.actual = estabaEn;
     const lineas = (ini ? ini.lineas : []).slice();
     if (error) lineas.push({ tipo: "aviso", texto: T("app.error", { message: error.message }) });
     else if (res) lineas.push({ tipo: "mecanico", texto: T("app.mazmorra_generada") + " " + (res.grupos ? res.salas + (res.salas === 1 ? " " + T("app.sala_nueva") : " " + T("app.salas_nuevas")) + (res.niveles > 1 ? " " + T("app.en_niveles", { niveles: res.niveles }) : "") + T("app.ocultas_hasta_que_las_explores_toca") : T("app.no_quedaba_ninguna_salida_sin_explorar")) });
@@ -5571,12 +5571,12 @@ window.Narrador = Narrador;
   // Avanzar en una mazmorra generada: se revela lo que había en esa salida y al diario va lo que hubiera dado la tirada
   // (con el plano chico, lo revelado resaltado). `info`: la jugada que lo pidió (texto, interpretación), si la hay.
   function revelarGrupo(mapa, gid, info) {
-    const MZ = N.mazmorra, datos = App.partida.datos, actualAntes = MZ.estado(datos).actual;
+    const MZ = N.mazmorra, datos = App.partida.datos, actualAntes = MZ.state(datos).actual;
     const r = MZ.revelar(datos, mapa, gid);
     if (!r) return false;
     const despues = {};
-    for (const m of MZ.niveles(datos, mapa)) if (m.elementos.some((e) => e.g === gid)) despues[m.id] = m.cambios || 0;
-    const els = MZ.niveles(datos, mapa).flatMap((m) => m.elementos.filter((e) => e.g === gid && !e.auto));
+    for (const m of MZ.levels(datos, mapa)) if (m.elementos.some((e) => e.g === gid)) despues[m.id] = m.cambios || 0;
+    const els = MZ.levels(datos, mapa).flatMap((m) => m.elementos.filter((e) => e.g === gid && !e.auto));
     const nombres = els.some((e) => e.tipo !== "escalera") ? els.filter((e) => e.tipo !== "escalera").map((e) => e.etiqueta) : [T("app.escaleras")];
     // Lo que la tirada hubiera dejado para elegir (ej. «¿Pasa algo?» al entrar): se elige ahora, al llegar, y recién ahí se ve todo.
     const ofertas = r.grupo.ofertas && r.grupo.ofertas.length ? r.grupo.ofertas : null;
@@ -5613,7 +5613,7 @@ window.Narrador = Narrador;
   }
 
   function dialogoMazmorra(op) {
-    const MZ = N.mazmorra, datos = App.partida.datos, st = MZ.estado(datos);
+    const MZ = N.mazmorra, datos = App.partida.datos, st = MZ.state(datos);
     App.mz = Object.assign({ sel: null, msg: "", zoom: 1 }, App.mz, { msg: "" }, op || {});
     const mapa = MZ.current(datos);
     if (!mapa) {
@@ -5623,7 +5623,7 @@ window.Narrador = Narrador;
     // Al lado del registro. Al repintarse muestra el plano actual (una tirada puede dibujar en otro); con «Atrás», vuelve a este.
     const mapaId = mapa.id;
     const reabrir = () => {
-      if (App.lat.volviendo) { if (!MZ.buscar(datos, mapaId)) return false; MZ.estado(datos).actual = mapaId; }
+      if (App.lat.volviendo) { if (!MZ.find(datos, mapaId)) return false; MZ.state(datos).actual = mapaId; }
       dialogoMazmorra({});
     };
     const vis = MZ.vista(datos, mapa), gen = MZ.generada(datos, mapa), cfgGen = !gen && configGenerar(mapa);
@@ -5648,10 +5648,10 @@ window.Narrador = Narrador;
     const primero = (e) => e.tipo === "pasillo" ? MZ.primerTramo(vis, e) : e;
     const aquiRaiz = (() => { const a = vis.elementos.find((x) => x.id === aquiId); return a ? primero(a) : null; })();
     const largoPasillo = (e) => { const r = primero(e); return vis.elementos.filter((x) => x.tipo === "pasillo" && primero(x) === r).reduce((n, x) => n + x.celdas.length, 0); };
-    const escM = escalaMazmorra(mapa), mt = (n) => metrosMz(n, escM), interior = N.interior && N.interior.es(datos, mapa);
+    const escM = escalaMazmorra(mapa), mt = (n) => metrosMz(n, escM), interior = N.interior && N.interior.is(datos, mapa);
     const detalle = (e) => e.tipo === "sala" ? (interior ? "" : e.forma + ", ") + (e.ancho === e.alto ? mt(e.ancho) + " m" : mt(e.ancho) + " × " + mt(e.alto) + " m") + (e.salidas ? T("app.salida_s", { salidas: e.salidas }) : "")
       : e.tipo === "pasillo" ? mt(largoPasillo(e)) + " m"
-      : e.tipo === "escalera" && e.conecta ? (() => { const o = MZ.buscar(datos, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? T("app.vienen_de", { nombre: o.nombre }) : T("app.llevan_a", { nombre: o.nombre })) + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
+      : e.tipo === "escalera" && e.conecta ? (() => { const o = MZ.find(datos, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? T("app.vienen_de", { nombre: o.nombre }) : T("app.llevan_a", { nombre: o.nombre })) + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
     // Lo que salió al dibujarlo (contenido de la sala, detalles…); un pasillo de varios tramos lo guarda en alguno de ellos.
     const notasDe = (e) => {
       const grupo = e.tipo === "pasillo" ? vis.elementos.filter((x) => x.tipo === "pasillo" && primero(x) === primero(e)) : [e];
@@ -5686,7 +5686,7 @@ window.Narrador = Narrador;
     const lista = vis.elementos.length
       ? '<ul class="mz-lista">' + vis.elementos.filter((e) => primero(e) === e || e.id === sel).map((e) => '<li><button type="button" class="enlace' + (e.id === sel ? " activo" : "") + '" data-mz-el="' + e.id + '">' + esc(e.etiqueta) + "</button> " + esc(nombreTipo[e.tipo] + (detalle(e) ? ": " + detalle(e) : "")) + (e.id === aquiId || e === aquiRaiz ? ' <span class="mz-aqui-lista">· ' + T("app.estas_aca_2") + "</span>" : "") + (e.superpone ? ' <span class="mz-aviso">' + T("app.se_superpone_2") + "</span>" : "") + "</li>").join("") + "</ul>"
       : '<p class="vacio">' + T("app.todavia_no_hay_nada_dibujado_tira") + "</p>";
-    const niveles = MZ.niveles(datos, mapa).filter((x) => x === mapa || MZ.vista(datos, x).elementos.length), hayNivel = (dir) => niveles.some((x) => (x.nivel || 0) === (mapa.nivel || 0) + dir);
+    const niveles = MZ.levels(datos, mapa).filter((x) => x === mapa || MZ.vista(datos, x).elementos.length), hayNivel = (dir) => niveles.some((x) => (x.nivel || 0) === (mapa.nivel || 0) + dir);
     const P = App.mz.paneles = App.mz.paneles || {};
     const panel = (cual, html) => '<div class="mapa-panel" data-mz-caja="' + cual + '"' + (P[cual] ? "" : " hidden") + ">" + html + "</div>";
     const nombreNivel = (n) => interior ? N.interior.nombrePiso(n) : MZ.nombreNivel(n);
@@ -5736,13 +5736,13 @@ window.Narrador = Narrador;
   function dialogoConexiones(op) {
     const st = App.cx = Object.assign({ centro: null, modo: "centro", prof: 1, filtroLista: "", filtroTipo: "", resultado: null, msg: "" }, App.cx, op || {});
     const todas = todasConexiones();
-    if (!st.centro || !CX.elemento(App.partida, st.centro)) st.centro = elementoPorDefecto(todas);
+    if (!st.centro || !CX.item(App.partida, st.centro)) st.centro = elementoPorDefecto(todas);
     if (!st.centro) {
       abrirLateral("relaciones:", T("app.mapa_de_relaciones"), '<div class="dlg-conexiones"><h2>' + T("app.mapa_de_relaciones") + '</h2><p class="vacio">' + T("app.todavia_no_hay_pnjs_lugares_hilos") + "</p></div>", () => dialogoConexiones());
       return;
     }
     const centro = st.centro;
-    const vec = CX.vecinos(todas, centro, nombreRef);
+    const vec = CX.neighbors(todas, centro, nombreRef);
     const dis = st.modo === "todo" && todas.length ? disponerTodo(todas) : disponerCentro(centro, todas, st.prof);
     const tiposUsados = Array.from(new Set(vec.map((v) => v.conexion.tipo).filter(Boolean)));
     const listasUsadas = Array.from(new Set(vec.map((v) => v.con.lista)));
@@ -5750,7 +5750,7 @@ window.Narrador = Narrador;
     if (st.filtroTipo && !tiposUsados.includes(st.filtroTipo)) st.filtroTipo = "";
     const filtrados = vec.filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
     const sel = (valor, actual) => (valor === actual ? " selected" : "");
-    const opcionesFuerza = (f) => [1, 2, 3, 4, 5].map((x) => '<option value="' + x + '"' + (x === f ? " selected" : "") + ">" + x + " · " + CX.NOMBRES_FUERZA[x] + "</option>").join("");
+    const opcionesFuerza = (f) => [1, 2, 3, 4, 5].map((x) => '<option value="' + x + '"' + (x === f ? " selected" : "") + ">" + x + " · " + CX.STRENGTH_NAMES[x] + "</option>").join("");
 
     let h = '<div class="dlg-conexiones"><h2>' + T("app.mapa_de_relaciones") + "</h2>" +
       '<p class="cx-barra"><label>' + T("app.elemento") + ' <select data-cx-centro aria-label="' + T("app.elemento_en_el_centro") + '">' + opcionesElementos(claveRef(centro)) + "</select></label> " +
@@ -5758,7 +5758,7 @@ window.Narrador = Narrador;
       (st.modo === "centro" ? "<label>" + T("app.hasta") + ' <select data-cx-prof aria-label="' + T("app.hasta_cuantos_saltos") + '"><option value="1"' + (st.prof === 1 ? " selected" : "") + ">" + T("app.sus_conexiones_directas") + '</option><option value="2"' + (st.prof === 2 ? " selected" : "") + ">" + T("app.dos_saltos") + "</option></select></label> " : "") +
       '<button type="button" data-cx="ficha" title="' + T("app.abrir_la_ficha_del_elemento") + '">' + T("app.abrir_ficha") + "</button></p>" +
       '<div class="cx-cuerpo"><div class="cx-lienzo">' + (todas.length ? svgConexiones(dis, todas, centro) : '<p class="vacio">' + T("app.todavia_no_hay_conexiones_usa_conectar") + "</p>") +
-      '<p class="cx-leyenda"><small class="suave">' + T("app.cuanto_mas_gruesa_la_linea_y", { TIPOS: CX.TIPOS.map((t) => '<span class="cx-tipo" style="--c:' + t.color + '">' + esc(t.texto) + "</span>").join(" ") }) +
+      '<p class="cx-leyenda"><small class="suave">' + T("app.cuanto_mas_gruesa_la_linea_y", { TIPOS: CX.TYPES.map((t) => '<span class="cx-tipo" style="--c:' + t.color + '">' + esc(t.texto) + "</span>").join(" ") }) +
       "</small></p></div>" +
       '<div class="cx-lateral"><h3>' + esc(nombreRef(centro)) + ' <small class="suave">' + esc(textoLista(centro.lista)) + "</small></h3>";
 
@@ -5773,7 +5773,7 @@ window.Narrador = Narrador;
           '<small class="suave">' + esc(textoLista(v.con.lista)) + "</small><br>" +
           '<select class="cx-fuerza-sel" data-cx-fuerza' + par + ' aria-label="' + T("app.intensidad_2") + '">' + opcionesFuerza(c.fuerza) + "</select> " +
           '<input class="cx-tipo-in" list="cx-tipos" data-cx-tipo' + par + ' value="' + esc(c.tipo || "") + '" placeholder="tipo" aria-label="' + T("app.tipo_de_conexion") + '"> ' +
-          (c.derivada
+          (c.derived
             ? '<small class="suave" title="' + T("app.viene_de_un_campo_de_la") + '">' + T("app.de_la_ficha", { de: esc(c.de) }) + "</small>"
             : '<button type="button" data-cx="borrar" data-id="' + esc(c.id) + '" title="' + T("app.quitar_esta_conexion") + '" aria-label="' + T("app.quitar_conexion") + '">×</button>') + "</li>";
       }).join("") + (filtrados.length ? "" : '<li class="vacio">' + T("app.ninguna_con_ese_filtro") + "</li>") + "</ul>";
@@ -5781,9 +5781,9 @@ window.Narrador = Narrador;
 
     // Conectar con otro.
     h += '<form id="form-conexion" class="cx-nueva"><h4>' + T("app.conectar_con") + "</h4><label>" + T("app.con_2") + ' <select name="con" required><option value="">' + T("app.elegir_2") + "</option>" + opcionesElementos("", centro) + "</select></label> " +
-      "<label>" + T("app.intensidad_2") + ' <select name="fuerza">' + opcionesFuerza(CX.FUERZA_DEFECTO) + "</select></label> " +
+      "<label>" + T("app.intensidad_2") + ' <select name="fuerza">' + opcionesFuerza(CX.DEFAULT_STRENGTH) + "</select></label> " +
       "<label>" + T("app.tipo") + ' <input name="tipo" list="cx-tipos" placeholder="' + T("app.aliado_enemigo_familia") + '"></label> <button class="primario">' + T("app.conectar") + "</button></form>" +
-      '<datalist id="cx-tipos">' + CX.TIPOS.map((t) => '<option value="' + esc(t.id) + '">').join("") + "</datalist>";
+      '<datalist id="cx-tipos">' + CX.TYPES.map((t) => '<option value="' + esc(t.id) + '">').join("") + "</datalist>";
 
     // Elegir uno con un dado ponderado por la intensidad.
     h += '<div class="cx-elegir"><h4>' + T("app.elegir_uno") + '</h4><p class="ayuda">' + T("app.tira_un_dado_entre_los_de") + "</p>" +
@@ -5791,7 +5791,7 @@ window.Narrador = Narrador;
     if (st.resultado) {
       const r = st.resultado;
       h += '<div class="cx-resultado"><p><b>' + esc(r.nombre) + '</b> <small class="suave">' + T("app.tirada_de_2", { tirada: r.tirada, total: r.total }) + '</small></p><table class="tabla"><tbody>' +
-        r.candidatos.map((c) => "<tr" + (c.elegido ? ' class="elegido"' : "") + "><td>" + esc(c.nombre) + "</td><td>" + (c.desde === c.hasta ? c.desde : c.desde + "-" + c.hasta) + "</td><td>" + Math.round(c.prob * 100) + " %</td></tr>").join("") + "</tbody></table></div>";
+        r.candidates.map((c) => "<tr" + (c.elegido ? ' class="elegido"' : "") + "><td>" + esc(c.nombre) + "</td><td>" + (c.desde === c.hasta ? c.desde : c.desde + "-" + c.hasta) + "</td><td>" + Math.round(c.prob * 100) + " %</td></tr>").join("") + "</tbody></table></div>";
     }
     h += "</div>" + (st.msg ? '<p class="aprendido">' + esc(st.msg) + "</p>" : "") + "</div></div></div>";
     st.msg = "";
@@ -5801,11 +5801,11 @@ window.Narrador = Narrador;
 
   function elegirPorConexion() {
     const st = App.cx;
-    const vec = CX.vecinos(todasConexiones(), st.centro, nombreRef).filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
-    const r = CX.elegir(vec);
+    const vec = CX.neighbors(todasConexiones(), st.centro, nombreRef).filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
+    const r = CX.choose(vec);
     if (!r) return;
     const nombre = nombreRef(r.elegido.con);
-    st.resultado = { nombre, tirada: r.tirada, total: r.total, candidatos: r.candidatos.map((c) => ({ nombre: nombreRef(c.vecino.con), desde: c.desde, hasta: c.hasta, prob: c.probabilidad, elegido: c === r.candidatos.find((x) => x.vecino === r.elegido) })) };
+    st.resultado = { nombre, tirada: r.tirada, total: r.total, candidates: r.candidates.map((c) => ({ nombre: nombreRef(c.neighbor.con), desde: c.desde, hasta: c.hasta, prob: c.probabilidad, elegido: c === r.candidates.find((x) => x.neighbor === r.elegido) })) };
     App.partida.anotar({ tipo: "sistema", texto: T("app.conexiones_de_elegido_tirada_de_segun", { nombreRef: nombreRef(st.centro), nombre, tirada: r.tirada, total: r.total }) });
   }
 
@@ -5813,7 +5813,7 @@ window.Narrador = Narrador;
   function cambiarConexion(a, b, cambios) {
     const ra = leerRef(a), rb = leerRef(b);
     if (!ra || !rb) return;
-    const actual = todasConexiones().find((c) => CX.clavePar(c.a, c.b) === CX.clavePar(ra, rb));
+    const actual = todasConexiones().find((c) => CX.pairKey(c.a, c.b) === CX.pairKey(ra, rb));
     if (!actual) return;
     CX.save(App.partida, Object.assign({ a: ra, b: rb, fuerza: actual.fuerza, tipo: actual.tipo }, cambios));
   }
@@ -5825,7 +5825,7 @@ window.Narrador = Narrador;
   const HEX = 30;
 
   // Códigos de casilla (en utiles.js): admiten negativos, ej. -01-05 (el mapa crece más allá del 00).
-  const leerCodigo = U.leerCodigo, codigoCasilla = U.codigoCasilla, cifras = U.cifras;
+  const leerCodigo = U.readCode, codigoCasilla = U.hexCode, cifras = U.digits;
   // Columnas o filas que bajan medio hexágono (también con números negativos: −1 es impar).
   function bajaHex(n, cfg) { const impar = Math.abs(n % 2) === 1; return cfg.desplazadas === "pares" ? !impar : impar; }
 
@@ -5862,12 +5862,12 @@ window.Narrador = Narrador;
   function celdasMapa(lista) {
     const campo = App.contenido.estado.listas[lista].mapa.campo;
     const celdas = new Map(), sinLeer = [];
-    for (const it of App.partida.lista(lista)) {
+    for (const it of App.partida.list(lista)) {
       const bruto = (it.campos || {})[campo];
       if (it.cerrado || !bruto) continue;
       const cod = leerCodigo(bruto);
       if (!cod) { sinLeer.push(it); continue; }
-      const k = cod.col + "," + cod.fila;
+      const k = cod.col + "," + cod.row;
       if (!celdas.has(k)) celdas.set(k, Object.assign(cod, { items: [] }));
       celdas.get(k).items.push(it);
     }
@@ -6003,7 +6003,7 @@ window.Narrador = Narrador;
       return;
     }
     let c0 = Infinity, c1 = -Infinity, f0 = Infinity, f1 = -Infinity, ancho = 2;
-    for (const c of celdas.values()) { c0 = Math.min(c0, c.col); c1 = Math.max(c1, c.col); f0 = Math.min(f0, c.fila); f1 = Math.max(f1, c.fila); ancho = Math.max(ancho, c.ancho); }
+    for (const c of celdas.values()) { c0 = Math.min(c0, c.col); c1 = Math.max(c1, c.col); f0 = Math.min(f0, c.row); f1 = Math.max(f1, c.row); ancho = Math.max(ancho, c.ancho); }
     // Sin mapa generado se deja una casilla de margen (sin pasar del 00 si tus códigos no son negativos: un mapa de papel empieza en 00 o 01).
     if (celdas.size && !tam) { c0 = c0 === 0 ? 0 : c0 - 1; f0 = f0 === 0 ? 0 : f0 - 1; c1 += 1; f1 += 1; }
     if (tam) { c0 = Math.min(c0, tam.c0); f0 = Math.min(f0, tam.f0); c1 = Math.max(c1, tam.c0 + tam.cols - 1); f1 = Math.max(f1, tam.f0 + tam.filas - 1); ancho = Math.max(ancho, cifras(c0, c1, f0, f1)); }
@@ -6025,7 +6025,7 @@ window.Narrador = Narrador;
       if (!marcas.length || !celda) return [];
       const todos = new Set();
       for (const it of celda.items) for (const id of conDescendientes(lista, it.id)) todos.add(id);
-      const els = App.partida.lista(lista).filter((x) => todos.has(x.id) && !x.cerrado);
+      const els = App.partida.list(lista).filter((x) => todos.has(x.id) && !x.cerrado);
       return marcas.map((m) => ({ m, els: els.filter((x) => (m.valores || []).includes(String((x.campos || {})[m.campo] || ""))) })).filter((x) => x.els.length);
     };
     // Dibujo de una marca (`marca.svg`: lista de { d, c } = trazo en una grilla de 24×24 y su color), con contorno oscuro para que se lea.
@@ -6135,7 +6135,7 @@ window.Narrador = Narrador;
   function pintarLote(lista, cfg) {
     const l = cfg.ultimoLote;
     if (!l) return "";
-    const n = App.partida.lista(lista).filter((x) => x.generado === l.id).length;
+    const n = App.partida.list(lista).filter((x) => x.generado === l.id).length;
     // La confirmación es propia (no un aviso del navegador, que se puede bloquear sin que se note).
     if (l.confirmando) {
       return '<p class="mapa-lote mapa-confirmar"><b>' + T("app.borrar_3", { x: (n ? T("app.las_casillas_de_la_ultima_generacion", { n }) : T("app.el_mapa_generado")) }) + "</b> " +
@@ -6186,7 +6186,7 @@ window.Narrador = Narrador;
     // La costa no es una región de tierra: sale sola junto al mar (abajo).
     if (g.mar && g.mar.costa && Array.isArray(o.terrenos) && o.terrenos.some((t) => t !== g.mar.costa)) o.terrenos = o.terrenos.filter((t) => t !== g.mar.costa);
     cfg.tam = { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas };
-    if (o.nivel === "nada") { cfg.ultimoLote = { id: U.nuevoId(), tamAntes, generacionAntes }; cfg.generacion = { nivel: "nada", area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] }; App.partida.cambio(); return { creadas: 0, notables: 0, conservadas: 0, mar: 0, rios: 0 }; }
+    if (o.nivel === "nada") { cfg.ultimoLote = { id: U.newId(), tamAntes, generacionAntes }; cfg.generacion = { nivel: "nada", area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] }; App.partida.change(); return { creadas: 0, notables: 0, conservadas: 0, mar: 0, rios: 0 }; }
     const ancho = Math.max(2, cifras(o.c0, o.c0 + o.cols - 1, o.f0, o.f0 + o.filas - 1));
     const existentes = celdasMapa(lista).celdas, esquina = { c0: o.c0, f0: o.f0 };
     const alto = Math.sqrt(3) * HEX;
@@ -6214,15 +6214,15 @@ window.Narrador = Narrador;
     const semillas = [];
     if (tamRegion) {
       for (let i = 0, n = Math.max(1, Math.round((o.cols * o.filas) / tamRegion)); i < n; i++) {
-        const s = { col: o.c0 + U.azar(o.cols) - 1, fila: o.f0 + U.azar(o.filas) - 1, terreno: o.terrenos[U.azar(o.terrenos.length) - 1] };
-        semillas.push(Object.assign(s, centroHex(s.col, s.fila, cfg, esquina)));
+        const s = { col: o.c0 + U.random(o.cols) - 1, row: o.f0 + U.random(o.filas) - 1, terreno: o.terrenos[U.random(o.terrenos.length) - 1] };
+        semillas.push(Object.assign(s, centroHex(s.col, s.row, cfg, esquina)));
       }
     }
     for (const h of grilla.values()) {
-      if (!semillas.length) { h.terreno = o.terrenos[U.azar(o.terrenos.length) - 1]; continue; }
+      if (!semillas.length) { h.terreno = o.terrenos[U.random(o.terrenos.length) - 1]; continue; }
       let mejor = null, md = Infinity;
       for (const s of semillas) {
-        const d = distancia(s, h) * (0.75 + (0.5 * U.azar(1000)) / 1000);
+        const d = distancia(s, h) * (0.75 + (0.5 * U.random(1000)) / 1000);
         if (d < md) { md = d; mejor = s; }
       }
       h.terreno = mejor.terreno;
@@ -6231,13 +6231,13 @@ window.Narrador = Narrador;
     // Mar: una franja irregular pegada a un lado; la tierra que la toca pasa a ser costa.
     let nMar = 0;
     if (g.mar && o.mar && o.mar !== "no") {
-      const lado = o.mar === "azar" ? ["arriba", "abajo", "izquierda", "derecha"][U.azar(4) - 1] : o.mar;
+      const lado = o.mar === "azar" ? ["arriba", "abajo", "izquierda", "derecha"][U.random(4) - 1] : o.mar;
       const horizontal = lado === "arriba" || lado === "abajo";   // la costa recorre las columnas
       const largo = horizontal ? o.cols : o.filas, fondo = horizontal ? o.filas : o.cols;
       const base = Math.max(1, Math.round(fondo * o.tamMar)), minimo = Math.max(1, Math.ceil(base * 0.5)), maximo = Math.max(1, Math.ceil(base * 1.5));
       let prof = base;
       for (let i = 0; i < largo; i++) {
-        prof = Math.min(Math.max(prof + U.azar(3) - 2, minimo), maximo);
+        prof = Math.min(Math.max(prof + U.random(3) - 2, minimo), maximo);
         for (let j = 0; j < prof && j < fondo; j++) {
           const c = horizontal ? o.c0 + i : lado === "izquierda" ? o.c0 + j : o.c0 + o.cols - 1 - j;
           const f = horizontal ? (lado === "arriba" ? o.f0 + j : o.f0 + o.filas - 1 - j) : o.f0 + i;
@@ -6261,9 +6261,9 @@ window.Narrador = Narrador;
       const borde = todas.filter((h) => h.c === o.c0 || h.c === o.c0 + o.cols - 1 || h.f === o.f0 || h.f === o.f0 + o.filas - 1);
       const cuantos = Math.max(1, Math.round(o.cols * o.filas * o.rios));
       for (let i = 0; i < cuantos && fuentes.length; i++) {
-        const origen = fuentes[U.azar(fuentes.length) - 1];
+        const origen = fuentes[U.random(fuentes.length) - 1];
         if (origen.rio) continue;
-        const meta = mares.length ? mares.reduce((m, h) => (distancia(h, origen) < distancia(m, origen) ? h : m)) : borde[U.azar(borde.length) - 1];
+        const meta = mares.length ? mares.reduce((m, h) => (distancia(h, origen) < distancia(m, origen) ? h : m)) : borde[U.random(borde.length) - 1];
         const n = rios.length + 1, camino = [origen], visto = new Set([origen.k]);
         origen.rio = n;
         let actual = origen;
@@ -6271,7 +6271,7 @@ window.Narrador = Narrador;
           const vec = vecinos(actual).filter((v) => !visto.has(v.k));
           if (!vec.length || vec.some((v) => v.mar || v.rio)) break;   // llegó al mar o se une a otro río
           vec.sort((a, b) => distancia(a, meta) - distancia(b, meta));
-          const t = U.azar(10);
+          const t = U.random(10);
           const sig = vec[t <= 6 ? 0 : t <= 9 ? Math.min(1, vec.length - 1) : Math.min(2, vec.length - 1)];
           sig.rio = n; visto.add(sig.k); camino.push(sig); actual = sig;
         }
@@ -6288,7 +6288,7 @@ window.Narrador = Narrador;
     }
 
     // Las casillas.
-    const lote = U.nuevoId(), nuevos = [];
+    const lote = U.newId(), nuevos = [];
     let notables = 0, conservadas = 0, mazmorras = 0;
     for (const h of grilla.values()) {
       if (h.existe) { conservadas++; continue; }
@@ -6304,7 +6304,7 @@ window.Narrador = Narrador;
       rios: o.rios || 0, riosAbiertos, proximoRio: rios.length + 1,
       area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] };
     if (typeof o.asentamientos === "number") cfg.generacion.asentamientos = o.asentamientos;
-    App.partida.cambio();
+    App.partida.change();
     return { creadas: nuevos.length - mazmorras, notables, conservadas, mar: nMar, rios: rios.length, mazmorras };
   }
 
@@ -6325,7 +6325,7 @@ window.Narrador = Narrador;
     if (o.nivel !== "terreno") {
       const r = await App.motor.ejecutar(g.procedimiento, { terreno: h.terreno, nivel: o.nivel });
       const res = r.resultado || {};
-      notable = !!res.notable && (o.frecuencia >= 1 || U.azar(1000) / 1000 <= o.frecuencia);
+      notable = !!res.notable && (o.frecuencia >= 1 || U.random(1000) / 1000 <= o.frecuencia);
       // Asentamientos con cantidad propia (`asentamiento.opciones` y una probabilidad elegida): los que da la tabla no
       // cuentan (la casilla queda como su terreno) y cada casilla de tierra tiene esa probabilidad de tener uno.
       const ga = g.asentamiento, propios = !!(ga && Array.isArray(ga.opciones) && typeof o.asentamientos === "number");
@@ -6335,7 +6335,7 @@ window.Narrador = Narrador;
         principal = rasgoPrincipal(g, titulo) || h.terreno;
         if (o.nivel === "completo") notas = detalleDe(r);
       }
-      if (propios && o.asentamientos > 0 && (o.asentamientos >= 1 || U.azar(1000) / 1000 <= o.asentamientos)) {
+      if (propios && o.asentamientos > 0 && (o.asentamientos >= 1 || U.random(1000) / 1000 <= o.asentamientos)) {
         notable = true; titulo = ga.texto || T("app.asentamiento"); principal = ga.tipo; notas = "";
         if (o.nivel === "completo" && g.detalle) notas = detalleDe(await App.motor.ejecutar(g.detalle, { terreno: h.terreno, tipo: ga.tipo }));
       }
@@ -6355,13 +6355,13 @@ window.Narrador = Narrador;
     // probabilidad elegida, se corre `procedimiento` (devuelve { nombre, notas }) y queda anotada «dentro de» la casilla con los `campos` fijos que declara (ej. tipo = mazmorra).
     const gm = g.mazmorras, padre = campoPadre(lista);
     let dentro = null;
-    if (gm && gm.procedimiento && padre && o.mazmorras > 0 && (o.mazmorras >= 1 || U.azar(1000) / 1000 <= o.mazmorras)) {
+    if (gm && gm.procedimiento && padre && o.mazmorras > 0 && (o.mazmorras >= 1 || U.random(1000) / 1000 <= o.mazmorras)) {
       let sirve = true;
-      if (gm.si) { try { sirve = !!N.expresiones.evaluar(gm.si, { el: conCamposEfectivos(lista, { nombre: titulo, notas, campos }) }); } catch (e) { sirve = false; } }
+      if (gm.si) { try { sirve = !!N.expressions.evaluate(gm.si, { el: conCamposEfectivos(lista, { nombre: titulo, notas, campos }) }); } catch (e) { sirve = false; } }
       if (sirve) {
         const res = ((await App.motor.ejecutar(gm.procedimiento, { terreno: h.terreno })).resultado) || {};
-        item.extra.id = U.nuevoId();
-        const idMz = U.nuevoId();
+        item.extra.id = U.newId();
+        const idMz = U.newId();
         // Lo demás que devuelve el procedimiento, si es un campo de la lista (ej. el tipo de mazmorra), también se anota.
         const defL = App.contenido.estado.listas[lista], extra = {};
         for (const [k, v] of Object.entries(res)) if (k !== "nombre" && k !== "notas" && defL && defL.campos && defL.campos[k] && v !== null && v !== undefined && v !== "") extra[k] = v;
@@ -6378,7 +6378,7 @@ window.Narrador = Narrador;
   // Si pasa en medio de una tirada (el mapa crece al entrar en una casilla), ese plano no es de la tirada: no sale en su mensaje.
   // `campos` (opcional): los campos que devolvió el procedimiento de la mazmorra (ej. su tipo); llegan como parte de `entrada`.
   async function dibujarEntradaMazmorra(proc, nombre, lugarId, lote, terreno, campos) {
-    const MZ = N.mazmorra, datos = App.partida.datos, st = MZ.estado(datos), antes = { actual: st.actual, visto: st.visto };
+    const MZ = N.mazmorra, datos = App.partida.datos, st = MZ.state(datos), antes = { actual: st.actual, visto: st.visto };
     const marcaAntes = MZ.marca(datos);
     const mapa = MZ.nuevo(datos, nombre, lugarId);
     mapa.generado = lote;
@@ -6434,11 +6434,11 @@ window.Narrador = Narrador;
     let c0 = t.c0, f0 = t.f0, c1 = t.c0 + t.cols - 1, f1 = t.f0 + t.filas - 1;
     for (const [vc, vf] of faltan) { c0 = Math.min(c0, vc); f0 = Math.min(f0, vf); c1 = Math.max(c1, vc); f1 = Math.max(f1, vf); }
     cfg.tam = { c0, f0, cols: c1 - c0 + 1, filas: f1 - f0 + 1 };
-    if (o.nivel === "nada") { App.partida.cambio(); return 0; }
-    const lote = U.nuevoId(), nuevos = [];
+    if (o.nivel === "nada") { App.partida.change(); return 0; }
+    const lote = U.newId(), nuevos = [];
     // Regiones: cuanto más grandes las elegidas, más seguido una casilla nueva copia el terreno de una de al lado.
     const pCopia = { chicas: 2 / 3, medianas: 0.8, grandes: 0.9, mezcladas: 0 }[o.regiones];
-    const copiar = () => U.azar(1000) / 1000 <= (pCopia === undefined ? 0.75 : pCopia);
+    const copiar = () => U.random(1000) / 1000 <= (pCopia === undefined ? 0.75 : pCopia);
     const nuevas = new Map();
     for (const [vc, vf] of faltan) {
       hechas.add(vc + "," + vf);
@@ -6448,12 +6448,12 @@ window.Narrador = Narrador;
       // y la mitad de las veces aparece costa.
       const sigue = g.mar && typeof g.mar.sigue === "number" ? g.mar.sigue : null, nMar = lado.filter(esMar).length;
       let mar = false;
-      if (sigue !== null) mar = nMar > 0 && U.azar(1000) / 1000 <= sigue * nMar / lado.length;
-      else if (g.mar && lado.length && copiar()) mar = esMar(lado[U.azar(lado.length) - 1]) && (!costa || U.azar(2) === 1);
+      if (sigue !== null) mar = nMar > 0 && U.random(1000) / 1000 <= sigue * nMar / lado.length;
+      else if (g.mar && lado.length && copiar()) mar = esMar(lado[U.random(lado.length) - 1]) && (!costa || U.random(2) === 1);
       // El terreno copia el de una vecina de tierra (nunca la costa: esa depende de tener el mar al lado) o sale al azar.
       const fuentes = lado.filter((cel) => !esMar(cel) && ids.includes(terrenoDeCelda(cel)) && deTierra(terrenoDeCelda(cel)));
-      const copia = fuentes.length && copiar() ? fuentes[U.azar(fuentes.length) - 1] : null;
-      const h = { k: vc + "," + vf, c: vc, f: vf, mar, rio: 0, terreno: copia ? terrenoDeCelda(copia) : o.terrenos[U.azar(o.terrenos.length) - 1] };
+      const copia = fuentes.length && copiar() ? fuentes[U.random(fuentes.length) - 1] : null;
+      const h = { k: vc + "," + vf, c: vc, f: vf, mar, rio: 0, terreno: copia ? terrenoDeCelda(copia) : o.terrenos[U.random(o.terrenos.length) - 1] };
       Object.assign(h, centroHex(vc, vf, cfg));
       nuevas.set(h.k, h);
     }
@@ -6473,7 +6473,7 @@ window.Narrador = Narrador;
     }
     gen.extendidas = [...hechas];
     if (nuevos.length) App.partida.agregarVarios(lista, nuevos);
-    else App.partida.cambio();
+    else App.partida.change();
     return nuevos.length;
   }
 
@@ -6498,7 +6498,7 @@ window.Narrador = Narrador;
         if (adelante.some((h) => h.rio && h.rio !== rio.n)) { rio.fin = true; return; }   // se une a otro río
         const libres = adelante.filter((h) => !h.rio).sort((a, b) => avance(b) - avance(a));
         if (!libres.length) return;   // sigue abierto: crece cuando explores por ahí
-        const t = U.azar(10);
+        const t = U.random(10);
         const sig = libres[t <= 6 ? 0 : t <= 9 ? Math.min(1, libres.length - 1) : Math.min(2, libres.length - 1)];
         sig.rio = rio.n; rio.punta = sig.k; usar(rio.n);
       }
@@ -6516,13 +6516,13 @@ window.Narrador = Narrador;
       let prox = gen.proximoRio;
       if (!prox) {   // mapas viejos: el siguiente número después de los ríos que ya tienen nombre
         const re = new RegExp("^" + (g.rio.texto || T("app.rio")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " (\\d+)$");
-        prox = 1 + App.partida.lista(lista).reduce((m, x) => { const r = re.exec(x.nombre || ""); return r ? Math.max(m, Number(r[1])) : m; }, 0);
+        prox = 1 + App.partida.list(lista).reduce((m, x) => { const r = re.exec(x.nombre || ""); return r ? Math.max(m, Number(r[1])) : m; }, 0);
       }
       for (const h of nuevas.values()) {
-        if (h.mar || h.rio || (altos && !nac.includes(h.terreno)) || U.azar(1000) / 1000 > p) continue;
+        if (h.mar || h.rio || (altos && !nac.includes(h.terreno)) || U.random(1000) / 1000 > p) continue;
         const mar = mares.length ? mares.reduce((m, x) => (Math.hypot(x.x - h.x, x.y - h.y) < Math.hypot(m.x - h.x, m.y - h.y) ? x : m)) : null;
         let dx = mar ? mar.x - h.x : h.x - centro.x, dy = mar ? mar.y - h.y : h.y - centro.y;
-        if (!dx && !dy) { const ang = (U.azar(360) * Math.PI) / 180; dx = Math.cos(ang); dy = Math.sin(ang); }
+        if (!dx && !dy) { const ang = (U.random(360) * Math.PI) / 180; dx = Math.cos(ang); dy = Math.sin(ang); }
         const d = Math.hypot(dx, dy), n = prox++;
         h.rio = n;
         usar(n, h, g.rio.procedimiento && o.nivel === "completo" ? detalleDe(await App.motor.ejecutar(g.rio.procedimiento, { nivel: o.nivel })) : "");
@@ -6561,7 +6561,7 @@ window.Narrador = Narrador;
         if (ck && llegar && vs.indexOf(String((it.campos || {})[ck] || "")) < vs.indexOf(llegar)) it.campos = Object.assign({}, it.campos, { [ck]: llegar });
       }
     }
-    App.partida.cambio();
+    App.partida.change();
     return nuevas;
   }
 
@@ -6579,7 +6579,7 @@ window.Narrador = Narrador;
     const valores = (k) => ((def.campos[k] || {}).valores || []);
     const texto = (k, id) => (valores(k).find((v) => v.id === id) || { texto: id }).texto;
     const esTerreno = (id) => !!id && valores(ct).some((v) => v.id === id);
-    const nombrePorDefecto = [t0 && texto(ct, t0), p0 && texto(cp, p0)].filter(Boolean).map((x) => U.normalizar(x)).includes(U.normalizar(nombre));
+    const nombrePorDefecto = [t0 && texto(ct, t0), p0 && texto(cp, p0)].filter(Boolean).map((x) => U.normalizeText(x)).includes(U.normalizeText(nombre));
     campos = Object.assign({}, campos);
     if (p1 !== p0 && p1) {
       if (t1 === t0 && esTerreno(p1)) campos[ct] = p1;
@@ -6602,13 +6602,13 @@ window.Narrador = Narrador;
     while (x && !vistos.has(x.id)) {
       const cod = leerCodigo((x.campos || {})[def.mapa.campo]);
       if (cod) {
-        const k = cod.col + "," + cod.fila;
+        const k = cod.col + "," + cod.row;
         if (configMapa(lista).aqui !== k) await moverseA(lista, k);
         return;
       }
       vistos.add(x.id);
       const id = padre ? (x.campos || {})[padre] : null;
-      x = id ? App.partida.lista(lista).find((e) => e.id === id) : null;
+      x = id ? App.partida.list(lista).find((e) => e.id === id) : null;
     }
   }
 
@@ -6616,7 +6616,7 @@ window.Narrador = Narrador;
   function tamanoAsentamiento(g, texto) {
     const a = g.asentamiento;
     if (!a) return null;
-    const n = U.normalizar(texto);
+    const n = U.normalizeText(texto);
     for (const t of a.tamanos || []) {
       try { if (new RegExp(t.patron).test(n)) return t.tamano; } catch (e) { /* patrón mal escrito: se ignora */ }
     }
@@ -6682,7 +6682,7 @@ window.Narrador = Narrador;
 
   // A qué clase de rasgo corresponde un título (según los patrones `rasgos` del paquete; el primero que encaje).
   function rasgoPrincipal(g, titulo) {
-    const n = U.normalizar(titulo);
+    const n = U.normalizeText(titulo);
     for (const r of g.rasgos || []) {
       try { if (new RegExp(r.patron).test(n)) return r.tipo; } catch (e) { /* patrón mal escrito: se ignora */ }
     }
@@ -6714,7 +6714,7 @@ window.Narrador = Narrador;
       if (!g || !g.campo_terreno || !App.partida.datos.listas[lista]) continue;
       n += reclasificarRasgosMapa(lista, def, g);
       n += quitarCostaTierraAdentro(lista, def, g);
-      for (const it of App.partida.lista(lista)) {
+      for (const it of App.partida.list(lista)) {
         const t = it.generado && terrenoDelRasgo(def, it.campos);
         if (t && it.campos[g.campo_terreno] !== t && rasgoPrincipal(g, it.nombre) === t) { it.campos[g.campo_terreno] = t; n++; }
         // Casillas sin terreno cuyo rasgo sí es un terreno (ej. las de mar, de antes de que el mar fuera un terreno):
@@ -6752,7 +6752,7 @@ window.Narrador = Narrador;
       if (terrenos.includes(nuevo)) campos[ct] = nuevo;
       else {
         const cuenta = {};
-        for (const [c, f] of vecinasHex(cel.col, cel.fila, cfg)) {
+        for (const [c, f] of vecinasHex(cel.col, cel.row, cfg)) {
           const kv = c + "," + f, vec = celdas.get(kv);
           if (!vec || dudosas.has(kv)) continue;
           const t = String(((vec.items[0] || {}).campos || {})[ct] || "");
@@ -6790,7 +6790,7 @@ window.Narrador = Narrador;
     let pendientes = [...celdas].filter(([k, cel]) => {
       const it = cel.items[0];
       if (!it || !it.generado || terr(cel) !== costa || pisada(k)) return false;
-      return !vecinasHex(cel.col, cel.fila, cfg).some(([c, f]) => { const v = celdas.get(c + "," + f); return v && esMar(v); });
+      return !vecinasHex(cel.col, cel.row, cfg).some(([c, f]) => { const v = celdas.get(c + "," + f); return v && esMar(v); });
     });
     const nuevo = new Map();
     const cambiar = (k, cel, t) => {
@@ -6804,7 +6804,7 @@ window.Narrador = Narrador;
       const resto = [];
       for (const [k, cel] of pendientes) {
         const cuenta = {};
-        for (const [c, f] of vecinasHex(cel.col, cel.fila, cfg)) {
+        for (const [c, f] of vecinasHex(cel.col, cel.row, cfg)) {
           const kv = c + "," + f, v = celdas.get(kv), t = nuevo.get(kv) || (v ? terr(v) : "");
           if (deTierra(t)) cuenta[t] = (cuenta[t] || 0) + 1;
         }
@@ -6815,7 +6815,7 @@ window.Narrador = Narrador;
       if (resto.length === pendientes.length) {   // ninguna vecina de tierra: al azar entre los terrenos del generador
         const opciones = ((cfg.generacion || {}).terrenos || []).filter(deTierra);
         const lista0 = opciones.length ? opciones : ids.filter(deTierra);
-        for (const [k, cel] of resto) if (lista0.length) cambiar(k, cel, lista0[U.azar(lista0.length) - 1]);
+        for (const [k, cel] of resto) if (lista0.length) cambiar(k, cel, lista0[U.random(lista0.length) - 1]);
         break;
       }
       pendientes = resto;
@@ -6881,7 +6881,7 @@ window.Narrador = Narrador;
       // Las condiciones se evalúan como si la casilla ya existiera (con su código y el terreno de las vecinas, y lo demás por defecto).
       const ctxVacia = gen && valsTerreno.length ? { el: conCamposEfectivos(lista, { campos: { [def.mapa.campo]: cod, [gen.campo_terreno]: terrenoVecinas } }), aqui, conocida: true, mazmorra: "" } : null;
       let accionesVacia = ctxVacia ? (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i]).filter(([a]) => a.donde === "todas" && (!a.si || (() => {
-          try { return !!N.expresiones.evaluar(a.si, ctxVacia); } catch (e) { return false; }
+          try { return !!N.expressions.evaluate(a.si, ctxVacia); } catch (e) { return false; }
         })())) : [];
       // Solo van las que el paquete marca con `sin_anotar: true`; si ninguna lo marca, solo la primera (la principal).
       if (accionesVacia.some(([a]) => a.sin_anotar)) accionesVacia = accionesVacia.filter(([a]) => a.sin_anotar);
@@ -6914,7 +6914,7 @@ window.Narrador = Narrador;
           break;
         }
         const estado = cc && (cc.valores || []).find((v) => v.id === actual);
-        const dentro = Array.from(conDescendientes(lista, it.id)).filter((id) => id !== it.id).map((id) => App.partida.lista(lista).find((x) => x.id === id)).filter(Boolean);
+        const dentro = Array.from(conDescendientes(lista, it.id)).filter((id) => id !== it.id).map((id) => App.partida.list(lista).find((x) => x.id === id)).filter(Boolean);
         const abrir = '<button type="button" data-editar="' + esc(lista) + '" data-id="' + esc(it.id) + '">' + T("app.abrir_ficha") + "</button>";
         // Título, «Dentro: …» y (si hay varios lugares en la casilla) su «Abrir ficha», en la misma línea.
         h += '<div class="mapa-info-cab"><h3>' + esc(nombreVisible(lista, it)) + (estado && estado.id ? " <small>· " + esc(estado.texto) + "</small>" : "") + "</h3>" +
@@ -6939,7 +6939,7 @@ window.Narrador = Narrador;
       const entrarMz = ctxA.conocida ? celda.items.flatMap((it) => mazmorrasEn(lista, it)).map((x, _i, todas) =>
         '<button type="button"' + (mzNaranja ? ' class="primario"' : "") + ' data-entrar-mz="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.abre_la_ficha_de_la_mazmorra") + '">' + T("app.entrar_en_2") + " " + (todas.length > 1 ? N.language.quotes(esc(nombreVisible(lista, x))) : T("app.la_mazmorra")) + "</button>") : [];
       const acciones = (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i])
-        .filter(([a]) => (aqui || a.donde === "todas") && (!a.si || (() => { try { return !!N.expresiones.evaluar(a.si, ctxA); } catch (e) { return false; } })()));
+        .filter(([a]) => (aqui || a.donde === "todas") && (!a.si || (() => { try { return !!N.expressions.evaluate(a.si, ctxA); } catch (e) { return false; } })()));
       const naranja = destacadasCasilla(acciones.map(([a]) => a), ctxA);
       h += fila(acciones.map(([a, i], n) => '<button type="button"' + (naranja[n] ? ' class="primario"' : "") + ' data-accion-mapa="' + i + '"' + atributoTitulo(a.descripcion || "") + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(entrarMz, extras));
       if (acciones.length) h +=
@@ -6973,7 +6973,7 @@ window.Narrador = Narrador;
 
   // ---------- Archivos ----------
 
-  const descargar = U.descargar;
+  const descargar = U.download;
 
   let alElegirArchivo = null;
   function elegirArchivo(fn) {
@@ -6987,7 +6987,7 @@ window.Narrador = Narrador;
     const p = N.Partida.desdeJson(texto);
     const existe = N.Partida.abrir(p.datos.id);
     if (existe && !confirm(T("app.ya_tenes_una_partida_con_este", { nombre: existe.datos.nombre }))) {
-      p.datos.id = U.nuevoId();
+      p.datos.id = U.newId();
       p.datos.nombre += " " + T("app.copia");
     }
     usarPartida(p);
@@ -6999,29 +6999,29 @@ window.Narrador = Narrador;
   // Si dos opciones se llaman igual (ej. «Nueva escena» en dos paquetes), queda la del último paquete, como con las intenciones.
   function comandosDisponibles() {
     const res = new Map();
-    const poner = (texto, item) => { const k = U.normalizar(texto); if (k) res.set(k, Object.assign({ texto }, item)); };
+    const poner = (texto, item) => { const k = U.normalizeText(texto); if (k) res.set(k, Object.assign({ texto }, item)); };
     for (const t of Object.values(App.contenido.tablas)) {
       poner(t.nombre, { id: t.id, tipo: "tabla" });
-      for (const s of t.sinonimos || []) if (!res.has(U.normalizar(s))) res.set(U.normalizar(s), { texto: t.nombre, id: t.id, tipo: "tabla", alias: s });
+      for (const s of t.sinonimos || []) if (!res.has(U.normalizeText(s))) res.set(U.normalizeText(s), { texto: t.nombre, id: t.id, tipo: "tabla", alias: s });
     }
     for (const a of App.contenido.interprete.atajos) poner(a.texto, { atajo: a, tipo: T("app.menu_2") });
     return res;
   }
   // El comando escrito: igual (sin mayúsculas ni tildes) a una opción o tabla; si no, la única que empieza así.
   function buscarComando(q) {
-    const n = U.normalizar(String(q || "").trim()).replace(/_/g, " ");
+    const n = U.normalizeText(String(q || "").trim()).replace(/_/g, " ");
     if (!n) return null;
     const todos = comandosDisponibles();
     if (todos.has(n)) return todos.get(n);
-    const empiezan = [...new Map([...todos.values()].filter((x) => U.normalizar(x.texto).startsWith(n)).map((x) => [x.atajo ? "a:" + x.texto : "t:" + x.id, x])).values()];
+    const empiezan = [...new Map([...todos.values()].filter((x) => U.normalizeText(x.texto).startsWith(n)).map((x) => [x.atajo ? "a:" + x.texto : "t:" + x.id, x])).values()];
     return empiezan.length === 1 ? empiezan[0] : null;
   }
   // Para el autocompletado: los nombres que empiezan así (o tienen una palabra que empieza así), sin repetir.
   function comandosQueEmpiezan(q) {
-    const n = U.normalizar(q).replace(/_/g, " ");
+    const n = U.normalizeText(q).replace(/_/g, " ");
     const vistos = new Set(), res = [];
     for (const x of comandosDisponibles().values()) {
-      const t = U.normalizar(x.texto);
+      const t = U.normalizeText(x.texto);
       if (vistos.has(t)) continue;
       const orden = t.startsWith(n) ? 0 : t.split(/\s+/).some((p) => p.startsWith(n)) ? 1 : -1;
       if (orden < 0) continue;
@@ -7052,13 +7052,13 @@ window.Narrador = Narrador;
     if (campo.id !== "texto-entrada" || !texto.startsWith(">")) return false;
     const m = /^(>>?)(\s?)([^:\n]*)$/.exec(texto.slice(0, pos));
     if (!m) return false;
-    const q = U.normalizar(m[3].trim());
+    const q = U.normalizeText(m[3].trim());
     if (m[1] === ">" && m[2] && !q) return false; // «> » a secas: ya eligió la escena, no reabrir la lista
     const hallados = [];
     for (const n of App.partida.notasContexto()) {
       const t = String(n.titulo || "").trim();
       if (!t) continue;
-      const nt = U.normalizar(t);
+      const nt = U.normalizeText(t);
       const orden = nt.startsWith(q) ? 0 : nt.split(/\s+/).some((p) => p.startsWith(q)) ? 1 : -1;
       if (orden >= 0) hallados.push({ t, orden });
     }
@@ -7066,11 +7066,11 @@ window.Narrador = Narrador;
     const esc0 = m[1] === ">" ? App.partida.escenaActual() : null;
     const tEsc = esc0 && esc0.abierta ? T("app.escena_2", { numero: esc0.numero }) : "";
     if (tEsc) {
-      const nt = U.normalizar(tEsc);
+      const nt = U.normalizeText(tEsc);
       const orden = nt.startsWith(q) ? 0 : nt.split(/\s+/).some((p) => p.startsWith(q)) ? 1 : -1;
       if (orden >= 0) hallados.push({ t: tEsc, orden: -1, escena: true });
     }
-    if (!hallados.length || (hallados.length === 1 && U.normalizar(hallados[0].t) === q)) return false;
+    if (!hallados.length || (hallados.length === 1 && U.normalizeText(hallados[0].t) === q)) return false;
     hallados.sort((a, b) => a.orden - b.orden);
     AC.campo = campo; AC.desde = 0; AC.items = hallados.map((h) => h.t); AC.tipos = hallados.map((h) => h.escena ? T("app.nota_de_la_escena") : "contexto"); AC.idx = 0;
     AC.valores = null;
@@ -7105,7 +7105,7 @@ window.Narrador = Narrador;
     if (campo.id === "texto-entrada" && texto.startsWith("$") && pos >= 1 && !texto.slice(0, pos).includes("\n")) {
       const consulta = texto.slice(1, pos);
       const hallados = comandosQueEmpiezan(consulta);
-      if (!hallados.length || (hallados.length === 1 && U.normalizar(hallados[0].nombre) === U.normalizar(consulta.trim()))) return acCerrar();
+      if (!hallados.length || (hallados.length === 1 && U.normalizeText(hallados[0].nombre) === U.normalizeText(consulta.trim()))) return acCerrar();
       AC.campo = campo; AC.desde = 0; AC.items = hallados.map((h) => h.nombre); AC.tipos = hallados.map((h) => h.tipo); AC.idx = 0;
       return acPintar();
     }
@@ -7118,16 +7118,16 @@ window.Narrador = Narrador;
     }
     const consulta = texto.slice(i + 1, pos);
     if (/^\s/.test(consulta)) return acCerrar();
-    const lista = marcas[texto[i]], q = U.normalizar(consulta);
+    const lista = marcas[texto[i]], q = U.normalizeText(consulta);
     const hallados = [];
-    for (const el of App.partida.lista(lista)) {
-      const nombres = [el.nombre].concat(App.partida.aliasDe ? App.partida.aliasDe(lista, el) : []).map((n) => U.normalizar(String(n)));
+    for (const el of App.partida.list(lista)) {
+      const nombres = [el.nombre].concat(App.partida.aliasDe ? App.partida.aliasDe(lista, el) : []).map((n) => U.normalizeText(String(n)));
       const empieza = nombres.some((n) => n.startsWith(q));
       const contiene = !empieza && nombres.some((n) => n.split(/\s+/).some((p) => p.startsWith(q)));
       if (empieza || contiene) hallados.push({ nombre: el.nombre, orden: (el.cerrado ? 2 : 0) + (empieza ? 0 : 1), cerrado: !!el.cerrado });
     }
     // Si ya está escrito completo (y es lo único), no hace falta seguir ofreciéndolo.
-    if (!hallados.length || (hallados.length === 1 && U.normalizar(hallados[0].nombre) === q)) return acCerrar();
+    if (!hallados.length || (hallados.length === 1 && U.normalizeText(hallados[0].nombre) === q)) return acCerrar();
     hallados.sort((a, b) => a.orden - b.orden);
     AC.campo = campo; AC.desde = i; AC.items = hallados.map((h) => h.nombre); AC.idx = 0;
     AC.cerrados = hallados.map((h) => h.cerrado);
@@ -7523,7 +7523,7 @@ window.Narrador = Narrador;
       const s = ev.target;
       if (!s || !s.dataset || !s.dataset.perezoso) return;
       const lista = s.dataset.campoLista, def = App.contenido.estado.listas[lista], cd = def && def.campos[s.dataset.campo];
-      const el = cd && App.partida.lista(lista).find((x) => x.id === s.dataset.id);
+      const el = cd && App.partida.list(lista).find((x) => x.id === s.dataset.id);
       if (!el) return;
       const tmp = document.createElement("div");
       tmp.innerHTML = selectCampo(s.dataset.campo, cd, (el.campos || {})[s.dataset.campo], "", true, { lista, id: el.id }, false);
@@ -7770,19 +7770,19 @@ window.Narrador = Narrador;
       const t = ev.target;
       if (!t || !t.matches) return;
       if (t.matches("[data-as-espacio-de]")) {   // mover un punto de interés a otro espacio del plano
-        const padre = App.partida.lista(t.dataset.lista).find((x) => x.id === t.dataset.padre), n = Number(t.value);
+        const padre = App.partida.list(t.dataset.lista).find((x) => x.id === t.dataset.padre), n = Number(t.value);
         const es = padre && n && espaciosDeAsentamiento(t.dataset.lista, padre);
-        if (es && N.asentamiento.mover(es.plano, t.dataset.asEspacioDe, n, es.pt.vivos.map((x) => x.id))) { App.as = Object.assign(App.as || {}, { resaltar: n }); App.partida.cambio(); }
+        if (es && N.asentamiento.mover(es.plano, t.dataset.asEspacioDe, n, es.pt.vivos.map((x) => x.id))) { App.as = Object.assign(App.as || {}, { resaltar: n }); App.partida.change(); }
         return;
       }
       if (t.matches("[data-mz-punto-de]")) {   // ligar un punto de interés a otra sala del plano de su mazmorra
         const [m, e] = t.value ? t.value.split("|") : [null, null];
-        if (N.mazmorra.ligarPunto(App.partida.datos, t.dataset.mzPuntoDe, m, e)) App.partida.cambio();
+        if (N.mazmorra.ligarPunto(App.partida.datos, t.dataset.mzPuntoDe, m, e)) App.partida.change();
         return;
       }
       if (t.matches("[data-mz-nota]")) {   // notas del jugador en una sala o pasillo del plano
-        const mp = N.mazmorra.buscar(App.partida.datos, t.dataset.mapa), ne = mp && mp.elementos.find((x) => String(x.id) === t.dataset.mzNota);
-        if (ne) { if (t.value.trim()) ne.nota = t.value; else delete ne.nota; App.partida.cambio(); }
+        const mp = N.mazmorra.find(App.partida.datos, t.dataset.mapa), ne = mp && mp.elementos.find((x) => String(x.id) === t.dataset.mzNota);
+        if (ne) { if (t.value.trim()) ne.nota = t.value; else delete ne.nota; App.partida.change(); }
         return;
       }
       if (t.matches("[data-as-nota]")) {   // notas de un punto de interés, desde el plano del asentamiento
@@ -7804,8 +7804,8 @@ window.Narrador = Narrador;
       }
       const mzFoto = ev.target.closest("[data-mz-abrir]");
       if (mzFoto) {
-        const st = N.mazmorra.estado(App.partida.datos);
-        if (N.mazmorra.buscar(App.partida.datos, mzFoto.dataset.mzAbrir)) { st.actual = mzFoto.dataset.mzAbrir; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
+        const st = N.mazmorra.state(App.partida.datos);
+        if (N.mazmorra.find(App.partida.datos, mzFoto.dataset.mzAbrir)) { st.actual = mzFoto.dataset.mzAbrir; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
         return;
       }
       const mzFi = ev.target.closest(".mz-lienzo [data-mz-ficha], .as-lienzo [data-mz-ficha]");
@@ -7839,7 +7839,7 @@ window.Narrador = Narrador;
       const esp = ev.target.closest && ev.target.closest(".as-ocupado[data-as-espacio]");
       if (esp && App.as) {   // un punto de interés en el plano: abre su ficha
         const pl = N.asentamiento.deLugar(App.partida.datos, App.as.id), pid = pl && pl.espacios && pl.espacios[esp.dataset.asEspacio];
-        const pel = pid && App.partida.lista(App.as.lista).find((x) => x.id === pid);
+        const pel = pid && App.partida.list(App.as.lista).find((x) => x.id === pid);
         if (pel) { ev.preventDefault(); clicPuntoDeInteres(App.as.lista, pel, pl); return; }
       }
       const ab = ev.target.closest("[data-abrir-tabla]");
@@ -7864,7 +7864,7 @@ window.Narrador = Narrador;
       }
       if (d.int !== undefined) {   // plano interior de un punto de interés (botones de su ficha)
         ev.preventDefault();
-        const el = App.partida.lista(d.lista).find((x) => x.id === d.id);
+        const el = App.partida.list(d.lista).find((x) => x.id === d.id);
         if (!el || App.ocupado) return;
         if (d.int === "otro" && !confirm(T("app.tirar_otro_interior_para_el_de", { nombreVisible: nombreVisible(d.lista, el) }))) return;
         if (d.int === "abrir") { abrirInterior(d.lista, el); return; }
@@ -7913,7 +7913,7 @@ window.Narrador = Narrador;
           asRe(d.as === "oquitar" ? { osel: null, msg: T("app.quitado_se_puede_deshacer_desde_piezas") } : {});
           return;
         }
-        const el = App.partida.lista(d.lista).find((x) => x.id === d.id);
+        const el = App.partida.list(d.lista).find((x) => x.id === d.id);
         if (!el) return;
         if (d.as === "otro" && !confirm(T("app.tirar_otro_plano_para_el_de", { nombreVisible: nombreVisible(d.lista, el) }))) return;
         if (d.as === "generar" || d.as === "otro") generarPlanoAsentamiento(d.lista, el);
@@ -7933,19 +7933,19 @@ window.Narrador = Narrador;
         ev.preventDefault();
         const MZ = N.mazmorra, datos = App.partida.datos, mp = MZ.current(datos);
         if (d.mz === "abrir") { dialogoMazmorra({ libre: false }); ajustarMazmorra(); }
-        else if (d.mz === "plano") { const st = MZ.estado(datos); if (MZ.buscar(datos, d.id)) { st.actual = d.id; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); } }
+        else if (d.mz === "plano") { const st = MZ.state(datos); if (MZ.find(datos, d.id)) { st.actual = d.id; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); } }
         else if (d.mz === "ver-punto") {   // desde la ficha de un punto de interés: el plano con su sala elegida
           const p = MZ.puntoDe(datos, d.id);
-          if (p) { MZ.estado(datos).actual = p.mapa.id; App.partida.save(); dialogoMazmorra({ sel: p.el.id, libre: false }); }
+          if (p) { MZ.state(datos).actual = p.mapa.id; App.partida.save(); dialogoMazmorra({ sel: p.el.id, libre: false }); }
         }
         else if (d.mz === "ficha") {
-          const el = App.partida.lista(d.lista).find((x) => x.id === d.id);
-          if (el) { const m = MZ.deLugar(datos, el, true); const st = MZ.estado(datos); st.actual = m.id; st.visto = el.id; App.partida.save(); dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
+          const el = App.partida.list(d.lista).find((x) => x.id === d.id);
+          if (el) { const m = MZ.deLugar(datos, el, true); const st = MZ.state(datos); st.actual = m.id; st.visto = el.id; App.partida.save(); dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
         }
         else if (d.mz === "nivel") {
-          const dest = mp && MZ.niveles(datos, mp).find((x) => (x.nivel || 0) === (mp.nivel || 0) + Number(d.dir));
+          const dest = mp && MZ.levels(datos, mp).find((x) => (x.nivel || 0) === (mp.nivel || 0) + Number(d.dir));
           // Cambiar de nivel no toca el zoom: se marca el nivel como ya ajustado para que no se reajuste solo.
-          if (dest) { MZ.estado(datos).actual = dest.id; App.partida.save(); dialogoMazmorra({ sel: null, ajusteMapa: dest.id, ajusteCant: MZ.vista(datos, dest).elementos.length }); }
+          if (dest) { MZ.state(datos).actual = dest.id; App.partida.save(); dialogoMazmorra({ sel: null, ajusteMapa: dest.id, ajusteCant: MZ.vista(datos, dest).elementos.length }); }
         }
         else if (d.mz === "deshacer") { const ok = mp && MZ.deshacer(mp); App.partida.save(); dialogoMazmorra({ sel: null, msg: ok ? T("app.se_deshizo_la_ultima_colocacion") : T("app.no_hay_nada_que_deshacer") }); repintarDiarioQuieto(); }
         else if (d.mz === "puerta-mover" || d.mz === "puerta-secreta" || d.mz === "puerta-quitar") {
@@ -7958,7 +7958,7 @@ window.Narrador = Narrador;
           else { if (mp && MZ.quitarPuerta(mp, px, py, pd, !!d.abierta)) App.partida.save(); dialogoMazmorra({ psel: null, msg: d.abierta ? T("app.quedo_un_paso_abierto_sin_puerta") : T("app.puerta_quitada_se_puede_deshacer") }); }
           repintarDiarioQuieto();
         }
-        else if (d.mz === "borrar") { if (mp && MZ.borrar(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({ sel: null, msg: T("app.quitado_del_mapa_se_puede_deshacer") }); repintarDiarioQuieto(); }
+        else if (d.mz === "borrar") { if (mp && MZ.remove(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({ sel: null, msg: T("app.quitado_del_mapa_se_puede_deshacer") }); repintarDiarioQuieto(); }
         else if (d.mz === "mover") { if (mp && MZ.mover(mp, Number(d.id), Number(d.dx), Number(d.dy))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
         else if (d.mz === "girar") { if (mp && MZ.girar(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
         else if (d.mz === "tamano") {
@@ -7968,7 +7968,7 @@ window.Narrador = Narrador;
           repintarDiarioQuieto();
         }
         else if (d.mz === "pieza") {
-          const pz = ((piezasMazmorra(mp && N.interior && N.interior.es(datos, mp))[Number(d.g)] || [])[1] || [])[Number(d.i)];
+          const pz = ((piezasMazmorra(mp && N.interior && N.interior.is(datos, mp))[Number(d.g)] || [])[1] || [])[Number(d.i)];
           dialogoMazmorra({ pieza: pz && !(App.mz.pieza && App.mz.pieza.nombre === pz.nombre) ? pz : null });
         }
         else if (d.mz === "pieza-no") dialogoMazmorra({ pieza: null });
@@ -7994,7 +7994,7 @@ window.Narrador = Narrador;
         else if (d.cx === "abrir") dialogoConexiones(d.lista ? { centro: { lista: d.lista, id: d.id }, resultado: null } : { resultado: null });
         else if (d.cx === "centrar") dialogoConexiones({ centro: { lista: d.lista, id: d.id }, resultado: null });
         else if (d.cx === "ficha") { if (App.cx && App.cx.centro) dialogoEditar(App.cx.centro.lista, App.cx.centro.id); }
-        else if (d.cx === "borrar") { CX.borrar(App.partida, d.id); dialogoConexiones({ resultado: null, msg: T("app.conexion_quitada") }); }
+        else if (d.cx === "borrar") { CX.remove(App.partida, d.id); dialogoConexiones({ resultado: null, msg: T("app.conexion_quitada") }); }
         else if (d.cx === "elegir") { elegirPorConexion(); dialogoConexiones(); }
         return;
       }
@@ -8025,7 +8025,7 @@ window.Narrador = Narrador;
           for (const m of r.marcas) App.partida.mencionar(m.lista, m.nombre);
           // Si el registro tiene esa misma nota, también queda con los símbolos.
           const ent = App.partida.datos.diario.slice().reverse().find((x) => x.tipo === "contexto" && x.notaId === n.id && x.texto === antes);
-          if (ent) { ent.texto = r.texto; App.partida.cambio(); pintarDiario(); }
+          if (ent) { ent.texto = r.texto; App.partida.change(); pintarDiario(); }
         }
         dialogoContexto({ msg: T("app.simbolos_agregados_2") });
       }
@@ -8046,7 +8046,7 @@ window.Narrador = Narrador;
       else if (d.vistaAtajos !== undefined) cambiarVistaAtajos(d.vistaAtajos);
       else if (d.retirar !== undefined) {
         const e = App.partida.entradaDiario(d.retirar);
-        if (e && e.interp && !App.ocupado) ejecutarInterp(U.clonar(e.interp), { reemplaza: e.id, forzar: true });
+        if (e && e.interp && !App.ocupado) ejecutarInterp(U.clone(e.interp), { reemplaza: e.id, forzar: true });
       }
       else if (d.aprender !== undefined) cambiarAprendizaje(d.aprender, d.valor === "1");
       else if (d.editarNota !== undefined) abrirEditorNota(d.editarNota, "editar");
@@ -8065,7 +8065,7 @@ window.Narrador = Narrador;
           // Con el nombre de hoy de cada elemento nombrado (por si se renombró después de dejar el botón).
           const parametros = Object.assign({}, bt.parametros);
           for (const [k, r] of Object.entries(bt.refs || {})) {
-            const el = App.partida.lista(r.lista).find((x) => x.id === r.id);
+            const el = App.partida.list(r.lista).find((x) => x.id === r.id);
             if (el) parametros[k] = App.partida.nombreUnico(r.lista, el);
           }
           // Lo escrito en el cuadro del grupo (`con_texto`), si hay: va arriba del resultado, como lo que hace el jugador.
@@ -8092,7 +8092,7 @@ window.Narrador = Narrador;
         // la anterior queda tachada, como al corregir la etiqueta.
         const e = App.partida.entradaDiario(d.reroll);
         if (e && e.interp && !App.ocupado) {
-          const it = U.clonar(e.interp);
+          const it = U.clone(e.interp);
           it.contexto = null; // la nota previa ya está en el diario: no repetirla
           const enPlano = !!(e.mazmorra && N.mazmorra && N.mazmorra.deshacible(App.partida.datos, e.mazmorra));
           // Lo escrito en los carteles de texto vuelve precargado, y lo que la tirada marcó para mantener se mantiene.
@@ -8117,10 +8117,10 @@ window.Narrador = Narrador;
       else if (d.barra !== undefined) moverBarra(d.barra, d.id, d.campo, Number(d.delta));
       else if (d.valor !== undefined) {
         const def = App.contenido.estado.valores[d.valor];
-        App.partida.fijarValor(d.valor, App.partida.valor(d.valor, def) + Number(d.delta), def);
+        App.partida.fijarValor(d.valor, App.partida.value(d.valor, def) + Number(d.delta), def);
       }
       else if (d.cerrar !== undefined) {
-        const el = App.partida.lista(d.cerrar).find((x) => x.id === d.id);
+        const el = App.partida.list(d.cerrar).find((x) => x.id === d.id);
         App.partida.editar(d.cerrar, d.id, { cerrado: !el.cerrado });
       }
       else if (d.editar !== undefined) dialogoEditar(d.editar, d.id);
@@ -8139,11 +8139,11 @@ window.Narrador = Narrador;
       else if (d.accion === "guias") N.ayuda.dialogo();
       else if (d.accion === "exportar") {
         const n = App.partida.datos.nombre.replace(/[^\p{L}\p{N}_-]+/gu, "-");
-        descargar("the-adventure-table-" + n + "-" + new Date().toISOString().slice(0, 10) + ".json", App.partida.exportar());
+        descargar("the-adventure-table-" + n + "-" + new Date().toISOString().slice(0, 10) + ".json", App.partida.exportGame());
       }
-      else if (d.accion === "exportar-aprendizaje") descargar("the-adventure-table-correcciones-" + (N.language.partida === "es" ? "" : N.language.partida + "-") + new Date().toISOString().slice(0, 10) + ".json", N.aprendizaje.exportar());
-      else if (d.accion === "olvidar-todo") { if (confirm(T("app.olvidar_todas_las_correcciones"))) { N.aprendizaje.borrarTodo(); dialogoOpciones(); } }
-      else if (d.olvidar) { N.aprendizaje.borrar(d.olvidar); dialogoOpciones(); }
+      else if (d.accion === "exportar-aprendizaje") descargar("the-adventure-table-correcciones-" + (N.language.partida === "es" ? "" : N.language.partida + "-") + new Date().toISOString().slice(0, 10) + ".json", N.learning.exportGame());
+      else if (d.accion === "olvidar-todo") { if (confirm(T("app.olvidar_todas_las_correcciones"))) { N.learning.deleteAll(); dialogoOpciones(); } }
+      else if (d.olvidar) { N.learning.remove(d.olvidar); dialogoOpciones(); }
       else if (d.accion === "importar-partida") elegirArchivo((t) => importarPartida(t));
       else if (d.accion === "importar-paquete") elegirArchivo((t) => {
         const p = N.paquetes.importar(t);
@@ -8153,9 +8153,9 @@ window.Narrador = Narrador;
         dialogoPaquetes();
       });
       else if (d.abrirPartida) { usarPartida(N.Partida.abrir(d.abrirPartida)); cerrarDialogo(); }
-      else if (d.respaldoPartida) { const t = N.almacen.leer("narrador.respaldo." + d.respaldoPartida); if (t) descargar("narrador-copia-de-antes-" + d.respaldoPartida + ".json", t); }
+      else if (d.respaldoPartida) { const t = N.storage.read("narrador.respaldo." + d.respaldoPartida); if (t) descargar("narrador-copia-de-antes-" + d.respaldoPartida + ".json", t); }
       else if (d.borrarPartida) {
-        if (confirm(T("app.mandar_esta_partida_a_la_papelera"))) { N.Partida.borrar(d.borrarPartida); liberado(); }
+        if (confirm(T("app.mandar_esta_partida_a_la_papelera"))) { N.Partida.remove(d.borrarPartida); liberado(); }
       }
       else if (d.restaurarPapelera) {
         if (!N.Partida.restaurar(d.restaurarPapelera)) alert(T("app.no_se_pudo_restaurar_ya_hay"));
@@ -8177,17 +8177,17 @@ window.Narrador = Narrador;
       else if (d.moverPartida) moverPartida(d.moverPartida, d.a);
       else if (d.elegirCarpeta !== undefined) elegirCarpeta();
       else if (d.permisoCarpeta !== undefined) darPermisoCarpeta();
-      else if (d.reintentarGuardado !== undefined) N.almacen.reintentar();
-      else if (d.olvidarCarpeta !== undefined) N.almacen.olvidarCarpeta().then(() => dialogoPartidas(), (e) => alert(e.message));
+      else if (d.reintentarGuardado !== undefined) N.storage.reintentar();
+      else if (d.olvidarCarpeta !== undefined) N.storage.olvidarCarpeta().then(() => dialogoPartidas(), (e) => alert(e.message));
       else if (d.borrarRespaldo !== undefined) {
-        if (confirm(T("app.borrar_la_copia_de_antes_del"))) { N.almacen.quitar("narrador.respaldo." + d.borrarRespaldo); liberado(); }
+        if (confirm(T("app.borrar_la_copia_de_antes_del"))) { N.storage.quitar("narrador.respaldo." + d.borrarRespaldo); liberado(); }
       }
       else if (d.borrarAprendizaje !== undefined) {
-        if (confirm(T("app.borrar_lo_aprendido_de_tus_correcciones"))) { N.almacen.quitar(d.borrarAprendizaje); liberado(); }
+        if (confirm(T("app.borrar_lo_aprendido_de_tus_correcciones"))) { N.storage.quitar(d.borrarAprendizaje); liberado(); }
       }
       else if (d.verEspacio !== undefined) { dialogoPartidas(); const e = $("#espacio-usado"); if (e) { e.open = true; e.scrollIntoView({ block: "start" }); } }
       else if (d.editarPaquete) abrirEditorPaquete(d.editarPaquete);
-      else if (d.exportarPaquete) descargar(d.exportarPaquete + ".js", N.paquetes.exportar(d.exportarPaquete), "text/javascript");
+      else if (d.exportarPaquete) descargar(d.exportarPaquete + ".js", N.paquetes.exportGame(d.exportarPaquete), "text/javascript");
       else if (d.restaurarPaquete) {
         if (confirm(T("app.descartar_tu_version_de_y_volver", { restaurarPaquete: d.restaurarPaquete }))) {
           N.paquetes.restaurar(d.restaurarPaquete);
@@ -8266,7 +8266,7 @@ window.Narrador = Narrador;
         }
       }
       else if (d.accionFicha !== undefined) {
-        const def = App.contenido.estado.listas[d.lista], el = App.partida.lista(d.lista).find((x) => x.id === d.id);
+        const def = App.contenido.estado.listas[d.lista], el = App.partida.list(d.lista).find((x) => x.id === d.id);
         const a = def && (def.acciones || [])[Number(d.accionFicha)];
         const caja = b.closest(".acciones-ficha-caja"), nota = caja && caja.querySelector("[data-nota-accion]");
         if (a && el && !App.ocupado) { cerrarDialogo(); lanzarAccionFicha(d.lista, el, a, nota ? nota.value : ""); }
@@ -8283,10 +8283,10 @@ window.Narrador = Narrador;
       }
       else if (d.entrarMz !== undefined) {
         // «Entrar en la mazmorra» (desde la casilla del mapa): la ficha de la mazmorra y, encima, su plano.
-        const el = App.partida.lista(d.entrarMz).find((x) => x.id === d.id);
+        const el = App.partida.list(d.entrarMz).find((x) => x.id === d.id);
         if (el) {
           dialogoEditar(d.entrarMz, el.id);
-          const m = N.mazmorra.deLugar(App.partida.datos, el, true), st = N.mazmorra.estado(App.partida.datos);
+          const m = N.mazmorra.deLugar(App.partida.datos, el, true), st = N.mazmorra.state(App.partida.datos);
           st.actual = m.id; st.visto = el.id;
           // Al entrar por primera vez, el jugador queda en lo primero que se ve del plano de entrada (la entrada).
           const raiz = N.mazmorra.raiz(App.partida.datos, m);
@@ -8324,14 +8324,14 @@ window.Narrador = Narrador;
         if (m) {
           const lista = m.dataset.lista, cfg = configMapa(lista), l = cfg.ultimoLote;
           const n = App.partida.quitarLote(lista, d.deshacerOk);
-          if (N.mazmorra) N.mazmorra.quitarGenerados(App.partida.datos, d.deshacerOk, (id) => App.partida.lista(lista).some((x) => x.id === id));
+          if (N.mazmorra) N.mazmorra.quitarGenerados(App.partida.datos, d.deshacerOk, (id) => App.partida.list(lista).some((x) => x.id === id));
           // Se vuelve al tamaño de mapa y a la configuración de generación que había antes (o a ninguno). La ubicación (📍)
           // vuelve a la de por defecto solo si su casilla era de lo deshecho.
           if (l && l.tamAntes) cfg.tam = l.tamAntes; else delete cfg.tam;
           if (l && l.generacionAntes) cfg.generacion = l.generacionAntes; else delete cfg.generacion;
           delete cfg.ultimoLote;
           if (!cfg.aqui || !celdasMapa(lista).celdas.has(cfg.aqui)) { delete cfg.aqui; delete cfg.aquiId; }
-          App.partida.cambio();
+          App.partida.change();
           dialogoMapa(lista, null, n ? T("app.se_borraron_casilla_s_y_el", { n }) : T("app.se_quito_el_mapa_generado"));
         }
       }
@@ -8371,7 +8371,7 @@ window.Narrador = Narrador;
         reconstruir();
         dialogoPaquetes();
       } else if (t.dataset.mzMapa !== undefined) {
-        N.mazmorra.estado(App.partida.datos).actual = t.value;
+        N.mazmorra.state(App.partida.datos).actual = t.value;
         App.partida.save();
         dialogoMazmorra({ sel: null });
       } else if (t.dataset.cxCentro !== undefined) {
@@ -8394,7 +8394,7 @@ window.Narrador = Narrador;
         dialogoTablas(t.value);
       } else if (t.dataset.mapaCfg) {
         const m = t.closest(".dlg-mapa");
-        if (m) { configMapa(m.dataset.lista)[t.dataset.mapaCfg] = t.type === "checkbox" ? t.checked : t.value; App.partida.cambio(); dialogoMapa(m.dataset.lista, m.dataset.sel); }
+        if (m) { configMapa(m.dataset.lista)[t.dataset.mapaCfg] = t.type === "checkbox" ? t.checked : t.value; App.partida.change(); dialogoMapa(m.dataset.lista, m.dataset.sel); }
       } else if (t.dataset.mapaVisto) {
         // Descubrir al recorrer: cambiar a mano qué se sabe de una casilla.
         const m = t.closest(".dlg-mapa");
@@ -8402,25 +8402,25 @@ window.Narrador = Narrador;
           const cfg = configMapa(m.dataset.lista);
           cfg.conocidas = cfg.conocidas || {};
           if (t.value) cfg.conocidas[t.dataset.mapaVisto] = t.value; else delete cfg.conocidas[t.dataset.mapaVisto];
-          App.partida.cambio();
+          App.partida.change();
           dialogoMapa(m.dataset.lista, m.dataset.sel);
         }
       } else if (t.dataset.mapaSaber) {
         // Cambiar qué se sabe de una casilla desde el mapa.
         const m = t.closest(".dlg-mapa");
         const def = m && App.contenido.estado.listas[m.dataset.lista];
-        const el = def && App.partida.lista(m.dataset.lista).find((x) => x.id === t.dataset.mapaSaber);
+        const el = def && App.partida.list(m.dataset.lista).find((x) => x.id === t.dataset.mapaSaber);
         if (el) {
           App.partida.editar(m.dataset.lista, el.id, { campos: Object.assign({}, el.campos, { [def.mapa.color_por]: t.value }) });
           dialogoMapa(m.dataset.lista, m.dataset.sel);
         }
       } else if (t.dataset.relLista) {
         // Relación cambiada desde el panel (ej. la de un PNJ con el único PJ): ofrece lo mismo en la otra ficha.
-        const lista = t.dataset.relLista, el = App.partida.lista(lista).find((x) => x.id === t.dataset.id);
+        const lista = t.dataset.relLista, el = App.partida.list(lista).find((x) => x.id === t.dataset.id);
         const cd = el && ((App.contenido.estado.listas[lista] || {}).campos || {})[t.dataset.campo];
         if (el && cd) {
           const antes = Object.assign({}, el.campos || {});
-          const rel = Object.assign({}, U.esObjeto(antes[t.dataset.campo]) ? antes[t.dataset.campo] : {});
+          const rel = Object.assign({}, U.isObject(antes[t.dataset.campo]) ? antes[t.dataset.campo] : {});
           if (t.value === String(cd.defecto || "")) delete rel[t.dataset.con]; else rel[t.dataset.con] = t.value;
           const campos = Object.assign({}, el.campos, { [t.dataset.campo]: rel });
           App.partida.editar(lista, el.id, { nombre: el.nombre, campos });
@@ -8429,7 +8429,7 @@ window.Narrador = Narrador;
         }
       } else if (t.dataset.campoLista) {
         // Campo editado desde el panel (ej. el tipo de un lugar).
-        const el = App.partida.lista(t.dataset.campoLista).find((x) => x.id === t.dataset.id);
+        const el = App.partida.list(t.dataset.campoLista).find((x) => x.id === t.dataset.id);
         if (el) {
           const sinc = seguirTerreno(t.dataset.campoLista, el, el.campos || {}, Object.assign({}, el.campos, { [t.dataset.campo]: t.value }), el.nombre);
           App.partida.editar(t.dataset.campoLista, el.id, { nombre: sinc.nombre, campos: sinc.campos });
@@ -8598,7 +8598,7 @@ window.Narrador = Narrador;
         if (nombre) {
           App.partida.add(lista, { nombre, campos: { [App.contenido.estado.listas[lista].mapa.campo]: f.dataset.codigo } });
           const cod = leerCodigo(f.dataset.codigo);
-          dialogoMapa(lista, cod.col + "," + cod.fila);
+          dialogoMapa(lista, cod.col + "," + cod.row);
         }
       } else if (f.id === "form-registro") {
         ev.preventDefault();
@@ -8608,7 +8608,7 @@ window.Narrador = Narrador;
         if (campoNuevo) campoNuevo.focus();
       } else if (f.id === "form-editar") {
         ev.preventDefault();
-        const el = App.partida.lista(f.dataset.lista).find((x) => x.id === f.dataset.id);
+        const el = App.partida.list(f.dataset.lista).find((x) => x.id === f.dataset.id);
         const antes = el ? el.campos || {} : {};
         const sinc = seguirTerreno(f.dataset.lista, el, antes, Object.assign({}, antes, leerCampos(f, f.dataset.lista)), f.nombre.value.trim());
         const campos = sinc.campos;
@@ -8639,12 +8639,12 @@ window.Narrador = Narrador;
         });
         // Lo sumado a la ficha de otro que lo nombra (cuadros «fanot-» y «freg-»): se corrige en esa ficha.
         f.querySelectorAll('textarea[name^="fanot-"]').forEach((c) => {
-          const otro = App.partida.lista(c.dataset.lista).find((x) => x.id === c.dataset.el);
+          const otro = App.partida.list(c.dataset.lista).find((x) => x.id === c.dataset.el);
           const a = otro && (otro.anotaciones || []).find((x) => x.id === c.name.slice(6));
           if (App.partida.editarAnotacion(c.dataset.lista, c.dataset.el, c.name.slice(6), c.value) && a && a.diario) repintarEntrada(a.diario);
         });
         f.querySelectorAll('textarea[name^="freg-"]').forEach((c) => {
-          const otro = App.partida.lista(c.dataset.lista).find((x) => x.id === c.dataset.el);
+          const otro = App.partida.list(c.dataset.lista).find((x) => x.id === c.dataset.el);
           const r = otro && (otro.registro || []).find((x) => x.id === c.name.slice(5));
           if (App.partida.editarRegistro(c.dataset.lista, c.dataset.el, c.name.slice(5), c.value) && r && r.diario) repintarEntrada(r.diario);
         });
@@ -8658,12 +8658,12 @@ window.Narrador = Narrador;
         const origen = { lista: f.dataset.lista, id: f.dataset.id };
         f.querySelectorAll('input[name="recip"]:checked').forEach((c) => {
           const [lt, idt, campo, accion, oid, valor] = JSON.parse(c.value);
-          const t = App.partida.lista(lt).find((x) => x.id === idt);
+          const t = App.partida.list(lt).find((x) => x.id === idt);
           if (!t) return;
           const cs = Object.assign({}, t.campos || {});
           if (accion === "fijar") {
             const cd = ((App.contenido.estado.listas[lt] || {}).campos || {})[campo] || {};
-            const rel = Object.assign({}, U.esObjeto(cs[campo]) ? cs[campo] : {});
+            const rel = Object.assign({}, U.isObject(cs[campo]) ? cs[campo] : {});
             if (String(valor) === String(cd.defecto || "")) delete rel[oid || origen.id]; else rel[oid || origen.id] = String(valor);
             cs[campo] = rel;
             App.partida.editar(lt, idt, { nombre: t.nombre, notas: t.notas, campos: cs });

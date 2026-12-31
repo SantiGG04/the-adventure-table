@@ -7,8 +7,8 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utiles, P = N.paquetes;
-  const esc = U.escaparHtml;
+  const U = N.utils, P = N.paquetes;
+  const esc = U.escapeHtml;
   const $ = (s) => document.querySelector(s);
 
   const Ed = {
@@ -66,14 +66,14 @@ window.Narrador = Narrador;
   function opcionesSel(valores, actual, vacio) {
     let h = vacio !== undefined ? '<option value="">' + esc(vacio) + "</option>" : "";
     for (const v of valores) {
-      const id = U.esObjeto(v) ? v.id : v, tx = U.esObjeto(v) ? v.texto : v;
+      const id = U.isObject(v) ? v.id : v, tx = U.isObject(v) ? v.texto : v;
       h += '<option value="' + esc(id) + '"' + (String(id) === String(actual) ? " selected" : "") + ">" + esc(tx) + "</option>";
     }
     return h;
   }
 
   function lineasDe(v) {
-    return (Array.isArray(v) ? v : []).map((x) => (U.esObjeto(x) ? x.id + " = " + (x.texto || "") : x)).join("\n");
+    return (Array.isArray(v) ? v : []).map((x) => (U.isObject(x) ? x.id + " = " + (x.texto || "") : x)).join("\n");
   }
 
   // Un campo ligado a una ruta de los datos. Tipos: texto, numero, check, area, lineas, valores, lista, json, select, cruzada.
@@ -236,7 +236,7 @@ window.Narrador = Narrador;
     llamar: { llamar: "" }, reformular: { reformular: "", reglas: [] }, preguntar: { preguntar: "", libre: true }, decir: { decir: "" }, escena: { escena: "abrir" }, contexto: { contexto: "", borrador: "" }, ayuda_evento: { ayuda_evento: "" }, devolver: { devolver: "" },
   };
 
-  const tipoPaso = (p) => (U.esObjeto(p) ? ORDEN_PASOS.find((k) => k in p) || null : null);
+  const tipoPaso = (p) => (U.isObject(p) ? ORDEN_PASOS.find((k) => k in p) || null : null);
 
   function htmlPasos(r) {
     const pasos = leer(r);
@@ -261,7 +261,7 @@ window.Narrador = Narrador;
       if (tipo === "pasos") h += '<div class="ed-anidado"><div class="ed-titulo-anidado">' + esc(etiqueta) + "</div>" + htmlPasos(r) + "</div>";
       else if (tipo === "devolver") {
         const v = p.devolver;
-        h += U.esObjeto(v)
+        h += U.isObject(v)
           ? campo(T("editor.valores_con_nombre_json_nombre"), r, "json", { filas: 3, ancho: 1 }) + btn("devolver-uno", T("editor.devolver_un_solo_valor"))
           : campo(T("editor.expresion", { etiqueta }), r, "texto", { req: 1 }) + btn("devolver-varios", T("editor.devolver_varios_valores_con_nombre"));
       } else h += campo(etiqueta, r, tipo, o);
@@ -299,7 +299,7 @@ window.Narrador = Narrador;
       const m = /^\s*(\d+(?:\s*[-–]\s*\d+)?)\s*(?:\||\t|:)\s*(.*\S)\s*$/.exec(linea);
       if (m) {
         const rango = m[1].replace(/\s+/g, "").replace("–", "-");
-        const rg = U.leerRango(rango);
+        const rg = U.readRange(rango);
         out.push({ rango, texto: m[2] });
         if (rg) sig = rg[1] + 1;
       } else { out.push({ rango: String(sig), texto: linea.trim() }); sig++; }
@@ -309,7 +309,7 @@ window.Narrador = Narrador;
 
   function siguienteRango(entradas) {
     let max = 0;
-    for (const e of entradas) { const rg = U.leerRango(e.rango); if (rg && rg[1] > max) max = rg[1]; }
+    for (const e of entradas) { const rg = U.readRange(e.rango); if (rg && rg[1] > max) max = rg[1]; }
     return max + 1;
   }
 
@@ -337,21 +337,21 @@ window.Narrador = Narrador;
 
   // ---------- Tablas cruzadas ----------
 
-  const idValor = (v) => String(U.esObjeto(v) ? v.id : v);
-  const txtValor = (v) => (U.esObjeto(v) ? v.texto || v.id : String(v));
+  const idValor = (v) => String(U.isObject(v) ? v.id : v);
+  const txtValor = (v) => (U.isObject(v) ? v.texto || v.id : String(v));
 
   // «numeros»: cada celda trae números y los resultados tienen condición (un oráculo);
   // «rangos»: cada resultado dice su rango en cada columna (rangos por columna); «tablas»: cada celda es una tabla simple.
   function formaCruzada(t) {
     if ((t.resultados || []).some((x) => x.rangos)) return "rangos";
-    const hayLista = (o, n) => Array.isArray(o) || (n < 2 && U.esObjeto(o) && !o.lista && !o.entradas && Object.values(o).some((x) => hayLista(x, n + 1)));
+    const hayLista = (o, n) => Array.isArray(o) || (n < 2 && U.isObject(o) && !o.lista && !o.entradas && Object.values(o).some((x) => hayLista(x, n + 1)));
     return t.celdas && hayLista(t.celdas, 0) ? "numeros" : "tablas";
   }
 
   // Crea las celdas que falten cuando cada celda es una tabla.
   function completarCeldas(t) {
     if (formaCruzada(t) !== "tablas" || !(t.ejes || []).length) return;
-    const max = (U.extremosDado(t.dado) || [1, 100])[1];
+    const max = (U.diceBounds(t.dado) || [1, 100])[1];
     t.celdas = t.celdas || {};
     const rec = (nivel, obj) => {
       for (const v of t.ejes[nivel].valores || []) {
@@ -380,7 +380,7 @@ window.Narrador = Narrador;
       vs.forEach((v, j) => {
         const rv = re.concat("valores", j);
         h += '<div class="ed-valor"><label class="ed-campo"><span>' + T("editor.id") + '</span><input type="text" data-ed-renv="' + esc(JSON.stringify({ t: k, e: i, j })) + '" value="' + esc(idValor(v)) + '"></label>' +
-          (U.esObjeto(v) ? campo(T("editor.texto"), rv.concat("texto"), "texto") + campo(T("editor.atajo_escrito"), rv.concat("atajo"), "lista") + campo(T("editor.sinonimos"), rv.concat("sinonimos"), "lista") : '<span class="ed-ayuda">' + T("editor.numero_2") + "</span>") +
+          (U.isObject(v) ? campo(T("editor.texto"), rv.concat("texto"), "texto") + campo(T("editor.atajo_escrito"), rv.concat("atajo"), "lista") + campo(T("editor.sinonimos"), rv.concat("sinonimos"), "lista") : '<span class="ed-ayuda">' + T("editor.numero_2") + "</span>") +
           barraFila(re.concat("valores"), j, vs.length) + "</div>";
       });
       h += botonNuevo("eje-valor", re.concat("valores"), T("editor.valor")) + "</div>";
@@ -561,7 +561,7 @@ window.Narrador = Narrador;
   function probar() {
     const caja = $("#ed-probar-res");
     if (!caja) return;
-    const txt = U.normalizar(Ed.probar || "");
+    const txt = U.normalizeText(Ed.probar || "");
     if (!txt) { caja.textContent = ""; return; }
     const filas = [];
     for (const x of ((Ed.datos.interprete || {}).intenciones || [])) {
@@ -577,7 +577,7 @@ window.Narrador = Narrador;
   }
 
   function patronAsistido(modo, texto) {
-    const palabras = texto.split(",").map((w) => U.normalizar(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).filter(Boolean);
+    const palabras = texto.split(",").map((w) => U.normalizeText(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).filter(Boolean);
     if (!palabras.length) return null;
     return (modo === "empieza" ? "^(" : "\\b(") + palabras.join("|") + ")\\b";
   }
@@ -795,7 +795,7 @@ window.Narrador = Narrador;
         if (txt === "") { v = undefined; break; }
         try { v = JSON.parse(txt); marcarError(el, null); } catch (e) { marcarError(el, T("editor.json_invalido", { message: e.message })); return; }
         if (tipo === "cruzada") {
-          if (!U.esObjeto(v)) { marcarError(el, T("editor.tiene_que_ser_un_objeto_con")); return; }
+          if (!U.isObject(v)) { marcarError(el, T("editor.tiene_que_ser_un_objeto_con")); return; }
           const t = leer(r.slice(0, -1));
           for (const k of ["ejes", "resultados", "celdas"]) { if (k in v) t[k] = v[k]; else delete t[k]; }
           marcarSucio();
@@ -839,10 +839,10 @@ window.Narrador = Narrador;
     const viejo = idValor(v), nuevo = el.value.trim();
     if (!nuevo || nuevo === viejo) { el.value = viejo; return; }
     if (eje.valores.some((x, i) => i !== j && idValor(x) === nuevo)) { alert(T("editor.ya_hay_un_valor_con_el", { nuevo })); el.value = viejo; return; }
-    if (U.esObjeto(v)) v.id = nuevo;
+    if (U.isObject(v)) v.id = nuevo;
     else eje.valores[j] = typeof v === "number" && !Number.isNaN(Number(nuevo)) ? Number(nuevo) : nuevo;
     const ren = (o) => {
-      if (!U.esObjeto(o) || !(viejo in o)) return o;
+      if (!U.isObject(o) || !(viejo in o)) return o;
       const n = {};
       for (const [k, x] of Object.entries(o)) n[k === viejo ? nuevo : k] = x;
       return n;
@@ -880,7 +880,7 @@ window.Narrador = Narrador;
   function cambiarTipoPaso(el) {
     const rp = JSON.parse(el.dataset.edPasoTipo);
     const viejo = leer(rp) || {};
-    const nuevo = U.clonar(NUEVO_PASO[el.value]);
+    const nuevo = U.clone(NUEVO_PASO[el.value]);
     if (viejo.guardar && PASOS[el.value].campos.some((c) => c[0] === "guardar")) nuevo.guardar = viejo.guardar;
     fijar(rp, nuevo);
     marcarSucio();
@@ -966,7 +966,7 @@ window.Narrador = Narrador;
     switch (d.edOp) {
       case "cerrar": intentarCerrar(); break;
       case "guardar": guardar(); break;
-      case "descargar": U.descargar(Ed.datos.id + ".js", "Narrador.paquete(" + JSON.stringify(Ed.datos, null, 1) + ");\n", "text/javascript"); break;
+      case "descargar": U.download(Ed.datos.id + ".js", "Narrador.paquete(" + JSON.stringify(Ed.datos, null, 1) + ");\n", "text/javascript"); break;
       case "restaurar":
         if (confirm(T("editor.volver_al_paquete_original_se_pierde", { id: Ed.datos.id }))) {
           P.restaurar(Ed.datos.id);
@@ -997,7 +997,7 @@ window.Narrador = Narrador;
       }
       case "paso": {
         const k = b.parentElement.querySelector("[data-ed-nuevo-paso]").value;
-        contenedor(r, true).push(U.clonar(NUEVO_PASO[k]));
+        contenedor(r, true).push(U.clone(NUEVO_PASO[k]));
         marcarSucio();
         pintar();
         break;
@@ -1042,7 +1042,7 @@ window.Narrador = Narrador;
       case "aplicar-json": aplicarAvanzado(); break;
       case "celda-crear": {
         const t = leer(r.slice(0, 2));
-        fijar(r, { entradas: [{ rango: "1-" + (U.extremosDado(t.dado) || [1, 100])[1], texto: "" }] });
+        fijar(r, { entradas: [{ rango: "1-" + (U.diceBounds(t.dado) || [1, 100])[1], texto: "" }] });
         marcarSucio();
         pintar();
         break;
@@ -1059,7 +1059,7 @@ window.Narrador = Narrador;
     catch (e) { err.hidden = false; err.textContent = T("editor.json_invalido", { message: e.message }); return; }
     const s = Ed.avanzado.seccion;
     if (s === "todo") {
-      if (!U.esObjeto(v)) { err.hidden = false; err.textContent = T("editor.el_paquete_tiene_que_ser_un"); return; }
+      if (!U.isObject(v)) { err.hidden = false; err.textContent = T("editor.el_paquete_tiene_que_ser_un"); return; }
       if (v.id !== Ed.datos.id) { err.hidden = false; err.textContent = T("editor.el_id_tiene_que_seguir_siendo", { id: Ed.datos.id }); return; }
       if (v.formato !== 1) { err.hidden = false; err.textContent = T("editor.el_formato_tiene_que_ser_1"); return; }
       Ed.datos = v;
@@ -1108,7 +1108,7 @@ window.Narrador = Narrador;
   function abrir(id, ctx) {
     const reg = P.disponibles.get(id);
     if (!reg) return;
-    Ed.datos = U.clonar(reg.datos);
+    Ed.datos = U.clone(reg.datos);
     Ed.ctx = Object.assign({ activos: [], alGuardar: null }, ctx || {});
     Ed.pestana = "general";
     Ed.sel = { tabla: null, proc: null, celda: null };

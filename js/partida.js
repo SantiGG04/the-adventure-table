@@ -7,8 +7,8 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utiles;
-  const S = () => N.almacen;
+  const U = N.utils;
+  const S = () => N.storage;
 
   const PREFIJO = "narrador.partida.";
   const PAPELERA = "narrador.papelera.";
@@ -25,7 +25,7 @@ window.Narrador = Narrador;
       const ahora = new Date().toISOString();
       return new Partida({
         formato: FORMATO,
-        id: U.nuevoId(),
+        id: U.newId(),
         nombre: nombre || T("partida.partida_sin_nombre"),
         creada: ahora,
         actualizada: ahora,
@@ -60,7 +60,7 @@ window.Narrador = Narrador;
       for (const k of S().claves()) {
         if (!k.startsWith(PREFIJO)) continue;
         try {
-          const d = JSON.parse(S().leer(k));
+          const d = JSON.parse(S().read(k));
           res.push({ id: d.id, nombre: d.nombre, actualizada: d.actualizada, escenas: (d.escenas || []).length, lugar: S().lugarDe(d.id), copiasAutomaticas: d.copiasAutomaticas !== false });
         } catch (e) { /* entrada dañada: se ignora */ }
       }
@@ -68,25 +68,25 @@ window.Narrador = Narrador;
     }
 
     static abrir(id) {
-      const t = S().leer(PREFIJO + id);
+      const t = S().read(PREFIJO + id);
       return t ? Partida.desdeJson(t) : null;
     }
 
-    static ultimaId() { return S().leer(CLAVE_ULTIMA); }
+    static ultimaId() { return S().read(CLAVE_ULTIMA); }
 
     // Borrar la manda a la papelera (pedido del jugador, por si se borra sin querer): queda ahí, con la fecha en
     // `enPapelera`, hasta que se restaura o se borra para siempre. En la carpeta, en la subcarpeta «_papelera».
-    static borrar(id) {
-      const t = S().leer(PREFIJO + id);
+    static remove(id) {
+      const t = S().read(PREFIJO + id);
       if (t) {
         try {
           const d = JSON.parse(t);
           d.enPapelera = new Date().toISOString();
-          S().escribir(PAPELERA + id, JSON.stringify(d));
+          S().write(PAPELERA + id, JSON.stringify(d));
         } catch (e) { if (Partida.esFaltaDeLugar(e)) throw e; /* dañada: se borra sin más */ }
       }
       S().quitar(PREFIJO + id);
-      if (S().leer(CLAVE_ULTIMA) === id) S().quitar(CLAVE_ULTIMA);
+      if (S().read(CLAVE_ULTIMA) === id) S().quitar(CLAVE_ULTIMA);
     }
 
     // [{ id, nombre, enPapelera, escenas, lugar }], la última borrada primero.
@@ -95,7 +95,7 @@ window.Narrador = Narrador;
       for (const k of S().claves()) {
         if (!k.startsWith(PAPELERA)) continue;
         try {
-          const d = JSON.parse(S().leer(k));
+          const d = JSON.parse(S().read(k));
           res.push({ id: d.id, nombre: d.nombre, enPapelera: d.enPapelera, escenas: (d.escenas || []).length, lugar: S().lugarDe(d.id) });
         } catch (e) { /* dañada: se ignora */ }
       }
@@ -104,11 +104,11 @@ window.Narrador = Narrador;
 
     // Vuelve a la lista de partidas, en el mismo lugar donde estaba (Chrome o la carpeta). Devuelve si pudo.
     static restaurar(id) {
-      const t = S().leer(PAPELERA + id);
-      if (!t || S().leer(PREFIJO + id)) return false;
+      const t = S().read(PAPELERA + id);
+      if (!t || S().read(PREFIJO + id)) return false;
       const d = JSON.parse(t);
       delete d.enPapelera;
-      S().escribir(PREFIJO + id, JSON.stringify(d));
+      S().write(PREFIJO + id, JSON.stringify(d));
       S().quitar(PAPELERA + id);
       return true;
     }
@@ -118,11 +118,11 @@ window.Narrador = Narrador;
     // Copias automáticas (de las partidas en la carpeta): vienen prendidas; `copiasAutomaticas: false` las apaga.
     // Cambiarlo en una partida que no está abierta no toca la fecha de su último cambio.
     static ponerCopiasAutomaticas(id, si) {
-      const t = S().leer(PREFIJO + id);
+      const t = S().read(PREFIJO + id);
       if (!t) return;
       const d = JSON.parse(t);
       if (si) delete d.copiasAutomaticas; else d.copiasAutomaticas = false;
-      S().escribir(PREFIJO + id, JSON.stringify(d));
+      S().write(PREFIJO + id, JSON.stringify(d));
     }
 
     // Guarda el texto de una partida (ej. una copia automática) como otra partida, con id nuevo y otro nombre. Si va en
@@ -130,10 +130,10 @@ window.Narrador = Narrador;
     static guardarComoNueva(texto, nombre, id) {
       const d = JSON.parse(texto);
       if (!d || d.formato !== FORMATO || !d.id) throw new Error(T("partida.no_es_una_partida_de_the"));
-      d.id = id || U.nuevoId();
+      d.id = id || U.newId();
       d.nombre = nombre || d.nombre;
       delete d.enPapelera;
-      S().escribir(PREFIJO + d.id, JSON.stringify(d));
+      S().write(PREFIJO + d.id, JSON.stringify(d));
       return d.id;
     }
 
@@ -150,8 +150,8 @@ window.Narrador = Narrador;
     save() {
       this.datos.actualizada = new Date().toISOString();
       try {
-        S().escribir(PREFIJO + this.datos.id, JSON.stringify(this.datos));
-        S().escribir(CLAVE_ULTIMA, this.datos.id);
+        S().write(PREFIJO + this.datos.id, JSON.stringify(this.datos));
+        S().write(CLAVE_ULTIMA, this.datos.id);
       } catch (e) {
         if (!Partida.esFaltaDeLugar(e)) throw e;
         this.sinLugar = true;
@@ -162,12 +162,12 @@ window.Narrador = Narrador;
       return true;
     }
 
-    cambio() {
+    change() {
       this.save();
       if (this.alCambiar) this.alCambiar();
     }
 
-    exportar() { return JSON.stringify(this.datos, null, 2); }
+    exportGame() { return JSON.stringify(this.datos, null, 2); }
 
     // ---- Valores ----
 
@@ -186,7 +186,7 @@ window.Narrador = Narrador;
       return !!mz && (!mz.raiz || (!mz.def.cuenta_salas && (mz.raiz.datos || {})[mz.def.mazmorra] === undefined));
     }
 
-    valor(k, def) {
+    value(k, def) {
       const mz = this.deMazmorra(k);
       if (mz && mz.raiz) {
         const x = (mz.raiz.datos || {})[mz.def.mazmorra];
@@ -200,24 +200,24 @@ window.Narrador = Narrador;
 
     fijarValor(k, v, def) {
       let n = Number(v);
-      if (Number.isNaN(n)) n = this.valor(k, def);
+      if (Number.isNaN(n)) n = this.value(k, def);
       if (def && def.min !== undefined) n = Math.max(def.min, n);
       if (def && def.max !== undefined) n = Math.min(def.max, n);
       const mz = this.deMazmorra(k);
       if (mz && mz.raiz) (mz.raiz.datos = mz.raiz.datos || {})[mz.def.mazmorra] = n;
       else this.datos.valores[k] = n;
-      this.cambio();
+      this.change();
       return n;
     }
 
     // ---- Listas ----
 
-    lista(k) {
+    list(k) {
       if (!this.datos.listas[k]) this.datos.listas[k] = [];
       return this.datos.listas[k];
     }
 
-    activos(k) { return this.lista(k).filter((e) => !e.cerrado); }
+    activos(k) { return this.list(k).filter((e) => !e.cerrado); }
 
     // Cuánto entra en un elemento (ej. los puntos de interés de un asentamiento). `def.capacidad` de la lista declara:
     // `campo` (de qué campo del elemento sale el máximo, ej. el tamaño), `valores` (máximo por cada valor de ese campo)
@@ -230,7 +230,7 @@ window.Narrador = Narrador;
       if (!Object.prototype.hasOwnProperty.call(cap.valores || {}, valor)) return null;
       const max = Number(cap.valores[valor]);
       if (Number.isNaN(max)) return null;
-      const ocupados = this.lista(k).filter((x) => !x.cerrado && x.id !== el.id && String((x.campos || {})[cap.dentro] || "") === el.id);
+      const ocupados = this.list(k).filter((x) => !x.cerrado && x.id !== el.id && String((x.campos || {})[cap.dentro] || "") === el.id);
       return { max, usados: ocupados.length, libres: Math.max(0, max - ocupados.length), llena: ocupados.length >= max, ocupados };
     }
 
@@ -243,11 +243,11 @@ window.Narrador = Narrador;
     // `diario`: la entrada de donde salió. Sin dato, la última del diario. Con "proximo", se enlaza a la entrada que se
     // escriba a continuación (algo que crea un procedimiento: la tirada todavía no está en el diario).
     add(k, { nombre, notas, campos, diario }) {
-      const el = { id: U.nuevoId(), nombre: nombre.trim(), notas: notas || "", campos: campos || {}, cerrado: false, escena: this.numeroEscena() };
+      const el = { id: U.newId(), nombre: nombre.trim(), notas: notas || "", campos: campos || {}, cerrado: false, escena: this.numeroEscena() };
       if (diario === "proximo") (this.porEnlazar = this.porEnlazar || []).push(el);
       else if (diario || this.ultimoDiarioId()) el.diario = diario || this.ultimoDiarioId();
-      this.lista(k).push(el);
-      this.cambio();
+      this.list(k).push(el);
+      this.change();
       return el;
     }
 
@@ -288,7 +288,7 @@ window.Narrador = Narrador;
     // conexiones…) pasa a nombrar la lista nueva. Antes de tocar nada guarda una copia de la partida como estaba
     // (`narrador.respaldo.<id>`), una sola vez. Devuelve { movidos, respaldo } (respaldo: true, false si no entró, o null).
     absorberListas(c) {
-      const E = N.expresiones;
+      const E = N.expressions;
       const res = { movidos: 0, respaldo: null };
       const listas = (c && c.estado && c.estado.listas) || {};
       for (const [k, def] of Object.entries(listas)) {
@@ -301,9 +301,9 @@ window.Narrador = Narrador;
           for (const el of viejos) {
             const campos = Object.assign({}, el.campos || {});
             for (const [ck, ex] of Object.entries(a.campos || {})) {
-              try { const v = E.evaluar(String(ex), { el }); if (v !== undefined && v !== null) campos[ck] = typeof v === "number" ? String(v) : v; } catch (e) { /* se deja como estaba */ }
+              try { const v = E.evaluate(String(ex), { el }); if (v !== undefined && v !== null) campos[ck] = typeof v === "number" ? String(v) : v; } catch (e) { /* se deja como estaba */ }
             }
-            this.lista(k).push(Object.assign({}, el, { campos }));
+            this.list(k).push(Object.assign({}, el, { campos }));
             res.movidos++;
           }
           delete this.datos.listas[de];
@@ -388,7 +388,7 @@ window.Narrador = Narrador;
             for (const j of junta) {
               const v = cs[j.campo];
               if (v === undefined || v === null || v === "") continue;
-              if (j.con) { const n = nivel(v); if (n) for (const o of this.lista(j.con)) poner(o.id, n); }
+              if (j.con) { const n = nivel(v); if (n) for (const o of this.list(j.con)) poner(o.id, n); }
               else if (Array.isArray(v)) { const n = nivel(j.valor); for (const id of v) poner(id, n); }
             }
             for (const j of junta) delete cs[j.campo];
@@ -406,8 +406,8 @@ window.Narrador = Narrador;
     guardarRespaldo(reemplazar) {
       const clave = "narrador.respaldo." + this.datos.id;
       try {
-        if (!reemplazar && S().leer(clave)) return true;
-        S().escribir(clave, JSON.stringify(Object.assign({}, this.datos, { respaldo: new Date().toISOString() })));
+        if (!reemplazar && S().read(clave)) return true;
+        S().write(clave, JSON.stringify(Object.assign({}, this.datos, { respaldo: new Date().toISOString() })));
         return true;
       } catch (e) { return false; }
     }
@@ -445,24 +445,24 @@ window.Narrador = Narrador;
     // Varios elementos de una vez (una sola vez se guarda): [{ nombre, notas, campos, extra }]. `extra` se suma al elemento.
     agregarVarios(k, items) {
       const escena = this.numeroEscena();
-      for (const it of items) this.lista(k).push(Object.assign({ id: U.nuevoId(), nombre: it.nombre.trim(), notas: it.notas || "", campos: it.campos || {}, cerrado: false, escena }, it.extra || {}));
-      this.cambio();
+      for (const it of items) this.list(k).push(Object.assign({ id: U.newId(), nombre: it.nombre.trim(), notas: it.notas || "", campos: it.campos || {}, cerrado: false, escena }, it.extra || {}));
+      this.change();
     }
 
     // Borra lo agregado en un lote, salvo lo que ya tiene registro (algo que el jugador fue anotando).
     quitarLote(k, lote) {
-      const antes = this.lista(k).length;
-      this.datos.listas[k] = this.lista(k).filter((e) => e.generado !== lote || (e.registro || []).length);
-      this.cambio();
-      return antes - this.lista(k).length;
+      const antes = this.list(k).length;
+      this.datos.listas[k] = this.list(k).filter((e) => e.generado !== lote || (e.registro || []).length);
+      this.change();
+      return antes - this.list(k).length;
     }
 
     // El nombre con el que se nombra un elemento sin confundirlo con otro que se llame igual (ej. varias casillas
     // «Pradera»): su nombre o, si está repetido, su primer alias (el código de la casilla).
     nombreUnico(k, el) {
       if (!el) return null;
-      const n = U.normalizar(el.nombre);
-      const repetido = this.lista(k).some((x) => x !== el && U.normalizar(x.nombre) === n);
+      const n = U.normalizeText(el.nombre);
+      const repetido = this.list(k).some((x) => x !== el && U.normalizeText(x.nombre) === n);
       return (repetido && this.aliasDe(k, el)[0]) || el.nombre;
     }
 
@@ -470,7 +470,7 @@ window.Narrador = Narrador;
     ubicacion(k) {
       const cfg = ((this.datos.mapas || {})[k]) || {};
       if (!cfg.aquiId) return null;
-      return this.lista(k).find((e) => e.id === cfg.aquiId && !e.cerrado) || null;
+      return this.list(k).find((e) => e.id === cfg.aquiId && !e.cerrado) || null;
     }
 
     // Sube por el campo `padre` (ej. «dentro de») hasta el primer elemento que tenga `campo` (ej. el tamaño de un
@@ -482,7 +482,7 @@ window.Narrador = Narrador;
         if (String((x.campos || {})[campo] || "") !== "") return x;
         vistos.add(x.id);
         const id = (x.campos || {})[padre];
-        x = id ? this.lista(k).find((e) => e.id === id) || null : null;
+        x = id ? this.list(k).find((e) => e.id === id) || null : null;
       }
       return el;
     }
@@ -491,10 +491,10 @@ window.Narrador = Narrador;
     // el mapa generó después en el mismo lugar tienen el mismo código, y se habla de la que se ve en el mapa.
     // Si varios se llaman igual (ej. dos «Mina» sin código), gana el último mencionado de la lista (el que se nombró con su
     // ficha, ver `mencionar`): así las tiradas siguen en el que estás usando y no saltan a otro con el mismo nombre.
-    buscar(k, nombre) {
-      const n = U.normalizar(nombre).replace(/_/g, " ");
-      const items = this.lista(k);
-      const porNombre = (e) => U.normalizar(e.nombre) === n, porAlias = (e) => this.aliasDe(k, e).some((a) => U.normalizar(a) === n);
+    find(k, nombre) {
+      const n = U.normalizeText(nombre).replace(/_/g, " ");
+      const items = this.list(k);
+      const porNombre = (e) => U.normalizeText(e.nombre) === n, porAlias = (e) => this.aliasDe(k, e).some((a) => U.normalizeText(a) === n);
       const abiertos = items.filter((e) => !e.cerrado), tachados = items.filter((e) => e.cerrado);
       const u = this.ultimoPorId(k);
       if (u && (porNombre(u) || porAlias(u)) && (!u.cerrado || !abiertos.some((e) => porNombre(e) || porAlias(e)))) return u;
@@ -504,22 +504,22 @@ window.Narrador = Narrador;
     // El elemento que se mencionó por última vez desde su ficha (o el mapa), si todavía existe; null si no se sabe cuál.
     ultimoPorId(k) {
       const id = this.datos.ultimosId ? this.datos.ultimosId[k] : null;
-      return (id && this.lista(k).find((e) => e.id === id)) || null;
+      return (id && this.list(k).find((e) => e.id === id)) || null;
     }
 
     // El último mencionado de una lista (el elemento, no el nombre), o null.
     ultimo(k) {
       const nombre = this.datos.ultimos ? this.datos.ultimos[k] : null;
-      return nombre ? this.buscar(k, String(nombre)) : null;
+      return nombre ? this.find(k, String(nombre)) : null;
     }
 
     editar(k, id, cambios) {
-      const el = this.lista(k).find((e) => e.id === id);
+      const el = this.list(k).find((e) => e.id === id);
       if (!el) return null;
       // Si se renombra el último mencionado de la lista (ej. el conflicto en curso), sigue siéndolo con el nombre nuevo.
       const ult = this.datos.ultimos ? this.datos.ultimos[k] : null;
       const eraUltimo = cambios.nombre !== undefined && cambios.nombre !== el.nombre && ult &&
-        [el.nombre, this.nombreUnico(k, el)].some((n) => U.normalizar(String(ult)) === U.normalizar(n));
+        [el.nombre, this.nombreUnico(k, el)].some((n) => U.normalizeText(String(ult)) === U.normalizeText(n));
       // Si es una mazmorra, su plano se acuerda de las notas de antes (ahí puede estar el tamaño), por si se borran.
       if (cambios.notas !== undefined && cambios.notas !== el.notas && el.notas && this.datos.mazmorras) {
         const m = this.datos.mazmorras.mapas.find((x) => x.lugar === el.id && !x.base && !x.interior);
@@ -527,27 +527,27 @@ window.Narrador = Narrador;
       }
       Object.assign(el, cambios);
       if (eraUltimo) this.datos.ultimos[k] = this.nombreUnico(k, el);
-      this.cambio();
+      this.change();
       return el;
     }
 
     // Registro de un elemento: líneas con lo que se fue sabiendo (texto, de dónde salió y en qué escena).
     agregarRegistro(k, id, { texto, origen, diario }) {
-      const el = this.lista(k).find((e) => e.id === id);
+      const el = this.list(k).find((e) => e.id === id);
       texto = String(texto || "").trim();
       if (!el || !texto) return null;
-      const r = { id: U.nuevoId(), texto, origen: origen || "", escena: this.numeroEscena(), fecha: new Date().toISOString() };
+      const r = { id: U.newId(), texto, origen: origen || "", escena: this.numeroEscena(), fecha: new Date().toISOString() };
       if (diario || this.ultimoDiarioId()) r.diario = diario || this.ultimoDiarioId();
       el.registro = (el.registro || []).concat(r);
-      this.cambio();
+      this.change();
       return r;
     }
 
     quitarRegistro(k, id, idRegistro) {
-      const el = this.lista(k).find((e) => e.id === id);
+      const el = this.list(k).find((e) => e.id === id);
       if (!el) return;
       el.registro = (el.registro || []).filter((r) => r.id !== idRegistro);
-      this.cambio();
+      this.change();
     }
 
     // Notas sumadas a un elemento desde el diario (un evento, «@PNJ: texto», una sugerencia aceptada…): cada una es un
@@ -556,25 +556,25 @@ window.Narrador = Narrador;
     // `escena`: la de esa entrada (sin dato, la actual). `de`: si es la copia corregida en la ficha de algo del diario
     // que no es nota (ej. "tirada"), qué era: el diario no cambia; con × vuelve a verse el original.
     anotarEn(k, id, { texto, diario, escena, de }) {
-      const el = this.lista(k).find((e) => e.id === id);
+      const el = this.list(k).find((e) => e.id === id);
       texto = String(texto || "").trim();
       if (!el || !texto) return null;
-      const a = { id: U.nuevoId(), texto, escena: escena !== undefined ? escena : this.numeroEscena(), fecha: new Date().toISOString() };
+      const a = { id: U.newId(), texto, escena: escena !== undefined ? escena : this.numeroEscena(), fecha: new Date().toISOString() };
       if (de) a.de = de;
       if (diario === "proximo") (this.porEnlazar = this.porEnlazar || []).push(a);
       else if (diario || this.ultimoDiarioId()) a.diario = diario || this.ultimoDiarioId();
       el.anotaciones = (el.anotaciones || []).concat(a);
-      this.cambio();
+      this.change();
       return a;
     }
 
     editarAnotacion(k, id, idNota, texto) {
-      const el = this.lista(k).find((e) => e.id === id);
+      const el = this.list(k).find((e) => e.id === id);
       const a = el && (el.anotaciones || []).find((x) => x.id === idNota);
       texto = String(texto || "").trim();
       if (!a || !texto || texto === a.texto) return false;
       a.texto = texto;
-      this.cambio();
+      this.change();
       return true;
     }
 
@@ -594,20 +594,20 @@ window.Narrador = Narrador;
 
     // Corrige una línea del Registro (vacía o igual, no hace nada). Devuelve si cambió.
     editarRegistro(k, id, idRegistro, texto) {
-      const el = this.lista(k).find((e) => e.id === id);
+      const el = this.list(k).find((e) => e.id === id);
       const r = el && (el.registro || []).find((x) => x.id === idRegistro);
       texto = String(texto || "").trim();
       if (!r || !texto || texto === r.texto) return false;
       r.texto = texto;
-      this.cambio();
+      this.change();
       return true;
     }
 
     quitarAnotacion(k, id, idNota) {
-      const el = this.lista(k).find((e) => e.id === id);
+      const el = this.list(k).find((e) => e.id === id);
       if (!el) return;
       el.anotaciones = (el.anotaciones || []).filter((x) => x.id !== idNota);
-      this.cambio();
+      this.change();
     }
 
     // Antes, lo sumado desde el diario se pegaba al final de `el.notas`. Separa en cuadros lo que se puede reconocer
@@ -617,13 +617,13 @@ window.Narrador = Narrador;
       if (this.datos.anotacionesSeparadas) return 0;
       let n = 0;
       const separar = (k, id, texto, e) => {
-        const el = this.lista(k).find((x) => x.id === id);
+        const el = this.list(k).find((x) => x.id === id);
         texto = String(texto || "").trim();
         if (!el || !texto) return;
         const notas = String(el.notas || ""), i = notas.indexOf(texto);
         if (i < 0) return;
         el.notas = (notas.slice(0, i) + "\n\n" + notas.slice(i + texto.length)).replace(/\n{3,}/g, "\n\n").trim();
-        el.anotaciones = (el.anotaciones || []).concat({ id: U.nuevoId(), texto, escena: e.escena, fecha: e.fecha, diario: e.id });
+        el.anotaciones = (el.anotaciones || []).concat({ id: U.newId(), texto, escena: e.escena, fecha: e.fecha, diario: e.id });
         n++;
       };
       for (const e of this.datos.diario) {
@@ -651,7 +651,7 @@ window.Narrador = Narrador;
         if (i < 0) continue;
         lineas.splice(i, 1);
         nota.texto = lineas.join("\n").trim();
-        nota.anotaciones = (nota.anotaciones || []).concat({ id: U.nuevoId(), texto, escena: e.escena, fecha: e.fecha, diario: e.id });
+        nota.anotaciones = (nota.anotaciones || []).concat({ id: U.newId(), texto, escena: e.escena, fecha: e.fecha, diario: e.id });
         n++;
       }
       if (n) this.datos.contextoSeparado = true;
@@ -671,18 +671,18 @@ window.Narrador = Narrador;
       if (!this.datos.ultimos) this.datos.ultimos = {};
       this.datos.ultimos[k] = nombre;
       if (!this.datos.ultimosId) this.datos.ultimosId = {};
-      const el = id ? this.lista(k).find((e) => e.id === id) : this.ultimoPorId(k);
-      const n = U.normalizar(String(nombre || "")).replace(/_/g, " ");
-      const suyo = el && [el.nombre].concat(this.aliasDe(k, el)).some((x) => U.normalizar(x) === n);
+      const el = id ? this.list(k).find((e) => e.id === id) : this.ultimoPorId(k);
+      const n = U.normalizeText(String(nombre || "")).replace(/_/g, " ");
+      const suyo = el && [el.nombre].concat(this.aliasDe(k, el)).some((x) => U.normalizeText(x) === n);
       if (el && (id || suyo)) this.datos.ultimosId[k] = el.id;
       else delete this.datos.ultimosId[k];
       this.save();
     }
 
     quitar(k, id) {
-      this.datos.listas[k] = this.lista(k).filter((e) => e.id !== id);
-      if (N.conexiones) N.conexiones.quitarDe(this, k, id);
-      this.cambio();
+      this.datos.listas[k] = this.list(k).filter((e) => e.id !== id);
+      if (N.connections) N.connections.removeFrom(this, k, id);
+      this.change();
     }
 
     // ---- Escenas ----
@@ -732,11 +732,11 @@ window.Narrador = Narrador;
         const previa = this.notaDeEscena(s.numero);
         if (!previa) {
           const ahora = new Date().toISOString();
-          this.notasContexto().push({ id: U.nuevoId(), titulo: T("partida.escena", { numero: s.numero }), texto: "", creada: ahora, actualizada: ahora, escena: s.numero });
+          this.notasContexto().push({ id: U.newId(), titulo: T("partida.escena", { numero: s.numero }), texto: "", creada: ahora, actualizada: ahora, escena: s.numero });
           continue;
         }
         if (!limpiar) continue;
-        if (U.normalizar(previa.titulo) === U.normalizar(N.language.at("es", "partida.resumen_de_la_escena", { numero: s.numero }))) { previa.titulo = T("partida.escena", { numero: s.numero }); limpio = true; }
+        if (U.normalizeText(previa.titulo) === U.normalizeText(N.language.at("es", "partida.resumen_de_la_escena", { numero: s.numero }))) { previa.titulo = T("partida.escena", { numero: s.numero }); limpio = true; }
         const repetidas = new Set(this.notasDeEscena(s.numero).map((e) => "• " + String(e.texto || "").trim()));
         const lineas = String(previa.texto || "").split("\n"), quedan = lineas.filter((l) => !repetidas.has(l.trim()));
         if (quedan.length !== lineas.length) { previa.texto = quedan.join("\n"); limpio = true; }
@@ -750,7 +750,7 @@ window.Narrador = Narrador;
       if (e && e.abierta) {
         e.abierta = false;
         e.fin = new Date().toISOString();
-        this.cambio();
+        this.change();
       }
     }
 
@@ -760,7 +760,7 @@ window.Narrador = Narrador;
       if (!e || e.abierta || e.numero !== numero) return false;
       e.abierta = true;
       delete e.fin;
-      this.cambio();
+      this.change();
       return true;
     }
 
@@ -769,7 +769,7 @@ window.Narrador = Narrador;
     // entrada: { tipo: "jugada" | "nota" | "escena" | "sistema", texto, interpretacion?, interp?, lineas?, sugerencias?, sobre?, significado? }
     // Con `despuesDe`, se inserta detrás de esa entrada (y de las notas colgadas de ella).
     anotar(entrada, despuesDe) {
-      const e = Object.assign({ id: U.nuevoId(), fecha: new Date().toISOString(), escena: this.numeroEscena() }, entrada);
+      const e = Object.assign({ id: U.newId(), fecha: new Date().toISOString(), escena: this.numeroEscena() }, entrada);
       for (const el of this.porEnlazar || []) el.diario = e.id;
       this.porEnlazar = [];
       const d = this.datos.diario;
@@ -779,7 +779,7 @@ window.Narrador = Narrador;
         while (i + 1 < d.length && d[i + 1].sobre === despuesDe) i++;
         d.splice(i + 1, 0, e);
       }
-      this.cambio();
+      this.change();
       return e;
     }
 
@@ -790,7 +790,7 @@ window.Narrador = Narrador;
       e.texto = texto;
       e.editada = true;
       e.sugerencias = (sugerencias || []).slice();
-      this.cambio();
+      this.change();
       return e;
     }
 
@@ -801,7 +801,7 @@ window.Narrador = Narrador;
       const e = this.entradaDiario(id);
       texto = String(texto || "").trim();
       if (!e || e.tipo !== "jugada" || !texto) return null;
-      if (texto !== e.significado) { e.significado = texto; this.cambio(); }
+      if (texto !== e.significado) { e.significado = texto; this.change(); }
       return e;
     }
 
@@ -809,7 +809,7 @@ window.Narrador = Narrador;
       const e = this.entradaDiario(id);
       if (!e || !e.significado) return false;
       delete e.significado;
-      this.cambio();
+      this.change();
       return true;
     }
 
@@ -823,7 +823,7 @@ window.Narrador = Narrador;
       // Si la tirada había dibujado algo en un mapa de mazmorra, se saca (una sola vez).
       if (e.mazmorra && N.mazmorra) { N.mazmorra.deshacerCambio(this.datos, e.mazmorra); delete e.mazmorra; }
       this.datos.preguntas = this.datos.preguntas.filter((p) => p.diario !== id);
-      this.cambio();
+      this.change();
     }
 
     // La última entrada de la que puede colgar una nota (una tirada o una escena).
@@ -850,13 +850,13 @@ window.Narrador = Narrador;
         this.quitarNotasDeDiario(ids, num);
         const previa = this.escenaActual();
         if (previa && !previa.fin) previa.abierta = true;
-        this.cambio();
+        this.change();
         return;
       }
       this.datos.diario = this.datos.diario.filter((e) => e.id !== id);
       this.datos.preguntas = this.datos.preguntas.filter((p) => p.diario !== id);
       this.quitarNotasDeDiario(new Set([id]));
-      this.cambio();
+      this.change();
     }
 
     // Las notas sumadas a fichas y a notas de Contexto que salieron de esas entradas del diario (ej. la nota que deja
@@ -894,10 +894,10 @@ window.Narrador = Narrador;
 
     agregarContexto({ titulo, texto, escena }) {
       const ahora = new Date().toISOString();
-      const n = { id: U.nuevoId(), titulo: String(titulo || "").trim(), texto: String(texto || ""), creada: ahora, actualizada: ahora };
+      const n = { id: U.newId(), titulo: String(titulo || "").trim(), texto: String(texto || ""), creada: ahora, actualizada: ahora };
       if (escena) n.escena = escena;
       this.notasContexto().push(n);
-      this.cambio();
+      this.change();
       return n;
     }
 
@@ -910,8 +910,8 @@ window.Narrador = Narrador;
       const m = /^([^:\n]{1,60}):\s*([\s\S]+)$/.exec(crudo);
       const titulo = m ? m[1].trim() : crudo.split(/\s+/).slice(0, 6).join(" ").slice(0, 40);
       const texto = m ? m[2].trim() : crudo;
-      const clave = U.normalizar(titulo);
-      const previa = this.notasContexto().find((n) => U.normalizar(n.titulo) === clave);
+      const clave = U.normalizeText(titulo);
+      const previa = this.notasContexto().find((n) => U.normalizeText(n.titulo) === clave);
       const nota = previa || this.agregarContexto({ titulo, texto: "" });
       this.anotarEnContexto(nota.id, { texto, diario: "proximo" });
       return { nota, sumada: !!previa, agregado: texto };
@@ -922,8 +922,8 @@ window.Narrador = Narrador;
     sumarAContexto(crudo) {
       const m = /^([^:\n]{1,60}):\s*([\s\S]+)$/.exec(String(crudo || "").trim());
       if (!m) return null;
-      const clave = U.normalizar(m[1].trim());
-      const previa = this.notasContexto().find((n) => U.normalizar(n.titulo) === clave);
+      const clave = U.normalizeText(m[1].trim());
+      const previa = this.notasContexto().find((n) => U.normalizeText(n.titulo) === clave);
       if (!previa) return null;
       const texto = m[2].trim();
       this.anotarEnContexto(previa.id, { texto, diario: "proximo" });
@@ -936,12 +936,12 @@ window.Narrador = Narrador;
       const n = this.notasContexto().find((x) => x.id === idNota);
       texto = String(texto || "").trim();
       if (!n || !texto) return null;
-      const a = { id: U.nuevoId(), texto, escena: this.numeroEscena(), fecha: new Date().toISOString() };
+      const a = { id: U.newId(), texto, escena: this.numeroEscena(), fecha: new Date().toISOString() };
       if (diario === "proximo") (this.porEnlazar = this.porEnlazar || []).push(a);
       else if (diario || this.ultimoDiarioId()) a.diario = diario || this.ultimoDiarioId();
       n.anotaciones = (n.anotaciones || []).concat(a);
       n.actualizada = a.fecha;
-      this.cambio();
+      this.change();
       return a;
     }
 
@@ -952,7 +952,7 @@ window.Narrador = Narrador;
       if (!a || !texto || texto === a.texto) return false;
       a.texto = texto;
       n.actualizada = new Date().toISOString();
-      this.cambio();
+      this.change();
       return true;
     }
 
@@ -960,7 +960,7 @@ window.Narrador = Narrador;
       const n = this.notasContexto().find((x) => x.id === idNota);
       if (!n) return;
       n.anotaciones = (n.anotaciones || []).filter((x) => x.id !== idAnot);
-      this.cambio();
+      this.change();
     }
 
     // Todo el texto de una nota de Contexto: lo escrito a mano y lo sumado en cuadros (para etiquetas, búsqueda, Pistas…).
@@ -977,13 +977,13 @@ window.Narrador = Narrador;
       if (cambios.texto !== undefined) n.texto = String(cambios.texto);
       if (cambios.siempre) n.siempre = true; else if (cambios.siempre !== undefined) delete n.siempre;
       n.actualizada = new Date().toISOString();
-      this.cambio();
+      this.change();
       return n;
     }
 
     borrarContexto(id) {
       this.datos.contexto = this.notasContexto().filter((x) => x.id !== id);
-      this.cambio();
+      this.change();
     }
 
     // Sube (-1) o baja (+1) una nota en la lista.
@@ -991,20 +991,20 @@ window.Narrador = Narrador;
       const l = this.notasContexto(), i = l.findIndex((x) => x.id === id), j = i + delta;
       if (i < 0 || j < 0 || j >= l.length) return;
       [l[i], l[j]] = [l[j], l[i]];
-      this.cambio();
+      this.change();
     }
 
     // ---- Preguntas ya respondidas ----
 
     recordarPregunta(texto, resultado, idDiario) {
-      const clave = U.clavePregunta(texto);
+      const clave = U.questionKey(texto);
       this.datos.preguntas = this.datos.preguntas.filter((p) => p.clave !== clave);
       this.datos.preguntas.push({ clave, texto, resultado, diario: idDiario, escena: this.numeroEscena() });
-      this.cambio();
+      this.change();
     }
 
     preguntaPrevia(texto) {
-      const clave = U.clavePregunta(texto);
+      const clave = U.questionKey(texto);
       return this.datos.preguntas.find((p) => p.clave === clave) || null;
     }
   }

@@ -7,8 +7,8 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utiles;
-  const E = N.expresiones;
+  const U = N.utils;
+  const E = N.expressions;
   const MAX_PASOS = 2000;
   const MAX_PROFUNDIDAD = 20;
   const MAX_RELANZAR = 30;
@@ -38,7 +38,7 @@ window.Narrador = Narrador;
 
     vistaEstado() {
       const e = {};
-      for (const k of Object.keys(this.c.estado.valores)) e[k] = this.partida.valor(k, this.c.estado.valores[k]);
+      for (const k of Object.keys(this.c.estado.valores)) e[k] = this.partida.value(k, this.c.estado.valores[k]);
       for (const k of Object.keys(this.c.estado.listas)) e[k] = this.partida.activos(k);
       return e;
     }
@@ -57,7 +57,7 @@ window.Narrador = Narrador;
       // Funciones que miran la partida (además de las de js/expresiones.js). No enumerable.
       // escalera_no_entra(sentido, largo, lado): por qué no entran ahí unas escaleras que suben o bajan («» si entran; ver
       // MZ.escaleraNoEntra). Sirve para volver a tirar un resultado con escaleras (`repetir_si`).
-      Object.defineProperty(ctx, "__funciones", { enumerable: false, value: {
+      Object.defineProperty(ctx, "__functions", { enumerable: false, value: {
         escalera_no_entra: (sentido, largo, lado) => {
           const datos = motor.partida && motor.partida.datos, mapa = N.mazmorra && datos ? motor.mapaMazmorra(false) : null;
           return mapa ? N.mazmorra.escaleraNoEntra(datos, mapa, String(sentido || ""), largo, String(lado || "")) : "";
@@ -93,7 +93,7 @@ window.Narrador = Narrador;
       const st = datos.mazmorras, act = st.mapas.length ? MZ.current(datos) : null;
       if (this.planoActual) return act;
       for (const [lista, nombre] of Object.entries(datos.ultimos || {})) {
-        const el = this.partida.buscar(lista, nombre);
+        const el = this.partida.find(lista, nombre);
         if (!el) continue;
         const m = MZ.deLugar(datos, el, false);
         if (!m && !this.esMazmorra(lista, el)) continue;
@@ -113,7 +113,7 @@ window.Narrador = Narrador;
       if (this.mapaFijo) return this.mapaFijo;   // al generar el mapa: se dibuja en el plano de la mazmorra recién creada
       if (this.planoActual) return MZ.current(datos, !!crear);   // al generar una mazmorra entera: el plano actual (sigue a las escaleras)
       const listaDe = new Map();
-      const mencionados = Object.entries(datos.ultimos || {}).map(([lista, nombre]) => { const el = this.partida.buscar(lista, nombre); if (el) listaDe.set(el, lista); return el; });
+      const mencionados = Object.entries(datos.ultimos || {}).map(([lista, nombre]) => { const el = this.partida.find(lista, nombre); if (el) listaDe.set(el, lista); return el; });
       MZ.sincronizar(datos, mencionados, (el) => this.esMazmorra(listaDe.get(el), el));
       return MZ.current(datos, !!crear);
     }
@@ -133,7 +133,7 @@ window.Narrador = Narrador;
         datos: Object.assign({}, raiz.datos || {}),
         salidas: mapa.salidas.length,
         // las de todos los niveles de la mazmorra (una escalera puede llevar a otro plano con puertas sin explorar)
-        otras_salidas: MZ.niveles(this.partida.datos, mapa).reduce((n, m) => n + m.salidas.filter((s) => !(m === mapa && s.x === c.x && s.y === c.y)).length, 0),
+        otras_salidas: MZ.levels(this.partida.datos, mapa).reduce((n, m) => n + m.salidas.filter((s) => !(m === mapa && s.x === c.x && s.y === c.y)).length, 0),
         salas: mapa.elementos.filter((e) => e.tipo === "sala").length,
         del_mapa: !!this.mapaFijo,   // ¿la está dibujando el generador del mapa? (no es una tirada del jugador)
         salas_total: MZ.contarSalas(this.partida.datos, mapa),   // en todos los niveles
@@ -206,10 +206,10 @@ window.Narrador = Narrador;
     text(claveOPlantilla, ctx, profundidad) {
       profundidad = profundidad || 0;
       if (profundidad > 10) return "";
-      const clave = E.interpolar(claveOPlantilla, ctx);
+      const clave = E.interpolate(claveOPlantilla, ctx);
       const variantes = this.c.textos[clave];
-      const plantilla = variantes ? variantes[U.azar(variantes.length) - 1] : claveOPlantilla;
-      return E.interpolar(plantilla, ctx, (k) => this.text(k, ctx, profundidad + 1));
+      const plantilla = variantes ? variantes[U.random(variantes.length) - 1] : claveOPlantilla;
+      return E.interpolate(plantilla, ctx, (k) => this.text(k, ctx, profundidad + 1));
     }
 
     // ---- Tablas ----
@@ -227,7 +227,7 @@ window.Narrador = Narrador;
         res = t.tipo === "cruzada" ? this.tirarCruzada(t, ejes || {}, ctx, quedarse) : this.tirarSimple(t, quedarse);
         tiradas.push({ tirada: res.tirada, texto: res.entrada ? res.entrada.texto : "?", todas: res.todas, quedarse });
         const e = res.entrada;
-        const relanzar = e && e.relanzar_si !== undefined && E.evaluar(e.relanzar_si, Object.assign(Object.create(null), { entrada: e, opciones: this.opciones() }));
+        const relanzar = e && e.relanzar_si !== undefined && E.evaluate(e.relanzar_si, Object.assign(Object.create(null), { entrada: e, opciones: this.opciones() }));
         if (!relanzar) break;
       }
       res.tabla = t;
@@ -248,14 +248,14 @@ window.Narrador = Narrador;
         let pesos = t.entradas.map((e) => Number(e.peso) || 0);
         if (t.pesos_opcion) {
           const propios = this.opciones()[t.pesos_opcion];
-          if (U.esObjeto(propios)) {
+          if (U.isObject(propios)) {
             const p2 = t.entradas.map((e, i) => (propios[e.id] !== undefined ? Math.max(0, Number(propios[e.id]) || 0) : pesos[i]));
             // Si la opción deja todo en 0, valen los pesos del paquete.
             if (p2.some((x) => x > 0)) pesos = p2;
           }
         }
         const total = pesos.reduce((a, b) => a + b, 0);
-        const { tirada, todas } = this.dadoDeTabla(() => U.azar(total), quedarse);
+        const { tirada, todas } = this.dadoDeTabla(() => U.random(total), quedarse);
         let acum = 0;
         for (let i = 0; i < t.entradas.length; i++) {
           acum += pesos[i];
@@ -263,7 +263,7 @@ window.Narrador = Narrador;
         }
         return { tirada, todas, entrada: null };
       }
-      const { tirada, todas } = this.dadoDeTabla(() => U.tirarDado(t.dado), quedarse);
+      const { tirada, todas } = this.dadoDeTabla(() => U.rollDie(t.dado), quedarse);
       return { tirada, todas, entrada: buscarRango(t.entradas, tirada) };
     }
 
@@ -272,7 +272,7 @@ window.Narrador = Narrador;
       const elegidos = [];
       for (const eje of t.ejes) {
         let v = ejes[eje.id];
-        if ((v === undefined || v === null || v === "") && eje.de) v = E.evaluar(eje.de, ctx);
+        if ((v === undefined || v === null || v === "") && eje.de) v = E.evaluate(eje.de, ctx);
         if ((v === undefined || v === null || v === "") && eje.defecto !== undefined) v = eje.defecto;
         const valor = eje.valores.find((x) => x.id === String(v));
         if (!valor) throw new Error(T("motor.la_tabla_necesita_un_valor_valido", { nombre: t.nombre, texto: eje.texto, v }));
@@ -287,11 +287,11 @@ window.Narrador = Narrador;
     // tabla, tiradas, linea }, o null si no hay ninguna así (o la tabla no tiene entradas con texto fijo).
     // Con `ultima`, la última entrada (la del número más alto) en vez de la que tiene ese texto.
     entradaConTexto(id, ejes, ctx, texto, ultima) {
-      const t = this.c.tablas[id], k = U.normalizar(texto === undefined || texto === null ? "" : String(texto));
+      const t = this.c.tablas[id], k = U.normalizeText(texto === undefined || texto === null ? "" : String(texto));
       if (!t || (!k && !ultima)) return null;
       let lista = t.entradas, elegidos = null;
       if (t.tipo === "cruzada") { const c = this.celdaCruzada(t, ejes || {}, ctx || this.nuevoContexto()); elegidos = c.elegidos; lista = c.celda.modo === "rangos" ? c.celda.entradas : null; }
-      const entrada = ultima ? (lista || [])[(lista || []).length - 1] : (lista || []).find((e) => e && U.normalizar(String(e.texto || "")) === k);
+      const entrada = ultima ? (lista || [])[(lista || []).length - 1] : (lista || []).find((e) => e && U.normalizeText(String(e.texto || "")) === k);
       if (!entrada) return null;
       let s = t.nombre;
       if (elegidos && elegidos.length) s += " (" + elegidos.map((x) => (x.valor.numerico ? x.eje.texto + " " + x.valor.texto : x.valor.texto)).join(" · ") + ")";
@@ -300,16 +300,16 @@ window.Narrador = Narrador;
 
     tirarCruzada(t, ejes, ctx, quedarse) {
       const { elegidos, celda } = this.celdaCruzada(t, ejes, ctx);
-      const { tirada, todas } = this.dadoDeTabla(() => U.tirarDado(t.dado), quedarse);
+      const { tirada, todas } = this.dadoDeTabla(() => U.rollDie(t.dado), quedarse);
       let entrada = null;
       if (celda.modo === "rangos") {
         entrada = buscarRango(celda.entradas, tirada);
       } else {
         const c2 = Object.assign(Object.create(null), { tirada, celda: celda.valores, opciones: this.opciones() });
-        entrada = t.resultados.find((r) => r.si === undefined || E.evaluar(r.si, c2)) || null;
+        entrada = t.resultados.find((r) => r.si === undefined || E.evaluate(r.si, c2)) || null;
       }
       const res = { tirada, todas, entrada, ejes: elegidos, celda: celda.valores || null };
-      if (t.detalle) res.detalle = E.interpolar(t.detalle, Object.assign(Object.create(null), { tirada, celda: celda.valores }));
+      if (t.detalle) res.detalle = E.interpolate(t.detalle, Object.assign(Object.create(null), { tirada, celda: celda.valores }));
       return res;
     }
 
@@ -413,14 +413,14 @@ window.Narrador = Narrador;
       this.subirNota(prof, sesion.lineas);
 
       if (p.si !== undefined) {
-        const rama = E.evaluar(p.si, ctx) ? p.entonces : p.sino;
+        const rama = E.evaluate(p.si, ctx) ? p.entonces : p.sino;
         await this.correrPasos(rama || [], ctx, sesion, prof);
         return;
       }
 
       // Repite los pasos n veces; `vuelta` (1, 2, …) dice cuál va.
       if (p.repetir !== undefined) {
-        const n = Math.min(MAX_REPETIR, Math.max(0, Math.floor(Number(E.evaluar(p.repetir, ctx)) || 0)));
+        const n = Math.min(MAX_REPETIR, Math.max(0, Math.floor(Number(E.evaluate(p.repetir, ctx)) || 0)));
         for (let i = 1; i <= n; i++) {
           ctx[p.variable || "vuelta"] = i;
           await this.correrPasos(p.pasos || [], ctx, sesion, prof + 1);
@@ -429,15 +429,15 @@ window.Narrador = Narrador;
       }
 
       if (p.tirar !== undefined) {
-        const id = E.interpolar(p.tirar, ctx);
+        const id = E.interpolate(p.tirar, ctx);
         const ejes = {};
-        for (const [k, ex] of Object.entries(p.ejes || {})) ejes[k] = E.evaluar(ex, ctx);
+        for (const [k, ex] of Object.entries(p.ejes || {})) ejes[k] = E.evaluate(ex, ctx);
         // `conservar_al_repetir`: si la condición (que ve lo que salió) se cumple, «Tirar de nuevo» no vuelve a tirar en esta tabla:
         // usa lo mismo (ej. «Buscar lugar»: si ya lo encontraste, solo se vuelven a tirar sus datos). Cada vez que el paso corre
         // tiene su clave (tabla, nombre con que se guarda y cuántas veces corrió), así un paso repetido no se confunde.
         // `boton_repetir` / `ayuda_repetir`: el texto del botón (y lo que dice al pasar el cursor) cuando se mantiene algo.
         let clave = null;
-        const conBoton = (x) => Object.assign({}, x, { boton: p.boton_repetir ? E.interpolar(p.boton_repetir, ctx) : undefined, ayuda: p.ayuda_repetir ? E.interpolar(p.ayuda_repetir, ctx) : undefined });
+        const conBoton = (x) => Object.assign({}, x, { boton: p.boton_repetir ? E.interpolate(p.boton_repetir, ctx) : undefined, ayuda: p.ayuda_repetir ? E.interpolate(p.ayuda_repetir, ctx) : undefined });
         if (p.conservar_al_repetir) {
           const base = id + "|" + (p.guardar || "");
           sesion.vistos[base] = (sesion.vistos[base] || 0) + 1;
@@ -462,8 +462,8 @@ window.Narrador = Narrador;
         // `repetir_si`: se vuelve a tirar mientras la condición (que ya ve el resultado guardado) sea verdadera.
         let r, valor, tiradas = [];
         // `usar_ultima` (expresión): si es verdadera, usa la última entrada (la más alta) sin tirar.
-        const ultima = p.usar_ultima !== undefined && !!E.evaluar(String(p.usar_ultima), ctx);
-        const fijo = ultima ? this.entradaConTexto(id, ejes, ctx, "", true) : p.usar !== undefined ? this.entradaConTexto(id, ejes, ctx, E.evaluar(String(p.usar), ctx)) : null;
+        const ultima = p.usar_ultima !== undefined && !!E.evaluate(String(p.usar_ultima), ctx);
+        const fijo = ultima ? this.entradaConTexto(id, ejes, ctx, "", true) : p.usar !== undefined ? this.entradaConTexto(id, ejes, ctx, E.evaluate(String(p.usar), ctx)) : null;
         // `solo_usar`: si no hay ninguna así, no tira (guarda null) y el procedimiento sigue.
         if (p.solo_usar && !fijo) { guardar(null); return; }
         if (fijo) {
@@ -477,8 +477,8 @@ window.Narrador = Narrador;
           valor = Object.assign({}, r.entrada || {}, { tirada: r.tirada, tabla: id, celda: r.celda, detalle: r.detalle || null });
           if (r.ejes) valor.ejes = Object.fromEntries(r.ejes.map((x) => [x.eje.id, x.valor.texto]));
           guardar(valor);
-          if (!p.repetir_si || !E.evaluar(p.repetir_si, ctx)) break;
-          if (p.motivo && r.tiradas.length) r.tiradas[r.tiradas.length - 1].motivo = E.interpolar(p.motivo, ctx);
+          if (!p.repetir_si || !E.evaluate(p.repetir_si, ctx)) break;
+          if (p.motivo && r.tiradas.length) r.tiradas[r.tiradas.length - 1].motivo = E.interpolate(p.motivo, ctx);
           tiradas = tiradas.concat(r.tiradas);
         }
         if (tiradas.length) { r.tiradas = tiradas.concat(r.tiradas); r.linea = this.lineaTirada(r); }
@@ -488,8 +488,8 @@ window.Narrador = Narrador;
           sesion.tiradas.push({ tabla: id, tablaNombre: td.nombre || id, cruzada: td.tipo === "cruzada", palabras: !!td.palabras,
             id: String(r.entrada.id === undefined ? "" : r.entrada.id), texto: String(r.entrada.texto === undefined ? "" : r.entrada.texto), nota: String(r.entrada.nota || "") });
         }
-        if (clave && r.entrada && E.evaluar(p.conservar_al_repetir, ctx))
-          sesion.conservados[clave] = conBoton({ valor: U.clonar(valor), linea: r.linea, rastro: sesion.tiradas[sesion.tiradas.length - 1] });
+        if (clave && r.entrada && E.evaluate(p.conservar_al_repetir, ctx))
+          sesion.conservados[clave] = conBoton({ valor: U.clone(valor), linea: r.linea, rastro: sesion.tiradas[sesion.tiradas.length - 1] });
         // `narrar`: además de la tirada, dice lo que salió (true = el texto del resultado, con el `rotulo` de la tabla si lo tiene;
         // o una plantilla / clave de texto que ve lo guardado).
         if (p.narrar && r.entrada) {
@@ -510,32 +510,32 @@ window.Narrador = Narrador;
 
       if (p.dado !== undefined) {
         // `repetir_si`: se vuelve a tirar mientras la condición (que ya ve lo guardado) sea verdadera; `motivo` dice por qué.
-        const dado = E.interpolar(p.dado, ctx);
+        const dado = E.interpolate(p.dado, ctx);
         const descartadas = [];
         // El dado puede ser una expresión («1d7+2d4+3»). Con `detalle`, o si no es un único dado, la línea muestra cada tirada.
         let t, r, titulo = dado;
         const ver = (x) => (p.detalle || !x.simple ? x.detalle + (x.detalle === String(x.total) ? "" : " = " + x.total) : String(x.total));
         for (let intento = 0; intento < MAX_RELANZAR; intento++) {
-          r = U.tirarExpresion(dado);
+          r = U.rollExpression(dado);
           t = r.total;
           if (p.detalle || !r.simple) titulo = r.texto;
           guardar(t);
-          if (!p.repetir_si || !E.evaluar(p.repetir_si, ctx)) break;
-          descartadas.push(T("motor.se_vuelve_a_tirar_2", { ver: ver(r), x: (p.motivo ? ": " + E.interpolar(p.motivo, ctx) : "") }));
+          if (!p.repetir_si || !E.evaluate(p.repetir_si, ctx)) break;
+          descartadas.push(T("motor.se_vuelve_a_tirar_2", { ver: ver(r), x: (p.motivo ? ": " + E.interpolate(p.motivo, ctx) : "") }));
         }
-        if (!p.silencioso) linea("mecanico", (p.texto ? E.interpolar(p.texto, ctx) + " · " : "") + titulo + ": " + descartadas.concat([ver(r)]).join(" → "));
+        if (!p.silencioso) linea("mecanico", (p.texto ? E.interpolate(p.texto, ctx) + " · " : "") + titulo + ": " + descartadas.concat([ver(r)]).join(" → "));
         return;
       }
 
       if (p.elegir !== undefined) {
-        const lista = E.interpolar(p.elegir, ctx);
+        const lista = E.interpolate(p.elegir, ctx);
         // Con `"tachados": true` entran también los tachados (ej. «Alguien vuelve» de Aventuras, con `"filtro": "el.cerrado"`).
-        let activos = p.tachados ? this.partida.lista(lista) : this.partida.activos(lista);
+        let activos = p.tachados ? this.partida.list(lista) : this.partida.activos(lista);
         // Con `filtro` (expresión con `el`, el elemento con sus campos completos) solo entran los que lo cumplen
         // (ej. de los Marcadores de progreso, solo los Hilos).
         if (p.filtro !== undefined) {
           const antes = ctx.el;
-          activos = activos.filter((it) => { ctx.el = this.conCampos(lista, it); try { return !!E.evaluar(p.filtro, ctx); } catch (e) { return false; } });
+          activos = activos.filter((it) => { ctx.el = this.conCampos(lista, it); try { return !!E.evaluate(p.filtro, ctx); } catch (e) { return false; } });
           ctx.el = antes;
         }
         const def = this.c.estado.listas[lista] || { texto: lista };
@@ -544,9 +544,9 @@ window.Narrador = Narrador;
           await this.correrPasos(p.si_vacia || [], ctx, sesion, prof + 1);
           return;
         }
-        const n = U.azar(activos.length);
+        const n = U.random(activos.length);
         const elegido = activos[n - 1];
-        if (!p.silencioso) linea("mecanico", T("motor.al_azar_d", { x: (p.texto ? E.interpolar(p.texto, ctx) : def.texto), nActivos: activos.length, n, nombre: elegido.nombre }));
+        if (!p.silencioso) linea("mecanico", T("motor.al_azar_d", { x: (p.texto ? E.interpolate(p.texto, ctx) : def.texto), nActivos: activos.length, n, nombre: elegido.nombre }));
         sesion.elegidos.push({ lista, id: elegido.id, nombre: elegido.nombre });
         guardar(this.conCampos(lista, elegido));
         return;
@@ -555,14 +555,14 @@ window.Narrador = Narrador;
       // Busca por nombre en una lista (ej. para leer la relación guardada de un PNJ). Guarda null si no está.
       // Con `id` (una expresión que da el id de un elemento, ej. lo que devolvió una pregunta con `opciones_de`) busca por id.
       if (p.buscar !== undefined) {
-        const lista = E.interpolar(p.buscar, ctx);
+        const lista = E.interpolate(p.buscar, ctx);
         let el = null;
         if (p.id !== undefined) {
-          const id = String(E.evaluar(p.id, ctx) || "");
-          el = id ? this.partida.lista(lista).find((x) => x.id === id) || null : null;
+          const id = String(E.evaluate(p.id, ctx) || "");
+          el = id ? this.partida.list(lista).find((x) => x.id === id) || null : null;
         } else {
-          const nombre = E.interpolar(p.nombre || "", ctx).trim();
-          el = nombre ? this.partida.buscar(lista, nombre) : null;
+          const nombre = E.interpolate(p.nombre || "", ctx).trim();
+          el = nombre ? this.partida.find(lista, nombre) : null;
         }
         // Con `subir` y `hasta` (ej. "dentro" y "tamano"): de una posada, sube al pueblo donde está.
         if (el && p.subir && p.hasta) el = this.partida.subir(lista, el, p.subir, p.hasta);
@@ -573,9 +573,9 @@ window.Narrador = Narrador;
       // Te ubica en un elemento de una lista con mapa (el 📍, como «Moverme acá»): `de` es una expresión que da el
       // elemento (de un `buscar`). Lo hace la interfaz (revela las vecinas, agranda el mapa); sin interfaz, solo lo recuerda.
       if (p.ubicar !== undefined) {
-        const lista = E.interpolar(p.ubicar, ctx);
-        const ref = E.evaluar(p.de, ctx);
-        const real = ref && ref.id ? this.partida.lista(lista).find((x) => x.id === ref.id) : null;
+        const lista = E.interpolate(p.ubicar, ctx);
+        const ref = E.evaluate(p.de, ctx);
+        const real = ref && ref.id ? this.partida.list(lista).find((x) => x.id === ref.id) : null;
         if (real) {
           if (this.ui.ubicar) await this.ui.ubicar(lista, real);
           else { const m = (this.partida.datos.mapas = this.partida.datos.mapas || {}); m[lista] = Object.assign({}, m[lista], { aquiId: real.id }); }
@@ -587,9 +587,9 @@ window.Narrador = Narrador;
       // campo sale el máximo. `de` es una expresión que da el elemento (de un `buscar`). Guarda { max, usados, libres, llena,
       // ocupados } (los ocupados, con sus campos), o null si el elemento no existe o todavía no tiene el dato del que sale el máximo.
       if (p.capacidad !== undefined) {
-        const lista = E.interpolar(p.capacidad, ctx);
-        const ref = E.evaluar(p.de, ctx);
-        const real = ref && ref.id ? this.partida.lista(lista).find((x) => x.id === ref.id) : null;
+        const lista = E.interpolate(p.capacidad, ctx);
+        const ref = E.evaluate(p.de, ctx);
+        const real = ref && ref.id ? this.partida.list(lista).find((x) => x.id === ref.id) : null;
         const cap = real ? this.partida.capacidad(lista, real, this.c.estado.listas[lista]) : null;
         guardar(cap ? { max: cap.max, usados: cap.usados, libres: cap.libres, llena: cap.llena, ocupados: cap.ocupados.map((x) => this.conCampos(lista, x)) } : null);
         return;
@@ -598,30 +598,30 @@ window.Narrador = Narrador;
       // Cambia un elemento que ya existe: `nombre` (si no está vacío), `campos` (expresiones; lo que da null no se toca),
       // `notas` (se suman en un cuadro aparte de la ficha, con «↩ ver en el diario») y `cerrado` (expresión; true lo tacha, false lo reabre). No hace nada si el elemento no está.
       if (p.actualizar !== undefined) {
-        const lista = E.interpolar(p.actualizar, ctx);
-        const ref = E.evaluar(p.elemento, ctx);
-        const real = ref && ref.id ? this.partida.lista(lista).find((x) => x.id === ref.id) : null;
+        const lista = E.interpolate(p.actualizar, ctx);
+        const ref = E.evaluate(p.elemento, ctx);
+        const real = ref && ref.id ? this.partida.list(lista).find((x) => x.id === ref.id) : null;
         if (!real) return;
         const cambios = {};
-        const nombre = p.nombre !== undefined ? E.interpolar(p.nombre, ctx).trim() : "";
+        const nombre = p.nombre !== undefined ? E.interpolate(p.nombre, ctx).trim() : "";
         if (nombre && nombre !== real.nombre) cambios.nombre = nombre;
         if (p.campos) {
           const campos = Object.assign({}, real.campos);
-          for (const [k, ex] of Object.entries(p.campos)) { const v = E.evaluar(ex, ctx); if (v !== null && v !== undefined) campos[k] = v; }
+          for (const [k, ex] of Object.entries(p.campos)) { const v = E.evaluate(ex, ctx); if (v !== null && v !== undefined) campos[k] = v; }
           cambios.campos = campos;
         }
         // `reemplazar_notas`: { de, por } (plantillas): cambia ese texto exacto de las notas de la ficha, si está.
         if (p.reemplazar_notas) {
-          const de = E.interpolar(p.reemplazar_notas.de, ctx), nn = String(real.notas || ""), i = de ? nn.indexOf(de) : -1;
-          if (i >= 0) cambios.notas = nn.slice(0, i) + E.interpolar(p.reemplazar_notas.por, ctx) + nn.slice(i + de.length);
+          const de = E.interpolate(p.reemplazar_notas.de, ctx), nn = String(real.notas || ""), i = de ? nn.indexOf(de) : -1;
+          if (i >= 0) cambios.notas = nn.slice(0, i) + E.interpolate(p.reemplazar_notas.por, ctx) + nn.slice(i + de.length);
         }
-        const notas = p.notas !== undefined ? E.interpolar(p.notas, ctx).trim() : "";
+        const notas = p.notas !== undefined ? E.interpolate(p.notas, ctx).trim() : "";
         // Las notas sumadas van en un cuadro aparte de la ficha, enlazado a la tirada que las escribió.
         // Con `en_diario: true`, la nota se ve además en el mensaje del diario («Nota de …», como una nota sugerida ya aceptada).
         if (notas && this.partida.anotarEn(lista, real.id, { texto: notas, diario: "proximo" }) && p.en_diario) {
           sesion.sugerencias.push({ tipo: "nota-en", lista, id: real.id, nombre: real.nombre, texto: notas, estado: "anotada" });
         }
-        if (p.cerrado !== undefined) cambios.cerrado = !!E.evaluar(p.cerrado, ctx);
+        if (p.cerrado !== undefined) cambios.cerrado = !!E.evaluate(p.cerrado, ctx);
         const def = this.c.estado.listas[lista] || { texto: lista };
         // Si era el último nombrado de su lista (dónde estás), sigue siéndolo con el nombre nuevo.
         const eraElUltimo = cambios.nombre && (this.partida.ultimo(lista) || {}).id === real.id;
@@ -638,15 +638,15 @@ window.Narrador = Narrador;
       // `entrada.lista`, `entrada.id`, `entrada.nombre`, `entrada.antes`, `entrada.ahora` y `entrada.max`.
       // Guarda { antes, ahora, max, lleno }, o null si el elemento no existe.
       if (p.avanzar !== undefined) {
-        const lista = E.interpolar(p.avanzar, ctx);
-        const ref = E.evaluar(p.elemento, ctx);
-        const real = ref && ref.id ? this.partida.lista(lista).find((x) => x.id === ref.id) : null;
+        const lista = E.interpolate(p.avanzar, ctx);
+        const ref = E.evaluate(p.elemento, ctx);
+        const real = ref && ref.id ? this.partida.list(lista).find((x) => x.id === ref.id) : null;
         // `campo` (opcional, con {…}): qué barra mover si la lista tiene más de una; vacío = la primera.
-        const ck = (p.campo ? E.interpolar(p.campo, ctx).trim() : "") || N.campoBarra(this.c, lista);
+        const ck = (p.campo ? E.interpolate(p.campo, ctx).trim() : "") || N.campoBarra(this.c, lista);
         const cd = ck && ((this.c.estado.listas[lista] || {}).campos || {})[ck];
         if (!real || !cd || cd.tipo !== "barra") { guardar(null); return; }
         const b = N.barra(this.c, lista, real, ck);
-        const pedido = p.valor !== undefined ? Number(E.evaluar(p.valor, ctx)) : b.valor + Number(E.evaluar(p.cuanto === undefined ? "1" : p.cuanto, ctx));
+        const pedido = p.valor !== undefined ? Number(E.evaluate(p.valor, ctx)) : b.valor + Number(E.evaluate(p.cuanto === undefined ? "1" : p.cuanto, ctx));
         const ahora = Math.max(0, Math.min(b.max, Math.round(Number.isFinite(pedido) ? pedido : b.valor)));
         this.partida.editar(lista, real.id, { campos: Object.assign({}, real.campos, { [ck]: ahora }) });
         const def = this.c.estado.listas[lista] || { texto: lista };
@@ -664,11 +664,11 @@ window.Narrador = Narrador;
       // Corre los pasos una vez por cada elemento sin tachar de una lista (con sus campos completos, en `el` o en `variable`),
       // si cumple `filtro`. Ej. tirar si avanza cada reloj al cerrar una escena.
       if (p.para_cada !== undefined) {
-        const lista = E.interpolar(p.para_cada, ctx);
+        const lista = E.interpolate(p.para_cada, ctx);
         const v = p.variable || "el", antes = ctx[v];
         for (const it of this.partida.activos(lista).slice(0, 200)) {
           ctx[v] = this.conCampos(lista, it);
-          if (p.filtro !== undefined && !E.evaluar(p.filtro, ctx)) continue;
+          if (p.filtro !== undefined && !E.evaluate(p.filtro, ctx)) continue;
           await this.correrPasos(p.pasos || [], ctx, sesion, prof + 1);
         }
         ctx[v] = antes;
@@ -676,12 +676,12 @@ window.Narrador = Narrador;
       }
 
       if (p.fijar !== undefined) {
-        const v = E.evaluar(p.valor, ctx);
+        const v = E.evaluate(p.valor, ctx);
         if (p.fijar.startsWith("estado.")) {
           const k = p.fijar.slice(7);
           const def = this.c.estado.valores[k];
           if (!def) throw new Error(T("motor.no_existe_el_valor_de_estado", { k }));
-          const antes = this.partida.valor(k, def);
+          const antes = this.partida.value(k, def);
           const ahora = this.partida.fijarValor(k, v, def);
           if (!p.silencioso && antes !== ahora) linea("mecanico", (def.texto || k) + ": " + antes + " → " + ahora);
         } else {
@@ -691,13 +691,13 @@ window.Narrador = Narrador;
       }
 
       if (p.agregar !== undefined) {
-        const lista = E.interpolar(p.agregar, ctx);
-        const nombre = E.interpolar(p.nombre || "", ctx).trim();
+        const lista = E.interpolate(p.agregar, ctx);
+        const nombre = E.interpolate(p.nombre || "", ctx).trim();
         if (!nombre) return;
         // `campos`: expresiones, como en `sugerir`. `mencionar: true`: queda como el último mencionado de su lista.
         const campos = {};
-        for (const [k, ex] of Object.entries(p.campos || {})) { const v = E.evaluar(ex, ctx); if (v !== null && v !== undefined && v !== "") campos[k] = v; }
-        const el = this.partida.add(lista, { nombre, notas: E.interpolar(p.notas || "", ctx), campos, diario: "proximo" });
+        for (const [k, ex] of Object.entries(p.campos || {})) { const v = E.evaluate(ex, ctx); if (v !== null && v !== undefined && v !== "") campos[k] = v; }
+        const el = this.partida.add(lista, { nombre, notas: E.interpolate(p.notas || "", ctx), campos, diario: "proximo" });
         if (p.mencionar) this.partida.mencionar(lista, this.partida.nombreUnico(lista, el), el.id);
         const def = this.c.estado.listas[lista] || { texto: lista };
         if (!p.silencioso) linea("mecanico", T("motor.agregado_a", { texto: def.texto, nombre }));
@@ -707,7 +707,7 @@ window.Narrador = Narrador;
 
       // Pide mostrar un aviso de ayuda del paquete (ayuda.sugerencias con `cuando.evento` igual a este nombre). No deja línea en el registro.
       if (p.ayuda_evento !== undefined) {
-        const nombre = E.interpolar(p.ayuda_evento, ctx).trim();
+        const nombre = E.interpolate(p.ayuda_evento, ctx).trim();
         if (nombre) sesion.avisos.push(nombre);
         return;
       }
@@ -721,27 +721,27 @@ window.Narrador = Narrador;
         const lista0 = [];
         for (const b of [].concat(p.botones || [])) {
           if (!b || b.para_cada === undefined) { lista0.push({ b }); continue; }
-          const l = E.interpolar(b.para_cada, ctx);
+          const l = E.interpolate(b.para_cada, ctx);
           for (const it of this.partida.activos(l).slice(0, 100)) lista0.push({ b, v: b.variable || "el", el: this.conCampos(l, it) });
         }
         for (const { b, v: vc, el: elCada } of lista0) {
           const previo = vc ? ctx[vc] : undefined;
           if (vc) ctx[vc] = elCada;
           try {
-            if (b.si !== undefined && !E.evaluar(b.si, ctx)) continue;
+            if (b.si !== undefined && !E.evaluate(b.si, ctx)) continue;
             const params = {};
-            for (const [k, ex] of Object.entries(b.parametros || {})) params[k] = E.evaluar(ex, ctx);
+            for (const [k, ex] of Object.entries(b.parametros || {})) params[k] = E.evaluate(ex, ctx);
             // Los parámetros de mención (ej. el conflicto, el PNJ) guardan también el id del elemento: al apretar el botón,
             // la interfaz usa su nombre de ese momento (así un elemento renombrado se sigue encontrando).
             const refs = {};
-            const intencion = b.intencion ? N.interprete.buscar(this.c, b.intencion, sesion.paquete) : null;
+            const intencion = b.intencion ? N.interprete.find(this.c, b.intencion, sesion.paquete) : null;
             for (const [k, def] of Object.entries((intencion && intencion.parametros) || {})) {
               if (!def.mencion || !params[k]) continue;
               const lista = Object.keys(this.c.estado.listas).find((l) => this.c.estado.listas[l].mencion === def.mencion);
-              const el = lista ? this.partida.buscar(lista, String(params[k])) : null;
+              const el = lista ? this.partida.find(lista, String(params[k])) : null;
               if (el) refs[k] = { lista, id: el.id };
             }
-            const base = { intencion: b.intencion || undefined, paquete: b.intencion ? sesion.paquete : undefined, procedimiento: b.procedimiento || undefined, descripcion: b.descripcion ? E.interpolar(b.descripcion, ctx) : undefined,
+            const base = { intencion: b.intencion || undefined, paquete: b.intencion ? sesion.paquete : undefined, procedimiento: b.procedimiento || undefined, descripcion: b.descripcion ? E.interpolate(b.descripcion, ctx) : undefined,
               refs: Object.keys(refs).length ? refs : undefined };
             if (b.por_eje) {
               const [t, idEje] = String(b.por_eje).split(".");
@@ -751,16 +751,16 @@ window.Narrador = Narrador;
                 botones.push(Object.assign({}, base, { texto: v.texto, atajo: [].concat(v.atajo || [])[0] || undefined,
                   parametros: Object.assign({}, params, { [b.parametro || idEje]: v.id }) }));
               }
-            } else botones.push(Object.assign({}, base, { texto: E.interpolar(b.texto || "", ctx), parametros: params }));
+            } else botones.push(Object.assign({}, base, { texto: E.interpolate(b.texto || "", ctx), parametros: params }));
           } finally { if (vc) ctx[vc] = previo; }
         }
-        const grupo = { titulo: p.titulo ? E.interpolar(p.titulo, ctx) : "", clave: p.clave !== undefined ? String(E.evaluar(p.clave, ctx)) : null, botones };
+        const grupo = { titulo: p.titulo ? E.interpolate(p.titulo, ctx) : "", clave: p.clave !== undefined ? String(E.evaluate(p.clave, ctx)) : null, botones };
         // `plegado: true`: la interfaz lo muestra cerrado, como un botón con el `titulo` al lado de «Pistas»; al abrirlo se ve
         // `explicacion` (clave de texto o plantilla) y los botones. Sirve para ayudas que no siempre hacen falta (ej. una regla opcional).
         if (p.plegado) { grupo.plegado = true; grupo.explicacion = p.explicacion ? this.text(p.explicacion, ctx).trim() : ""; }
         // `con_texto`: un cuadro de texto opcional junto a los botones (el valor es lo que dice adentro, ej. «¿Qué intentás?»).
         // Lo escrito queda como el texto del jugador de la tirada que lanza el botón, arriba del resultado.
-        if (p.con_texto) grupo.con_texto = E.interpolar(String(p.con_texto), ctx);
+        if (p.con_texto) grupo.con_texto = E.interpolate(String(p.con_texto), ctx);
         sesion.botones.push(grupo);
         return;
       }
@@ -770,10 +770,10 @@ window.Narrador = Narrador;
       // `aviso`: clave de texto o plantilla que acompaña la elección. Si en la misma tirada se ofrece dos veces la misma intención
       // (ej. un pasillo que lleva a una sala), queda la última.
       if (p.ofrecer !== undefined) {
-        const intencion = E.interpolar(p.ofrecer, ctx);
+        const intencion = E.interpolate(p.ofrecer, ctx);
         const parametros = {};
         for (const [k, ex] of Object.entries(p.parametros || {})) {
-          const v = E.evaluar(ex, ctx);
+          const v = E.evaluate(ex, ctx);
           if (v !== undefined && v !== null && v !== "") parametros[k] = v;
         }
         const oferta = { intencion, paquete: sesion.paquete, parametros, aviso: p.aviso ? this.text(p.aviso, ctx).trim() : "" };
@@ -785,14 +785,14 @@ window.Narrador = Narrador;
 
       // Propone anotar algo en una lista; el jugador lo acepta (y le pone nombre) con un clic.
       if (p.sugerir !== undefined) {
-        const lista = E.interpolar(p.sugerir, ctx);
-        const nombre = E.interpolar(p.nombre || "", ctx).trim();
+        const lista = E.interpolate(p.sugerir, ctx);
+        const nombre = E.interpolate(p.nombre || "", ctx).trim();
         // `sobre`: un elemento que ya existe (ej. la casilla donde estás). «Anotar» no crea uno nuevo: le pone ese nombre,
         // esos campos y esas notas al elemento (así una casilla de terreno pasa a ser una aldea con nombre).
-        const sobre = p.sobre ? E.evaluar(p.sobre, ctx) : null;
-        const idSobre = sobre && typeof sobre === "object" && sobre.id && this.partida.lista(lista).some((x) => x.id === sobre.id) ? sobre.id : null;
-        if (!idSobre && nombre && this.partida.buscar(lista, nombre)) return;
-        const s = { lista, nombre, notas: E.interpolar(p.notas || "", ctx).trim() };
+        const sobre = p.sobre ? E.evaluate(p.sobre, ctx) : null;
+        const idSobre = sobre && typeof sobre === "object" && sobre.id && this.partida.list(lista).some((x) => x.id === sobre.id) ? sobre.id : null;
+        if (!idSobre && nombre && this.partida.find(lista, nombre)) return;
+        const s = { lista, nombre, notas: E.interpolate(p.notas || "", ctx).trim() };
         if (idSobre) {
           s.id = idSobre;
           // `vaciar`: campos del elemento que «Anotar» deja en blanco (ej. el detalle del rasgo anterior, si el rasgo se reemplaza).
@@ -800,12 +800,12 @@ window.Narrador = Narrador;
           if (vac.length) s.vaciar = vac;
         }
         // `aviso`: una aclaración que se ve al lado de «Anotar» (ej. «si no la anotás, no aparece en el mapa»).
-        if (p.aviso) s.aviso = E.interpolar(p.aviso, ctx).trim();
+        if (p.aviso) s.aviso = E.interpolate(p.aviso, ctx).trim();
         // `pregunta`: lo que dice la propuesta en lugar de «¿Anotar en …?» / «¿Completar …?» (ej. «¿Anotar el rasgo «Pantano» en la casilla -0101?»).
-        if (p.pregunta) s.pregunta = E.interpolar(p.pregunta, ctx).trim();
+        if (p.pregunta) s.pregunta = E.interpolate(p.pregunta, ctx).trim();
         if (p.campos) {
           s.campos = {};
-          for (const [k, ex] of Object.entries(p.campos)) { const v = E.evaluar(ex, ctx); if (v !== null && v !== undefined && v !== "") s.campos[k] = v; }
+          for (const [k, ex] of Object.entries(p.campos)) { const v = E.evaluate(ex, ctx); if (v !== null && v !== undefined && v !== "") s.campos[k] = v; }
         }
         sesion.sugerencias.push(s);
         return;
@@ -814,11 +814,11 @@ window.Narrador = Narrador;
       // Propone sumar una nota a un elemento que ya existe en una lista (ej. «este hilo se complicó»); el jugador la
       // revisa, le agrega lo que quiera y la acepta con un clic. Si el elemento no existe, no propone nada.
       if (p.sugerir_nota !== undefined) {
-        const lista = E.interpolar(p.sugerir_nota, ctx);
-        const nombre = E.interpolar(p.nombre || "", ctx).trim();
-        const el = nombre ? this.partida.buscar(lista, nombre) : null;
+        const lista = E.interpolate(p.sugerir_nota, ctx);
+        const nombre = E.interpolate(p.nombre || "", ctx).trim();
+        const el = nombre ? this.partida.find(lista, nombre) : null;
         if (!el) return;
-        const s = { tipo: "nota-en", lista, id: el.id, nombre: el.nombre, texto: E.interpolar(p.texto || "", ctx).trim() };
+        const s = { tipo: "nota-en", lista, id: el.id, nombre: el.nombre, texto: E.interpolate(p.texto || "", ctx).trim() };
         // `acciones`: otros botones al lado de «Anotar» que, además de anotar, corren un procedimiento sobre ese elemento
         // (le llega `entrada.lista` y `entrada.id`, más su `entrada`). Ej. «Anotar y avanzar» de un hilo. `si`: expresión
         // con `el` (el elemento con sus campos); sin cumplirla, el botón no sale.
@@ -828,8 +828,8 @@ window.Narrador = Narrador;
           ctx.el = this.conCampos(lista, el);
           for (const b of p.acciones) {
             if (!b || !b.procedimiento || !this.c.procedimientos[b.procedimiento]) continue;   // sin su paquete, no sale
-            if (b.si !== undefined) { let ok = false; try { ok = !!E.evaluar(b.si, ctx); } catch (e) { ok = false; } if (!ok) continue; }
-            const bt = { texto: E.interpolar(b.texto || b.procedimiento, ctx).trim(), procedimiento: b.procedimiento, entrada: Object.assign({}, b.entrada || {}) };
+            if (b.si !== undefined) { let ok = false; try { ok = !!E.evaluate(b.si, ctx); } catch (e) { ok = false; } if (!ok) continue; }
+            const bt = { texto: E.interpolate(b.texto || b.procedimiento, ctx).trim(), procedimiento: b.procedimiento, entrada: Object.assign({}, b.entrada || {}) };
             // `nota_como`: el texto de la nota no se anota aparte; le llega al procedimiento como `entrada.<nota_como>` (ej. para
             // que quede dentro de la nota del avance: una sola nota). Si el procedimiento no anota nada, se anota igual, aparte.
             if (b.nota_como) bt.nota_como = String(b.nota_como);
@@ -850,16 +850,16 @@ window.Narrador = Narrador;
       if (p.colocar !== undefined) {
         const MZ = N.mazmorra, datos = this.partida && this.partida.datos;
         if (!MZ || !datos) return;
-        const v = (k) => (p[k] === undefined ? undefined : E.evaluar(String(p[k]), ctx));
+        const v = (k) => (p[k] === undefined ? undefined : E.evaluate(String(p[k]), ctx));
         const tipo = p.colocar;
-        if (tipo === "nuevo") { const m = MZ.nuevo(datos, E.interpolar(p.nombre || "", ctx).trim()); if (p.resumen) m.resumen = E.interpolar(String(p.resumen), ctx).trim(); if (U.esObjeto(p.datos)) m.datos = Object.fromEntries(Object.entries(p.datos).map(([k, x]) => [k, E.evaluar(String(x), ctx)])); if (!p.silencioso) linea("mecanico", T("motor.mapa_de_la_mazmorra_empieza", { nombre: m.nombre })); this.marcarNota(m, sesion.lineas, prof); return; }
+        if (tipo === "nuevo") { const m = MZ.nuevo(datos, E.interpolate(p.nombre || "", ctx).trim()); if (p.resumen) m.resumen = E.interpolate(String(p.resumen), ctx).trim(); if (U.isObject(p.datos)) m.datos = Object.fromEntries(Object.entries(p.datos).map(([k, x]) => [k, E.evaluate(String(x), ctx)])); if (!p.silencioso) linea("mecanico", T("motor.mapa_de_la_mazmorra_empieza", { nombre: m.nombre })); this.marcarNota(m, sesion.lineas, prof); return; }
         const mapa = this.mapaMazmorra(true);
         let el = null;
         // "datos": suma datos (expresiones) a los de la mazmorra actual y, con `resumen`, cambia la línea bajo su nombre.
         if (tipo === "datos") {
           const rz = MZ.raiz(datos, mapa);
-          rz.datos = Object.assign({}, rz.datos, Object.fromEntries(Object.entries(p.datos || {}).map(([k, x]) => [k, E.evaluar(String(x), ctx)])));
-          if (p.resumen) rz.resumen = E.interpolar(String(p.resumen), ctx).trim();
+          rz.datos = Object.assign({}, rz.datos, Object.fromEntries(Object.entries(p.datos || {}).map(([k, x]) => [k, E.evaluate(String(x), ctx)])));
+          if (p.resumen) rz.resumen = E.interpolate(String(p.resumen), ctx).trim();
           return;
         }
         if (tipo === "sala") el = MZ.colocarSala(mapa, { forma: v("forma"), ancho: v("ancho"), alto: v("alto"), salidas: v("salidas"), etiqueta: v("etiqueta") });
@@ -888,7 +888,7 @@ window.Narrador = Narrador;
       }
 
       if (p.reformular !== undefined) {
-        let t = E.evaluar(p.reformular, ctx);
+        let t = E.evaluate(p.reformular, ctx);
         for (const id of p.reglas || []) {
           if (t === null || t === undefined || t === "") break;
           t = this.reformular(t, id);
@@ -898,9 +898,9 @@ window.Narrador = Narrador;
       }
 
       if (p.llamar !== undefined) {
-        const id = E.interpolar(p.llamar, ctx);
+        const id = E.interpolate(p.llamar, ctx);
         const sub = this.nuevoContexto(ctx.entrada);
-        for (const [k, ex] of Object.entries(p.con || {})) sub[k] = E.evaluar(ex, ctx);
+        for (const [k, ex] of Object.entries(p.con || {})) sub[k] = E.evaluate(ex, ctx);
         // (Comparte también los botones: antes, un paso `botones` dentro de un procedimiento llamado fallaba.)
         const subSesion = this.subSesion(sesion);
         await this.correrId(id, sub, subSesion, prof + 1);
@@ -912,7 +912,7 @@ window.Narrador = Narrador;
       if (p.preguntar !== undefined) {
         // `opciones_de`: una expresión que da una lista de elementos (ej. los `ocupados` de un paso `capacidad`); cada uno es un botón
         // (su `texto` o su `nombre`) y la respuesta es su `id`. Van después de las `opciones` fijas.
-        const dinamicas = p.opciones_de !== undefined ? E.evaluar(p.opciones_de, ctx) : null;
+        const dinamicas = p.opciones_de !== undefined ? E.evaluate(p.opciones_de, ctx) : null;
         const r = await this.ui.preguntar({
           texto: this.text(p.preguntar, ctx),
           opciones: (p.opciones || []).map((o) => ({ id: o.id, texto: this.text(o.texto, ctx), aprender: o.aprender || null }))
@@ -921,7 +921,7 @@ window.Narrador = Narrador;
           // `omitir` (opcional, con `libre`): el texto del botón que responde vacío (por defecto, «Omitir»).
           omitir: p.omitir !== undefined ? this.text(p.omitir, ctx) : "",
           // Opcional: que la interfaz sugiera las opciones más cercanas a la frase y ofrezca «Otra» (ver docs/formato-paquetes.md).
-          proponer: p.proponer ? Object.assign({}, p.proponer, { texto: String(E.evaluar(p.proponer.texto || "texto", ctx) || "") }) : null,
+          proponer: p.proponer ? Object.assign({}, p.proponer, { texto: String(E.evaluate(p.proponer.texto || "texto", ctx) || "") }) : null,
           otra: p.otra ? Object.assign({}, p.otra, { texto: this.text(p.otra.texto, ctx), ayuda: p.otra.ayuda ? this.text(p.otra.ayuda, ctx) : "" }) : null,
         });
         guardar(r === undefined ? null : r);
@@ -938,8 +938,8 @@ window.Narrador = Narrador;
       if (p.escena !== undefined) {
         if (p.escena === "abrir") {
           this.partida.abrirEscena({
-            expectativa: E.interpolar(p.expectativa || "", ctx),
-            tipo: E.interpolar(p.tipo || "", ctx),
+            expectativa: E.interpolate(p.expectativa || "", ctx),
+            tipo: E.interpolate(p.tipo || "", ctx),
           });
         } else if (p.escena === "cerrar") {
           const abierta = (this.partida.escenaActual() || {}).abierta;
@@ -961,7 +961,7 @@ window.Narrador = Narrador;
       // para su nota; se sacó el 2026-12-02 a pedido del jugador: la nota de la escena ya tiene sus cuadros.)
       if (p.contexto !== undefined) {
         if (!this.ui.contexto) return;
-        const r = await this.ui.contexto({ titulo: E.interpolar(p.contexto, ctx), texto: E.interpolar(p.borrador || "", ctx) });
+        const r = await this.ui.contexto({ titulo: E.interpolate(p.contexto, ctx), texto: E.interpolate(p.borrador || "", ctx) });
         if (r && (r.titulo || r.texto)) {
           this.partida.agregarContexto({ titulo: r.titulo, texto: r.texto, escena: null });
           if (p.avisar !== undefined) linea("ayuda", this.text(p.avisar, ctx).trim());
@@ -970,12 +970,12 @@ window.Narrador = Narrador;
       }
 
       if (p.devolver !== undefined) {
-        if (U.esObjeto(p.devolver)) {
+        if (U.isObject(p.devolver)) {
           const o = {};
-          for (const [k, ex] of Object.entries(p.devolver)) o[k] = E.evaluar(ex, ctx);
+          for (const [k, ex] of Object.entries(p.devolver)) o[k] = E.evaluate(ex, ctx);
           sesion.resultado = o;
         } else {
-          sesion.resultado = E.evaluar(p.devolver, ctx);
+          sesion.resultado = E.evaluate(p.devolver, ctx);
         }
         return;
       }
@@ -1054,13 +1054,13 @@ window.Narrador = Narrador;
   // Devuelve [{ id, texto, rangos: [[desde, hasta], …] }] (en el orden de `resultados`; sin rangos si nunca sale),
   // o null si el dado no se puede recorrer (más de 1000 valores) o una condición falla.
   N.rangosCelda = function (t, valores, opciones) {
-    const ext = U.extremosDado(t.dado);
+    const ext = U.diceBounds(t.dado);
     if (!ext || ext[1] - ext[0] > 1000 || !(t.resultados || []).length) return null;
     const salida = t.resultados.map((r) => ({ id: r.id, texto: r.texto, rangos: [] }));
     try {
       for (let n = ext[0]; n <= ext[1]; n++) {
         const ctx = Object.assign(Object.create(null), { tirada: n, celda: valores, opciones: opciones || {} });
-        const i = t.resultados.findIndex((r) => r.si === undefined || E.evaluar(r.si, ctx));
+        const i = t.resultados.findIndex((r) => r.si === undefined || E.evaluate(r.si, ctx));
         if (i < 0) continue;
         const rs = salida[i].rangos, ult = rs[rs.length - 1];
         if (ult && ult[1] === n - 1) ult[1] = n; else rs.push([n, n]);

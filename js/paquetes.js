@@ -6,7 +6,7 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utiles;
+  const U = N.utils;
   const CLAVE_IMPORTADOS = "narrador.paquetes.importados";
   const CLAVE_EDITADOS = "narrador.paquetes.editados"; // versiones propias de paquetes que vienen con la app
   const FORMATO = 1;
@@ -20,7 +20,7 @@ window.Narrador = Narrador;
   // ---- Registro ----
 
   function registrar(datos, origen) {
-    if (!U.esObjeto(datos) || !datos.id) throw new Error(T("paquetes.el_paquete_no_tiene_id"));
+    if (!U.isObject(datos) || !datos.id) throw new Error(T("paquetes.el_paquete_no_tiene_id"));
     if (datos.formato !== FORMATO) throw new Error(T("paquetes.el_paquete_usa_el_formato_este", { id: datos.id, formato: datos.formato, FORMATO }));
     P.disponibles.set(datos.id, { datos, origen });
   }
@@ -75,7 +75,7 @@ window.Narrador = Narrador;
   };
 
   function leerAlmacen() {
-    try { return JSON.parse(N.almacen.leer(CLAVE_IMPORTADOS) || "{}"); }
+    try { return JSON.parse(N.storage.read(CLAVE_IMPORTADOS) || "{}"); }
     catch (e) { return {}; }
   }
 
@@ -92,16 +92,16 @@ window.Narrador = Narrador;
     registrar(datos, "importado");
     const guardados = leerAlmacen();
     guardados[datos.id] = datos;
-    N.almacen.escribir(CLAVE_IMPORTADOS, JSON.stringify(guardados));
+    N.storage.write(CLAVE_IMPORTADOS, JSON.stringify(guardados));
     return datos;
   };
 
   P.borrarImportado = function (id) {
     const guardados = leerAlmacen();
     delete guardados[id];
-    N.almacen.escribir(CLAVE_IMPORTADOS, JSON.stringify(guardados));
+    N.storage.write(CLAVE_IMPORTADOS, JSON.stringify(guardados));
     const editados = leerEditadosAlmacen();
-    if (editados[id]) { delete editados[id]; N.almacen.escribir(CLAVE_EDITADOS, JSON.stringify(editados)); }
+    if (editados[id]) { delete editados[id]; N.storage.write(CLAVE_EDITADOS, JSON.stringify(editados)); }
     const d = P.disponibles.get(id);
     if (d && d.origen === "importado") P.disponibles.delete(id);
   };
@@ -111,7 +111,7 @@ window.Narrador = Narrador;
   // y tapa al original (se puede restaurar). Un paquete nuevo, duplicado o importado se guarda como importado.
 
   function leerEditadosAlmacen() {
-    try { return JSON.parse(N.almacen.leer(CLAVE_EDITADOS) || "{}"); }
+    try { return JSON.parse(N.storage.read(CLAVE_EDITADOS) || "{}"); }
     catch (e) { return {}; }
   }
 
@@ -121,7 +121,7 @@ window.Narrador = Narrador;
       try {
         const reg = P.disponibles.get(id);
         if (reg && reg.origen === "app") {
-          if (!U.esObjeto(editados[id]) || editados[id].formato !== FORMATO) throw new Error(T("paquetes.la_version_propia_de_no_es", { id }));
+          if (!U.isObject(editados[id]) || editados[id].formato !== FORMATO) throw new Error(T("paquetes.la_version_propia_de_no_es", { id }));
           P.disponibles.set(id, { datos: editados[id], origen: "app", editado: true, original: reg.datos });
         } else if (!reg) {
           registrar(editados[id], "importado"); // el original no está en esta instalación: queda como paquete propio
@@ -134,19 +134,19 @@ window.Narrador = Narrador;
 
   // Guarda el paquete tal como quedó en el editor (conserva su id). Falla si el navegador no deja guardar.
   P.guardarEdicion = function (datos) {
-    if (!U.esObjeto(datos) || !datos.id) throw new Error(T("paquetes.el_paquete_no_tiene_id"));
+    if (!U.isObject(datos) || !datos.id) throw new Error(T("paquetes.el_paquete_no_tiene_id"));
     if (datos.formato !== FORMATO) throw new Error(T("paquetes.el_formato_tiene_que_ser", { FORMATO }));
-    const copia = U.clonar(datos);
+    const copia = U.clone(datos);
     const reg = P.disponibles.get(copia.id);
     if (reg && reg.origen === "app") {
       const editados = leerEditadosAlmacen();
       editados[copia.id] = copia;
-      N.almacen.escribir(CLAVE_EDITADOS, JSON.stringify(editados));
+      N.storage.write(CLAVE_EDITADOS, JSON.stringify(editados));
       P.disponibles.set(copia.id, { datos: copia, origen: "app", editado: true, original: reg.original || reg.datos });
     } else {
       const guardados = leerAlmacen();
       guardados[copia.id] = copia;
-      N.almacen.escribir(CLAVE_IMPORTADOS, JSON.stringify(guardados));
+      N.storage.write(CLAVE_IMPORTADOS, JSON.stringify(guardados));
       registrar(copia, "importado");
     }
     return copia;
@@ -158,7 +158,7 @@ window.Narrador = Narrador;
     if (!reg || !reg.editado) return;
     const editados = leerEditadosAlmacen();
     delete editados[id];
-    N.almacen.escribir(CLAVE_EDITADOS, JSON.stringify(editados));
+    N.storage.write(CLAVE_EDITADOS, JSON.stringify(editados));
     P.disponibles.set(id, { datos: reg.original, origen: "app" });
   };
 
@@ -177,7 +177,7 @@ window.Narrador = Narrador;
     if (!reg) throw new Error(T("paquetes.no_existe_el_paquete", { id }));
     if (!P.idValido(idNuevo)) throw new Error(T("paquetes.el_id_solo_puede_tener_minusculas_2"));
     if (P.disponibles.has(idNuevo)) throw new Error(T("paquetes.ya_hay_un_paquete_con_el_2", { idNuevo }));
-    const copia = U.clonar(reg.datos);
+    const copia = U.clone(reg.datos);
     copia.id = idNuevo;
     copia.nombre = nombre || T("paquetes.copia", { nombre: (reg.datos.nombre || id) });
     copia.reemplaza = reg.datos.reemplaza || id;
@@ -185,7 +185,7 @@ window.Narrador = Narrador;
   };
 
   // El archivo listo para poner en paquetes/ o importar en otro navegador.
-  P.exportar = function (id) {
+  P.exportGame = function (id) {
     const reg = P.disponibles.get(id);
     if (!reg) throw new Error(T("paquetes.no_existe_el_paquete", { id }));
     return "Narrador.paquete(" + JSON.stringify(reg.datos, null, 1) + ");\n";
@@ -292,7 +292,7 @@ window.Narrador = Narrador;
         for (const [ck, cv] of Object.entries(v.campos || {})) campos[ck] = normalizarCampo(ck, cv);
         // Las tiradas sugeridas (fichas y mapa) recuerdan de qué paquete vienen: así una `intencion` repetida en
         // otro paquete usa la de este (ver N.interprete.buscar). Son copias: los datos del paquete no se tocan.
-        const conPaquete = (as) => Array.isArray(as) ? as.map((a) => U.esObjeto(a) ? Object.assign({ paquete: d.id }, a) : a) : as;
+        const conPaquete = (as) => Array.isArray(as) ? as.map((a) => U.isObject(a) ? Object.assign({ paquete: d.id }, a) : a) : as;
         const extra = { campos };
         // `mostrar` e `inferir` se suman campo por campo, y `orden` agrega al final los campos que todavía no nombraba:
         // así un paquete suma campos a una lista de otro (ej. Exploración el campo Lugar a los Marcadores del Básico) sin pisar sus reglas.
@@ -302,7 +302,7 @@ window.Narrador = Narrador;
         if (v.absorbe && previa.absorbe) extra.absorbe = [].concat(previa.absorbe, v.absorbe);
         // Las tiradas sugeridas también se suman: así un paquete agrega botones a la ficha de una lista de otro (ej. PNJ a los PNJ del Básico).
         if (v.acciones) extra.acciones = [].concat(previa.acciones || [], conPaquete(v.acciones));
-        if (U.esObjeto(v.mapa) && v.mapa.al_llegar_acciones) extra.mapa = Object.assign({}, v.mapa, { al_llegar_acciones: conPaquete(v.mapa.al_llegar_acciones) });
+        if (U.isObject(v.mapa) && v.mapa.al_llegar_acciones) extra.mapa = Object.assign({}, v.mapa, { al_llegar_acciones: conPaquete(v.mapa.al_llegar_acciones) });
         c.estado.listas[k] = Object.assign({}, previa, v, extra);
       }
       const int = d.interprete || {};
@@ -336,7 +336,7 @@ window.Narrador = Narrador;
       for (const t of interp.inspiracion || []) if (!c.interpretacion.inspiracion.includes(t)) c.interpretacion.inspiracion.push(t);
       // Ayuda: la guía es una por paquete; los tutoriales comparten espacio de nombres (gana el último); los avisos se suman.
       const ay = d.ayuda || {};
-      if (U.esObjeto(ay.guia) && Object.keys(ay.guia).length) c.ayuda.guias[d.id] = ay.guia;
+      if (U.isObject(ay.guia) && Object.keys(ay.guia).length) c.ayuda.guias[d.id] = ay.guia;
       for (const [k, v] of Object.entries(ay.tutoriales || {})) c.ayuda.tutoriales[k] = Object.assign({ id: k, paquete: d.id }, v);
       for (const s of ay.sugerencias || []) c.ayuda.sugerencias.push(Object.assign({ paquete: d.id }, s));
     }
@@ -408,7 +408,7 @@ window.Narrador = Narrador;
   // Campo de una lista (ej. la relación de un PNJ). `valores` acepta textos o { id, texto }.
   function normalizarCampo(id, def) {
     const d = Object.assign({ id, texto: id }, def);
-    const norm = (v) => (U.esObjeto(v) ? Object.assign({}, v, { id: String(v.id), texto: v.texto || String(v.id) }) : { id: String(v), texto: String(v) });
+    const norm = (v) => (U.isObject(v) ? Object.assign({}, v, { id: String(v.id), texto: v.texto || String(v.id) }) : { id: String(v), texto: String(v) });
     if (Array.isArray(def.valores)) d.valores = def.valores.map(norm);
     // Campo `relaciones`: los `niveles` (ej. Aliado … Enemigo) son los valores de cada fila; no son `valores` a propósito,
     // para que no se lo tome por un desplegable de un solo valor.
@@ -424,7 +424,7 @@ window.Narrador = Narrador;
     if (typeof e === "string") return { id: String(i + 1), texto: e, rango: [i + 1, i + 1] };
     const n = Object.assign({}, e);
     n.id = e.id !== undefined ? String(e.id) : String(i + 1);
-    if (e.rango !== undefined) n.rango = U.leerRango(e.rango);
+    if (e.rango !== undefined) n.rango = U.readRange(e.rango);
     return n;
   }
 
@@ -438,7 +438,7 @@ window.Narrador = Narrador;
     return Object.assign({}, eje, {
       texto: eje.texto || eje.id,
       valores: (eje.valores || []).map((v) =>
-        U.esObjeto(v)
+        U.isObject(v)
           ? Object.assign({}, v, { id: String(v.id), texto: v.texto || String(v.id) })
           : { id: String(v), texto: String(v), numerico: typeof v === "number" }
       ),
@@ -447,7 +447,7 @@ window.Narrador = Narrador;
 
   // Revisa que una tabla de rangos cubra el dado completo sin huecos ni superposiciones.
   function revisarCobertura(nombre, entradas, dado, avisos) {
-    const ext = U.extremosDado(dado);
+    const ext = U.diceBounds(dado);
     if (!ext) return;
     const usados = new Map();
     for (const e of entradas) {
@@ -476,7 +476,7 @@ window.Narrador = Narrador;
       delete t.tipo_interpretacion;
     }
     t.dado = def.dado || "d100";
-    if (t.dado !== "pesos" && !U.leerDado(t.dado)) throw new Error(T("paquetes.dado_invalido", { dado: t.dado }));
+    if (t.dado !== "pesos" && !U.readDie(t.dado)) throw new Error(T("paquetes.dado_invalido", { dado: t.dado }));
     const etiqueta = T("paquetes.tabla_3", { nombre: t.nombre, paquete });
 
     if (def.tipo === "simple") {
@@ -503,12 +503,12 @@ window.Narrador = Narrador;
       const clave = combo.join("|");
       const nombreCelda = etiqueta + " [" + combo.join(" × ") + "]";
       let crudo = def.celdas;
-      for (const v of combo) crudo = crudo && U.esObjeto(crudo) ? crudo[v] : undefined;
+      for (const v of combo) crudo = crudo && U.isObject(crudo) ? crudo[v] : undefined;
 
       if (Array.isArray(crudo)) {
         // Forma (i): números de la celda + resultados con condición.
         t.celdasN[clave] = { modo: "condicion", valores: crudo };
-      } else if (U.esObjeto(crudo) && (crudo.lista || crudo.entradas)) {
+      } else if (U.isObject(crudo) && (crudo.lista || crudo.entradas)) {
         // Forma (ii): cada celda es una tabla simple.
         const entradas = normalizarSimple(crudo, t.dado);
         revisarCobertura(nombreCelda, entradas, t.dado, avisos);
@@ -517,7 +517,7 @@ window.Narrador = Narrador;
         // Forma (iii): cada resultado dice su rango en cada columna.
         const entradas = [];
         for (const r of t.resultados) {
-          const rg = U.leerRango(r.rangos ? r.rangos[combo[0]] : null);
+          const rg = U.readRange(r.rangos ? r.rangos[combo[0]] : null);
           if (rg) entradas.push(Object.assign({}, r, { rango: rg }));
         }
         revisarCobertura(nombreCelda, entradas, t.dado, avisos);
@@ -562,7 +562,7 @@ window.Narrador = Narrador;
     const propios = new Set();
     const buscar = (x) => {
       if (Array.isArray(x)) x.forEach(buscar);
-      else if (U.esObjeto(x)) {
+      else if (U.isObject(x)) {
         if (typeof x.ayuda_evento === "string") propios.add(x.ayuda_evento);
         Object.values(x).forEach(buscar);
       }
@@ -621,14 +621,14 @@ window.Narrador = Narrador;
   }
 
   function validarReferencias(c) {
-    const E = N.expresiones;
+    const E = N.expressions;
     validarAyuda(c);
     validarPistas(c);
     // `principal` de una acción (botón en naranja): true/false o una condición.
     const revisarPrincipal = (a, donde) => {
       if (a.principal === undefined || typeof a.principal === "boolean") return;
       if (typeof a.principal !== "string") { c.avisos.push(T("paquetes.principal_tiene_que_ser_true_false", { donde })); return; }
-      const err = E.validar(a.principal);
+      const err = E.validate(a.principal);
       if (err) c.avisos.push(T("paquetes.la_condicion_principal_no_se_entiende", { donde, err }));
     };
     for (const [lk, l] of Object.entries(c.estado.listas)) {
@@ -653,30 +653,30 @@ window.Narrador = Narrador;
           if (!(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_la", { lk, texto: (a.texto || ""), intencion: a.intencion }));
         } else if (!c.procedimientos[a.procedimiento]) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_el", { lk, texto: (a.texto || ""), procedimiento: (a.procedimiento || "") }));
         if (a.donde !== undefined && !["aqui", "todas"].includes(a.donde)) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_donde", { lk, texto: (a.texto || "") }));
-        if (a.si) { const err = N.expresiones.validar(a.si); if (err) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_la_2", { lk, texto: (a.texto || ""), err })); }
+        if (a.si) { const err = N.expressions.validate(a.si); if (err) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_la_2", { lk, texto: (a.texto || ""), err })); }
         revisarPrincipal(a, T("paquetes.lista_mapa_accion_al_llegar", { lk, texto: (a.texto || "") }));
       }
-      if (l.mapa && U.esObjeto(l.mapa.mazmorra)) revisarPrincipal(l.mapa.mazmorra, T("paquetes.lista_mapa_mazmorra_entrar_en_la", { lk }));
-      const gz = l.mapa && U.esObjeto(l.mapa.mazmorra) && l.mapa.mazmorra.generar;
+      if (l.mapa && U.isObject(l.mapa.mazmorra)) revisarPrincipal(l.mapa.mazmorra, T("paquetes.lista_mapa_mazmorra_entrar_en_la", { lk }));
+      const gz = l.mapa && U.isObject(l.mapa.mazmorra) && l.mapa.mazmorra.generar;
       if (gz) {
         const d = T("paquetes.lista_mapa_mazmorra_generar", { lk });
-        if (!U.esObjeto(gz) || !c.procedimientos[gz.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_2", { d, x: ((gz && gz.procedimiento) || "") }));
+        if (!U.isObject(gz) || !c.procedimientos[gz.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_2", { d, x: ((gz && gz.procedimiento) || "") }));
         else for (const [t, pr] of Object.entries(gz.desde || {})) if (!c.procedimientos[pr]) c.avisos.push(T("paquetes.desde_el_procedimiento_no_existe", { d, t, pr }));
-        if (U.esObjeto(gz) && !Object.keys(gz.desde || {}).length) c.avisos.push(T("paquetes.falta_desde_que_procedimiento_se_corre", { d }));
+        if (U.isObject(gz) && !Object.keys(gz.desde || {}).length) c.avisos.push(T("paquetes.falta_desde_que_procedimiento_se_corre", { d }));
       }
-      const pz = l.mapa && U.esObjeto(l.mapa.mazmorra) && l.mapa.mazmorra.puntos;
+      const pz = l.mapa && U.isObject(l.mapa.mazmorra) && l.mapa.mazmorra.puntos;
       if (pz) {
         const d = T("paquetes.lista_mapa_mazmorra_puntos", { lk });
-        if (!U.esObjeto(pz)) c.avisos.push(T("paquetes.tiene_que_ser_un_objeto", { d }));
+        if (!U.isObject(pz)) c.avisos.push(T("paquetes.tiene_que_ser_un_objeto", { d }));
         else {
-          for (const k of Object.keys(U.esObjeto(pz.campos) ? pz.campos : {})) if (!(l.campos || {})[k]) c.avisos.push(T("paquetes.el_campo_no_existe", { d, k }));
-          if (pz.campos !== undefined && !U.esObjeto(pz.campos)) c.avisos.push(T("paquetes.campos_tiene_que_ser_un_objeto", { d }));
+          for (const k of Object.keys(U.isObject(pz.campos) ? pz.campos : {})) if (!(l.campos || {})[k]) c.avisos.push(T("paquetes.el_campo_no_existe", { d, k }));
+          if (pz.campos !== undefined && !U.isObject(pz.campos)) c.avisos.push(T("paquetes.campos_tiene_que_ser_un_objeto", { d }));
           if (pz.dentro && !(l.campos || {})[pz.dentro]) c.avisos.push(T("paquetes.el_campo_dentro_no_existe", { d, dentro: pz.dentro }));
         }
       }
       for (const m of (l.mapa && Array.isArray(l.mapa.marcas) ? l.mapa.marcas : [])) {
         const d = T("paquetes.lista_mapa_marca", { lk, x: ((m && (m.texto || m.icono)) || "") });
-        if (!U.esObjeto(m) || !m.icono) { c.avisos.push(T("paquetes.falta_icono", { d })); continue; }
+        if (!U.isObject(m) || !m.icono) { c.avisos.push(T("paquetes.falta_icono", { d })); continue; }
         if (!(l.campos || {})[m.campo]) c.avisos.push(T("paquetes.el_campo_no_existe_2", { d, campo: (m.campo || "") }));
         if (!Array.isArray(m.valores) || !m.valores.length) c.avisos.push(T("paquetes.falta_valores_una_lista_de_valores", { d }));
       }
@@ -685,8 +685,8 @@ window.Narrador = Narrador;
         const d = T("paquetes.lista_mapa_generador_mazmorras", { lk });
         if (!c.procedimientos[gm.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_3", { d, procedimiento: (gm.procedimiento || "") }));
         if (gm.entrada && !c.procedimientos[gm.entrada]) c.avisos.push(T("paquetes.el_procedimiento_de_entrada_no_existe", { d, entrada: gm.entrada }));
-        if (!Array.isArray(gm.opciones) || !gm.opciones.length || gm.opciones.some((x) => !U.esObjeto(x) || typeof x.prob !== "number" || !x.texto)) c.avisos.push(T("paquetes.opciones_tiene_que_ser_una_lista", { d }));
-        if (gm.si) { const err = N.expresiones.validar(gm.si); if (err) c.avisos.push(T("paquetes.la_condicion_si_no_se_entiende", { d, err })); }
+        if (!Array.isArray(gm.opciones) || !gm.opciones.length || gm.opciones.some((x) => !U.isObject(x) || typeof x.prob !== "number" || !x.texto)) c.avisos.push(T("paquetes.opciones_tiene_que_ser_una_lista", { d }));
+        if (gm.si) { const err = N.expressions.validate(gm.si); if (err) c.avisos.push(T("paquetes.la_condicion_si_no_se_entiende", { d, err })); }
       }
       const gr = l.mapa && l.mapa.guia_rapida;
       if (gr && !gr.texto) c.avisos.push(T("paquetes.lista_mapa_guia_rapida_necesita_un", { lk }));
@@ -696,7 +696,7 @@ window.Narrador = Narrador;
         if (!(l.campos || {})[cap.campo]) c.avisos.push(T("paquetes.lista_capacidad_el_campo_no_existe", { lk, campo: (cap.campo || "") }));
         const cd = (l.campos || {})[cap.dentro];
         if (!cd || cd.tipo !== "lista" || cd.lista !== lk) c.avisos.push(T("paquetes.lista_capacidad_dentro_tiene_que_ser", { lk }));
-        if (!U.esObjeto(cap.valores) || !Object.keys(cap.valores).length) c.avisos.push(T("paquetes.lista_capacidad_falta_valores_maximo", { lk }));
+        if (!U.isObject(cap.valores) || !Object.keys(cap.valores).length) c.avisos.push(T("paquetes.lista_capacidad_falta_valores_maximo", { lk }));
         else {
           const ids = (((l.campos || {})[cap.campo] || {}).valores || []).map((v) => v.id);
           for (const [vk, vv] of Object.entries(cap.valores)) {
@@ -723,16 +723,16 @@ window.Narrador = Narrador;
         if (!a || !a.lista) c.avisos.push(T("paquetes.lista_absorbe_falta_lista", { lk }));
         for (const [ck, ex] of Object.entries((a && a.campos) || {})) {
           if (!existe(ck)) c.avisos.push(T("paquetes.lista_absorbe_el_campo_no_existe", { lk, lista: a.lista, ck }));
-          const err = N.expresiones.validar(String(ex));
+          const err = N.expressions.validate(String(ex));
           if (err) c.avisos.push(T("paquetes.lista_absorbe_campo_la_expresion_no", { lk, lista: a.lista, ck, err }));
         }
       }
       if (l.al_agregar !== undefined) {
         const aa = l.al_agregar;
-        if (!U.esObjeto(aa) || !c.procedimientos[aa.procedimiento]) c.avisos.push(T("paquetes.lista_el_procedimiento_al_agregar_no", { lk, x: ((aa && aa.procedimiento) || "") }));
-        else if (aa.si) { const err = N.expresiones.validar(String(aa.si)); if (err) c.avisos.push(T("paquetes.lista_al_agregar_la_condicion_si", { lk, err })); }
+        if (!U.isObject(aa) || !c.procedimientos[aa.procedimiento]) c.avisos.push(T("paquetes.lista_el_procedimiento_al_agregar_no", { lk, x: ((aa && aa.procedimiento) || "") }));
+        else if (aa.si) { const err = N.expressions.validate(String(aa.si)); if (err) c.avisos.push(T("paquetes.lista_al_agregar_la_condicion_si", { lk, err })); }
       }
-      if (typeof l.diario_en_escena === "string") { const err = N.expresiones.validar(l.diario_en_escena); if (err) c.avisos.push(T("paquetes.lista_diario_en_escena_la_condicion", { lk, err })); }
+      if (typeof l.diario_en_escena === "string") { const err = N.expressions.validate(l.diario_en_escena); if (err) c.avisos.push(T("paquetes.lista_diario_en_escena_la_condicion", { lk, err })); }
       // `orden` no avisa: puede nombrar campos de un paquete que no está activo (ej. la relación de otro).
       for (const [ck, cd] of Object.entries(l.campos || {})) {
         if (cd.tipo && !["texto", "lista", "varios", "relaciones", "valores", "barra"].includes(cd.tipo)) c.avisos.push(T("paquetes.lista_campo_el_tipo_no_existe", { lk, ck, tipo: cd.tipo }));
@@ -744,7 +744,7 @@ window.Narrador = Narrador;
           if (cd.defecto && nv.length && !nv.includes(String(cd.defecto))) c.avisos.push(T("paquetes.lista_campo_el_defecto_no_es", { lk, ck, defecto: cd.defecto }));
           if (cd.panel_con && !(cd.listas || []).includes(cd.panel_con)) c.avisos.push(T("paquetes.lista_campo_panel_con_tiene_que", { lk, ck, panel_con: cd.panel_con }));
           for (const j of [].concat(cd.junta || [])) {
-            if (!U.esObjeto(j) || !j.campo) { c.avisos.push(T("paquetes.lista_campo_junta_falta_campo", { lk, ck })); continue; }
+            if (!U.isObject(j) || !j.campo) { c.avisos.push(T("paquetes.lista_campo_junta_falta_campo", { lk, ck })); continue; }
             if (j.con && !c.estado.listas[j.con]) c.avisos.push(T("paquetes.lista_campo_junta_la_lista_no", { lk, ck, campo: j.campo, con: j.con }));
             if (!j.con && !j.valor) c.avisos.push(T("paquetes.lista_campo_junta_necesita_con_una", { lk, ck, campo: j.campo }));
             if (j.valor && nv.length && !nv.includes(String(j.valor))) c.avisos.push(T("paquetes.lista_campo_junta_no_es_uno", { lk, ck, campo: j.campo, valor: j.valor }));
@@ -765,11 +765,11 @@ window.Narrador = Narrador;
     for (const [lk, l] of Object.entries(c.estado.listas)) {
       for (const [i, a] of (l.acciones || []).entries()) {
         const donde = T("paquetes.lista_accion", { lk, x: (i + 1) }) + (a && a.texto ? " (" + N.language.quotes(a.texto) + ")" : "");
-        if (!U.esObjeto(a) || !a.texto) { c.avisos.push(T("paquetes.falta_texto", { donde })); continue; }
+        if (!U.isObject(a) || !a.texto) { c.avisos.push(T("paquetes.falta_texto", { donde })); continue; }
         if (!a.intencion && !a.procedimiento) c.avisos.push(T("paquetes.necesita_intencion_o_procedimiento", { donde }));
         if (a.procedimiento && !/[{]/.test(a.procedimiento) && !c.procedimientos[a.procedimiento] && !c.tablas[a.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_4", { donde, procedimiento: a.procedimiento }));
         if (a.intencion && !(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(T("paquetes.la_intencion_no_existe_3", { donde, intencion: a.intencion }));
-        if (a.si) { const err = N.expresiones.validar(a.si); if (err) c.avisos.push(T("paquetes.la_condicion_si_no_se_entiende_2", { donde, err })); }
+        if (a.si) { const err = N.expressions.validate(a.si); if (err) c.avisos.push(T("paquetes.la_condicion_si_no_se_entiende_2", { donde, err })); }
         revisarPrincipal(a, donde);
       }
     }
@@ -778,9 +778,9 @@ window.Narrador = Narrador;
         if (p.tirar && !/[{]/.test(p.tirar) && !c.tablas[p.tirar]) c.avisos.push(T("paquetes.la_tabla_no_existe_2", { donde, tirar: p.tirar }));
         // `llamar` también acepta una tabla (se corre su procedimiento propio, ej. las de Palabras por tema).
         if (p.llamar && !/[{]/.test(p.llamar) && !c.procedimientos[p.llamar] && !c.tablas[p.llamar]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_5", { donde, llamar: p.llamar }));
-        if (typeof p.dado === "string" && !/[{]/.test(p.dado) && !U.leerExpresionDados(p.dado)) c.avisos.push(T("paquetes.la_tirada_no_se_entiende_ej", { donde, dado: p.dado }));
+        if (typeof p.dado === "string" && !/[{]/.test(p.dado) && !U.readDiceExpression(p.dado)) c.avisos.push(T("paquetes.la_tirada_no_se_entiende_ej", { donde, dado: p.dado }));
         if (p.elegir && !c.estado.listas[p.elegir]) c.avisos.push(T("paquetes.la_lista_no_existe_5", { donde, elegir: p.elegir }));
-        if (p.elegir && p.filtro !== undefined) { const err = N.expresiones.validar(String(p.filtro)); if (err) c.avisos.push(T("paquetes.el_filtro_de_elegir_no_se", { donde, err })); }
+        if (p.elegir && p.filtro !== undefined) { const err = N.expressions.validate(String(p.filtro)); if (err) c.avisos.push(T("paquetes.el_filtro_de_elegir_no_se", { donde, err })); }
         if (p.sugerir && !c.estado.listas[p.sugerir]) c.avisos.push(T("paquetes.la_lista_no_existe_6", { donde, sugerir: p.sugerir }));
         if (p.sugerir_nota && !c.estado.listas[p.sugerir_nota]) c.avisos.push(T("paquetes.la_lista_no_existe_7", { donde, sugerir_nota: p.sugerir_nota }));
         if (p.buscar && !/[{]/.test(p.buscar) && !c.estado.listas[p.buscar]) c.avisos.push(T("paquetes.la_lista_no_existe_8", { donde, buscar: p.buscar }));
@@ -795,8 +795,8 @@ window.Narrador = Narrador;
         if (p.avanzar !== undefined && !p.elemento) c.avisos.push(T("paquetes.avanzar_necesita_elemento", { donde }));
         // `acciones` de un `sugerir_nota` (ej. «Anotar y avanzar»): el procedimiento puede ser de otro paquete (si no está, el botón no sale).
         for (const a of p.sugerir_nota !== undefined && Array.isArray(p.acciones) ? p.acciones : []) {
-          if (!U.esObjeto(a) || !a.procedimiento) { c.avisos.push(T("paquetes.acciones_cada_una_necesita", { donde })); continue; }
-          if (a.si !== undefined) { const err = E.validar(String(a.si)); if (err) c.avisos.push(T("paquetes.accion_la_condicion_si_no_se", { donde, texto: (a.texto || a.procedimiento), err })); }
+          if (!U.isObject(a) || !a.procedimiento) { c.avisos.push(T("paquetes.acciones_cada_una_necesita", { donde })); continue; }
+          if (a.si !== undefined) { const err = E.validate(String(a.si)); if (err) c.avisos.push(T("paquetes.accion_la_condicion_si_no_se", { donde, texto: (a.texto || a.procedimiento), err })); }
         }
         if (p.para_cada && !/[{]/.test(p.para_cada) && !c.estado.listas[p.para_cada]) c.avisos.push(T("paquetes.la_lista_no_existe_12", { donde, para_cada: p.para_cada }));
         for (const b of Array.isArray(p.botones) ? p.botones : []) {
@@ -812,13 +812,13 @@ window.Narrador = Narrador;
         const expresiones = [p.si, p.valor, p.reformular, p.repetir_si, p.repetir, p.de, p.elemento, p.opciones_de, p.cerrado, p.cuanto, p.filtro];
         if (p.buscar !== undefined && typeof p.id === "string") expresiones.push(p.id);
         if (typeof p.devolver === "string") expresiones.push(p.devolver);
-        else if (U.esObjeto(p.devolver)) expresiones.push(...Object.values(p.devolver));
-        if (U.esObjeto(p.con)) expresiones.push(...Object.values(p.con));
-        if (U.esObjeto(p.ejes)) expresiones.push(...Object.values(p.ejes));
-        if (U.esObjeto(p.campos)) expresiones.push(...Object.values(p.campos));
+        else if (U.isObject(p.devolver)) expresiones.push(...Object.values(p.devolver));
+        if (U.isObject(p.con)) expresiones.push(...Object.values(p.con));
+        if (U.isObject(p.ejes)) expresiones.push(...Object.values(p.ejes));
+        if (U.isObject(p.campos)) expresiones.push(...Object.values(p.campos));
         for (const ex of expresiones) {
           if (typeof ex === "string") {
-            const err = E.validar(ex);
+            const err = E.validate(ex);
             if (err) c.avisos.push(donde + ": " + err);
           }
         }
@@ -838,7 +838,7 @@ window.Narrador = Narrador;
       for (const e of t.entradas || []) revisarPasos(e.luego, T("paquetes.tabla_4", { id: t.id }));
       for (const r of t.resultados || []) {
         revisarPasos(r.luego, T("paquetes.tabla_4", { id: t.id }));
-        if (r.si) { const err = E.validar(r.si); if (err) c.avisos.push(T("paquetes.tabla_5", { id: t.id, err })); }
+        if (r.si) { const err = E.validate(r.si); if (err) c.avisos.push(T("paquetes.tabla_5", { id: t.id, err })); }
       }
     }
     for (const rf of Object.values(c.reformulaciones)) {
@@ -870,7 +870,7 @@ window.Narrador = Narrador;
     const v = (campos || {})[k];
     // Un campo `relaciones` guarda un objeto { id → nivel } (sin dato: vacío; el `defecto` es el de cada fila).
     const dr = def && def.campos && def.campos[k];
-    if (dr && dr.tipo === "relaciones") return U.esObjeto(v) ? v : "";
+    if (dr && dr.tipo === "relaciones") return U.isObject(v) ? v : "";
     if (v !== undefined && v !== null && v !== "") return String(v);
     if ((prof || 0) < 5) {
       for (const r of ((def && def.inferir) || {})[k] || []) {
@@ -894,12 +894,12 @@ window.Narrador = Narrador;
   P.valorDesdeNotas = function (def, k, notas) {
     const cd = def && def.campos && def.campos[k];
     if (!cd || !Array.isArray(cd.valores)) return "";
-    const n = U.normalizar(notas || "");
+    const n = U.normalizeText(notas || "");
     let mejor = "", largo = 0;
     for (const v of cd.valores) {
       if (!v || v.id === "" || v.id === undefined) continue;
       const t = String(v.texto || "");
-      const piezas = [t, t.split("(")[0], ...t.split("(")[0].split("/"), ...(v.sinonimos || [])].map((x) => U.normalizar(x)).filter(Boolean);
+      const piezas = [t, t.split("(")[0], ...t.split("(")[0].split("/"), ...(v.sinonimos || [])].map((x) => U.normalizeText(x)).filter(Boolean);
       for (const p of piezas) {
         if (p.length > largo && n.startsWith(p) && !/[a-z0-9ñ]/.test(n.charAt(p.length))) { mejor = String(v.id); largo = p.length; }
       }

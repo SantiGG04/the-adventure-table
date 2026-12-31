@@ -10,7 +10,7 @@ window.Narrador = Narrador;
   const T = N.language.t;
   const C = {};
 
-  C.DEFECTO = { activa: false, direccion: "http://localhost:1234", modelo: "google/gemma-4-12b" };
+  C.DEFAULTS = { activa: false, direccion: "http://localhost:1234", modelo: "google/gemma-4-12b" };
 
   // Largo máximo, en caracteres. `contexto` y `hechos` son el total de cada uno; los demás, de cada parte.
   C.LIMITES = { contexto: 3000, hechos: 3000, resultado: 600, notas: 400, pregunta: 160, respuesta: 240, significado: 400, otros: 300 };
@@ -111,7 +111,7 @@ window.Narrador = Narrador;
   // Lo que recibe `interpretar`, a partir de lo que juntan las Pistas: { tipo?, idioma, contexto, hechos, pregunta, palabras }.
   // `idioma` es el de la partida ("es" o "en"), no el de la interfaz.
   // Lo que el jugador ya haya escrito en esta misma tirada no se manda: se pide una lectura nueva de lo que salió.
-  C.datos = function (partida, contenido, e, pesos) {
+  C.data = function (partida, contenido, e, pesos) {
     const tirada = Object.assign({}, e);
     delete tirada.significado;
     const d = N.pistas.armar(partida, contenido, tirada, pesos);
@@ -141,7 +141,7 @@ window.Narrador = Narrador;
     const limpiar = () => { soltar(); entrada = null; propuesta = ""; error = ""; };
     return {
       // Cómo está el pedido de esa entrada.
-      de: (id) => (id === entrada ? { esperando, propuesta, error } : { esperando: false, propuesta: "", error: "" }),
+      of: (id) => (id === entrada ? { esperando, propuesta, error } : { esperando: false, propuesta: "", error: "" }),
       async pedir(id, datos, opciones) {
         if (id !== entrada) limpiar(); else soltar();
         const mio = turno;

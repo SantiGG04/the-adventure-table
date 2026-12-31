@@ -9,8 +9,8 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utiles;
-  const esc = U.escaparHtml;
+  const U = N.utils;
+  const esc = U.escapeHtml;
   const $ = (s, r) => (r || document).querySelector(s);
   const A = (N.ayuda = {});
 
@@ -27,8 +27,8 @@ window.Narrador = Narrador;
   // Lo que se recuerda de la ayuda es de este navegador (preferencias), no de la partida.
   function pref() {
     const p = App().prefs;
-    if (!U.esObjeto(p.ayuda)) p.ayuda = {};
-    if (!U.esObjeto(p.ayuda.vistos)) p.ayuda.vistos = {};
+    if (!U.isObject(p.ayuda)) p.ayuda = {};
+    if (!U.isObject(p.ayuda.vistos)) p.ayuda.vistos = {};
     return p.ayuda;
   }
   const guardar = () => App().guardarPreferencias();
@@ -50,7 +50,7 @@ window.Narrador = Narrador;
 
   // ---------- Texto con formato mínimo ----------
   // Párrafos separados por una línea en blanco; **negrita**, `código` y [[tirar:procedimiento|Texto]] (un botón que lo corre). Nada de HTML del paquete.
-  A.formato = function (texto) {
+  A.format = function (texto) {
     const t = String(texto === undefined || texto === null ? "" : texto).trim();
     if (!t) return "";
     return t.split(/\n{2,}/).map((p) => "<p>" + esc(p.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>").replace(/\[\[tirar:([\w.-]+)\|(.+?)\]\]/g, '<button type="button" data-ayuda-op="tirar" data-ayuda-v="$1" data-ayuda-t="$2">$2</button>').replace(/\n/g, "<br>") + "</p>").join("");
@@ -115,12 +115,12 @@ window.Narrador = Narrador;
     return A.textoDe(clave) ? ' <button type="button" class="ayuda-i" data-ayuda-op="nota" data-ayuda-v="' + esc(clave) + '" title="' + T("ayuda.que_es_esto") + '" aria-label="' + T("ayuda.ayuda") + '">?</button>' : "";
   };
 
-  A.nota = function (clave) {
+  A.note = function (clave) {
     const t = A.textoDe(clave);
     if (!t) return;
     const previo = capa().querySelector('.ayuda-aviso[data-clave="nota:' + clave.replace(/"/g, "") + '"]');
     if (previo) { previo.remove(); return; }   // un segundo clic en el «?» la cierra
-    aviso({ clase: "ayuda-nota", titulo: t.titulo, html: A.formato(t.texto), clave: "nota:" + clave.replace(/"/g, "") });
+    aviso({ clase: "ayuda-nota", titulo: t.titulo, html: A.format(t.texto), clave: "nota:" + clave.replace(/"/g, "") });
   };
 
   // ---------- Avisos que esperan ----------
@@ -165,7 +165,7 @@ window.Narrador = Narrador;
 
   function listaVacia(id) {
     const p = App().partida;
-    return !p.lista(id).some((x) => !x.cerrado);
+    return !p.list(id).some((x) => !x.cerrado);
   }
 
   // La sección `id` de la guía del paquete `pid` (para el botón «Ver la guía» de un aviso).
@@ -202,7 +202,7 @@ window.Narrador = Narrador;
         if (s.guia && seccionGuia(s.paquete, s.guia)) bs.push({ texto: T("ayuda.ver_la_guia"), op: "guia-seccion", v: s.paquete + "|" + s.guia, primario: true });
         bs.push({ texto: T("ayuda.no_mostrar_mas_avisos"), op: "sin-avisos" });
         const partida = App().partida;
-        return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: s.titulo || T("ayuda.para_seguir"), html: A.formato(s.texto), botones: bs, clave: clave, dura: DURA_AVISO },
+        return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: s.titulo || T("ayuda.para_seguir"), html: A.format(s.texto), botones: bs, clave: clave, dura: DURA_AVISO },
           () => { if (s.una_vez !== false) { delete p.vistos[clave]; guardar(); } },
           () => App().partida === partida && A.evento(tipo, d));   // uno por evento; si se pasó a otra partida, ya no va
       }
@@ -224,7 +224,7 @@ window.Narrador = Narrador;
     if (!t) return false;
     p.vistos["ofrecido:" + t.id] = true;
     guardar();
-    return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: T("ayuda.tutorial_disponible"), html: A.formato("**" + (t.titulo || t.id) + "**" + (t.descripcion ? "\n\n" + t.descripcion : "")),
+    return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: T("ayuda.tutorial_disponible"), html: A.format("**" + (t.titulo || t.id) + "**" + (t.descripcion ? "\n\n" + t.descripcion : "")),
       botones: [{ texto: T("ayuda.empezar"), op: "tutorial", v: t.id, primario: true }, { texto: T("ayuda.mas_tarde"), op: "cerrar-aviso" }, { texto: T("ayuda.no_mostrar_mas_avisos"), op: "sin-avisos" }], dura: DURA_AVISO },
       () => { delete p.vistos["ofrecido:" + t.id]; guardar(); }, ofrecerTutorial);
   }
@@ -295,7 +295,7 @@ window.Narrador = Narrador;
       const n = tut.t.pasos.length, ultimo = tut.i === n - 1;
       const t = c.querySelector(".ayuda-tarjeta");
       t.innerHTML = '<div class="ayuda-progreso">' + T("ayuda.paso_de", { titulo: esc(tut.t.titulo || tut.id), x: (tut.i + 1), n }) + "</div>" +
-        (paso.titulo ? '<b class="ayuda-titulo">' + esc(paso.titulo) + "</b>" : "") + '<div class="ayuda-texto">' + A.formato(paso.texto) + "</div>" +
+        (paso.titulo ? '<b class="ayuda-titulo">' + esc(paso.titulo) + "</b>" : "") + '<div class="ayuda-texto">' + A.format(paso.texto) + "</div>" +
         (paso.donde && !el ? '<p class="ayuda-nota-chica">' + T("ayuda.no_encuentro_eso_en_pantalla_ahora") + "</p>" : "") +
         botones([{ texto: T("ayuda.anterior"), op: "tut-ant", apagado: tut.i === 0 }].concat(paso.ejemplo ? [{ texto: T("ayuda.probar", { ejemplo: paso.ejemplo }), op: "ejemplo", v: paso.ejemplo }] : [],
           [{ texto: ultimo ? T("ayuda.terminar") : T("ayuda.siguiente"), op: "tut-sig", primario: true }, { texto: T("ayuda.salir"), op: "tut-salir" }]));
@@ -357,9 +357,9 @@ window.Narrador = Narrador;
     const nombre = d.nombre_corto || d.nombre || d.id;
     let h = '<details class="ayuda-guia" data-paquete="' + esc(d.id) + '"' + (abierta ? " open" : "") + "><summary><b>" + esc(g.titulo || nombre) + "</b>" +
       (g.titulo && g.titulo.toLowerCase().indexOf(nombre.toLowerCase()) < 0 ? ' <small>' + esc(nombre) + "</small>" : "") + "</summary>";
-    if (g.intro) h += '<div class="ayuda-texto">' + A.formato(g.intro) + "</div>";
+    if (g.intro) h += '<div class="ayuda-texto">' + A.format(g.intro) + "</div>";
     for (const s of g.secciones || []) {
-      h += "<section class=\"ayuda-seccion\"" + (s.id ? ' data-seccion="' + esc(s.id) + '"' : "") + ">" + (s.titulo ? "<h4>" + esc(s.titulo) + "</h4>" : "") + '<div class="ayuda-texto">' + A.formato(s.texto) + "</div>";
+      h += "<section class=\"ayuda-seccion\"" + (s.id ? ' data-seccion="' + esc(s.id) + '"' : "") + ">" + (s.titulo ? "<h4>" + esc(s.titulo) + "</h4>" : "") + '<div class="ayuda-texto">' + A.format(s.texto) + "</div>";
       if ((s.ejemplos || []).length) h += '<div class="ayuda-ejemplos"><small>' + T("ayuda.para_escribir_un_clic_lo_pone") + "</small>" + s.ejemplos.map((e) => '<button type="button" class="ayuda-ejemplo" data-ayuda-op="ejemplo" data-ayuda-v="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>";
       if (s.tutorial && ay.tutoriales[s.tutorial]) h += '<p><button type="button" data-ayuda-op="tutorial" data-ayuda-v="' + esc(s.tutorial) + '">' + T("ayuda.tutorial_2", { x: esc(ay.tutoriales[s.tutorial].titulo || s.tutorial) }) + "</button></p>";
       h += "</section>";
@@ -405,11 +405,11 @@ window.Narrador = Narrador;
         case "guia-seccion": { const a = b.closest(".ayuda-aviso"); if (a) a.remove(); const i = v.indexOf("|"); abrirSeccion(v.slice(0, i), v.slice(i + 1)); break; }
         case "ejemplo": ponerEnEntrada(v); break;
         case "tutorial": A.tutorial(v); break;
-        case "nota": A.nota(v); break;
+        case "nota": A.note(v); break;
         case "tirar": App().lanzarProcedimiento(v, b.dataset.ayudaT); break;
         case "cerrar-aviso": { const a = b.closest(".ayuda-aviso"); if (a) a.remove(); break; }
-        case "sin-avisos": { pref().avisos = false; guardar(); capa().querySelector(".ayuda-avisos").innerHTML = ""; aviso({ html: A.formato(T("ayuda.listo_no_hay_mas_avisos_los")), dura: 6000 }); break; }
-        case "reiniciar": { pref().vistos = {}; pref().avisos = true; guardar(); A.dialogo(); aviso({ html: A.formato(T("ayuda.listo_los_avisos_y_la_oferta")), dura: 7000 }); break; }
+        case "sin-avisos": { pref().avisos = false; guardar(); capa().querySelector(".ayuda-avisos").innerHTML = ""; aviso({ html: A.format(T("ayuda.listo_no_hay_mas_avisos_los")), dura: 6000 }); break; }
+        case "reiniciar": { pref().vistos = {}; pref().avisos = true; guardar(); A.dialogo(); aviso({ html: A.format(T("ayuda.listo_los_avisos_y_la_oferta")), dura: 7000 }); break; }
         case "tut-ant": irAlPaso(-1); break;
         case "tut-sig": irAlPaso(1); break;
         case "tut-salir": A.salirTutorial(false); break;

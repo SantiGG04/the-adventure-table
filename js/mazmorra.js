@@ -23,14 +23,14 @@
   const entero = (v, min, max) => { const n = Math.round(Number(v)); return Math.min(max, Math.max(min, Number.isFinite(n) ? n : min)); };
   const clave = (x, y) => x + "," + y;
 
-  M.estado = function (datos) {
+  M.state = function (datos) {
     if (!datos.mazmorras) datos.mazmorras = { actual: null, mapas: [] };
     return datos.mazmorras;
   };
 
   // Un mapa nuevo (queda como el actual). La entrada está en (0, 0) y se entra mirando hacia abajo.
   M.nuevo = function (datos, nombre, lugarId) {
-    const st = M.estado(datos);
+    const st = M.state(datos);
     const id = "mz" + (st.mapas.reduce((m, x) => Math.max(m, Number(String(x.id).slice(2)) || 0), 0) + 1);
     const mapa = { id, nombre: String(nombre || "").trim() || T("mazmorra.mazmorra", { x: (st.mapas.length + 1) }), cursor: { x: 0, y: 0, d: 2 }, elementos: [], salidas: [], puertas: [], sig: 1, historial: [], tramos: 1 };
     if (lugarId) mapa.lugar = lugarId;
@@ -44,7 +44,7 @@
   // El mapa de un lugar (la ficha de una mazmorra). Si ningún mapa está atado a ese lugar pero hay uno sin lugar con el mismo
   // nombre (el que abrió «Mazmorra nueva» antes de anotar el lugar), se ata a él. Sin `crear`, devuelve null si no hay.
   M.deLugar = function (datos, el, crear) {
-    const st = M.estado(datos);
+    const st = M.state(datos);
     // (El plano interior de un punto de interés, ver js/interior.js, no es el plano de su lugar como mazmorra.)
     let m = st.mapas.find((x) => x.lugar === el.id && !x.interior);
     if (!m) { m = st.mapas.find((x) => !x.lugar && !x.interior && norm(x.nombre) === norm(el.nombre)); if (m) m.lugar = el.id; }
@@ -55,13 +55,13 @@
   // Cuando lo último mencionado cambia a un lugar que tiene su mapa, las tiradas pasan a ese mapa (así, con varias mazmorras,
   // cada una recibe lo suyo). `mencionados` son los elementos de las listas que son «lo último» de cada una; `esMazmorra(el)` dice cuáles son mazmorras (esas abren su mapa si todavía no lo tienen).
   M.sincronizar = function (datos, mencionados, esMazmorra) {
-    const st = M.estado(datos);
+    const st = M.state(datos);
     for (const el of mencionados) {
       const m = el && M.deLugar(datos, el, !!(esMazmorra && esMazmorra(el)));
       if (!m) continue;
       if (st.visto !== el.id) {
         st.visto = el.id;
-        const cur = M.buscar(datos, st.actual);
+        const cur = M.find(datos, st.actual);
         if (!(cur && cur.base === m.id)) st.actual = m.id;   // si ya se está en otro nivel de esa mazmorra, se sigue ahí
       }
       return m;
@@ -71,25 +71,25 @@
 
   // Al deshacer un mapa generado: quita los planos que nacieron en ese lote (y sus niveles), salvo los de una mazmorra que se conservó.
   M.quitarGenerados = function (datos, lote, existeLugar) {
-    const st = M.estado(datos);
+    const st = M.state(datos);
     const fuera = new Set(st.mapas.filter((m) => m.generado === lote && !(m.lugar && existeLugar(m.lugar))).map((m) => m.id));
     if (!fuera.size) return 0;
     st.mapas = st.mapas.filter((m) => !fuera.has(m.id) && !fuera.has(m.base));
-    if (!M.buscar(datos, st.actual)) st.actual = st.mapas.length ? st.mapas[st.mapas.length - 1].id : null;
+    if (!M.find(datos, st.actual)) st.actual = st.mapas.length ? st.mapas[st.mapas.length - 1].id : null;
     return fuera.size;
   };
 
-  M.buscar = function (datos, id) { return M.estado(datos).mapas.find((m) => m.id === id) || null; };
+  M.find = function (datos, id) { return M.state(datos).mapas.find((m) => m.id === id) || null; };
 
   // El mapa del nivel de entrada de la mazmorra a la que pertenece `mapa`, y todos sus niveles (el de entrada primero).
-  M.raiz = function (datos, mapa) { return (mapa && mapa.base && M.buscar(datos, mapa.base)) || mapa; };
-  M.niveles = function (datos, mapa) {
+  M.raiz = function (datos, mapa) { return (mapa && mapa.base && M.find(datos, mapa.base)) || mapa; };
+  M.levels = function (datos, mapa) {
     const r = M.raiz(datos, mapa);
-    return r ? [r, ...M.estado(datos).mapas.filter((m) => m.base === r.id)] : [];
+    return r ? [r, ...M.state(datos).mapas.filter((m) => m.base === r.id)] : [];
   };
   // Cuántas salas tiene la mazmorra de este plano, en todos sus niveles. Con `vistas`, sin las que todavía no se exploraron.
   M.contarSalas = function (datos, mapa, vistas) {
-    return M.niveles(datos, mapa).reduce((n, m) => n + m.elementos.filter((e) => e.tipo === "sala" && !(vistas && M.oculto(datos, m, e, true))).length, 0);
+    return M.levels(datos, mapa).reduce((n, m) => n + m.elementos.filter((e) => e.tipo === "sala" && !(vistas && M.oculto(datos, m, e, true))).length, 0);
   };
   M.nombreNivel = function (n) { return n === 0 ? T("mazmorra.nivel_de_entrada") : T("mazmorra.nivel") + " " + (n > 0 ? "+" + n : "−" + -n); };
 
@@ -102,7 +102,7 @@
   M.cambiarNivel = function (datos, mapa, cambio) {
     const n = Math.round(Number(cambio)) || 0;
     if (!n || !mapa) return null;
-    const st = M.estado(datos), raiz = M.raiz(datos, mapa), nivel = (mapa.nivel || 0) + n;
+    const st = M.state(datos), raiz = M.raiz(datos, mapa), nivel = (mapa.nivel || 0) + n;
     const ult = mapa.elementos[mapa.elementos.length - 1];
     const desde = ult && ult.tipo === "escalera" && !ult.conecta ? ult : null;
     const ref = desde ? { x: desde.celdas[0][0], y: desde.celdas[0][1], d: desde.d } : Object.assign({}, mapa.cursor);
@@ -139,7 +139,7 @@
   // El plano del nivel al que llevan unas escaleras que `sentido` ("baja" / "sube") desde `mapa` (null si todavía no existe).
   function planoDelNivel(datos, mapa, sentido) {
     const raiz = M.raiz(datos, mapa), nivel = (mapa.nivel || 0) + (sentido === "sube" ? 1 : -1);
-    return nivel === 0 ? raiz : M.estado(datos).mapas.find((m) => m.base === raiz.id && m.nivel === nivel) || null;
+    return nivel === 0 ? raiz : M.state(datos).mapas.find((m) => m.base === raiz.id && m.nivel === nivel) || null;
   }
 
   // ¿Lo próximo sale justo de unas escaleras de llegada? (se acaban de cruzar unas escaleras). En un cuadrado puede haber dos
@@ -220,8 +220,8 @@
 
   // El mapa donde se está colocando; si no hay ninguno y `crear`, abre uno.
   M.current = function (datos, crear) {
-    const st = M.estado(datos);
-    return M.buscar(datos, st.actual) || st.mapas[st.mapas.length - 1] || (crear ? M.nuevo(datos, "") : null);
+    const st = M.state(datos);
+    return M.find(datos, st.actual) || st.mapas[st.mapas.length - 1] || (crear ? M.nuevo(datos, "") : null);
   };
 
   // Dónde está el jugador (pedido del jugador, 2026-12-10): una sala, pasillo o escalera ya vista. Se guarda en el nivel de
@@ -230,12 +230,12 @@
   M.aqui = function (datos, mapa) {
     const r = mapa && M.raiz(datos, mapa), a = r && r.aqui;
     if (!a || a.mapa !== mapa.id) return null;
-    const m = M.buscar(datos, mapa.id) || mapa, el = m.elementos.find((e) => e.id === a.el);
+    const m = M.find(datos, mapa.id) || mapa, el = m.elementos.find((e) => e.id === a.el);
     return el && !M.oculto(datos, m, el, true) ? el.id : null;
   };
   // Pone al jugador en el elemento `id` del plano. No lo pone en algo sin explorar, ni mientras se genera una mazmorra entera.
   M.ponerAqui = function (datos, mapa, id) {
-    const m = mapa && M.buscar(datos, mapa.id), r = m && M.raiz(datos, m), el = m && m.elementos.find((e) => e.id === id);
+    const m = mapa && M.find(datos, mapa.id), r = m && M.raiz(datos, m), el = m && m.elementos.find((e) => e.id === id);
     if (sinHistorial || !r || !el || M.oculto(datos, m, el, true)) return false;
     r.aqui = { mapa: m.id, el: id };
     return true;
@@ -270,12 +270,12 @@
   // `marca` antes de correr, `diferencia` después (null si no tocó los mapas) y `deshacerCambio` cuando se la reemplaza.
   // No deshace nada si desde entonces el mapa cambió por otro lado (otra tirada, un movimiento, un «Deshacer»).
   M.marca = function (datos) {
-    const st = M.estado(datos);
+    const st = M.state(datos);
     return { actual: st.actual, mapas: Object.fromEntries(st.mapas.map((m) => [m.id, m.cambios || 0])), sigs: Object.fromEntries(st.mapas.map((m) => [m.id, m.sig])), aqui: fotoAqui(st) };
   };
 
   M.diferencia = function (antes, datos) {
-    const st = M.estado(datos), cambio = { actualAntes: antes.actual, creados: [], pasos: {}, despues: {}, desde: {} };
+    const st = M.state(datos), cambio = { actualAntes: antes.actual, creados: [], pasos: {}, despues: {}, desde: {} };
     if (antes.aqui) cambio.aquiAntes = antes.aqui;   // al deshacer la tirada, el jugador vuelve a donde estaba
     for (const m of st.mapas) {
       if (!(m.id in antes.mapas)) { cambio.creados.push(m.id); cambio.despues[m.id] = m.cambios || 0; }
@@ -290,7 +290,7 @@
   // hubiera estado (ej. el plano de una mazmorra que generó el mapa al crecer mientras corría «Entrar en la casilla»).
   M.absorber = function (marca, antes, datos) {
     if (!marca || !antes) return;
-    for (const m of M.estado(datos).mapas) {
+    for (const m of M.state(datos).mapas) {
       if (m.id in antes.mapas && (m.cambios || 0) === antes.mapas[m.id]) continue;
       marca.mapas[m.id] = m.cambios || 0;
       marca.sigs[m.id] = m.sig;
@@ -307,7 +307,7 @@
       const c = e.mazmorra;
       if (!c || !c.despues) continue;
       const fuera = Object.keys(c.despues).filter((id) => {
-        const r = M.raiz(datos, M.buscar(datos, id));
+        const r = M.raiz(datos, M.find(datos, id));
         return !!(r && r.generado && (c.creados || []).includes(r.id));
       });
       if (!fuera.length) continue;
@@ -344,23 +344,23 @@
   M.deshacible = function (datos, cambio) {
     if (!cambio) return false;
     for (const id of Object.keys(cambio.despues || {})) {
-      const m = M.buscar(datos, id);
+      const m = M.find(datos, id);
       if (!m || (m.cambios || 0) !== cambio.despues[id]) return false;
     }
     return true;
   };
 
   M.deshacerCambio = function (datos, cambio) {
-    const st = M.estado(datos);
+    const st = M.state(datos);
     if (!M.deshacible(datos, cambio)) return false;
     for (const [id, n] of Object.entries(cambio.pasos)) {
-      const m = M.buscar(datos, id);
+      const m = M.find(datos, id);
       for (let i = 0; i < n; i++) if (!M.deshacer(m)) break;
     }
     st.mapas = st.mapas.filter((m) => !cambio.creados.includes(m.id));
     st.actual = st.mapas.some((m) => m.id === cambio.actualAntes) ? cambio.actualAntes : (st.mapas[st.mapas.length - 1] || {}).id || null;
     for (const [id, a] of Object.entries(cambio.aquiAntes || {})) {
-      const r = M.buscar(datos, id);
+      const r = M.find(datos, id);
       if (r) { if (a) r.aqui = Object.assign({}, a); else delete r.aqui; }
     }
     return true;
@@ -417,7 +417,7 @@
   // una nueva toma el número siguiente al mayor de todos los niveles (sin `datos`, solo los de `mapa`).
   function etiquetaEscalera(datos, mapa, dada) {
     if (dada) return String(dada);
-    const mapas = datos ? M.niveles(datos, mapa) : [mapa], letra = letraDe(mapas, "escalera"), re = new RegExp("^" + letra + "(\\d+)$");
+    const mapas = datos ? M.levels(datos, mapa) : [mapa], letra = letraDe(mapas, "escalera"), re = new RegExp("^" + letra + "(\\d+)$");
     let max = 0;
     for (const m of mapas) {
       for (const e of m.elementos) {
@@ -719,7 +719,7 @@
   };
 
   // Saca un elemento del mapa (y las salidas que tenía sin usar).
-  M.borrar = function (mapa, id) {
+  M.remove = function (mapa, id) {
     if (!mapa.elementos.some((e) => e.id === id)) return false;
     guardarPaso(mapa);
     const ido = mapa.elementos.find((e) => e.id === id);
@@ -872,7 +872,7 @@
       if (el && p.suelta) el.suelta = true;
       if (el && !desde) suelto(el);
       if (el && sentido && datos) {
-        const st = M.estado(datos), ver = st.actual;
+        const st = M.state(datos), ver = st.actual;
         M.cambiarNivel(datos, mapa, sentido === "sube" ? 1 : -1);
         st.actual = ver;
       }
@@ -1044,7 +1044,7 @@
   M.pendientes = function (datos, mapa) {
     const gen = M.generada(datos, mapa);
     if (!gen) return [];
-    const st = M.estado(datos);
+    const st = M.state(datos);
     return gen.grupos.filter((gr) => {
       if (gr.visto) return false;
       const m = st.mapas.find((x) => x.id === gr.mapa), de = m && m.elementos.find((e) => e.id === gr.de);
@@ -1073,7 +1073,7 @@
     const gen = M.generada(datos, mapa), gr = gen && gen.grupos[g - 1];
     if (!gr || gr.visto) return null;
     gr.visto = true;
-    const st = M.estado(datos), niv = M.niveles(datos, mapa);
+    const st = M.state(datos), niv = M.levels(datos, mapa);
     // Donde terminó la tirada (unas escaleras pueden haber llevado a otro nivel, y hasta volver).
     const donde = niv.find((m) => m.id === (gr.fin || gr.mapa)) || niv.find((m) => m.id === gr.mapa) || mapa;
     const sig = M.pendientes(datos, donde).find((x) => x.mapa === donde.id && donde.elementos.some((e) => e.id === x.de && e.g === g));
@@ -1129,7 +1129,7 @@
     raiz = M.raiz(datos, raiz);
     if (!raiz || raiz.gen) return null;
     op = op || {};
-    const st = M.estado(datos), rid = raiz.id;
+    const st = M.state(datos), rid = raiz.id;
     const niv = () => st.mapas.filter((m) => m.id === rid || m.base === rid);
     const salas = () => niv().reduce((n, m) => n + m.elementos.filter((e) => e.tipo === "sala").length, 0);
     const limite = Number(op.salas) > 0 ? Number(op.salas) : (op.tope || 60), presupuesto = op.presupuesto || 1500;
@@ -1171,7 +1171,7 @@
       cola = o.cola; grupos = o.grupos; ramas = o.ramas; st.actual = o.actual;
       if (op.restaurar) op.restaurar(o.ext);
     };
-    const grupoDe = (mapaId, elId) => { const m = M.buscar(datos, mapaId), e = m && m.elementos.find((x) => x.id === elId); return (e && e.g) || undefined; };
+    const grupoDe = (mapaId, elId) => { const m = M.find(datos, mapaId), e = m && m.elementos.find((x) => x.id === elId); return (e && e.g) || undefined; };
     // ¿Alguna puerta o abertura del grupo `gid` une con algo de antes de la tirada `ci` (o de antes de generar)? Una puerta está
     // en el cuadrado de un elemento y da (por `d`) al de otro.
     const uneAntesDe = (gid, ci, nivel) => niv().some((x) => x.id === nivel && x.puertas.some((q) => {
@@ -1201,7 +1201,7 @@
       }
       if (unica && !forzadas.has(k)) { forzadas.add(k); intentos.delete(k); return; }
       cola.shift();
-      const mm = M.buscar(datos, e.mapa);
+      const mm = M.find(datos, e.mapa);
       if (mm) mm.salidas = mm.salidas.filter((q) => !(q.x === e.x && q.y === e.y && q.d === e.d));
     };
     sinHistorial = true;
@@ -1217,7 +1217,7 @@
           fallar(c.salida, c.foto);
           continue;
         }
-        const e = cola[0], m = M.buscar(datos, e.mapa);
+        const e = cola[0], m = M.find(datos, e.mapa);
         if (!m || !m.salidas.some((q) => q.x === e.x && q.y === e.y && q.d === e.d)) { cola.shift(); continue; }
         // Da justo contra algo ya dibujado: se une a eso con una puerta o una abertura (sin tirar; ver unirCon).
         if (!e.cruce && ocupadas(m).has(clave(e.x, e.y))) {
@@ -1248,7 +1248,7 @@
         const cierra = () => Number(op.salas) > 0 && salas() < limite && niv().every((x) => !x.salidas.some((q) => !q.cruce));
         // Ni lo que cae en el cuadrado de afuera de la entrada (0, −1): ahí está el exterior (sin esto, un pasillo podía llegar
         // ahí y verse como el comienzo del de la entrada).
-        const afuera = () => !!M.buscar(datos, rid) && M.buscar(datos, rid).elementos.some((el) => nuevos.includes(el) && el.celdas.some(([x, y]) => x === 0 && y === -1));
+        const afuera = () => !!M.find(datos, rid) && M.find(datos, rid).elementos.some((el) => nuevos.includes(el) && el.celdas.some(([x, y]) => x === 0 && y === -1));
         // Ni lo que abre un nivel de más (ver NIVEL_CADA).
         const demasiados = () => !forzada && niv().length > Math.max(maxNiveles, Object.keys(sigAntes).length);
         if (r && nuevos.length && !nuevos.some((el) => el.superpone || el.choca) && !pegado() && !cierra() && !afuera() && !demasiados()) {
@@ -1286,7 +1286,7 @@
       for (const q of m.salidas) if (!q.cruce) unirCon(m, q, Object.assign({ g: grupoDe(m.id, q.de) }, q.secreta ? { secreta: true } : {}), ocup);
       m.salidas = []; m.historial = []; m.cambios = (m.cambios || 0) + 1;
     }
-    const r0 = M.buscar(datos, rid);
+    const r0 = M.find(datos, rid);
     r0.gen = { grupos, ver: false };
     const prim = M.pendientes(datos, r0).find((g) => g.mapa === rid);
     if (prim) r0.cursor = { x: prim.x, y: prim.y, d: prim.d };
@@ -1302,13 +1302,13 @@
   // `dibujar(nombre, id, lote, terreno, campos)` arma su plano (la entrada). Todos los planos se borran (todos son de alguna
   // mazmorra); los que no eran de una mazmorra de la lista también se rehacen, como una mazmorra nueva (dentro del lugar al que
   // estaban atados, si sigue). Las tiradas del diario quedan, pero sin los planos borrados. Devuelve cuántas se rehicieron.
-  M.rehacer = async function (partida, lista, def, { ejecutar, dibujar, nuevoId }) {
+  M.rehacer = async function (partida, lista, def, { ejecutar, dibujar, newId: nuevoId }) {
     const datos = partida.datos;
     const g = (def && def.mapa && def.mapa.generador) || {}, gm = g.mazmorras || {};
     const fijos = Object.entries(gm.campos || {});
     if (!fijos.length || !gm.procedimiento) return 0;
     const padre = (Object.entries(def.campos || {}).find(([, d]) => d.tipo === "lista" && d.lista === lista) || [])[0] || null;
-    const items = partida.lista(lista);
+    const items = partida.list(lista);
     const esMz = (it) => fijos.every(([k, v]) => String(((it.campos || {})[k]) ?? "") === String(v));
     const viejas = items.filter(esMz), deVieja = new Set(viejas.map((x) => x.id));
     const planos = datos.mazmorras ? datos.mazmorras.mapas : [];
@@ -1355,12 +1355,12 @@
     for (const it of items) { if (nuevoDe.has(it.id)) nueva.push(nuevoDe.get(it.id)); else if (!fuera.has(it.id)) nueva.push(it); }
     for (const e of encargos) if (!e.vieja) nueva.push(e.item);
     datos.listas[lista] = nueva;
-    if (N.conexiones) for (const id of fuera) N.conexiones.quitarDe(partida, lista, id);
+    if (N.connections) for (const id of fuera) N.connections.removeFrom(partida, lista, id);
     // Los planos viejos se van (y el diario deja de nombrarlos: un plano nuevo puede tener el mismo id); después, las entradas nuevas.
     for (const en of datos.diario || []) if (en.mazmorra && !Object.keys(en.mazmorra.despues || {}).every((id) => idsInterior.has(id))) delete en.mazmorra;
     datos.mazmorras = { actual: null, mapas: interiores };
     for (const e of encargos) await dibujar(e.item.nombre, e.item.id, e.lote, e.terreno, e.extra);
-    partida.cambio();
+    partida.change();
     return encargos.length;
   };
 
@@ -1369,14 +1369,14 @@
   // «Deshacer» y «Quitar del mapa» se lo llevan con él. Un elemento puede tener varios; un lugar está en uno solo. Un pasillo de
   // varios tramos lo guarda en su primer tramo.
   M.puntoDe = function (datos, lugarId) {   // → { mapa, el } o null
-    for (const m of M.estado(datos).mapas) for (const e of m.elementos) if ((e.puntos || []).includes(lugarId)) return { mapa: m, el: e };
+    for (const m of M.state(datos).mapas) for (const e of m.elementos) if ((e.puntos || []).includes(lugarId)) return { mapa: m, el: e };
     return null;
   };
   // Lo liga al elemento `elId` del plano `mapaId` (sin `mapaId`, lo desliga). Devuelve false si ese elemento no existe.
   M.ligarPunto = function (datos, lugarId, mapaId, elId) {
-    const m = mapaId ? M.buscar(datos, mapaId) : null, e0 = m && m.elementos.find((e) => e.id === elId);
+    const m = mapaId ? M.find(datos, mapaId) : null, e0 = m && m.elementos.find((e) => e.id === elId);
     if (mapaId && !e0) return false;
-    for (const x of M.estado(datos).mapas) for (const e of x.elementos) {
+    for (const x of M.state(datos).mapas) for (const e of x.elementos) {
       if (!(e.puntos || []).includes(lugarId)) continue;
       e.puntos = e.puntos.filter((id) => id !== lugarId);
       if (!e.puntos.length) delete e.puntos;
@@ -1389,7 +1389,7 @@
   // Saca los lugares que ya no existen (`existe(id)`). Devuelve cuántos sacó.
   M.olvidarPuntos = function (datos, existe) {
     let n = 0;
-    for (const m of M.estado(datos).mapas) for (const e of m.elementos) {
+    for (const m of M.state(datos).mapas) for (const e of m.elementos) {
       if (!e.puntos) continue;
       const quedan = e.puntos.filter((id) => existe(id));
       n += e.puntos.length - quedan.length;
@@ -1399,7 +1399,7 @@
   };
   // El plano de entrada que es de un lugar (una mazmorra o el interior de un punto de interés), o null.
   M.planoDeLugar = function (datos, lugarId) {
-    return (lugarId && M.estado(datos).mapas.find((x) => x.lugar === lugarId && !x.base)) || null;
+    return (lugarId && M.state(datos).mapas.find((x) => x.lugar === lugarId && !x.base)) || null;
   };
 
   N.mazmorra = M;

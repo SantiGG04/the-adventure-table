@@ -19,13 +19,13 @@
   const A = {};
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   A.DIR = DIR;
-  const azar = (n) => N.utiles.azar(n);
+  const azar = (n) => N.utils.random(n);
   const entre = (a, b) => (b <= a ? a : a + azar(b - a + 1) - 1);
   const prob = (p) => p > 0 && azar(10000) <= Math.round(p * 10000);
   const num = (v, d) => (Number.isFinite(Number(v)) && v !== "" && v !== null && v !== undefined ? Number(v) : d);
   const mezclar = (xs) => { for (let i = xs.length - 1; i > 0; i--) { const j = azar(i + 1) - 1; [xs[i], xs[j]] = [xs[j], xs[i]]; } return xs; };
 
-  A.estado = function (datos) {
+  A.state = function (datos) {
     if (!datos.asentamientos) datos.asentamientos = { planos: [] };
     if (!Array.isArray(datos.asentamientos.planos)) datos.asentamientos.planos = [];
     return datos.asentamientos;
@@ -36,14 +36,14 @@
   };
   // Guarda el plano de un lugar (reemplaza el que tenía).
   A.save = function (datos, lugarId, plano) {
-    const st = A.estado(datos);
+    const st = A.state(datos);
     st.planos = st.planos.filter((p) => p.lugar !== lugarId);
     plano.lugar = lugarId;
     st.planos.push(plano);
     return plano;
   };
-  A.borrar = function (datos, lugarId) {
-    const st = A.estado(datos), n = st.planos.length;
+  A.remove = function (datos, lugarId) {
+    const st = A.state(datos), n = st.planos.length;
     st.planos = st.planos.filter((p) => p.lugar !== lugarId);
     return st.planos.length !== n;
   };
@@ -184,7 +184,7 @@
   A.volverA = (plano, foto) => { Object.assign(plano, JSON.parse(foto)); };
 
   // Lo que dice el paquete (`mapa.asentamiento`) para un tamaño y un terreno, junto. Lo que falta toma un valor chico.
-  A.parametros = function (cfg, tamano, terreno) {
+  A.params = function (cfg, tamano, terreno) {
     cfg = cfg || {};
     const t = Object.assign({}, (cfg.tamanos || {})[tamano] || {});
     const te = Object.assign({}, cfg.terreno_defecto || {}, (cfg.terrenos || {})[terreno] || {});

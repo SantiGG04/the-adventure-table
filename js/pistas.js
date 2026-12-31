@@ -12,8 +12,8 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utiles;
-  const E = N.expresiones;
+  const U = N.utils;
+  const E = N.expressions;
   const P = {};
 
   const MAX_CRUCES = 14;      // coincidencias que se muestran (las mejores)
@@ -34,7 +34,7 @@ window.Narrador = Narrador;
     const re = /[\p{L}\p{N}]+/gu;
     let m;
     while ((m = re.exec(texto))) {
-      const n = U.normalizar(m[0]).replace(/[^a-z0-9ñ]/g, "");
+      const n = U.normalizeText(m[0]).replace(/[^a-z0-9ñ]/g, "");
       if (n.length < 4 || comunes.has(n)) continue;
       res.push({ n, desde: m.index, hasta: m.index + m[0].length });
     }
@@ -44,7 +44,7 @@ window.Narrador = Narrador;
 
   // «enfermo» ~ «enfermedad», «ayuda» ~ «ayudar», «herir» ~ «herida». Sin diccionario: igualdad o raíz común larga
   // (al menos 5 letras iguales y el 70 % de la más corta; o, en palabras cortas, todas menos la última).
-  P.parecidas = function (a, b) {
+  P.similarOnes = function (a, b) {
     if (a === b) return true;
     const corta = Math.min(a.length, b.length);
     let p = 0;
@@ -57,7 +57,7 @@ window.Narrador = Narrador;
 
   function elementosActivos(partida, contenido) {
     const res = [];
-    for (const k of Object.keys(contenido.estado.listas)) for (const el of partida.lista(k)) res.push({ lista: k, el });
+    for (const k of Object.keys(contenido.estado.listas)) for (const el of partida.list(k)) res.push({ lista: k, el });
     return res;
   }
 
@@ -112,7 +112,7 @@ window.Narrador = Narrador;
 
   // Cuánto suma cada señal al puntaje de relevancia. `decaimiento`: qué parte se conserva por cada mensaje que pasó desde
   // que se nombró algo (0,8 = el anterior pesa 80 %, el de antes 64 %…). `cantidad`: cuántos datos se muestran como «lo más relevante».
-  P.PESOS = { principal: 100, involucrado: 60, conexion: 6, escena: 20, decaimiento: 0.8, palabra: 0, nota: 10, cantidad: 6, ganchos: 4 };
+  P.WEIGHTS = { principal: 100, involucrado: 60, conexion: 6, escena: 20, decaimiento: 0.8, palabra: 0, nota: 10, cantidad: 6, ganchos: 4 };
   P.TEXTOS_PESOS = {
     principal: T("pistas.involucrado_principal_el_que_sorteo_la"),
     involucrado: T("pistas.otro_involucrado"),
@@ -126,7 +126,7 @@ window.Narrador = Narrador;
   };
 
   function pesosDe(o) {
-    const r = Object.assign({}, P.PESOS);
+    const r = Object.assign({}, P.WEIGHTS);
     for (const k of Object.keys(r)) {
       if (!o || o[k] === undefined || o[k] === "" || o[k] === null) continue;
       const v = Number(o[k]);
@@ -148,8 +148,8 @@ window.Narrador = Narrador;
     texto = String(texto || "").trim();
     if (texto.length <= 260) return texto;
     const fs = texto.split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
-    const claves = buscar.map((b) => U.normalizar(String(b).replace(/_/g, " "))).filter((b) => b.length >= 3);
-    const hallados = fs.filter((f) => { const n = U.normalizar(f); return claves.some((k) => n.includes(k) || fichas(f).some((w) => P.parecidas(w.n, k))); });
+    const claves = buscar.map((b) => U.normalizeText(String(b).replace(/_/g, " "))).filter((b) => b.length >= 3);
+    const hallados = fs.filter((f) => { const n = U.normalizeText(f); return claves.some((k) => n.includes(k) || fichas(f).some((w) => P.similarOnes(w.n, k))); });
     if (!hallados.length) return recortar(texto, 200);
     return hallados.slice(0, 3).map((f) => recortar(f, 240)).join(" … ");
   }
@@ -250,7 +250,7 @@ window.Narrador = Narrador;
   // descartadas. Para «En el diario» de la ficha. `enTexto`: lo nombra el mensaje (la pregunta o el resultado);
   // `enSignificado`: lo nombra la interpretación que escribió el jugador. Puede ser cualquiera de los dos, o ambos.
   P.apariciones = function (partida, contenido, lista, id) {
-    const el = partida.lista(lista).find((y) => y.id === id);
+    const el = partida.list(lista).find((y) => y.id === id);
     if (!el) return [];
     const nombres = [el.nombre].concat(partida.aliasDe ? partida.aliasDe(lista, el) : []).map((n) => String(n || "").replace(/_/g, " ").toLowerCase()).filter((n) => n.length >= 3);
     const nombra = (texto) => {
@@ -284,8 +284,8 @@ window.Narrador = Narrador;
     for (const [k, def] of Object.entries((contenido.estado && contenido.estado.listas) || {})) {
       const cond = def && def.diario_en_escena;
       if (!cond) continue;
-      for (const el of partida.lista(k)) {
-        if (cond !== true) { try { if (!E.evaluar(String(cond), { el: campos ? campos(k, el) : el })) continue; } catch (e) { continue; } }
+      for (const el of partida.list(k)) {
+        if (cond !== true) { try { if (!E.evaluate(String(cond), { el: campos ? campos(k, el) : el })) continue; } catch (e) { continue; } }
         for (const m of P.apariciones(partida, contenido, k, el.id)) {
           if (m.escena !== numero || m.tipo !== "jugada" || !m.enTexto || vistos.has(m.id)) continue;
           const x = porId.get(m.id);
@@ -304,7 +304,7 @@ window.Narrador = Narrador;
   // este: { lista, el, a, registro? }. Ese texto no está en el diario (vive en la otra ficha), así que `apariciones` no
   // lo ve. Ej.: una nota de Dorvan que sale de un evento y dice «@Ilvar» también va en «En el diario» de Ilvar.
   P.anotacionesQueNombran = function (partida, contenido, lista, id) {
-    const el = partida.lista(lista).find((y) => y.id === id);
+    const el = partida.list(lista).find((y) => y.id === id);
     if (!el) return [];
     const nombres = [el.nombre].concat(partida.aliasDe ? partida.aliasDe(lista, el) : []).map((n) => String(n || "").replace(/_/g, " ").toLowerCase()).filter((n) => n.length >= 3);
     const nombra = (texto) => {
@@ -338,7 +338,7 @@ window.Narrador = Narrador;
       const v = def.valores.find((x) => x.id === String(valor));
       return v ? v.texto : String(valor);
     }
-    const nombreDe = (l, id) => { const x = partida.lista(l).find((y) => y.id === String(id)); return x ? x.nombre : ""; };
+    const nombreDe = (l, id) => { const x = partida.list(l).find((y) => y.id === String(id)); return x ? x.nombre : ""; };
     if (def.tipo === "lista" && def.lista) return nombreDe(def.lista, valor);
     if (def.tipo === "barra" && N.barra) { const b = N.barra(contenido, lista, el || { campos: { [k]: valor } }, k); return T("pistas.de", { valor: b.valor, max: b.max }); }
     if (def.tipo === "varios" && Array.isArray(valor)) {
@@ -366,7 +366,7 @@ window.Narrador = Narrador;
     for (const [id, n] of Object.entries(rel)) {
       if (String(n) === def0) continue;
       for (const l of d.listas || []) {
-        const o = partida.lista(l).find((x) => x.id === id);
+        const o = partida.list(l).find((x) => x.id === id);
         if (o) { if (!grupos.has(String(n))) grupos.set(String(n), []); grupos.get(String(n)).push(o.nombre); break; }
       }
     }
@@ -394,14 +394,14 @@ window.Narrador = Narrador;
   }
 
   function fichaDe(partida, contenido, lista, el, todasCx) {
-    const CX = N.conexiones;
+    const CX = N.connections;
     const def = contenido.estado.listas[lista] || {};
     const f = { lista, listaTexto: def.texto || lista, id: el.id, nombre: el.nombre, cerrado: !!el.cerrado,
       campos: camposDe(contenido, partida, lista, el), notas: N.Partida.textoNotas(el),
       registro: (el.registro || []).slice(-MAX_REGISTRO).map((r) => r.texto), registroTotal: (el.registro || []).length, conexiones: [] };
     if (CX && todasCx) {
-      for (const v of CX.vecinos(todasCx, { lista, id: el.id })) {
-        const otro = CX.elemento(partida, v.con);
+      for (const v of CX.neighbors(todasCx, { lista, id: el.id })) {
+        const otro = CX.item(partida, v.con);
         if (!otro) continue;
         const dl = contenido.estado.listas[v.con.lista] || {};
         f.conexiones.push({ lista: v.con.lista, listaTexto: dl.texto || v.con.lista, id: otro.id, nombre: otro.nombre, cerrado: !!otro.cerrado,
@@ -425,7 +425,7 @@ window.Narrador = Narrador;
     const fs = fichas(texto);
     const res = [];
     for (const c of claves) {
-      const f = fs.find((x) => P.parecidas(c.n, x.n));
+      const f = fs.find((x) => P.similarOnes(c.n, x.n));
       if (f) res.push({ clave: c.texto, encontrada: texto.slice(f.desde, f.hasta), exacta: f.n === c.n, fragmento: fragmento(texto, f.desde, f.hasta) });
     }
     return res;
@@ -448,9 +448,9 @@ window.Narrador = Narrador;
     for (const n of partida.notasContexto()) {
       cp.push({ orden: 1, etiqueta: T("pistas.contexto", { x: (n.titulo || T("pistas.sin_titulo")) }), texto: (n.titulo ? n.titulo + ". " : "") + partida.textoNota(n), nota: n.id });
     }
-    for (const c of (N.conexiones ? N.conexiones.manuales(partida) : [])) {
+    for (const c of (N.connections ? N.connections.manualOnes(partida) : [])) {
       if (!c.nota) continue;
-      const a = N.conexiones.elemento(partida, c.a), b = N.conexiones.elemento(partida, c.b);
+      const a = N.connections.item(partida, c.a), b = N.connections.item(partida, c.b);
       if (a && b) cp.push({ orden: 2, etiqueta: T("pistas.conexion", { nombre: a.nombre, nombre2: b.nombre }), texto: c.nota });
     }
     for (const m of mensajes) cp.push({ orden: 4, etiqueta: m.tipo === "nota" ? T("pistas.nota_de_la_escena") : T("pistas.escena_2"), texto: textoMensaje(m), mensaje: m.id });
@@ -500,7 +500,7 @@ window.Narrador = Narrador;
     for (const g of guias) {
       for (const q of g.preguntas || []) {
         let t;
-        try { t = String(E.interpolar(q, ctx)).trim(); } catch (err) { t = ""; }
+        try { t = String(E.interpolate(q, ctx)).trim(); } catch (err) { t = ""; }
         if (t && !res.includes(t)) res.push(t);
       }
     }
@@ -517,7 +517,7 @@ window.Narrador = Narrador;
     const rels = aLista(cuando.relacion);
     if (rels && !rels.includes(c.rel.tipo)) return false;
     const tipos = aLista(cuando.conexion_tipo);
-    if (tipos && !(c.rel.tipo === "conexion" && tipos.map(U.normalizar).includes(U.normalizar(c.rel.conTipo)))) return false;
+    if (tipos && !(c.rel.tipo === "conexion" && tipos.map(U.normalizeText).includes(U.normalizeText(c.rel.conTipo)))) return false;
     const listas = aLista(cuando.lista);
     if (listas && !listas.includes(c.lista)) return false;
     return true;
@@ -533,13 +533,13 @@ window.Narrador = Narrador;
       const g = guias.filter((x) => cumpleGancho(x.cuando, c)).sort((a, b) => especificidad(b) - especificidad(a))[0];
       if (!g || !Array.isArray(g.plantillas) || !g.plantillas.length) continue;
       const palabra = unidades[j % unidades.length];
-      const tipo = U.normalizar(c.rel.conTipo || "");
+      const tipo = U.normalizeText(c.rel.conTipo || "");
       const ctx = {
         nombre: principal ? principal.nombre : "alguien", otro: c.nombre, lista: c.listaTexto, palabra, palabras: unidades.join(" / "),
         p1: unidades[0] || "", p2: unidades[1] || "", tipo: tipo === "otro" ? "" : tipo, fuerza: c.rel.fuerza || 0,
       };
       let texto;
-      try { texto = String(E.interpolar(g.plantillas[j % g.plantillas.length], ctx)).trim(); } catch (err) { texto = ""; }
+      try { texto = String(E.interpolate(g.plantillas[j % g.plantillas.length], ctx)).trim(); } catch (err) { texto = ""; }
       if (!texto) continue;
       res.push({ texto, lista: c.lista, id: c.id, nombre: c.nombre, palabra });
       j++;
@@ -555,7 +555,7 @@ window.Narrador = Narrador;
 
   // Junta todas las pistas de una entrada del diario (una jugada). `opcionesPesos`: los pesos que el jugador ajustó (ver PESOS).
   P.armar = function (partida, contenido, e, opcionesPesos) {
-    const CX = N.conexiones;
+    const CX = N.connections;
     const W = pesosDe(opcionesPesos);
     const rastro = rastroDe(contenido, e);
     const lineas = (e.lineas || []).filter((l) => l.tipo !== "aviso");
@@ -563,7 +563,7 @@ window.Narrador = Narrador;
 
     // Quiénes están involucrados: lo que eligió el sorteo y lo que nombra el texto, el resultado o la interpretación del jugador.
     const todoTexto = [e.texto || ""].concat((e.lineas || []).map(textoLinea), e.significado || "").join("\n");
-    const todasCx = CX ? CX.todas(partida, contenido) : [];
+    const todasCx = CX ? CX.all(partida, contenido) : [];
     const vistos = new Set(), inv = [];
     const sumar = (lista, el) => {
       const k = claveEl(lista, el.id);
@@ -571,7 +571,7 @@ window.Narrador = Narrador;
       vistos.add(k);
       inv.push(fichaDe(partida, contenido, lista, el, todasCx));
     };
-    for (const x of rastro.elegidos || []) { const el = partida.lista(x.lista).find((y) => (x.id ? y.id === x.id : y.nombre === x.nombre)); if (el) sumar(x.lista, el); }
+    for (const x of rastro.elegidos || []) { const el = partida.list(x.lista).find((y) => (x.id ? y.id === x.id : y.nombre === x.nombre)); if (el) sumar(x.lista, el); }
     for (const n of P.nombradosEn(partida, contenido, todoTexto)) sumar(n.lista, n.el);
     const principal = inv[0] || null;
     const yaInv = new Set(inv.map((f) => claveEl(f.lista, f.id)));
@@ -608,7 +608,7 @@ window.Narrador = Narrador;
     const sumarRel = (lista, id, nombre, motivo) => {
       const k = claveEl(lista, id);
       if (yaInv.has(k)) return;
-      const el = partida.lista(lista).find((y) => y.id === id);
+      const el = partida.list(lista).find((y) => y.id === id);
       if (!el || el.cerrado) return;
       if (!rel.has(k)) rel.set(k, { lista, listaTexto: nombreLista(contenido, lista), id, nombre, motivos: [] });
       if (!rel.get(k).motivos.includes(motivo)) rel.get(k).motivos.push(motivo);
@@ -671,7 +671,7 @@ window.Narrador = Narrador;
     // Un elemento sin fragmento por coincidencia muestra el comienzo de sus notas o su último registro.
     for (const c of ahora) {
       if (c.fragmento) continue;
-      const el = partida.lista(c.lista).find((y) => y.id === c.id);
+      const el = partida.list(c.lista).find((y) => y.id === c.id);
       const base = el && (N.Partida.textoNotas(el) || ((el.registro || []).slice(-1)[0] || {}).texto);
       if (base) c.fragmento = recortar(String(base).replace(/\s+/g, " ").trim(), 170);
     }

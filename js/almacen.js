@@ -168,7 +168,7 @@ window.Narrador = Narrador;
       },
 
       // texto null = borrar el archivo.
-      async escribir(k, texto) {
+      async write(k, texto) {
         const pre = prefijoDe(k), id = idDe(k), suelta = pre === PARTIDA;
         const d = suelta ? dir : await subcarpeta(SUBCARPETA[pre], texto != null);
         const antes = archivos.get(k);
@@ -195,7 +195,7 @@ window.Narrador = Narrador;
         propios.add(pre + nuevo);
       },
 
-      async leer(k) {
+      async read(k) {
         const n = archivos.get(k);
         if (!n) return null;
         const pre = prefijoDe(k), d = pre === PARTIDA ? dir : await subcarpeta(SUBCARPETA[pre], false);
@@ -274,14 +274,14 @@ window.Narrador = Narrador;
 
       // ---- Leer y escribir (sincrónico: en modo chrome, sobre la memoria) ----
 
-      leer(k) {
+      read(k) {
         if (A.modo === "local") return ls().getItem(k);
         return mem.has(k) ? mem.get(k) : null;
       },
 
       // En modo local, si no hay lugar, tira el error del navegador (como antes). En modo chrome no tira: si algo
       // falla al escribir en segundo plano, avisa con alCambiarEstado.
-      escribir(k, v) {
+      write(k, v) {
         v = String(v);
         if (A.modo === "local") { ls().setItem(k, v); return; }
         if (mem.get(k) === v) return;
@@ -306,7 +306,7 @@ window.Narrador = Narrador;
       // Lo que ocupa lugar en el navegador: [{ clave, tam }] (las partidas en la carpeta no cuentan).
       espacio() {
         return A.claves().filter((k) => A.modo === "local" || A.lugarDe(idDe(k)) !== "carpeta")
-          .map((k) => ({ clave: k, tam: k.length + (A.leer(k) || "").length }));
+          .map((k) => ({ clave: k, tam: k.length + (A.read(k) || "").length }));
       },
 
       // ---- Arranque ----
@@ -405,8 +405,8 @@ window.Narrador = Narrador;
         const copia = new Map(claves.map((k) => [k, mem.get(k)]));
         if (destino === "carpeta") {
           for (const k of claves) {
-            await carpeta.escribir(k, copia.get(k));
-            if ((await carpeta.leer(k)) !== copia.get(k)) throw new Error(T("almacen.no_se_pudo_comprobar_la_copia"));
+            await carpeta.write(k, copia.get(k));
+            if ((await carpeta.read(k)) !== copia.get(k)) throw new Error(T("almacen.no_se_pudo_comprobar_la_copia"));
           }
           lugares[id] = "carpeta";
           await escribirTabla(db, META, [["lugares", Object.assign({}, lugares)]]);
@@ -417,7 +417,7 @@ window.Narrador = Narrador;
           if (claves.some((k) => vuelta.get(k) !== copia.get(k))) throw new Error(T("almacen.no_se_pudo_comprobar_la_copia_2"));
           delete lugares[id];
           await escribirTabla(db, META, [["lugares", Object.assign({}, lugares)]]);
-          for (const k of claves) await carpeta.escribir(k, null);
+          for (const k of claves) await carpeta.write(k, null);
         }
         // Si se jugó mientras se movía, lo último se escribe ahora en el lugar nuevo.
         for (const k of claves) if (mem.get(k) !== copia.get(k)) sucias.add(k);
@@ -493,7 +493,7 @@ window.Narrador = Narrador;
       if (aCarpeta.length || (datos && carpeta)) {
         try {
           if (!carpetaLista) { const e = new Error(T("almacen.falta_el_permiso_para_usar_la")); e.name = "NotAllowedError"; throw e; }
-          for (const k of aCarpeta) await carpeta.escribir(k, mem.has(k) ? mem.get(k) : null);
+          for (const k of aCarpeta) await carpeta.write(k, mem.has(k) ? mem.get(k) : null);
           if (datos) await carpeta.escribirDatos(datosActualizados, compartidas());
           ponerError("carpeta", null);
         } catch (e) {
@@ -536,7 +536,7 @@ window.Narrador = Narrador;
         lugares[id] = "carpeta";
         for (const [k, f] of ks.map((k) => [k, leido.claves.get(k)])) {
           if (f != null) { if (!eraCarpeta && mem.has(k)) aBorrar.push(k); mem.set(k, f); }
-          else if (!eraCarpeta && mem.has(k)) { await carpeta.escribir(k, mem.get(k)); aBorrar.push(k); }   // la copia que estaba en el navegador va con su partida
+          else if (!eraCarpeta && mem.has(k)) { await carpeta.write(k, mem.get(k)); aBorrar.push(k); }   // la copia que estaba en el navegador va con su partida
           else if (eraCarpeta) mem.delete(k);
         }
       }
@@ -565,6 +565,6 @@ window.Narrador = Narrador;
   }
 
   N.crearAlmacen = crearAlmacen;
-  N.almacen = crearAlmacen();
-  N.almacen.limpiarNombre = limpiarNombre;
+  N.storage = crearAlmacen();
+  N.storage.limpiarNombre = limpiarNombre;
 })(Narrador);
