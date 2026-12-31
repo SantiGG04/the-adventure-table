@@ -3995,6 +3995,49 @@
     } finally { L.current = earlier; N.interpretation = trueOne; }
   }
 
+  // «Also in the game»: the map fills the places with hexes that are only terrain, all with the same name.
+  function testOtherNames() {
+    const EX = N.packs.available.has("exploracion") && N.packs.available.has("exploracion-en");
+    if (!EX) { skip("Names sent to the AI: the Exploration pack is missing"); return; }
+    for (const language of ["es", "en"]) {
+      const c = N.packs.combine(N.packs.defaultOrder(language)), def = c.estado.listas.lugares, g = def.mapa.generador;
+      const text = (k, id) => def.campos[k].valores.find((v) => v.id === id).texto;
+      const p = testGame(N.packs.defaultOrder(language));
+      p.useContent(c);
+      let column = 0;
+      const hex = (name, terrain, main, more) => p.add("lugares", Object.assign({ nombre: name, campos: { [def.mapa.campo]: "0" + ++column + "00", [g.campo_terreno]: terrain, [g.campo_principal]: main } }, more));
+      const plain = text(g.campo_terreno, "pradera"), forest = text(g.campo_terreno, "bosque"), lake = text(g.campo_principal, "lago");
+      const block = () => {
+        const e = p.annotate({ tipo: "jugada", texto: "¿?", lineas: [{ tipo: "narrado", texto: "Uno" }] });
+        const label = N.language.at(language, "query.also_in_the_game") + " ";
+        return N.query.data(p, c, e).contexto.split("\n").filter((x) => x.startsWith(label)).map((x) => x.slice(label.length));
+      };
+      for (let i = 0; i < 3; i++) hex(plain, "pradera", "pradera");
+      hex(plain, "pradera", "");
+      hex(g.mar.texto, "mar", "mar");
+      equal(block(), [], "«" + language + "»: with only terrain hexes there is no list of names");
+
+      hex("Valdura", "pradera", "pradera");
+      hex(forest, "bosque", "bosque", { notas: "Huellas frescas." });
+      hex(lake, "pradera", "lago");
+      hex(lake, "bosque", "lago");
+      p.add("lugares", { nombre: plain });
+      p.add("lugares", { nombre: "valdura" });
+      p.add("pnjs", { nombre: "Valdura" });
+      const hintsNames = N.hints.build(p, c, p.annotate({ tipo: "jugada", texto: "¿?", lineas: [] })).otros.find((x) => x.lista === "lugares").names;
+      const sent = block()[0].split("; ");
+      equal([sent.find((x) => x.startsWith(def.texto + ": ")), sent.filter((x) => x.includes("Valdura")).length, hintsNames.length],
+        [def.texto + ": " + ["Valdura", forest, lake, plain].join(", "), 2, 11],
+        "«" + language + "»: a hex with a name of its own, notes or another feature goes, and so does a place that is not a hex; each name once per list; the Hints still show them all");
+
+      hex("Olmeda", "bosque", "bosque");
+      p.add("lugares", { nombre: "Olmeda" });
+      const e = p.annotate({ tipo: "jugada", texto: "¿Qué hay en #Olmeda?", lineas: [{ tipo: "narrado", texto: "Uno" }] });
+      const context = N.query.data(p, c, e).contexto.split("\n");
+      equal([context.filter((x) => x.startsWith("Olmeda (")).length, context.pop().includes("Olmeda")], [1, false], "«" + language + "»: a name that already went with its sheet is not repeated");
+    }
+  }
+
   // What the player writes with «Interpretation» below a roll (without AI): it is saved in the entry, in `significado`.
   // The request to the AI, always with a fake function instead of js/interpretation.js.
   async function testQuery() {
@@ -4067,6 +4110,7 @@
 
     testGeneralNotes(c);
     await testQueryLanguage();
+    testOtherNames();
 
     // The request
     const requests = [];

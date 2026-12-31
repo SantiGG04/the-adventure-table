@@ -8,6 +8,7 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
+  const U = N.utils;
   const C = {};
 
   C.DEFAULTS = { activa: false, direccion: "http://localhost:1234", modelo: "google/gemma-4-12b" };
@@ -83,9 +84,42 @@ window.Narrador = Narrador;
     return van.map(({ n, texto: text }) => ({ id: n.id, texto: T("query.note", { x: (titleOf(n, T) ? " " + T("language.quoted", { text: titleOf(n, T) }) : ""), text }) }));
   }
 
+  // A map hex that is only terrain: its name is the default one of that terrain («Prairie / plain») and it has no notes.
+  // One with another feature (a river, a settlement), a name of its own or something noted down is not.
+  function isPlainHex(def, el) {
+    const map = (def || {}).mapa, fields = el.campos || {};
+    if (!map || !fields[map.campo] || N.Game.notesText(el)) return false;
+    const g = map.generador || {}, sea = g.mar || {};
+    const terrainField = g.campo_terreno || (map.descubrir || {}).campo_terreno;
+    const valueOf = (k, id) => (id && (((def.campos || {})[k] || {}).valores || []).find((v) => v.id === id)) || null;
+    const terrain = fields[terrainField], main = fields[g.campo_principal];
+    if (main && main !== sea.tipo && !valueOf(terrainField, main)) return false;
+    const defaults = [valueOf(terrainField, terrain), valueOf(g.campo_principal, main), main && main === sea.tipo ? sea : null];
+    return defaults.some((v) => v && U.normalizeText(v.texto) === U.normalizeText(el.nombre));
+  }
+
+  // The names of the rest that is still open, by list: without the hexes that are only terrain and without repeating a name,
+  // nor one that already went above.
+  function otherNames(game, content, d) {
+    const res = [];
+    for (const g of d.otros) {
+      const byId = new Map(game.list(g.lista).map((el) => [el.id, el]));
+      const seen = new Set(d.relevant.filter((x) => x.lista === g.lista).map((x) => U.normalizeText(x.nombre)));
+      const names = [];
+      for (const el of g.ids.map((id) => byId.get(id))) {
+        const key = U.normalizeText(el.nombre);
+        if (seen.has(key) || isPlainHex(content.estado.listas[g.lista], el)) continue;
+        seen.add(key);
+        names.push(el.nombre);
+      }
+      if (names.length) res.push(g.textList + ": " + names.join(", "));
+    }
+    return res;
+  }
+
   // From the most important to the least: the general notes and the result, whole; what the Hints place
   // on top (with the full sheet of those involved) and, at the end, the names of the rest that is still open. If it does not fit, the end is cut.
-  function contextOf(game, d, general, outcome, words, T) {
+  function contextOf(game, content, d, general, outcome, words, T) {
     const blocks = general.map((g) => g.texto), alreadyThere = new Set(general.map((g) => g.id));
     if (saysMore(outcome, words)) blocks.push(T("query.full_result", { excerpted: cropText(outcome, C.LIMITS.resultado) }));
     const inv = new Map(d.involucrados.map((f) => [f.lista + ":" + f.id, f]));
@@ -96,7 +130,8 @@ window.Narrador = Narrador;
       else if (x.tipo === "nota") blocks.push(T("query.note_2", { name: titleOf(game.contextNotes().find((n) => n.id === x.id), T) || cleaned(x.nombre), excerpt: cleaned(x.excerpt) }));
       else blocks.push(phrases([x.nombre + " (" + x.textList + ")"].concat(cleaned(x.excerpt) || [])));
     }
-    if (d.otros.length) blocks.push(cropText(T("query.also_in_the_game") + " " + d.otros.map((g) => g.textList + ": " + g.names.join(", ")).join("; "), C.LIMITS.otros));
+    const others = otherNames(game, content, d);
+    if (others.length) blocks.push(cropText(T("query.also_in_the_game") + " " + others.join("; "), C.LIMITS.otros));
     return cropText(blocks.join("\n"), C.LIMITS.contexto);
   }
 
@@ -130,7 +165,7 @@ window.Narrador = Narrador;
     const type = typeOf(content, d.rolled.tiradas);
     return Object.assign(type ? { tipo: type } : {}, {
       idioma: content.idioma,
-      contexto: contextOf(game, d, generalNotes(game, T), outcome, words, T),
+      contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, T),
       hechos: factsOf(d.escena.messages),
       pregunta: cleaned(d.rolled.player || d.rolled.etiqueta),
       palabras: words,

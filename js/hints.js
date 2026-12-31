@@ -626,8 +626,9 @@ window.Narrador = Narrador;
       const k = itemKey(list, el.id);
       if (el.cerrado || alreadyInv.has(k) || markedOnes.has(k)) continue;
       let g = otherOnes.find((x) => x.lista === list);
-      if (!g) otherOnes.push(g = { lista: list, textList: listName(content, list), names: [] });
+      if (!g) otherOnes.push(g = { lista: list, textList: listName(content, list), names: [], ids: [] });
       g.names.push(el.nombre);
+      g.ids.push(el.id);
     }
 
     // ---- What weighs more ----
