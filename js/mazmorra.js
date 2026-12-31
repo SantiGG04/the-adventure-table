@@ -29,7 +29,7 @@
   };
 
   // Un mapa nuevo (queda como el actual). La entrada está en (0, 0) y se entra mirando hacia abajo.
-  M.nuevo = function (datos, nombre, lugarId) {
+  M.createNew = function (datos, nombre, lugarId) {
     const st = M.state(datos);
     const id = "mz" + (st.mapas.reduce((m, x) => Math.max(m, Number(String(x.id).slice(2)) || 0), 0) + 1);
     const mapa = { id, nombre: String(nombre || "").trim() || T("mazmorra.mazmorra", { x: (st.mapas.length + 1) }), cursor: { x: 0, y: 0, d: 2 }, elementos: [], salidas: [], puertas: [], sig: 1, historial: [], tramos: 1 };
@@ -43,21 +43,21 @@
 
   // El mapa de un lugar (la ficha de una mazmorra). Si ningún mapa está atado a ese lugar pero hay uno sin lugar con el mismo
   // nombre (el que abrió «Mazmorra nueva» antes de anotar el lugar), se ata a él. Sin `crear`, devuelve null si no hay.
-  M.deLugar = function (datos, el, crear) {
+  M.ofPlace = function (datos, el, crear) {
     const st = M.state(datos);
     // (El plano interior de un punto de interés, ver js/interior.js, no es el plano de su lugar como mazmorra.)
     let m = st.mapas.find((x) => x.lugar === el.id && !x.interior);
     if (!m) { m = st.mapas.find((x) => !x.lugar && !x.interior && norm(x.nombre) === norm(el.nombre)); if (m) m.lugar = el.id; }
-    if (!m && crear) m = M.nuevo(datos, el.nombre, el.id);
+    if (!m && crear) m = M.createNew(datos, el.nombre, el.id);
     return m || null;
   };
 
   // Cuando lo último mencionado cambia a un lugar que tiene su mapa, las tiradas pasan a ese mapa (así, con varias mazmorras,
   // cada una recibe lo suyo). `mencionados` son los elementos de las listas que son «lo último» de cada una; `esMazmorra(el)` dice cuáles son mazmorras (esas abren su mapa si todavía no lo tienen).
-  M.sincronizar = function (datos, mencionados, esMazmorra) {
+  M.sync = function (datos, mencionados, esMazmorra) {
     const st = M.state(datos);
     for (const el of mencionados) {
-      const m = el && M.deLugar(datos, el, !!(esMazmorra && esMazmorra(el)));
+      const m = el && M.ofPlace(datos, el, !!(esMazmorra && esMazmorra(el)));
       if (!m) continue;
       if (st.visto !== el.id) {
         st.visto = el.id;
@@ -82,13 +82,13 @@
   M.find = function (datos, id) { return M.state(datos).mapas.find((m) => m.id === id) || null; };
 
   // El mapa del nivel de entrada de la mazmorra a la que pertenece `mapa`, y todos sus niveles (el de entrada primero).
-  M.raiz = function (datos, mapa) { return (mapa && mapa.base && M.find(datos, mapa.base)) || mapa; };
+  M.root = function (datos, mapa) { return (mapa && mapa.base && M.find(datos, mapa.base)) || mapa; };
   M.levels = function (datos, mapa) {
-    const r = M.raiz(datos, mapa);
+    const r = M.root(datos, mapa);
     return r ? [r, ...M.state(datos).mapas.filter((m) => m.base === r.id)] : [];
   };
   // Cuántas salas tiene la mazmorra de este plano, en todos sus niveles. Con `vistas`, sin las que todavía no se exploraron.
-  M.contarSalas = function (datos, mapa, vistas) {
+  M.countRooms = function (datos, mapa, vistas) {
     return M.levels(datos, mapa).reduce((n, m) => n + m.elementos.filter((e) => e.tipo === "sala" && !(vistas && M.oculto(datos, m, e, true))).length, 0);
   };
   M.nombreNivel = function (n) { return n === 0 ? T("mazmorra.nivel_de_entrada") : T("mazmorra.nivel") + " " + (n > 0 ? "+" + n : "−" + -n); };
@@ -99,17 +99,17 @@
   // justo debajo (o encima) de la escalera que se cruzó, mirando hacia donde se iba, y lleva su mismo nombre (E3 arriba, E3
   // abajo); si ahí ya hay algo dibujado, va al cuadrado libre más cercano. Sin escalera, cae donde iba a seguir el plano.
   // La escalera que se acaba de colocar en `mapa`, si la hay, queda unida a la de llegada. Devuelve { mapa, nuevo } o null si `cambio` es 0.
-  M.cambiarNivel = function (datos, mapa, cambio) {
+  M.changeLevel = function (datos, mapa, cambio) {
     const n = Math.round(Number(cambio)) || 0;
     if (!n || !mapa) return null;
-    const st = M.state(datos), raiz = M.raiz(datos, mapa), nivel = (mapa.nivel || 0) + n;
+    const st = M.state(datos), raiz = M.root(datos, mapa), nivel = (mapa.nivel || 0) + n;
     const ult = mapa.elementos[mapa.elementos.length - 1];
     const desde = ult && ult.tipo === "escalera" && !ult.conecta ? ult : null;
     const ref = desde ? { x: desde.celdas[0][0], y: desde.celdas[0][1], d: desde.d } : Object.assign({}, mapa.cursor);
     let destino = nivel === 0 ? raiz : st.mapas.find((m) => m.base === raiz.id && m.nivel === nivel);
     const nuevo = !destino;
     if (nuevo) {
-      destino = M.nuevo(datos, raiz.nombre + " · " + M.nombreNivel(nivel));
+      destino = M.createNew(datos, raiz.nombre + " · " + M.nombreNivel(nivel));
       destino.base = raiz.id;
       destino.nivel = nivel;
     } else {
@@ -138,7 +138,7 @@
 
   // El plano del nivel al que llevan unas escaleras que `sentido` ("baja" / "sube") desde `mapa` (null si todavía no existe).
   function planoDelNivel(datos, mapa, sentido) {
-    const raiz = M.raiz(datos, mapa), nivel = (mapa.nivel || 0) + (sentido === "sube" ? 1 : -1);
+    const raiz = M.root(datos, mapa), nivel = (mapa.nivel || 0) + (sentido === "sube" ? 1 : -1);
     return nivel === 0 ? raiz : M.state(datos).mapas.find((m) => m.base === raiz.id && m.nivel === nivel) || null;
   }
 
@@ -157,7 +157,7 @@
   // 2026-12-11): justo después de cruzar otras escaleras, o si en el otro nivel la llegada no puede caer justo debajo (o encima).
   // Con `largo` (> 0), las escaleras están al final de un pasillo de ese largo que sale del cursor (por el `lado` "izq"/"der", si
   // lo dice): el pasillo también tiene que entrar entero.
-  M.escaleraNoEntra = function (datos, mapa, sentido, largo, lado) {
+  M.stairsDoNotFit = function (datos, mapa, sentido, largo, lado) {
     if (!mapa || (sentido !== "baja" && sentido !== "sube")) return "";
     const c = mapa.cursor, ocup = ocupadas(mapa), v = DIR[c.d], n = Math.max(0, Math.round(Number(largo)) || 0);
     let x = c.x, y = c.y, d = c.d;
@@ -209,33 +209,33 @@
 
   // Unas escaleras que dio una tirada (dicen si suben o bajan) se dibujan pero no se cruzan hasta la tirada que sigue («Tras una
   // puerta», «Pasillo», «Sala»): ahí cambia el nivel. Son las últimas colocadas, sin unir todavía y con `sentido`.
-  M.escaleraPendiente = function (mapa) {
+  M.pendingStairs = function (mapa) {
     const ult = mapa && mapa.elementos[mapa.elementos.length - 1];
     return ult && ult.tipo === "escalera" && !ult.conecta && ult.sentido ? ult : null;
   };
-  M.cruzarEscaleras = function (datos, mapa) {
-    const e = M.escaleraPendiente(mapa);
-    return e ? M.cambiarNivel(datos, mapa, e.sentido === "sube" ? 1 : -1) : null;
+  M.crossStairs = function (datos, mapa) {
+    const e = M.pendingStairs(mapa);
+    return e ? M.changeLevel(datos, mapa, e.sentido === "sube" ? 1 : -1) : null;
   };
 
   // El mapa donde se está colocando; si no hay ninguno y `crear`, abre uno.
   M.current = function (datos, crear) {
     const st = M.state(datos);
-    return M.find(datos, st.actual) || st.mapas[st.mapas.length - 1] || (crear ? M.nuevo(datos, "") : null);
+    return M.find(datos, st.actual) || st.mapas[st.mapas.length - 1] || (crear ? M.createNew(datos, "") : null);
   };
 
   // Dónde está el jugador (pedido del jugador, 2026-12-10): una sala, pasillo o escalera ya vista. Se guarda en el nivel de
   // entrada (`aqui: { mapa, el }`), así hay uno solo por mazmorra aunque tenga varios niveles. Se mueve solo con lo último que se
   // coloca o se explora, y el jugador lo cambia tocando algo ya visto.
   M.here = function (datos, mapa) {
-    const r = mapa && M.raiz(datos, mapa), a = r && r.aqui;
+    const r = mapa && M.root(datos, mapa), a = r && r.aqui;
     if (!a || a.mapa !== mapa.id) return null;
     const m = M.find(datos, mapa.id) || mapa, el = m.elementos.find((e) => e.id === a.el);
     return el && !M.oculto(datos, m, el, true) ? el.id : null;
   };
   // Pone al jugador en el elemento `id` del plano. No lo pone en algo sin explorar, ni mientras se genera una mazmorra entera.
-  M.ponerAqui = function (datos, mapa, id) {
-    const m = mapa && M.find(datos, mapa.id), r = m && M.raiz(datos, m), el = m && m.elementos.find((e) => e.id === id);
+  M.setHere = function (datos, mapa, id) {
+    const m = mapa && M.find(datos, mapa.id), r = m && M.root(datos, m), el = m && m.elementos.find((e) => e.id === id);
     if (sinHistorial || !r || !el || M.oculto(datos, m, el, true)) return false;
     r.aqui = { mapa: m.id, el: id };
     return true;
@@ -307,7 +307,7 @@
       const c = e.mazmorra;
       if (!c || !c.despues) continue;
       const fuera = Object.keys(c.despues).filter((id) => {
-        const r = M.raiz(datos, M.find(datos, id));
+        const r = M.root(datos, M.find(datos, id));
         return !!(r && r.generado && (c.creados || []).includes(r.id));
       });
       if (!fuera.length) continue;
@@ -487,7 +487,7 @@
   // lugar posible queda donde correspondía, marcada como superpuesta (la puerta que se eligió se respeta siempre).
   // Las salidas se reparten por las paredes que tienen lugar afuera (fondo, izquierda y derecha, en ronda), sin dejar las que
   // darían contra algo ya dibujado o contra un rincón sin espacio.
-  M.colocarSala = function (mapa, o) {
+  M.placeRoom = function (mapa, o) {
     const across = entero(o.ancho, 1, MAX_LADO), depth = o.alto ? entero(o.alto, 1, MAX_LADO) : across;
     const centro = Math.floor((across - 1) / 2);
     const ocup = ocupadas(mapa);
@@ -588,11 +588,11 @@
     return el;
   }
 
-  M.colocarPasillo = function (mapa, o) { return pasilloDesdeCursor(mapa, o); };
+  M.placeCorridor = function (mapa, o) { return pasilloDesdeCursor(mapa, o); };
 
   // Escalera: un cuadrado con una flecha; no sigue (lleva a otro nivel). Si el cuadrado está ocupado, no se dibuja (null).
   // `datos` (opcional) es para numerarla entre todos los niveles de la mazmorra.
-  M.colocarEscalera = function (mapa, o, datos) {   // `o.sentido`: "baja" / "sube" (se cruzan después, ver cruzarEscaleras)
+  M.placeStairs = function (mapa, o, datos) {   // `o.sentido`: "baja" / "sube" (se cruzan después, ver cruzarEscaleras)
     const c = mapa.cursor;
     if (ocupadas(mapa).has(clave(c.x, c.y))) return null;
     guardarPaso(mapa);
@@ -616,7 +616,7 @@
   };
 
   // Una puerta en el borde por donde se viene (entre lo último y el cuadrado donde va a empezar lo próximo).
-  M.colocarPuerta = function (mapa) {
+  M.placeDoor = function (mapa) {
     const c = mapa.cursor, d = mod4(c.d + 2);
     if (mapa.puertas.some((q) => q.x === c.x && q.y === c.y && q.d === d)) return false;
     guardarPaso(mapa);
@@ -670,7 +670,7 @@
   // o pasillo). Va donde afuera hay lugar (el cuadrado de afuera y el siguiente libres, sin otra salida ni puerta) y, de esos, en el
   // más lejos de las otras salidas y puertas de esa sala o pasillo (sin dados: siempre el mismo). Si lo próximo no tenía de dónde
   // salir (ej. un pasillo sin salida), sale de ahí. Al usarla, su puerta también queda secreta (ver cerrar). null si no hay lugar.
-  M.colocarSecreta = function (mapa) {
+  M.placeSecret = function (mapa) {
     const el = mapa.elementos.slice().reverse().find((e) => e.tipo === "sala" || e.tipo === "pasillo");
     if (!el) return null;
     const ocup = ocupadas(mapa), propias = new Set(el.celdas.map(([x, y]) => clave(x, y)));
@@ -850,7 +850,7 @@
     let el = null;
     if (p.tipo === "sala") {
       if (desde) {
-        el = conCursor({ x: desde.x, y: desde.y, d: desde.d }, () => M.colocarSala(mapa, { forma: p.forma, ancho: LADO_PIEZA, salidas: 1 }));
+        el = conCursor({ x: desde.x, y: desde.y, d: desde.d }, () => M.placeRoom(mapa, { forma: p.forma, ancho: LADO_PIEZA, salidas: 1 }));
         if (el) el.salidas = 0;
       } else {
         guardarPaso(mapa);
@@ -868,12 +868,12 @@
     } else {
       if (!desde && !libre(x, y)) return { error: T("mazmorra.ese_cuadrado_ya_esta_ocupado_toca") };
       const sentido = p.sentido === "sube" || p.sentido === "baja" ? p.sentido : undefined;
-      el = conCursor(desde ? { x: desde.x, y: desde.y, d: desde.d } : { x, y, d: 1 }, () => M.colocarEscalera(mapa, { sentido }, datos));
+      el = conCursor(desde ? { x: desde.x, y: desde.y, d: desde.d } : { x, y, d: 1 }, () => M.placeStairs(mapa, { sentido }, datos));
       if (el && p.suelta) el.suelta = true;
       if (el && !desde) suelto(el);
       if (el && sentido && datos) {
         const st = M.state(datos), ver = st.actual;
-        M.cambiarNivel(datos, mapa, sentido === "sube" ? 1 : -1);
+        M.changeLevel(datos, mapa, sentido === "sube" ? 1 : -1);
         st.actual = ver;
       }
     }
@@ -1032,7 +1032,7 @@
   // de (el elemento del que sale), lineas, rastro, sugerencias (lo que hubiera dicho la tirada), visto }. Los elementos y las
   // puertas de un grupo llevan `g` (su id); `fin`: el plano donde terminó (si unas escaleras llevaron a otro nivel). `ver`: «Revelar» (se ve todo, lo no explorado más apagado) / «Ocultar».
   const claveSalida = (e) => e.mapa + ":" + e.x + "," + e.y + "," + e.d;
-  M.generada = function (datos, mapa) { const r = mapa && M.raiz(datos, mapa); return (r && r.gen) || null; };
+  M.generada = function (datos, mapa) { const r = mapa && M.root(datos, mapa); return (r && r.gen) || null; };
   M.group = function (datos, mapa, g) { const gen = M.generada(datos, mapa); return (g && gen && gen.grupos[g - 1]) || null; };
   // ¿Está oculto (un elemento o una puerta de un grupo que todavía no se exploró)? Con `todo`, no cuenta «Revelar».
   M.oculto = function (datos, mapa, obj, todo) {
@@ -1081,7 +1081,7 @@
     st.actual = donde.id;
     // El jugador queda en lo último de lo revelado en ese plano (sin los tramos de pasillo que se agregan solos).
     const suyos = donde.elementos.filter((e) => e.g === g), ult = suyos.filter((e) => !e.auto).pop() || suyos.pop();
-    if (ult) M.ponerAqui(datos, donde, ult.id);
+    if (ult) M.setHere(datos, donde, ult.id);
     return { grupo: gr, mapa: donde };
   };
 
@@ -1126,7 +1126,7 @@
   // entra. Las escaleras de la entrada (que se cruzan al empezar) no cuentan para ninguna de las dos.
   const REHACER_HASTA = 4, NIVEL_CADA = 10;
   M.generar = async function (datos, raiz, op) {
-    raiz = M.raiz(datos, raiz);
+    raiz = M.root(datos, raiz);
     if (!raiz || raiz.gen) return null;
     op = op || {};
     const st = M.state(datos), rid = raiz.id;
@@ -1140,7 +1140,7 @@
     // Unas escaleras que dio la última tirada y todavía no se cruzaron (ej. la entrada «Unas escaleras bajan…») no tienen salida: lo
     // primero es cruzarlas (la tirada de `correr` lo hace). Se les pone una salida de mentira adelante (`cruce`), que después se saca.
     for (const m of niv()) {
-      const e = M.escaleraPendiente(m), v = e && DIR[e.d];
+      const e = M.pendingStairs(m), v = e && DIR[e.d];
       if (e) m.salidas.unshift({ id: m.sig++, x: e.celdas[0][0] + v[0], y: e.celdas[0][1] + v[1], d: e.d, de: e.id, cruce: true });
     }
     for (const m of niv()) for (const s of m.salidas) cola.push({ mapa: m.id, x: s.x, y: s.y, d: s.d, de: s.de, padre: -1, cruce: !!s.cruce, rama: -1, secreta: !!s.secreta });
@@ -1302,7 +1302,7 @@
   // `dibujar(nombre, id, lote, terreno, campos)` arma su plano (la entrada). Todos los planos se borran (todos son de alguna
   // mazmorra); los que no eran de una mazmorra de la lista también se rehacen, como una mazmorra nueva (dentro del lugar al que
   // estaban atados, si sigue). Las tiradas del diario quedan, pero sin los planos borrados. Devuelve cuántas se rehicieron.
-  M.rehacer = async function (partida, lista, def, { ejecutar, dibujar, newId: nuevoId }) {
+  M.rehacer = async function (partida, lista, def, { execute: ejecutar, dibujar, newId: nuevoId }) {
     const datos = partida.datos;
     const g = (def && def.mapa && def.mapa.generador) || {}, gm = g.mazmorras || {};
     const fijos = Object.entries(gm.campos || {});

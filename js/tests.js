@@ -51,7 +51,7 @@
   // Interfaz falsa: responde a las preguntas de los procedimientos con una lista fija.
   function uiFalsa(respuestas) {
     let i = 0;
-    return { preguntar: async () => respuestas[i++] };
+    return { question: async () => respuestas[i++] };
   }
 
   // Paquete propio y genérico para probar todas las formas del formato.
@@ -350,24 +350,24 @@
     igual(cg.interprete.atajos.map((a) => a.paquete), ["prueba-generica"], "cada atajo sabe de qué paquete viene (para su menú)");
     igual(cg.estado.valores.tension.paquete, "prueba-generica", "cada valor sabe de qué paquete viene (para su sección del panel)");
     const pg = partidaDePrueba(["prueba-generica"]);
-    const mg = new N.Motor(cg, pg, uiFalsa([]));
-    secuencia([2]); igual(mg.tirarTabla("temas").entrada.id, "b", "pesos: 2 de 4 → B");
+    const mg = new N.Engine(cg, pg, uiFalsa([]));
+    secuencia([2]); igual(mg.rollTable("temas").entrada.id, "b", "pesos: 2 de 4 → B");
     pg.datos.opciones.pesos_temas = { a: 3, b: 1 };
-    secuencia([2]); igual(mg.tirarTabla("temas").entrada.id, "a", "pesos reemplazados por una opción");
+    secuencia([2]); igual(mg.rollTable("temas").entrada.id, "a", "pesos reemplazados por una opción");
     pg.datos.opciones.pesos_temas = { a: 0, b: 0 };
-    secuencia([1]); igual(mg.tirarTabla("temas").entrada.id, "a", "opción con todos los pesos en 0 → valen los del paquete");
+    secuencia([1]); igual(mg.rollTable("temas").entrada.id, "a", "opción con todos los pesos en 0 → valen los del paquete");
     pg.datos.opciones.pesos_temas = { a: 0, b: 2 };
-    secuencia([1]); igual(mg.tirarTabla("temas").entrada.id, "b", "peso 0 → esa entrada no sale");
+    secuencia([1]); igual(mg.rollTable("temas").entrada.id, "b", "peso 0 → esa entrada no sale");
     pg.datos.opciones.pesos_temas = { a: 3, b: 1 };
-    secuencia([5]); igual(mg.tirarTabla("animo", { relacion: "amigo" }).entrada.texto, "Amable", "cruzada (ii) con rangos");
-    secuencia([7]); igual(mg.tirarTabla("animo", { relacion: "enemigo" }).entrada.texto, "H7", "cruzada (ii) con lista");
-    secuencia([3, 8]); const rp = mg.tirarTabla("puntos", { tema: "accion" });
+    secuencia([5]); igual(mg.rollTable("animo", { relacion: "amigo" }).entrada.texto, "Amable", "cruzada (ii) con rangos");
+    secuencia([7]); igual(mg.rollTable("animo", { relacion: "enemigo" }).entrada.texto, "H7", "cruzada (ii) con lista");
+    secuencia([3, 8]); const rp = mg.rollTable("puntos", { tema: "accion" });
     igual([rp.entrada.id, rp.tiradas.length], ["pelea", 2], "cruzada (iii): 'Nada' se vuelve a tirar");
     pg.datos.opciones.relanzar_nada = false;
-    secuencia([3]); igual(mg.tirarTabla("puntos", { tema: "accion" }).entrada.id, "nada", "opción apagada: 'Nada' se queda");
+    secuencia([3]); igual(mg.rollTable("puntos", { tema: "accion" }).entrada.id, "nada", "opción apagada: 'Nada' se queda");
     pg.add("gente", { nombre: "Ana" }); pg.add("gente", { nombre: "Beto" });
-    igual((await mg.ejecutar("contar")).lineas[0].texto, "Hay 2 personas.", "estado y listas en expresiones");
-    await mg.ejecutar("subir");
+    igual((await mg.execute("contar")).lineas[0].texto, "Hay 2 personas.", "estado y listas en expresiones");
+    await mg.execute("subir");
     igual(pg.value("tension"), 3, "fijar respeta el máximo");
 
     seccion("Capacidad, actualizar y preguntas con opciones armadas (genérico)");
@@ -377,27 +377,27 @@
     const defS = cc.estado.listas.sitios;
     const pueblo = pc.add("sitios", { nombre: "Pueblo", campos: { tam: "chico" } });
     const sinTam = pc.add("sitios", { nombre: "Sin tamaño" });
-    igual([pc.capacidad("sitios", pueblo, defS).max, pc.capacidad("sitios", sinTam, defS)], [2, null], "capacidad: el máximo sale del tamaño; sin tamaño no hay límite");
+    igual([pc.capacity("sitios", pueblo, defS).max, pc.capacity("sitios", sinTam, defS)], [2, null], "capacidad: el máximo sale del tamaño; sin tamaño no hay límite");
     const a1 = pc.add("sitios", { nombre: "A", campos: { en: pueblo.id } });
     pc.add("sitios", { nombre: "B", campos: { en: pueblo.id } });
-    const mc = new N.Motor(cc, pc, uiFalsa([a1.id]));
-    igual((await mc.ejecutar("cupo", { donde: "Pueblo" })).lineas[0].texto, "2/2 llena libres 0 ocupados 2", "paso capacidad: cuenta lo que está adentro y avisa si está llena");
-    igual((await mc.ejecutar("cupo", { donde: "Sin tamaño" })).lineas[0].texto, "sin dato", "paso capacidad: null si falta el tamaño");
-    const rl = await mc.ejecutar("liberar", { donde: "Pueblo" });
+    const mc = new N.Engine(cc, pc, uiFalsa([a1.id]));
+    igual((await mc.execute("cupo", { donde: "Pueblo" })).lineas[0].texto, "2/2 llena libres 0 ocupados 2", "paso capacidad: cuenta lo que está adentro y avisa si está llena");
+    igual((await mc.execute("cupo", { donde: "Sin tamaño" })).lineas[0].texto, "sin dato", "paso capacidad: null si falta el tamaño");
+    const rl = await mc.execute("liberar", { donde: "Pueblo" });
     igual([rl.lineas.map((l) => l.texto), pc.find("sitios", "A").cerrado], [["Sitios: A (liberado)", "A"], true], "preguntar con opciones_de + buscar por id + actualizar cerrado");
-    igual((await mc.ejecutar("cupo", { donde: "Pueblo" })).lineas[0].texto, "1/2 libres 1 ocupados 1", "un elemento tachado deja de ocupar lugar");
-    pc.editar("sitios", a1.id, { cerrado: false });
-    igual(pc.capacidad("sitios", pueblo, defS).usados, 2, "reabrir lo vuelve a contar");
-    pc.mencionar("sitios", "Sin tamaño");
-    await mc.ejecutar("bautizar", { donde: "Sin tamaño", nuevo: "Villa Nueva" });
+    igual((await mc.execute("cupo", { donde: "Pueblo" })).lineas[0].texto, "1/2 libres 1 ocupados 1", "un elemento tachado deja de ocupar lugar");
+    pc.edit("sitios", a1.id, { cerrado: false });
+    igual(pc.capacity("sitios", pueblo, defS).usados, 2, "reabrir lo vuelve a contar");
+    pc.mention("sitios", "Sin tamaño");
+    await mc.execute("bautizar", { donde: "Sin tamaño", nuevo: "Villa Nueva" });
     const vn = pc.find("sitios", "Villa Nueva");
     igual([vn && vn.id === sinTam.id, vn.campos.tam, N.Partida.textoNotas(vn), pc.datos.ultimos.sitios, pc.find("sitios", "Sin tamaño")], [true, "grande", "Fundado.", "Villa Nueva", null], "actualizar: renombra, completa campos (null no toca), suma notas y mantiene «dónde estás»");
     // Subir por «dentro de», dónde estás (📍) y «el último» que fija la etiqueta (2026-11-15).
     igual([pc.raise("sitios", a1, "en", "tam") === pueblo, pc.raise("sitios", sinTam, "en", "tam") === sinTam], [true, true], "subir: de lo que está adentro al que tiene el campo; si nadie lo tiene, el mismo");
     pc.datos.mapas = { sitios: { aquiId: pueblo.id } };
-    const cx0 = mc.nuevoContexto({ __ultimos: { sitios: null } });
+    const cx0 = mc.newContext({ __latest: { sitios: null } });
     igual([pc.location("sitios") === pueblo, cx0.aqui.sitios, cx0.ultimo.sitios], [true, "Pueblo", null], "ubicación guardada (aqui.*) y «Sin …» en la etiqueta deja ultimo.* vacío");
-    pc.mencionar("sitios", "A");
+    pc.mention("sitios", "A");
     igual(cx0.ultimo.sitios, "A", "si la tirada nombra otro, ese manda");
     delete pc.datos.mapas;
     const mal1 = N.paquetes.combinar(["prueba-capacidad-mala"]);
@@ -414,12 +414,12 @@
     igual(U.rollExpression("d20").simple, true, "un solo dado es simple");
     igual(E.evaluate("dado_valido('1d7+2d4')", {}) === true && E.evaluate("dado_valido('hola')", {}) === false, true, "dado_valido en las expresiones del formato");
     secuencia([3, 4]);
-    let rdados = await new N.Motor(cg, pg, uiFalsa([])).ejecutar("dado_simple", {});
+    let rdados = await new N.Engine(cg, pg, uiFalsa([])).execute("dado_simple", {});
     igual(rdados.lineas.map((l) => l.texto), ["Daño · 2d6: 7"], "un solo dado sin «detalle» muestra solo el total (como siempre)");
     secuencia([5, 2, 3]);
-    rdados = await new N.Motor(cg, pg, uiFalsa([])).ejecutar("dados", { expresion: "1d7+2d4+3" });
+    rdados = await new N.Engine(cg, pg, uiFalsa([])).execute("dados", { expresion: "1d7+2d4+3" });
     igual(rdados.lineas.map((l) => l.texto), ["1d7 + 2d4 + 3: [5] + [2, 3] + 3 = 13", "Total 13."], "procedimiento con una expresión: muestra cada dado y el total");
-    rdados = await new N.Motor(cg, pg, uiFalsa([])).ejecutar("dados", { expresion: "quiero tirar" });
+    rdados = await new N.Engine(cg, pg, uiFalsa([])).execute("dados", { expresion: "quiero tirar" });
     igual(rdados.lineas.map((l) => l.texto), ["No se entiende."], "una tirada que no se entiende no tira");
     U.randomSource = null;
     const itd = N.interpreter.interpret("\"1d7 + 2d4 + 3", cg, pg);
@@ -451,28 +451,28 @@
     igual(I.interpret("Charlo con Ana +", cg, pg).parametros.relacion, "amigo", "con el atajo + → amigo");
     igual(I.suggestions("Charlo con la herrera y @Dani", cg, pg), [{ lista: "gente", nombre: "Dani" }, { lista: "gente", nombre: "herrera", deFrase: true }], "sugiere menciones nuevas y lo que reconocen los patrones");
     igual(I.suggestions("Charlo con la Ana y @Beto", cg, pg), [], "no sugiere lo que ya está en la lista");
-    igual((await mg.ejecutar("proponer")).sugerencias, [{ lista: "gente", nombre: "Carla", notas: "" }, { lista: "gente", nombre: "", notas: "sin nombre" }], "paso sugerir (salta lo que ya existe)");
-    igual((await mg.ejecutar("proponer_nota")).sugerencias.map((x) => [x.tipo, x.lista, x.nombre, x.texto]), [["nota-en", "gente", "Ana", "Se complicó."]], "paso sugerir_nota (solo si el elemento existe; usa su nombre real)");
-    igual((await mg.ejecutar("proponer_nota_botones")).sugerencias.map((x) => x.botones), [[{ texto: "Anotar y proponer Ana", procedimiento: "proponer", entrada: { cuanto: 1 }, nota_como: "nota" }]], "sugerir_nota con acciones: solo los que cumplen `si` y cuyo procedimiento existe (texto con `el`; `nota_como` pasa)");
-    igual((await mg.ejecutar("proponer_nota")).sugerencias[0].botones, undefined, "sugerir_nota sin botones: no lleva la lista");
+    igual((await mg.execute("proponer")).sugerencias, [{ lista: "gente", nombre: "Carla", notas: "" }, { lista: "gente", nombre: "", notas: "sin nombre" }], "paso sugerir (salta lo que ya existe)");
+    igual((await mg.execute("proponer_nota")).sugerencias.map((x) => [x.tipo, x.lista, x.nombre, x.texto]), [["nota-en", "gente", "Ana", "Se complicó."]], "paso sugerir_nota (solo si el elemento existe; usa su nombre real)");
+    igual((await mg.execute("proponer_nota_botones")).sugerencias.map((x) => x.botones), [[{ texto: "Anotar y proponer Ana", procedimiento: "proponer", entrada: { cuanto: 1 }, nota_como: "nota" }]], "sugerir_nota con acciones: solo los que cumplen `si` y cuyo procedimiento existe (texto con `el`; `nota_como` pasa)");
+    igual((await mg.execute("proponer_nota")).sugerencias[0].botones, undefined, "sugerir_nota sin botones: no lleva la lista");
 
     seccion("Campos de lista, buscar y repetir (genérico)");
     igual(cg.estado.listas.gente.campos.trato.valores.map((v) => v.id), ["bueno", "malo"], "valores de un campo como textos → { id, texto }");
     pg.add("gente", { nombre: "Carmen", campos: { trato: "malo" } });
-    igual((await mg.ejecutar("trato", { quien: "carmen" })).lineas[0].texto, "Carmen: malo", "buscar lee el campo guardado (sin distinguir mayúsculas)");
-    igual((await mg.ejecutar("trato", { quien: "Ana" })).lineas[0].texto, "Ana: bueno", "un campo sin valor toma el defecto del paquete");
-    const rt = await mg.ejecutar("trato", { quien: "Dora" });
+    igual((await mg.execute("trato", { quien: "carmen" })).lineas[0].texto, "Carmen: malo", "buscar lee el campo guardado (sin distinguir mayúsculas)");
+    igual((await mg.execute("trato", { quien: "Ana" })).lineas[0].texto, "Ana: bueno", "un campo sin valor toma el defecto del paquete");
+    const rt = await mg.execute("trato", { quien: "Dora" });
     igual([rt.lineas[0].texto, rt.sugerencias], ["nadie", [{ lista: "gente", nombre: "Dora", notas: "", campos: { trato: "malo" } }]], "buscar → null si no está; sugerir con campos");
     secuencia([4, 4, 4, 9]);
-    const rd = await mg.ejecutar("distintos");
+    const rd = await mg.execute("distintos");
     igual([rd.lineas[1].texto, rd.lineas[2].texto], ["d10 · d10: 4 [4, se vuelve a tirar] → 4 [4, se vuelve a tirar] → 9 → 9", "4-9"], "repetir_si vuelve a tirar mientras se cumpla");
     secuencia([5]);
-    igual((await mg.ejecutar("con_eje")).lineas[1].texto, "Amigo: Amable", "lo guardado por tirar trae el texto de cada eje");
+    igual((await mg.execute("con_eje")).lineas[1].texto, "Amigo: Amable", "lo guardado por tirar trae el texto de cada eje");
     secuencia([5]);
-    { const l0 = (await mg.ejecutar("con_eje")).lineas[0]; igual([l0.tipo, l0.tabla], ["mecanico", "animo"], "la línea de una tirada guarda la tabla (para abrirla desde el diario)"); }
+    { const l0 = (await mg.execute("con_eje")).lineas[0]; igual([l0.tipo, l0.tabla], ["mecanico", "animo"], "la línea de una tirada guarda la tabla (para abrirla desde el diario)"); }
     secuencia([7, 2, 9]);
-    igual((await mg.ejecutar("varias", { n: 3 })).lineas.map((l) => l.texto), ["1:7", "2:2", "3:9"], "repetir corre los pasos n veces con «vuelta»");
-    igual((await mg.ejecutar("varias", { n: 0 })).lineas, [], "repetir 0 veces no hace nada");
+    igual((await mg.execute("varias", { n: 3 })).lineas.map((l) => l.texto), ["1:7", "2:2", "3:9"], "repetir corre los pasos n veces con «vuelta»");
+    igual((await mg.execute("varias", { n: 0 })).lineas, [], "repetir 0 veces no hace nada");
     const conPartida = (t) => I.params(I.intents(cg).find((x) => x.id === "charla"), t, undefined, undefined, I.mentions(t, cg, pg), cg, { partida: pg }).quien;
     igual([conPartida("Charlo con Beto"), conPartida("charlo con la herrera"), conPartida("Charlo con @Ana"), conPartida("Charlo un rato")],
       ["Beto", "herrera", "Ana", null], "mención sin marca: nombre de la lista, o lo que captura un patrón de sugerencia");
@@ -488,9 +488,9 @@
     igual([ie.intencion, ie.parametros.tabla], ["elegir", "t_bosque"], "intención con temas: suma los patrones de las tablas y elige la tabla");
     igual(I.interpret("¿Hay un bosque?", cg, pg).intencion, "nota", "sin forma de pregunta abierta, no se elige tabla");
     secuencia([3, 7]);
-    igual((await mg.ejecutar("t_casa_noble")).lineas.map((l) => l.texto), ["3+7"], "tabla con procedimiento: tirarla corre el procedimiento con la variable tabla");
+    igual((await mg.execute("t_casa_noble")).lineas.map((l) => l.texto), ["3+7"], "tabla con procedimiento: tirarla corre el procedimiento con la variable tabla");
     secuencia([4]);
-    igual((await mg.ejecutar("t_casa")).lineas.length, 1, "tabla sin procedimiento: una tirada");
+    igual((await mg.execute("t_casa")).lineas.length, 1, "tabla sin procedimiento: una tirada");
 
     const pd = partidaDePrueba([]);
     const j1 = pd.anotar({ tipo: "jugada", texto: "uno" });
@@ -537,13 +537,13 @@
     const p = partidaDePrueba(["basico"]);
     p.add("pnjs", { nombre: "Brakk" }); p.add("pnjs", { nombre: "Capitana Roja" });
     p.add("hilos", { nombre: "Encontrar el mapa" });
-    p.abrirEscena({ expectativa: "Llego al puerto", tipo: "esperada" });
+    p.openScene({ expectativa: "Llego al puerto", tipo: "esperada" });
 
     seccion("Contexto (notas de la partida)");
     {
       p.datos.contexto = []; // sin las notas de escena que crearon las pruebas anteriores
-      const n1 = p.agregarContexto({ titulo: " Situación inicial ", texto: "Llegué a @Brakk en #puerto." });
-      const n2 = p.agregarContexto({ titulo: "Trama", texto: "" });
+      const n1 = p.addContext({ titulo: " Situación inicial ", texto: "Llegué a @Brakk en #puerto." });
+      const n2 = p.addContext({ titulo: "Trama", texto: "" });
       igual([p.contextNotes().map((x) => x.titulo), n1.escena], [["Situación inicial", "Trama"], undefined], "agregar notas (título sin espacios sobrantes)");
       p.editarContexto(n2.id, { texto: "El mercader miente." });
       igual(p.contextNotes()[1].texto, "El mercader miente.", "editar una nota");
@@ -578,15 +578,15 @@
       p.datos.contexto = [];
 
       // Nota de la escena: ya no hay resumen al cerrarla (se sacó el 2026-12-02).
-      const num = p.escenaActual().numero;
+      const num = p.currentScene().numero;
       p.anotar({ tipo: "nota", texto: "Llegamos al puerto", deEscena: true });
       p.datos.contexto = [];
-      p.agregarContexto({ titulo: "Trama", texto: "El mercader miente" });
+      p.addContext({ titulo: "Trama", texto: "El mercader miente" });
       const su = p.sumarAContexto("trama: Y su hijo lo sabe");
       igual([su && su.agregado, p.contextNotes()[0].texto, p.contextNotes()[0].anotaciones.map((a) => a.texto)], ["Y su hijo lo sabe", "El mercader miente", ["Y su hijo lo sabe"]], "«> Título: texto» suma un cuadro a la nota de Contexto existente (el Texto no cambia)");
       // Partidas de antes: las viñetas que se habían pegado al Texto pasan a cuadros, si se reconoce de qué mensaje vinieron.
       const vc = partidaDePrueba([]);
-      const nv = vc.agregarContexto({ titulo: "Trama", texto: "Escrito a mano.\n• El mercader miente\nEditada sin viñeta\n• Y su hijo lo sabe" });
+      const nv = vc.addContext({ titulo: "Trama", texto: "Escrito a mano.\n• El mercader miente\nEditada sin viñeta\n• Y su hijo lo sabe" });
       const c1 = vc.anotar({ tipo: "contexto", titulo: "Trama", texto: "El mercader miente", notaId: nv.id });
       vc.anotar({ tipo: "contexto", titulo: "Trama", texto: "Editada a mano antes", notaId: nv.id });
       const c3 = vc.anotar({ tipo: "contexto", titulo: "Trama", texto: "Y su hijo lo sabe", notaId: nv.id });
@@ -600,21 +600,21 @@
       p.datos.contexto = [];
 
       let pedido = null;
-      const uiCtx = (resp) => ({ preguntar: async () => "igual", context: async (q) => { pedido = q; return resp(q); } });
+      const uiCtx = (resp) => ({ question: async () => "igual", context: async (q) => { pedido = q; return resp(q); } });
       p.editarContexto(p.sceneNote(num, true).id, { texto: "Escrito a mano." });
-      await new N.Motor(c, p, uiCtx(() => ({ titulo: "x", texto: "y" }))).ejecutar("bas_fin_escena", {});
+      await new N.Engine(c, p, uiCtx(() => ({ titulo: "x", texto: "y" }))).execute("bas_fin_escena", {});
       igual([pedido, p.sceneNote(num).titulo, p.sceneNote(num).texto, p.contextNotes().length], [null, "Escena " + num, "Escrito a mano.", 1],
         "al cerrar la escena ya no se ofrece un resumen: la nota de la escena queda como estaba");
       igual(p.noteText(p.sceneNote(num)), "", "la nota de una escena no usa su Texto viejo (queda guardado, pero no se muestra ni entra en búsqueda ni Pistas)");
-      const otra = p.abrirEscena({ expectativa: "otra", tipo: "esperada" }).numero;
+      const otra = p.openScene({ expectativa: "otra", tipo: "esperada" }).numero;
       igual([p.sceneNote(otra).titulo, p.sceneNote(otra).texto], ["Escena " + otra, ""], "al empezar una escena se crea su nota de Contexto («Escena N», vacía)");
-      await new N.Motor(c, p, uiCtx(() => null)).ejecutar("bas_fin_escena", {});
-      igual(p.escenaActual().abierta, false, "fin de escena sin resumen: la escena se cierra igual");
+      await new N.Engine(c, p, uiCtx(() => null)).execute("bas_fin_escena", {});
+      igual(p.currentScene().abierta, false, "fin de escena sin resumen: la escena se cierra igual");
 
       // Borrar una escena desde el diario se lleva su nota (si no, la próxima escena con ese número heredaría la vieja).
-      const ultima = p.escenaActual().numero;
+      const ultima = p.currentScene().numero;
       const testigo = p.add("pnjs", { nombre: "Testigo" });
-      p.anotarEn("pnjs", testigo.id, { texto: "Vio todo." });
+      p.annotateIn("pnjs", testigo.id, { texto: "Vio todo." });
       igual(p.anotacionesDeEscena(ultima).length, 1, "(una nota sumada a una ficha durante la escena)");
       p.borrarDelDiario(p.datos.diario.find((e) => e.tipo === "escena" && e.escena === ultima).id);
       igual(p.contextNotes().some((x) => x.escena === ultima), false, "borrar una escena borra su nota de Contexto");
@@ -622,9 +622,9 @@
 
       // Partidas de antes: cada escena recibe su nota; un resumen que ya existía pasa a ser su nota, sin repetir las notas «>».
       const ve = partidaDePrueba([]);
-      ve.abrirEscena({ expectativa: "Llegar", tipo: "esperada" });
+      ve.openScene({ expectativa: "Llegar", tipo: "esperada" });
       ve.anotar({ tipo: "nota", texto: "Llegamos al puerto", deEscena: true });
-      ve.abrirEscena({ expectativa: "", tipo: "al azar" });
+      ve.openScene({ expectativa: "", tipo: "al azar" });
       ve.datos.contexto = [{ id: "r1", titulo: "Resumen de la escena 1", texto: "Empezó (esperada): Llegar\n• Llegamos al puerto\n• ¿Hay guardias? → Sí.", escena: 1 }];
       const we = N.Partida.desdeJson(ve.exportGame());
       igual(we.contextNotes().map((x) => [x.titulo, x.escena, x.texto]), [["Escena 1", 1, "Empezó (esperada): Llegar\n• ¿Hay guardias? → Sí."], ["Escena 2", 2, ""]],
@@ -636,13 +636,13 @@
     seccion("Notas del diario en las fichas (un cuadro por nota)");
     {
       const q = partidaDePrueba([]);
-      q.abrirEscena({ expectativa: "", tipo: "esperada" });
+      q.openScene({ expectativa: "", tipo: "esperada" });
       const pj = q.add("pjs", { nombre: "Dorvan", notas: "Valiente." });
       const ev = q.anotar({ tipo: "jugada", texto: "Evento" });
-      const a = q.anotarEn("pjs", pj.id, { texto: "  Lo ponen a prueba.  ", diario: ev.id });
+      const a = q.annotateIn("pjs", pj.id, { texto: "  Lo ponen a prueba.  ", diario: ev.id });
       igual([a.texto, a.diario, a.escena, pj.notas, pj.anotaciones.length], ["Lo ponen a prueba.", ev.id, 1, "Valiente.", 1], "anotarEn: cuadro aparte, enlazado al mensaje y a la escena; las notas a mano no cambian");
-      igual(q.anotarEn("pjs", pj.id, { texto: "   " }), null, "anotarEn: una nota vacía no se anota");
-      const sinDato = q.anotarEn("pjs", pj.id, { texto: "Otra" });
+      igual(q.annotateIn("pjs", pj.id, { texto: "   " }), null, "anotarEn: una nota vacía no se anota");
+      const sinDato = q.annotateIn("pjs", pj.id, { texto: "Otra" });
       igual(sinDato.diario, ev.id, "anotarEn sin mensaje: se enlaza al último del diario");
       igual(N.Partida.textoNotas(pj), "Valiente.\n\nLo ponen a prueba.\n\nOtra", "textoNotas: las notas a mano y los cuadros juntos (para Pistas y el buscador)");
       igual(q.anotacionesDeEscena(1).map((x) => [x.lista, x.el.nombre, x.a.texto]), [["pjs", "Dorvan", "Lo ponen a prueba."], ["pjs", "Dorvan", "Otra"]],
@@ -654,12 +654,12 @@
       igual(q.anotacionesDeEscena(1)[0].a.texto, "Lo pusieron a prueba.", "corregida en la ficha, se ve corregida en la escena (es la misma nota)");
       q.quitarAnotacion("pjs", pj.id, sinDato.id);
       igual(pj.anotaciones.map((x) => x.texto), ["Lo pusieron a prueba."], "quitarAnotacion");
-      const prox = q.anotarEn("pjs", pj.id, { texto: "De un procedimiento", diario: "proximo" });
+      const prox = q.annotateIn("pjs", pj.id, { texto: "De un procedimiento", diario: "proximo" });
       const sig = q.anotar({ tipo: "jugada", texto: "La tirada" });
       igual(prox.diario, sig.id, "anotarEn con «proximo»: se enlaza al mensaje que se escribe después");
-      const copia = q.anotarEn("pjs", pj.id, { texto: "La tirada, con lo mío", diario: ev.id, escena: 3, de: "tirada" });
+      const copia = q.annotateIn("pjs", pj.id, { texto: "La tirada, con lo mío", diario: ev.id, escena: 3, de: "tirada" });
       igual([copia.diario, copia.escena, copia.de], [ev.id, 3, "tirada"], "anotarEn: copia corregida de una tirada, con la escena de su mensaje y qué era");
-      igual(q.anotarEn("pjs", pj.id, { texto: "Sin escena", escena: null }).escena, null, "anotarEn: escena dada vacía (mensaje fuera de escena) no toma la actual");
+      igual(q.annotateIn("pjs", pj.id, { texto: "Sin escena", escena: null }).escena, null, "anotarEn: escena dada vacía (mensaje fuera de escena) no toma la actual");
 
       // Partidas de antes: lo que se había pegado al final de las notas se separa en cuadros, si se reconoce.
       const v = partidaDePrueba([]);
@@ -821,10 +821,10 @@
     // Desde 2026-12-10 Exploración trae también el mapa, Lugares y los procedimientos que eran de Mis tablas: sin avisos de nada.
     igual(c.avisos, [], "sin avisos (rangos completos, tablas, procedimientos y opciones que existen)");
     const simples = Object.entries(c.tablas).filter(([id, t]) => id.startsWith("xp_") && !id.startsWith("xp_mz_") && !/^xp_taberna_/.test(id) && id !== "xp_asentamiento" && t.tipo === "simple");
-    igual([Object.keys(c.tablas.xp_terreno.celdasN).length, simples.map(([id]) => id).sort()], [8, []], "8 terrenos; ninguna tabla de detalle (cómo es cada rasgo, y el lugar de interés, salen en palabras)");
+    igual([Object.keys(c.tablas.xp_terreno.cellsN).length, simples.map(([id]) => id).sort()], [8, []], "8 terrenos; ninguna tabla de detalle (cómo es cada rasgo, y el lugar de interés, salen en palabras)");
     const TIPOS = ["asentamiento", "rio", "lago", "interes", "guarida", "bosquecillo", "claro", "tala", "barranco", "colinas", "afloramiento", "montanas", "pantano"];
     const malos = [], textos = [];
-    for (const [k, cel] of Object.entries(c.tablas.xp_terreno.celdasN)) for (const e of cel.entradas) {
+    for (const [k, cel] of Object.entries(c.tablas.xp_terreno.cellsN)) for (const e of cel.entradas) {
       textos.push(e.texto);
       if (e.datos && e.datos.rasgo && (!e.datos.corto || !TIPOS.includes(e.datos.tipo))) malos.push(k + " " + e.texto);
       for (const l of e.luego || []) if (l.tirar ? !c.tablas[l.tirar] : !c.procedimientos[l.llamar]) malos.push(k + ": falta " + (l.tirar || l.llamar));
@@ -835,7 +835,7 @@
     igual([textos.filter((x) => /\?\s*$/.test(x)), textos.filter((x) => /(\d+ ?%|1d\d)/.test(x))], [[], []], "los resultados afirman: ninguno termina en «?» ni trae porcentajes o dados");
     igual([c.opciones.xp_interes.valor, c.opciones.xp_guaridas.valor], [false, false], "lugares de interés y guaridas vienen apagados, como antes");
     const p = partidaDePrueba(["exploracion"]);
-    const tirar = async (terreno, tiradas) => { secuencia(tiradas); return (await new N.Motor(c, p, uiFalsa([])).ejecutar("t", { terreno })).lineas.map((l) => l.texto); };
+    const tirar = async (terreno, tiradas) => { secuencia(tiradas); return (await new N.Engine(c, p, uiFalsa([])).execute("t", { terreno })).lineas.map((l) => l.texto); };
     igual(await tirar("bosque", [58, 3, 5]), ["Terreno de la casilla (Bosque / jungla) · d100: 58 → Los árboles se apartan y dejan un claro", "Palabras: Aspecto · d40: 3 → Roto", "Palabras: Ánimo · d40: 5 → Tenso"], "bosque 58: un claro, y cómo es en dos palabras (Aspecto + Ánimo del Básico)");
     igual(await tirar("pantano", [1]), ["Terreno de la casilla (Pantano) · d100: 1 → Agua hasta los tobillos, niebla baja e insectos"], "pantano 1: nada que destaque");
     igual(await tirar("artico", [97, 10]), ["Terreno de la casilla (Ártico) · d100: 97 [Algo que no es nieve ni hielo: un lugar de interés, se vuelve a tirar] → 10 → Blanco parejo: nieve dura, viento y ninguna huella"], "lugar de interés apagado: se vuelve a tirar");
@@ -871,12 +871,12 @@
     const tablas = Object.entries(c.tablas).filter(([id]) => id.startsWith("xp_mz_"));
     const TIPOS = ["cloacas", "cripta", "cueva", "fortaleza", "mina", "torre"];
     const cruzadas = tablas.filter(([, t]) => t.tipo === "cruzada");
-    igual([tablas.length, cruzadas.map(([id]) => id).sort(), cruzadas.filter(([, t]) => JSON.stringify(Object.keys(t.celdasN).sort()) !== JSON.stringify(TIPOS)).map(([id]) => id)],
+    igual([tablas.length, cruzadas.map(([id]) => id).sort(), cruzadas.filter(([, t]) => JSON.stringify(Object.keys(t.cellsN).sort()) !== JSON.stringify(TIPOS)).map(([id]) => id)],
       [7, ["xp_mz_entrada", "xp_mz_pasillo", "xp_mz_sala", "xp_mz_sala_contenido", "xp_mz_tamano", "xp_mz_tras_puerta"], []], "7 tablas (peligro, trampa y detalle son palabras; puertas y escaleras no tienen tabla; el pasillo usa el contenido de la sala); las que cambian según el tipo tienen una columna por tipo (sin «sin tipo»: las mazmorras de antes usan Fortaleza en ruinas)");
     igual(c.tablas.xp_mz_tipo.entradas.map((e) => e.datos.id).sort(), TIPOS, "cada tipo de mazmorra es una columna de las tablas cruzadas");
     // Todo lo encadenado existe y pasa el tipo; las medidas tienen su frase; las salas tienen una forma que el plano sabe dibujar.
     const malos = [], textos = [];
-    const entradas = (t) => t.tipo === "cruzada" ? Object.values(t.celdasN).flatMap((cel) => cel.entradas) : t.entradas;
+    const entradas = (t) => t.tipo === "cruzada" ? Object.values(t.cellsN).flatMap((cel) => cel.entradas) : t.entradas;
     for (const [id, t] of tablas) for (const e of entradas(t)) {
       textos.push(e.texto);
       for (const l of e.luego || []) {
@@ -896,13 +896,13 @@
     igual([textos.filter((x) => /\?\s*$/.test(x)), textos.filter((x) => /\bda[ñn]o\b|salvaci[oó]n|puntos de golpe|\bPG\b/i.test(x))], [[], []], "los resultados afirman y no resuelven mecánicas (ni daño ni tiradas de salvación)");
     igual(N.mazmorra.silueta("irregular", 3).puntos.length, 14, "el plano dibuja la forma «irregular» como una cueva");
     const p = partidaDePrueba(["exploracion"]);
-    const tirar = async (id, tipo, tiradas) => { secuencia(tiradas); return (await new N.Motor(c, p, uiFalsa([])).ejecutar(id, { tipo })).lineas.map((l) => l.texto); };
+    const tirar = async (id, tipo, tiradas) => { secuencia(tiradas); return (await new N.Engine(c, p, uiFalsa([])).execute(id, { tipo })).lineas.map((l) => l.texto); };
     igual(await tirar("tam", "cripta", [20]), ["Tamaño de la mazmorra (Cripta) · d20: 20 → Necrópolis (de 22 a 50 salas)"], "lo más grande de una cripta es una necrópolis");
     igual(await tirar("tam", "cloacas", [20]), ["Tamaño de la mazmorra (Cloacas) · d20: 20 → Laberinto bajo la ciudad (de 45 a 80 salas)"], "lo más grande de las cloacas también tiene límite");
     igual(await tirar("sala", "cloacas", [7]), ["Sala (Cloacas) · d20: 7 → Cisterna circular: (1d6 + 2) cuadrados de 3 m de diámetro; salidas: 1d6"], "cada tipo tiene sus salas (en las cloacas, cisternas)");
     // El plano dice de qué mazmorra es: el nombre de su mapa de entrada y el lugar al que está atado (para leer el tipo de la ficha).
-    N.mazmorra.nuevo(p.datos, "Mina Vieja", "lugar-1");
-    const vp = new N.Motor(c, p, uiFalsa([])).vistaPlano();
+    N.mazmorra.createNew(p.datos, "Mina Vieja", "lugar-1");
+    const vp = new N.Engine(c, p, uiFalsa([])).planView();
     igual([vp.raiz, vp.lugar], ["Mina Vieja", "lugar-1"], "el plano dice el nombre y el lugar de su mazmorra");
     await pruebasRehacerMazmorras();
     await pruebasExploracionViaje(datos);
@@ -917,14 +917,14 @@
     U.randomSource = null;   // dados de verdad
     igual(!!gmz.rehacer, true, "el generador de Lugares pide rehacer las mazmorras de las partidas en curso");
     const rehacer = async (p) => {
-      const m = new N.Motor(c, p, uiFalsa([]));
+      const m = new N.Engine(c, p, uiFalsa([]));
       return MZ.rehacer(p, "lugares", defL, {
-        ejecutar: async (proc, ent) => (await m.ejecutar(proc, ent)).resultado,
+        execute: async (proc, ent) => (await m.execute(proc, ent)).resultado,
         dibujar: async (nombre, id, lote, terreno, campos) => {
-          const plano = MZ.nuevo(p.datos, nombre, id);
+          const plano = MZ.createNew(p.datos, nombre, id);
           plano.generado = lote;
-          m.mapaFijo = plano;
-          try { await m.ejecutar(gmz.entrada, Object.assign({}, campos, { terreno })); } finally { m.mapaFijo = null; }
+          m.fixedMap = plano;
+          try { await m.execute(gmz.entrada, Object.assign({}, campos, { terreno })); } finally { m.fixedMap = null; }
         },
         newId: N.utils.newId,
       });
@@ -937,10 +937,10 @@
       { id: "o1", nombre: "Posada", notas: "", campos: { tipo: "locacion", dentro: "c1" }, cerrado: false });
     p.datos.conexiones = [{ id: "k1", a: { lista: "lugares", id: "s1" }, b: { lista: "lugares", id: "o1" }, fuerza: 1 },
       { id: "k2", a: { lista: "lugares", id: "c1" }, b: { lista: "lugares", id: "o1" }, fuerza: 1 }];
-    const pv = MZ.nuevo(p.datos, "Mina de Tarn", "v1");
-    MZ.colocarSala(pv, { forma: "cuadrada", ancho: 2, salidas: 1 });
-    MZ.cambiarNivel(p.datos, pv, -1);
-    MZ.nuevo(p.datos, "Mazmorra 1");   // un plano suelto, sin ficha
+    const pv = MZ.createNew(p.datos, "Mina de Tarn", "v1");
+    MZ.placeRoom(pv, { forma: "cuadrada", ancho: 2, salidas: 1 });
+    MZ.changeLevel(p.datos, pv, -1);
+    MZ.createNew(p.datos, "Mazmorra 1");   // un plano suelto, sin ficha
     p.datos.diario.push({ id: "d1", tipo: "mecanico", texto: "Sala", mazmorra: { creados: [], pasos: { [pv.id]: 1 }, despues: { [pv.id]: 1 }, desde: {} } });
     const n = await rehacer(p);
     const LL = p.list("lugares"), nueva = LL[1], suelta = LL[3];
@@ -959,13 +959,13 @@
       L4.push({ id: "c1", nombre: "Bosque", notas: "", campos: { tipo: "casilla", terreno: "bosque" }, cerrado: false },
         { id: "v1", nombre: "Mina", notas: "", campos: { tipo: "mazmorra", dentro: "c1", mz_tipo: "" }, cerrado: false },
         { id: "o1", nombre: "Posada", notas: "", campos: { tipo: "locacion", dentro: "c1", loc_tipo: "posada" }, cerrado: false });
-      MZ.nuevo(p4.datos, "Mina", "v1");
+      MZ.createNew(p4.datos, "Mina", "v1");
       let ri = null;
       for (let i = 0; i < 30 && !(ri && MZ.levels(p4.datos, ri).length > 1); i++) { N.interior.remove(p4.datos, "o1"); ri = N.interior.generar(p4.datos, { nombre: "Posada", lugar: "o1", cfg: ci, tipo: "posada", tamano: "ciudad", w: 2, h: 2, frente: 2 }).raiz; }
       const nPisos = MZ.levels(p4.datos, ri).length;
       p4.datos.diario.push({ id: "d4", tipo: "jugada", mazmorra: { creados: [], pasos: {}, despues: { [ri.id]: 1 }, desde: {} } });
       await rehacer(p4);
-      const r2 = N.interior.deLugar(p4.datos, "o1");
+      const r2 = N.interior.ofPlace(p4.datos, "o1");
       igual([r2 === ri, MZ.levels(p4.datos, r2).length === nPisos, nPisos > 1, "mazmorra" in p4.datos.diario.find((x) => x.id === "d4"), p4.datos.mazmorras.mapas.filter((m) => !m.base && !m.interior).length],
         [true, true, true, true, 1], "rehacer las mazmorras no toca los planos interiores (ni sus pisos, ni sus entradas del diario)");
     }
@@ -991,9 +991,9 @@
     const c = N.paquetes.combinarDatos([datos, prueba]);
     igual(c.avisos.filter((a) => /xp_clima|xp_asentamiento/.test(a) && !/exp_asentamiento/.test(a)), [], "sin avisos en clima y asentamiento (cada celda cubre su dado)");
     const cl = c.tablas.xp_clima;
-    igual([cl.dado, cl.ejes.map((e) => e.id), Object.keys(cl.celdasN).length], ["d20", ["estacion", "zona"], 16], "clima: d20, cuatro estaciones por cuatro zonas");
+    igual([cl.dado, cl.ejes.map((e) => e.id), Object.keys(cl.cellsN).length], ["d20", ["estacion", "zona"], 16], "clima: d20, cuatro estaciones por cuatro zonas");
     const p = partidaDePrueba(["exploracion"]);
-    const zona = async (terreno) => { secuencia([10]); const r = await new N.Motor(c, p, uiFalsa([])).ejecutar("clima", { terreno }); return r.lineas[0].texto.match(/\(([^)]*)\)/)[1]; };
+    const zona = async (terreno) => { secuencia([10]); const r = await new N.Engine(c, p, uiFalsa([])).execute("clima", { terreno }); return r.lineas[0].texto.match(/\(([^)]*)\)/)[1]; };
     const terrenos = ["pradera", "bosque", "colinas", "desierto", "artico", "montanas", "pantano", "costa", "mar", ""];
     const zonas = [];
     for (const t of terrenos) zonas.push(await zona(t));
@@ -1003,7 +1003,7 @@
     igual([as.dado, as.entradas.length, as.entradas.filter((e) => !["asentamiento", "aldea", "pueblo", "ciudad", "metropolis"].includes(e.datos.tamano) || e.nota).length], ["d10", 10, 0],
       "asentamiento sin marcar: d10, cada clase con su tamaño y sin nota (cómo es lo dan las palabras al presentarlo)");
     secuencia([10]);
-    const r = await new N.Motor(c, p, uiFalsa([])).ejecutar("asent", {});
+    const r = await new N.Engine(c, p, uiFalsa([])).execute("asent", {});
     igual([r.sugerencias.length, r.sugerencias[0].campos.tamano, r.sugerencias[0].notas], [1, "pueblo", as.entradas[9].texto + "."], "el asentamiento se propone con su tamaño (así no se pregunta al presentarlo)");
   }
 
@@ -1023,7 +1023,7 @@
       c.tablas.xp_taberna_segunda.entradas.filter((e) => !["m", "f"].includes(e.datos.g)).length], [0, 0], "cada primera parte con su modo y cada segunda con su género");
     igual(IDS.flatMap((id) => c.tablas[id].entradas.map((e) => e.texto)).filter((x) => /[?¿]/.test(x)), [], "sin preguntas: los resultados afirman");
     const p = partidaDePrueba(["exploracion"]);
-    const nombre = async (a, b) => { secuencia([a, b]); return (await new N.Motor(c, p, uiFalsa([])).ejecutar("nombre", {})).resultado; };
+    const nombre = async (a, b) => { secuencia([a, b]); return (await new N.Engine(c, p, uiFalsa([])).execute("nombre", {})).resultado; };
     igual([await nombre(1, 7), await nombre(7, 7), await nombre(16, 7), await nombre(9, 7), await nombre(4, 2), await nombre(18, 19), await nombre(6, 13)],
       ["La Liebre Tuerta", "El Barquero y la Liebre", "La Guarida de la Liebre", "La Liebre sin Dueño", "El Rincón del Gallo", "El Tambor y el Lobo", "El Tejón Risueño"],
       "nombres de taberna en los cuatro modos: concuerdan el artículo, el adjetivo y «del» / «de la»");
@@ -1090,9 +1090,9 @@
       const it = N.interpreter.interpret(t, c, p), def = N.interpreter.intents(c).find((i) => i.id === it.intencion) || {};
       const falta = Object.entries(def.parametros || {}).filter(([k, d]) => d.eje && d.preguntar && !it.parametros[k]).map(([k]) => k);
       let pidio = false;
-      const ui = { preguntar: async () => { pidio = true; return null; } };
+      const ui = { question: async () => { pidio = true; return null; } };
       secuencia([20, 60, 20, 60, 20, 60]);
-      const r = await new N.Motor(c, p, ui).ejecutar(N.interpreter.procedure(def, it.parametros), it.parametros);
+      const r = await new N.Engine(c, p, ui).execute(N.interpreter.procedure(def, it.parametros), it.parametros);
       salidas.push([it.intencion, falta, pidio, r.lineas.length > 0]);
     }
     igual(salidas.map((s) => s.slice(1)), b.preguntas.map(() => [[], false, true]), "cada pregunta se tira directo: " + salidas.map((s) => s[0]).join(", "));
@@ -1141,13 +1141,13 @@
     try {
       igual(["mis-tablas", "a1", "Mis Tablas", "x y", "", "-a"].map(P.idValido), [true, true, false, false, false, false], "ids de paquete válidos");
 
-      const nuevo = P.nuevo("zz-prueba-nuevo", "Prueba nuevo");
+      const nuevo = P.createNew("zz-prueba-nuevo", "Prueba nuevo");
       igual([nuevo.id, nuevo.nombre, P.disponibles.get("zz-prueba-nuevo").origen], ["zz-prueba-nuevo", "Prueba nuevo", "importado"], "paquete nuevo: queda registrado como propio");
       let falla = null;
-      try { P.nuevo("zz-prueba-nuevo", "otra vez"); } catch (e) { falla = e.message; }
+      try { P.createNew("zz-prueba-nuevo", "otra vez"); } catch (e) { falla = e.message; }
       igual(Boolean(falla), true, "no se puede crear otro con el mismo id");
       falla = null;
-      try { P.nuevo("Con Espacios", "x"); } catch (e) { falla = e.message; }
+      try { P.createNew("Con Espacios", "x"); } catch (e) { falla = e.message; }
       igual(Boolean(falla), true, "no se acepta un id con mayúsculas ni espacios");
 
       const editado = U.clone(nuevo);
@@ -1215,10 +1215,10 @@
     igual(c.tablas.pn_apariencia.palabras, true, "apariencia son palabras para interpretar");
     const ap = c.tablas.pn_apariencia.entradas;
     secuencia([1, 100]);
-    const r = await new N.Motor(c, partidaDePrueba(["pnj", "exploracion"]), uiFalsa([])).ejecutar("pn_apariencia", {});
+    const r = await new N.Engine(c, partidaDePrueba(["pnj", "exploracion"]), uiFalsa([])).execute("pn_apariencia", {});
     igual(r.lineas.map((l) => l.texto).pop(), ap[0].texto + " / " + ap[99].texto, "pedir Apariencia de una persona por su nombre tira dos palabras y las junta");
     secuencia([5, 5, 7]);
-    const r2 = await new N.Motor(c, partidaDePrueba(["pnj", "exploracion"]), uiFalsa([])).ejecutar("pn_apariencia", {});
+    const r2 = await new N.Engine(c, partidaDePrueba(["pnj", "exploracion"]), uiFalsa([])).execute("pn_apariencia", {});
     igual(r2.lineas.map((l) => l.texto).pop(), ap[4].texto + " / " + ap[6].texto, "la segunda palabra no repite la primera (se vuelve a tirar)");
   }
 
@@ -1240,13 +1240,13 @@
     const menus = c.interprete.atajos.filter((a) => a.intencion === "elemento").map((a) => a.solo_grupo);
     igual(propias.filter((t) => !menus.includes(t.grupo)).map((t) => t.id), [], "cada tabla está en un menú (los de Palabras por tema y «Palabras de personajes» del PNJ)");
 
-    const p = partidaDePrueba(ids), m = new N.Motor(c, p, uiFalsa([]));
+    const p = partidaDePrueba(ids), m = new N.Engine(c, p, uiFalsa([]));
     const ci = c.tablas.pt_ciudades.entradas;
     secuencia([3, 3, 8]);
-    igual((await m.ejecutar("pt_pedido", { tabla: "pt_ciudades" })).lineas.map((l) => l.texto).pop(), ci[2].texto + " / " + ci[7].texto, "la tabla elegida en la etiqueta: dos palabras, la segunda sin repetir");
-    igual((await m.ejecutar("pt_pedido", { tabla: "pt_olores" })).lineas.map((l) => l.texto), ["Esta tabla todavía no tiene palabras: si te hace falta, se escribe."], "una vacía avisa que todavía no tiene palabras, sin tirar nada");
-    igual((await m.ejecutar("pn_rasgos", {})).lineas.map((l) => l.texto), ["Esta tabla todavía no tiene palabras: si te hace falta, se escribe."], "también las vacías de personajes");
-    igual((await m.ejecutar("pt_pedido", {})).lineas.map((l) => l.tipo), ["ayuda"], "sin tabla elegida: avisa que se elige en la etiqueta");
+    igual((await m.execute("pt_pedido", { tabla: "pt_ciudades" })).lineas.map((l) => l.texto).pop(), ci[2].texto + " / " + ci[7].texto, "la tabla elegida en la etiqueta: dos palabras, la segunda sin repetir");
+    igual((await m.execute("pt_pedido", { tabla: "pt_olores" })).lineas.map((l) => l.texto), ["Esta tabla todavía no tiene palabras: si te hace falta, se escribe."], "una vacía avisa que todavía no tiene palabras, sin tirar nada");
+    igual((await m.execute("pn_rasgos", {})).lineas.map((l) => l.texto), ["Esta tabla todavía no tiene palabras: si te hace falta, se escribe."], "también las vacías de personajes");
+    igual((await m.execute("pt_pedido", {})).lineas.map((l) => l.tipo), ["ayuda"], "sin tabla elegida: avisa que se elige en la etiqueta");
 
     const casos = [
       ["¿Cómo es la ciudad?", "pt_ciudades"], ["¿Qué tono tiene la aventura?", "pt_tono"], ["¿Cómo es la trampa?", "pt_trampas"],
@@ -1273,7 +1273,7 @@
     const pnj = { id: "x1", nombre: "Brenna", campos: {} };
     p.datos.listas = p.datos.listas || {};
     secuencia([1, 100]);
-    const rm = await m.ejecutar("pn_motivaciones", { pnj: "Brenna", pnj_id: pnj.id });
+    const rm = await m.execute("pn_motivaciones", { pnj: "Brenna", pnj_id: pnj.id });
     const mo = c.tablas.pn_motivaciones.entradas;
     igual(rm.lineas.map((l) => l.texto).pop(), mo[0].texto + " / " + mo[99].texto, "el botón «Qué quiere» tira dos palabras de Motivaciones");
   }
@@ -1287,8 +1287,8 @@
     const T = c.tablas;
     igual([T.pn_animo.ejes[0].valores.map((v) => v.id), T.pn_animo.resultados.length, !!T.pn_actitud, T.pn_planteo.dado, new Set(T.pn_planteo.entradas.map((e) => e.texto)).size, T.pn_tema.entradas.length, new Set(T.pn_tema.entradas.map((e) => e.texto)).size],
       [["aliado", "amistoso", "neutral", "desconfiado", "enemigo"], 9, false, "d100", 100, 100, 100], "5 relaciones, 9 ánimos, sin tabla de actitud, 100 palabras de qué trae a la charla y 100 temas distintos");
-    const p0 = partidaDePrueba(ids), m0 = new N.Motor(c, p0, uiFalsa([]));
-    const tira = (t, ejes, n) => { secuencia([n]); return m0.tirarTabla(t, ejes).entrada.id; };
+    const p0 = partidaDePrueba(ids), m0 = new N.Engine(c, p0, uiFalsa([]));
+    const tira = (t, ejes, n) => { secuencia([n]); return m0.rollTable(t, ejes).entrada.id; };
     igual([tira("pn_animo", { relacion: "enemigo" }, 1), tira("pn_animo", { relacion: "enemigo" }, 95), tira("pn_animo", { relacion: "enemigo" }, 96), tira("pn_animo", { relacion: "neutral" }, 50), tira("pn_animo", { relacion: "aliado" }, 100), tira("pn_animo", { relacion: "aliado" }, 6), tira("pn_animo", { relacion: "aliado" }, 13)],
       ["cortante", "indiferente", "amable", "indiferente", "entusiasta", "indiferente", "amable"], "ánimo según la relación: los bordes de las columnas");
     {
@@ -1297,13 +1297,13 @@
       igual(["aliado", "amistoso", "neutral", "desconfiado", "enemigo"].map(lado), [[5, 7, 88], [12, 15, 73], [34, 32, 34], [73, 15, 12], [88, 7, 5]], "negativo / indiferente / positivo por relación: un aliado sale negativo o indiferente el 12 %, un enemigo positivo el 5 %");
     }
     const dados = (t) => { const a = Math.min(12, t - 1); return [a, t - a]; };
-    const acc = (total, sesgo) => { secuencia(dados(total)); return m0.tirarTabla("pn_conv_accion", { sesgo: String(sesgo) }).entrada.id; };
+    const acc = (total, sesgo) => { secuencia(dados(total)); return m0.rollTable("pn_conv_accion", { sesgo: String(sesgo) }).entrada.id; };
     // 1 en tu contra, 2 trampa, 3 condición, 4 trato, 5 sabe algo de vos, 6 se le escapa algo, 7 interrupción, 8 te pide ayuda, 9 te da algo, 10 revela, 11 se juega por vos.
     const ESP = [[2, "1"], [5, "1"], [6, "2"], [7, "2"], [8, "3"], [9, "3"], [10, "4"], [11, "4"], [12, "5"], [13, "6"], [14, "7"], [15, "8"], [16, "8"], [17, "9"], [18, "9"], [19, "10"], [20, "10"], [21, "11"], [24, "11"]];
     igual(ESP.map(([t]) => acc(t, 0)), ESP.map(([, id]) => id), "acción del PNJ sin sesgo: los bordes de cada resultado (2d12)");
     igual([acc(13, 3), acc(13, -3), acc(24, 6), acc(2, -6), acc(13, 6), acc(13, -6)], ["8", "4", "11", "1", "10", "2"], "el sesgo se suma: positivo hacia lo bueno (los altos), negativo hacia lo malo");
 
-    const p = partidaDePrueba(ids), m = new N.Motor(c, p, uiFalsa([]));
+    const p = partidaDePrueba(ids), m = new N.Engine(c, p, uiFalsa([]));
     p.guardarRespaldo = () => true;
     const ana = p.add("pjs", { nombre: "Ana" });
     p.add("pnjs", { nombre: "Brakk", campos: { relaciones: { [ana.id]: "enemigo" } } });
@@ -1315,41 +1315,41 @@
     const tema = (n) => T.pn_tema.entradas[n - 1].texto.toLowerCase();
     // Brakk (enemigo, −2): ánimo 89 → Indiferente (0), qué trae 5, tema 44 (doble), d10 5, 2d12 = 13 → ajustada 11.
     secuencia([89, 5, 44, 5, ...dados(13)]);
-    let r = await m.ejecutar("pn_conversacion", { texto: "Hablo con Brakk", pnj: "Brakk" });
+    let r = await m.execute("pn_conversacion", { texto: "Hablo con Brakk", pnj: "Brakk" });
     let l = tx(r);
     igual([l.some((x) => x === "Brakk está indiferente. Trae a la charla «" + T.pn_planteo.entradas[4].texto.toLowerCase() + "» y quiere hablar de «" + tema(44) + "»." && x.endsWith("» y quiere hablar de «" + tema(44) + "».")),
       l.some((x) => /^Doble en el tema \(44\): además de hablar, hace algo\. Sesgo -2 \(ánimo indiferente, relación enemigo\)\. Te propone un trato/.test(x))],
       [true, true], "conversación: ánimo, qué trae y tema; con doble en el tema, la acción con el sesgo de ánimo + relación");
     secuencia([89, 5, 45, 5]);
-    igual(tx(await m.ejecutar("pn_conversacion", { pnj: "Brakk" })).some((x) => /Doble/.test(x)), false, "sin doble en el tema no hay acción");
+    igual(tx(await m.execute("pn_conversacion", { pnj: "Brakk" })).some((x) => /Doble/.test(x)), false, "sin doble en el tema no hay acción");
     // Lucía (aliada, +2), ánimo 100 → Entusiasta (+4): sesgo +6; tema 100 cuenta como doble; 2d12 = 2 → ajustada 8.
     secuencia([100, 5, 100, 5, ...dados(2)]);
-    l = tx(await m.ejecutar("pn_conversacion", { pnj: "Lucía" }));
+    l = tx(await m.execute("pn_conversacion", { pnj: "Lucía" }));
     igual(l.some((x) => /^Doble en el tema \(100\).*Sesgo \+6.*Pone una condición/.test(x)), true, "el 100 cuenta como doble; el sesgo se suma y se limita a ±6");
     // Un doble en el ánimo no cuenta.
     secuencia([55, 5, 46, 5]);
-    igual(tx(await m.ejecutar("pn_conversacion", { pnj: "Lucía" })).some((x) => /Doble/.test(x)), false, "un doble en el ánimo no cuenta: solo el del tema");
+    igual(tx(await m.execute("pn_conversacion", { pnj: "Lucía" })).some((x) => /Doble/.test(x)), false, "un doble en el ánimo no cuenta: solo el del tema");
     // 1 de cada 10, el tema tiene que ver con algo de la partida (d10 = 1, d3 = 1: un PNJ, que no es el que habla).
     secuencia([50, 1, 46, 1, 1, 1]);
-    l = tx(await m.ejecutar("pn_conversacion", { pnj: "Lucía" }));
+    l = tx(await m.execute("pn_conversacion", { pnj: "Lucía" }));
     igual(l.some((x) => /^El tema tiene que ver con (Brakk|Orsa)\.$/.test(x)), true, "1 de cada 10, el tema tiene que ver con otro PNJ, un lugar o un hilo de la partida");
     // Una relación vieja (Orsa: hostil), ya convertida, cuenta como Enemigo.
     secuencia([1, 1, 46, 5]);
-    l = tx(await m.ejecutar("pn_conversacion", { pnj: "Orsa" }));
+    l = tx(await m.execute("pn_conversacion", { pnj: "Orsa" }));
     igual(l.some((x) => x.startsWith("Orsa está cortante.")), true, "una relación vieja (hostil) se toma como Enemigo");
     igual(l.some((x) => /^Relación de Orsa con/.test(x)), false, "con un solo PJ no aclara con quién");
     secuencia([50, 1, 46, 5]);
-    r = await m.ejecutar("pn_conversacion", { pnj: "Fulgencio" });
+    r = await m.execute("pn_conversacion", { pnj: "Fulgencio" });
     igual([r.sugerencias.map((x) => x.lista + ":" + x.nombre), r.lineas.some((x) => /no está en la lista de PNJs/.test(x.texto))], [["pnjs:Fulgencio"], true], "un PNJ sin anotar: relación neutral y se propone anotarlo");
     // Con dos PJs: el nombrado con %; si no, pregunta con cuál habla.
     const beto = p.add("pjs", { nombre: "Beto" });
-    p.editar("pnjs", p.find("pnjs", "Lucía").id, { campos: { relaciones: { [ana.id]: "aliado", [beto.id]: "enemigo" } } });
+    p.edit("pnjs", p.find("pnjs", "Lucía").id, { campos: { relaciones: { [ana.id]: "aliado", [beto.id]: "enemigo" } } });
     secuencia([1, 1, 46, 5]);
-    l = tx(await m.ejecutar("pn_conversacion", { pnj: "Lucía", pj: "Beto" }));
+    l = tx(await m.execute("pn_conversacion", { pnj: "Lucía", pj: "Beto" }));
     igual([l.some((x) => x.startsWith("Lucía está cortante.")), l.includes("Relación de Lucía con Beto: enemigo.")], [true, true], "con dos PJs, el nombrado con % decide la relación");
-    const m2 = new N.Motor(c, p, uiFalsa([ana.id]));
+    const m2 = new N.Engine(c, p, uiFalsa([ana.id]));
     secuencia([100, 1, 46, 5]);
-    l = tx(await m2.ejecutar("pn_conversacion", { pnj: "Lucía" }));
+    l = tx(await m2.execute("pn_conversacion", { pnj: "Lucía" }));
     igual([l.some((x) => x.startsWith("Lucía está entusiasta.")), l.includes("Relación de Lucía con Ana: aliado.")], [true, true], "con dos PJs y ninguno nombrado, pregunta con cuál habla");
     igual(N.interpreter.interpret("Hablo con @Lucía y %Beto", c, p).parametros.pj, "Beto", "la Conversación toma el PJ nombrado con %");
 
@@ -1360,8 +1360,8 @@
     const x1 = pv.add("pjs", { nombre: "X" }), x2 = pv.add("pjs", { nombre: "Y" });
     const g = pv.add("pnjs", { nombre: "G", campos: {} });
     for (const [n, rel] of [["A", "amado"], ["B", "pacifico"], ["C", "neutral"], ["D", "hostil"], ["E", "odiado"], ["F", "desconfiado"]]) pv.add("pnjs", { nombre: n, campos: { relacion: rel } });
-    pv.editar("pnjs", pv.find("pnjs", "B").id, { campos: { relacion: "pacifico", aliados: [x1.id, g.id], enemigos: [] } });
-    pv.editar("pjs", x2.id, { campos: { enemigos: [g.id], lugar: "" } });
+    pv.edit("pnjs", pv.find("pnjs", "B").id, { campos: { relacion: "pacifico", aliados: [x1.id, g.id], enemigos: [] } });
+    pv.edit("pjs", x2.id, { campos: { enemigos: [g.id], lugar: "" } });
     const conv = pv.convertirRelaciones(c);
     const rels = (l, n) => JSON.stringify(pv.find(l, n).campos.relaciones || {});
     igual([conv.cambiados, copias, ["A", "B", "C", "D", "E", "F", "G"].map((n) => rels("pnjs", n)), rels("pjs", "Y")],
@@ -1380,7 +1380,7 @@
 
     // Crear un PNJ: aspecto, identidad, personalidad, motivaciones (dos de cada una) y nombre sugerido (A + Ur).
     secuencia([1, 2, 1, 2, 1, 2, 1, 2, 1, 10]);
-    r = await m.ejecutar("pn_crear_pnj", {});
+    r = await m.execute("pn_crear_pnj", {});
     const w = (t, i) => T[t].entradas[i].texto.toLowerCase();
     igual([r.sugerencias[0].nombre, r.sugerencias[0].notas], ["Aur", "Aspecto: " + w("pn_apariencia", 0) + " / " + w("pn_apariencia", 1) + ". A qué se dedica: " + w("pn_identidad", 0) + " / " + w("pn_identidad", 1) +
       ". Personalidad: " + w("pn_personalidad", 0) + " / " + w("pn_personalidad", 1) + ". Qué quiere: " + w("pn_motivaciones", 0) + " / " + w("pn_motivaciones", 1) + "."], "Crear un PNJ: dos palabras de cada tabla y un nombre sugerido");
@@ -1411,7 +1411,7 @@
       cobertura(t.entradas, U.diceBounds(t.dado)[1], t.nombre, problemas);
       if (t.entradas.some((e) => !e.texto)) problemas.push(t.nombre + ": hay una entrada vacía");
     }
-    for (const [k, cel] of Object.entries(c.tablas.loc_azar.celdasN)) cobertura(cel.entradas, 100, "loc_azar " + k, problemas);
+    for (const [k, cel] of Object.entries(c.tablas.loc_azar.cellsN)) cobertura(cel.entradas, 100, "loc_azar " + k, problemas);
     igual(problemas, [], "las tablas que eran de Mis tablas cubren su dado sin huecos ni solapamientos");
     // Lo que era de Mis tablas no trae Calidad ni Buscar objeto (se sacaron).
     igual([c.tablas.as_calidad, c.tablas.as_objeto, c.procedimientos.as_calidad, c.procedimientos.as_objeto].filter(Boolean).length, 0, "sin Calidad del lugar ni Buscar objeto (se sacaron)");
@@ -1431,22 +1431,22 @@
     const LUG = ["posada", "monturas", "biblioteca", "comerciante", "banco", "templo", "necromancia", "mensajeria", "burdel", "curandero", "universidad", "mercenarios"];
     const DC = [[5, 5, 3, 2, 1], [11, 11, 7, 5, 5], [18, 17, 13, 9, 6], [8, 7, 4, 2, 1], [17, 14, 10, 8, 6], [10, 10, 8, 6, 6],
       [20, 19, 17, 16, 16], [19, 18, 15, 13, 11], [17, 16, 11, 9, 7], [18, 16, 10, 7, 5], [20, 20, 15, 14, 13], [19, 18, 15, 14, 12]];
-    const dcs = LUG.map((l) => TAM.map((t) => c.tablas.loc_buscar.celdasN[l + "|" + t].valores[0]));
+    const dcs = LUG.map((l) => TAM.map((t) => c.tablas.loc_buscar.cellsN[l + "|" + t].valores[0]));
     igual(dcs, DC, "dificultades de búsqueda: 12 lugares × 5 tamaños, cada una con su número");
     // Último número de cada rango (posada … mercenarios) en cada tamaño.
     const FIN = [[23, 37, 41, 60, 66, 82, 83, 86, 92, 96, 97, 100], [20, 32, 37, 54, 63, 77, 79, 83, 89, 95, 96, 100], [15, 26, 32, 46, 55, 65, 68, 73, 81, 90, 95, 100], [13, 24, 32, 45, 54, 64, 67, 72, 80, 90, 95, 100], [12, 22, 31, 43, 52, 61, 64, 70, 79, 89, 94, 100]];
     const p = partidaDePrueba(ids);
-    const m = new N.Motor(c, p, uiFalsa([]));
+    const m = new N.Engine(c, p, uiFalsa([]));
     const malos = [];
     TAM.forEach((t, i) => {
       FIN[i].forEach((fin, k) => {
-        secuencia([fin]); const a = m.tirarTabla("loc_azar", { tamano: t }).entrada.id;
+        secuencia([fin]); const a = m.rollTable("loc_azar", { tamano: t }).entrada.id;
         if (a !== LUG[k]) malos.push(t + " " + fin + " → " + a + " (esperado " + LUG[k] + ")");
-        if (k < LUG.length - 1) { secuencia([fin + 1]); const b = m.tirarTabla("loc_azar", { tamano: t }).entrada.id; if (b !== LUG[k + 1]) malos.push(t + " " + (fin + 1) + " → " + b + " (esperado " + LUG[k + 1] + ")"); }
+        if (k < LUG.length - 1) { secuencia([fin + 1]); const b = m.rollTable("loc_azar", { tamano: t }).entrada.id; if (b !== LUG[k + 1]) malos.push(t + " " + (fin + 1) + " → " + b + " (esperado " + LUG[k + 1] + ")"); }
       });
     });
     igual(malos, [], "locación aleatoria: el último número de cada rango y el siguiente, en los 5 tamaños");
-    const busca = async (entrada, tirada, ui) => { secuencia(tirada); return new N.Motor(c, p, ui || uiFalsa([])).ejecutar("loc_buscar", entrada); };
+    const busca = async (entrada, tirada, ui) => { secuencia(tirada); return new N.Engine(c, p, ui || uiFalsa([])).execute("loc_buscar", entrada); };
     let r = await busca({ tipo: "posada", tamano: "ciudad" }, [1]);
     igual([r.lineas[0].texto, r.lineas[1].texto, r.sugerencias.length], ["Buscar un lugar en un asentamiento (Posada / Taberna · Ciudad) · d20: 1 (dificultad 2) → No lo encontrás", "No encontrás posada / taberna. Eso no quiere decir que no haya: solo que no lo encontraste.", 0], "dificultad 2: con 1 no se encuentra (y el aviso aclara que puede existir)");
     r = await busca({ tipo: "posada", tamano: "ciudad" }, [2, 6, 16, 1, 2]);
@@ -1454,7 +1454,7 @@
     igual(r.lineas.some((l) => l.texto === "Cómo es: Antiguo / Acogedor."), true, "el lugar encontrado dice en el diario sus dos palabras (Aspecto + Ánimo del Básico)");
     // «Tirar de nuevo» (`conservar_al_repetir`): lo encontrado se mantiene y solo se vuelven a tirar los datos del lugar.
     // Con el 1 primero: si se volviera a tirar la búsqueda, no se encontraría.
-    const r2 = await busca({ tipo: "posada", tamano: "ciudad", __conservados: r.conservados }, [1, 1, 1, 3]);
+    const r2 = await busca({ tipo: "posada", tamano: "ciudad", __kept: r.conservados }, [1, 1, 1, 3]);
     igual([r2.lineas[0].texto, r2.lineas[1].texto, r2.sugerencias.length, r2.sugerencias[0].nombre !== "La Corona Risueña", !!r2.conservados, r2.sugerencias[0].notas.split("Cómo es: ")[1]],
       [r.lineas[0].texto + " (se mantiene)", "Encontrás posada / taberna.", 1, true, true, "Antiguo / Triste."], "«Tirar de nuevo» con el lugar encontrado: la búsqueda se mantiene y salen otro nombre y otras palabras");
     igual(Object.values(r2.conservados).map((x) => x.boton), ["Tirar otros datos del lugar"], "lo que se mantiene trae el texto del botón (`boton_repetir`)");
@@ -1501,7 +1501,7 @@
     // Una casilla tachada y la que el mapa generó después en el mismo lugar (2026-12-07, «no me deja entrar en -1108»):
     // por el código se encuentra la que no está tachada, aunque la tachada esté antes en la lista.
     const tach = p.add("lugares", { nombre: "Bosque viejo", campos: { codigo: "-1108" } });
-    p.editar("lugares", tach.id, { cerrado: true });
+    p.edit("lugares", tach.id, { cerrado: true });
     const nueva = p.add("lugares", { nombre: "Asentamiento", campos: { codigo: "-1108" } });
     igual([p.find("lugares", "-1108").id === nueva.id, p.find("lugares", "Bosque viejo").id === tach.id], [true, true],
       "por el código se encuentra la casilla sin tachar; la tachada se sigue encontrando por su nombre");
@@ -1510,9 +1510,9 @@
     igual(mc.map((m) => m.nombre + "/" + !!m.exists), ["Greenhaven/true", "Greenhaven/true"], "#1307 se reconoce como el lugar con ese código");
     igual(N.interpreter.suggestions("Voy a #1307", c, p), [], "#1307 (un código conocido) no se sugiere como lugar nuevo");
     // Las propuestas de Exploración nacen «dentro de» la ubicación actual (el último lugar mencionado).
-    p.mencionar("lugares", "Greenhaven");
+    p.mention("lugares", "Greenhaven");
     secuencia([4]);
-    r = await new N.Motor(c, p, uiFalsa([])).ejecutar("exp_asentamiento", {});
+    r = await new N.Engine(c, p, uiFalsa([])).execute("exp_asentamiento", {});
     igual(r.sugerencias.map((s) => s.campos && s.campos.dentro), [gh.id], "un asentamiento sin marcar se propone dentro de la ubicación actual");
     delete p.datos.ultimos;
     // Afirmaciones que nombran un lugar: el paquete dice qué tamaño deducir de la frase.
@@ -1525,41 +1525,41 @@
     igual(c.interprete.intenciones.find((i) => i.id === "pregunta").afirmable, true, "la pregunta de sí/no se puede tomar como afirmación si nombra un lugar y no lleva «?»");
     p.quitar("lugares", gh.id);
     secuencia([77, 3, 4]);
-    r = await new N.Motor(c, p, uiFalsa([])).ejecutar("loc_azar", { tamano: "pueblo" });
+    r = await new N.Engine(c, p, uiFalsa([])).execute("loc_azar", { tamano: "pueblo" });
     igual(r.sugerencias[0].nombre, "Burdel / Casa de Apuestas", "lugar al azar: el nombre sugerido es el tipo de lugar");
     {
       secuencia([35, 3, 4]);
-      const rb = await new N.Motor(c, p, uiFalsa([])).ejecutar("loc_azar", { tamano: "aldea" });
+      const rb = await new N.Engine(c, p, uiFalsa([])).execute("loc_azar", { tamano: "aldea" });
       igual([rb.lineas[0].texto.endsWith("→ Biblioteca (Libros y Mapas)"), rb.sugerencias[0].nombre], [true, "Biblioteca"], "el nombre sugerido es el tipo sin lo que va entre paréntesis");
       secuencia([77, 3, 4]);
-      r = await new N.Motor(c, p, uiFalsa([])).ejecutar("loc_azar", { tamano: "pueblo" });
+      r = await new N.Engine(c, p, uiFalsa([])).execute("loc_azar", { tamano: "pueblo" });
     }
     igual([r.lineas[0].texto, r.lineas[1].texto, r.sugerencias[0].notas], ["Punto de interés al azar en un asentamiento (Pueblo) · d100: 77 → Burdel / Casa de Apuestas", "Llegás a un lugar: burdel / casa de apuestas.", "Burdel / Casa de Apuestas. Encontrado en pueblo. Cómo es: Roto / Alegre."], "punto de interés al azar en un pueblo: 77 es el burdel, con dos palabras de cómo es en la nota");
     igual(r.lineas.some((l) => l.texto === "Cómo es: Roto / Alegre."), true, "lugar al azar: dice en el diario sus dos palabras");
 
     seccion("Asentamientos: presentar y Tabla de la Zona");
-    const asx = (id, entrada, tiradas, resp) => { secuencia(tiradas || [1]); return new N.Motor(c, p, uiFalsa(resp || [])).ejecutar(id, entrada); };
+    const asx = (id, entrada, tiradas, resp) => { secuencia(tiradas || [1]); return new N.Engine(c, p, uiFalsa(resp || [])).execute(id, entrada); };
     const txt = (rr) => rr.lineas.map((l) => l.texto);
     // Presentar un asentamiento: nombre y tamaño; solo se cambia la casilla donde estás aunque otra se llame igual.
     const A1 = p.add("lugares", { nombre: "Asentamiento sin marcar", campos: { codigo: "1307", principal: "asentamiento", terreno: "pradera" } });
     const A2 = p.add("lugares", { nombre: "Asentamiento sin marcar", campos: { codigo: "1308", principal: "asentamiento" } });
-    p.mencionar("lugares", "1307");
+    p.mention("lugares", "1307");
     r = await asx("as_presentar", {}, [1, 2], ["Ohn", "pueblo"]);
     igual([txt(r).find((x) => x.startsWith("Ohn:")), A1.nombre, A1.campos.tamano, A2.nombre, p.datos.ultimos.lugares], ["Ohn: Pueblo, con lugar para 10 puntos de interés (0 anotados). Cómo es: Antiguo / Acogedor.", "Ohn", "pueblo", "Asentamiento sin marcar", "Ohn"], "presentar: pide nombre y tamaño, tira dos palabras de cómo es y se los pone a la casilla donde estás (no a otra con el mismo nombre)");
     igual([N.Partida.textoNotas(A1), txt(r).filter((x) => x.startsWith("Palabras: ")).length], ["Cómo es: Antiguo / Acogedor.", 2], "presentar: las dos palabras (Aspecto + Ánimo del Básico) quedan como nota en la ficha del asentamiento");
     r = await asx("as_presentar", {}, [1], []);
     igual(txt(r), ["Ohn ya está presentado: Pueblo, 0 de 10 puntos de interés anotados."], "presentar: si ya está presentado, no vuelve a preguntar");
-    p.mencionar("lugares", "1308");
+    p.mention("lugares", "1308");
     r = await asx("as_presentar", {}, [5, 3, 10, 40, 20, 33, 60, 70, 30, 90, 12, 13, 14, 15, 1, 1], ["", "__azar"]);
     igual([A2.nombre !== "Asentamiento sin marcar" && /^[A-Z][a-z]+$/.test(A2.nombre), A2.campos.tamano, txt(r)[0].startsWith("Tamaño de un asentamiento al azar · d100:")], [true, "pueblo", true], "presentar al azar: nombre armado con sílabas de Sílabas de nombres (paquete PNJ) y tamaño de la tabla de tamaños");
     const A3 = p.add("lugares", { nombre: "Asentamiento", campos: { codigo: "1309", principal: "asentamiento", tamano: "aldea" } });
-    p.mencionar("lugares", "1309");
+    p.mention("lugares", "1309");
     r = await asx("as_presentar", {}, [1, 1], ["Ohn"]);
     igual([A3.nombre, txt(r).some((x) => x.startsWith("Ya hay un lugar con ese nombre"))], ["Ohn (1309)", true], "presentar: si el nombre ya existe, suma el código de la casilla");
     // Reemplazar un asentamiento ya presentado (2026-11-15): pregunta, confirma, tacha sus puntos de interés y pide nombre y tamaño nuevos.
     const AV = p.add("lugares", { nombre: "Vieja", campos: { codigo: "1310", principal: "asentamiento", tamano: "aldea" } });
     const dAV = [p.add("lugares", { nombre: "Posada vieja", campos: { dentro: AV.id } }), p.add("lugares", { nombre: "Herrero viejo", campos: { dentro: AV.id } })];
-    p.mencionar("lugares", "Vieja");
+    p.mention("lugares", "Vieja");
     r = await asx("as_presentar", {}, [1], ["no"]);
     igual([AV.nombre, AV.campos.tamano, dAV.some((x) => x.cerrado), txt(r)], ["Vieja", "aldea", false, ["Vieja ya está presentado: Aldea, 2 de 8 puntos de interés anotados."]], "presentar uno ya presentado: si no querés reemplazarlo, no cambia nada");
     r = await asx("as_presentar", {}, [1], ["si", null]);
@@ -1568,19 +1568,19 @@
     igual([AV.nombre, AV.campos.tamano, dAV.every((x) => x.cerrado), N.Partida.textoNotas(AV)], ["Nueva", "ciudad", true, "Antes había otro asentamiento acá: Vieja (aldea); sus 2 puntos de interés quedaron tachados.\n\nCómo es: Antiguo / Amenazante."], "reemplazar: tacha sus puntos de interés, deja la historia en las notas y pide nombre, tamaño y palabras nuevos");
     for (const x of dAV.concat([AV])) p.quitar("lugares", x.id);
     // Tabla de la Zona: el máximo sale del tamaño, lo tachado no ocupa lugar y, con la zona llena, hay que liberar uno.
-    p.mencionar("lugares", "Ohn");
+    p.mention("lugares", "Ohn");
     const zona = A1;
     const lugares = [];
     for (let i = 1; i <= 10; i++) lugares.push(p.add("lugares", { nombre: "Local " + i, campos: { dentro: zona.id } }));
-    igual([p.capacidad("lugares", zona, c.estado.listas.lugares).usados, p.capacidad("lugares", zona, c.estado.listas.lugares).llena, p.capacidad("lugares", A2, c.estado.listas.lugares).max], [10, true, 10], "Tabla de la Zona: un pueblo admite 10 puntos de interés");
+    igual([p.capacity("lugares", zona, c.estado.listas.lugares).usados, p.capacity("lugares", zona, c.estado.listas.lugares).llena, p.capacity("lugares", A2, c.estado.listas.lugares).max], [10, true, 10], "Tabla de la Zona: un pueblo admite 10 puntos de interés");
     r = await asx("loc_azar", {}, [50], ["__no"]);
     igual([txt(r).length, txt(r)[0].startsWith("La Tabla de la Zona de Ohn está llena (10 de 10"), r.sugerencias.length], [2, true, 0], "zona llena y sin liberar: no se tira ni se sugiere nada");
     r = await asx("loc_buscar", { tipo: "posada" }, [5, 6, 16, 1, 1], [lugares[4].id]);
     igual([lugares[4].cerrado, txt(r).some((x) => x.startsWith("Buscar un lugar") && x.includes("→ Lo encontrás")), r.sugerencias.map((s) => s.campos.dentro)], [true, true, [zona.id]], "zona llena: se elige cuál liberar (se tacha) y recién ahí se busca; lo hallado se sugiere dentro del asentamiento");
-    igual(p.capacidad("lugares", zona, c.estado.listas.lugares).usados, 9, "lo tachado ya no ocupa lugar");
+    igual(p.capacity("lugares", zona, c.estado.listas.lugares).usados, 9, "lo tachado ya no ocupa lugar");
     // «Entrar en la casilla» ofrece presentar el asentamiento solo si falta.
     const A4 = p.add("lugares", { nombre: "Asentamiento sin marcar", campos: { codigo: "1401", principal: "asentamiento", terreno: "pradera" } });
-    p.mencionar("lugares", "1401");
+    p.mention("lugares", "1401");
     r = await asx("vj_entrar", { explorar: "no" }, [50, 50, 1, 1], ["Brisas del Sur", "ciudad"]);
     igual([A4.nombre, A4.campos.tamano, txt(r).some((x) => x.startsWith("Brisas del Sur: Ciudad, con lugar para 12 puntos de interés"))], ["Brisas del Sur", "ciudad", true], "entrar en una casilla con un asentamiento sin datos: pide nombre y tamaño");
     r = await asx("vj_entrar", { explorar: "no" }, [50, 50], []);
@@ -1638,45 +1638,45 @@
       // Guardar, buscar y borrar el plano de un lugar.
       const d0 = {};
       AS.save(d0, "L1", { lado: 10 }); AS.save(d0, "L1", { lado: 12 }); AS.save(d0, "L2", { lado: 14 });
-      igual([d0.asentamientos.planos.length, AS.deLugar(d0, "L1").lado, AS.remove(d0, "L1"), AS.deLugar(d0, "L1"), AS.deLugar({}, "L2")], [2, 12, true, null, null], "cada lugar tiene un solo plano; se reemplaza y se borra");
+      igual([d0.asentamientos.planos.length, AS.ofPlace(d0, "L1").lado, AS.remove(d0, "L1"), AS.ofPlace(d0, "L1"), AS.ofPlace({}, "L2")], [2, 12, true, null, null], "cada lugar tiene un solo plano; se reemplaza y se borra");
 
       // Puntos de interés en los espacios del plano (parte 2).
       const pe = AS.generar(AS.params(cfgA, "asentamiento", "pradera"), 4);   // 4 espacios
       const ocupantes = () => Object.values(pe.espacios || {}).sort();
-      let sy = AS.sincronizar(pe, ["a", "b", "c"], []);
+      let sy = AS.sync(pe, ["a", "b", "c"], []);
       igual([sy.cambio, sy.sinLugar, ocupantes(), new Set(Object.keys(pe.espacios)).size, Object.keys(pe.espacios).every((k) => AS.numerosDeEspacios(pe).includes(Number(k)))], [true, [], ["a", "b", "c"], 3, true], "tres puntos de interés toman tres espacios distintos del plano");
       const antes = JSON.stringify(pe.espacios);
-      sy = AS.sincronizar(pe, ["a", "b", "c"], []);
+      sy = AS.sync(pe, ["a", "b", "c"], []);
       igual([sy.cambio, JSON.stringify(pe.espacios) === antes], [false, true], "sincronizar de nuevo no mueve a nadie");
-      sy = AS.sincronizar(pe, ["a", "b", "c", "d", "e", "f"], []);
+      sy = AS.sync(pe, ["a", "b", "c", "d", "e", "f"], []);
       igual([ocupantes().length, sy.sinLugar.length, pe.espacios[AS.espacioDe(pe, "a")]], [4, 2, "a"], "con más puntos que espacios, los que no entran quedan sin espacio y los que ya estaban no se mueven");
-      sy = AS.sincronizar(pe, ["b", "c", "d", "e", "f"], []);
+      sy = AS.sync(pe, ["b", "c", "d", "e", "f"], []);
       igual([AS.espacioDe(pe, "a"), ocupantes().includes("a"), sy.sinLugar.length, ocupantes().length], [0, false, 1, 4], "un lugar borrado libera su espacio y lo toma uno que estaba sin lugar");
       // Tachar: su espacio queda libre para otros, pero si nadie lo tomó vuelve al destachar.
       const pt2 = AS.generar(AS.params(cfgA, "asentamiento", "pradera"), 4);
-      AS.sincronizar(pt2, ["a", "b"], []);
+      AS.sync(pt2, ["a", "b"], []);
       const ea = AS.espacioDe(pt2, "a");
-      AS.sincronizar(pt2, ["b"], ["a"]);
+      AS.sync(pt2, ["b"], ["a"]);
       igual(AS.espacioDe(pt2, "a"), ea, "un lugar tachado conserva su espacio mientras nadie lo necesite");
-      AS.sincronizar(pt2, ["b", "c", "d"], ["a"]);
+      AS.sync(pt2, ["b", "c", "d"], ["a"]);
       igual([AS.espacioDe(pt2, "a") === ea, AS.espacioDe(pt2, "c") !== ea, AS.espacioDe(pt2, "d") !== ea], [true, true, true], "los que llegan toman primero los espacios realmente libres");
-      AS.sincronizar(pt2, ["b", "c", "d", "e"], ["a"]);
+      AS.sync(pt2, ["b", "c", "d", "e"], ["a"]);
       igual([AS.espacioDe(pt2, "e"), AS.espacioDe(pt2, "a")], [ea, 0], "sin espacios libres, uno nuevo toma el de un tachado");
-      AS.sincronizar(pt2, ["b", "c", "d", "e", "a"], []);
+      AS.sync(pt2, ["b", "c", "d", "e", "a"], []);
       igual([AS.espacioDe(pt2, "a"), Object.keys(pt2.espacios).length], [0, 4], "al destachar, si su espacio fue tomado y no hay otro libre, queda sin espacio");
       {
         // Piezas a mano (pedido del jugador, 2026-12-13): pintar el terreno y poner, mover, agrandar y quitar construcciones.
         const pp = { lado: 6, celdas: ["......", "......", "......", "~~~~~~", "~~~~~~", "~~~~~~"], edificios: [], cultivos: [], muelles: [], espacios: {} };
         const foto = AS.foto(pp);
         igual([AS.pintar(pp, 1, 1, "T"), pp.celdas[1], AS.pintar(pp, 1, 1, "T"), AS.pintar(pp, 9, 1, "T"), AS.pintar(pp, 0, 0, "x")], [true, ".T....", false, false, false], "pintar un cuadrado de bosque (no fuera del plano ni con una letra que no es terreno)");
-        const rc = AS.colocar(pp, { tipo: "casa" }, 5, 0);
+        const rc = AS.place(pp, { tipo: "casa" }, 5, 0);
         igual([rc.ref, pp.edificios[0]], [{ tipo: "edificios", i: 0 }, { x: 4, y: 0, w: 2, h: 2 }], "una casa de 2 × 2, sin salirse del plano");
-        const re2 = AS.colocar(pp, { tipo: "espacio" }, 0, 0);
+        const re2 = AS.place(pp, { tipo: "espacio" }, 0, 0);
         igual([pp.edificios[1].destacado, pp.edificios[1].espacio, AS.numerosDeEspacios(pp)], [true, 1, [1]], "un punto de interés suma un espacio con el número siguiente");
         igual([AS.redimensionarObjeto(pp, rc.ref, "x", 1), AS.redimensionarObjeto(pp, rc.ref, "y", 1), pp.edificios[0].h, AS.redimensionarObjeto(pp, rc.ref, "x", -1), pp.edificios[0].w], [false, true, 3, true, 1], "+x no se sale del plano; +y y −x cambian el tamaño");
         igual([AS.moverObjeto(pp, rc.ref, -1, 0), pp.edificios[0].x, AS.moverObjeto(pp, rc.ref, 0, -1)], [true, 3, false], "mover una casa (sin salirse del plano)");
-        const rm = AS.colocar(pp, { tipo: "muelle" }, 2, 2), m = pp.muelles[0];
-        igual([rm.ref && rm.ref.tipo, m && [m.x, m.y, m.d, m.largo], AS.colocar(pp, { tipo: "muelle" }, 0, 0).error ? "no" : ""], ["muelles", [2, 2, 2, 3], "no"], "un muelle sale de la orilla hacia el agua (y no lejos de ella)");
+        const rm = AS.place(pp, { tipo: "muelle" }, 2, 2), m = pp.muelles[0];
+        igual([rm.ref && rm.ref.tipo, m && [m.x, m.y, m.d, m.largo], AS.place(pp, { tipo: "muelle" }, 0, 0).error ? "no" : ""], ["muelles", [2, 2, 2, 3], "no"], "un muelle sale de la orilla hacia el agua (y no lejos de ella)");
         igual([AS.objetoEn(pp, 2, 4), AS.objetoEn(pp, 0, 1), AS.objetoEn(pp, 1, 2)], [{ tipo: "muelles", i: 0 }, re2.ref, null], "qué construcción hay en un cuadrado");
         igual([AS.redimensionarObjeto(pp, rm.ref, "x", 1), AS.redimensionarObjeto(pp, rm.ref, "y", -1), m.largo], [false, true, 2], "un muelle se acorta o alarga solo hacia el agua");
         pp.espacios = { 1: "a" };
@@ -1760,26 +1760,26 @@
         for (let g; (g = MZ.pendientes(datos, raiz)[0]) && vueltas < 200; vueltas++) MZ.revelar(datos, MZ.find(datos, g.mapa), g.id);
         if (vueltas !== raiz.gen.grupos.length || raiz.gen.grupos.some((g) => !g.visto)) mal("no se llega a todas las habitaciones (" + vueltas + " de " + raiz.gen.grupos.length + ")");
         // Cantidad de habitaciones de la planta baja, según el tipo y el tamaño del asentamiento.
-        const rc = I.receta(ci, tipo), [a0, b0] = I.rango(rc.cantidad), aj = ci.ajuste[tam], n0 = salas(raiz).length;
+        const rc = I.receta(ci, tipo), [a0, b0] = I.range(rc.cantidad), aj = ci.ajuste[tam], n0 = salas(raiz).length;
         if (n0 < Math.max(1, a0 + aj) || n0 > Math.max(1, b0 + aj)) mal("planta baja con " + n0 + " habitaciones (" + rc.cantidad + " " + (aj >= 0 ? "+" : "") + aj + ")");
         if (salas(raiz)[0].etiqueta !== (rc.siempre || [])[0].nombre) mal("la de entrada no es la primera de la receta");
-        if (I.deLugar(datos, "L1") !== raiz || MZ.deLugar(datos, { id: "L1", nombre: "Lugar" }, false)) mal("el plano interior se confunde con el plano de una mazmorra");
+        if (I.ofPlace(datos, "L1") !== raiz || MZ.ofPlace(datos, { id: "L1", nombre: "Lugar" }, false)) mal("el plano interior se confunde con el plano de una mazmorra");
       }
       igual([problemas.slice(0, 5), total, conPisos > 20], [[], (tiposLoc.length + 1) * tams.length * 3, true], "interiores de todos los tipos y tamaños: llenan el edificio, puertas entre habitaciones, la de la calle en su lado, escaleras unidas, se revelan hasta la última");
       // Para dónde da la calle, según el plano del asentamiento.
       const pl = { celdas: ["......", ".=hh..", ".=hh..", "......"] };
       igual([I.frente(pl, { x: 2, y: 1, w: 2, h: 2 }), I.frente({ celdas: ["....", ".hh.", ".hh.", "=ooo"] }, { x: 1, y: 1, w: 2, h: 2 }), I.frente(null, null)], [3, 2, 2], "el frente es el lado con más calle o plaza");
-      igual([I.nombrePiso(0), I.nombrePiso(1), I.nombrePiso(-1), I.rango("3-5"), I.rango("2")], ["planta baja", "planta alta", "sótano", [3, 5], [2, 2]], "nombres de los pisos y rangos");
+      igual([I.nombrePiso(0), I.nombrePiso(1), I.nombrePiso(-1), I.range("3-5"), I.range("2")], ["planta baja", "planta alta", "sótano", [3, 5], [2, 2]], "nombres de los pisos y rangos");
       // Borrar.
       const dB = {};
       I.generar(dB, { nombre: "B", lugar: "LB", cfg: ci, tipo: "templo", tamano: "ciudad", w: 2, h: 2, frente: 2 });
       I.generar(dB, { nombre: "C", lugar: "LC", cfg: ci, tipo: "posada", tamano: "aldea", w: 2, h: 2, frente: 2 });
       const antes = dB.mazmorras.mapas.length, nC = dB.mazmorras.mapas.filter((m) => m.lugar === "LC" || (m.base && MZ.find(dB, m.base).lugar === "LC")).length;
-      igual([I.remove(dB, "LB") > 0, dB.mazmorras.mapas.length, !!I.deLugar(dB, "LC")], [true, nC, true], "borrar el interior de un lugar se lleva sus pisos y deja los otros (" + antes + " planos antes)");
+      igual([I.remove(dB, "LB") > 0, dB.mazmorras.mapas.length, !!I.ofPlace(dB, "LC")], [true, nC, true], "borrar el interior de un lugar se lleva sus pisos y deja los otros (" + antes + " planos antes)");
       // La habitación en el diario: nombre y medidas, cómo es y quién hay; en la de entrada siempre hay alguien.
       const vistos = new Set();
       for (let i = 0; i < 30; i++) {
-        const r = await new N.Motor(c, p, uiFalsa([])).ejecutar(ci.procedimiento, { habitacion: "Cocina", medidas: "6 × 4,5 m", entrada: i % 2 === 0 });
+        const r = await new N.Engine(c, p, uiFalsa([])).execute(ci.procedimiento, { habitacion: "Cocina", medidas: "6 × 4,5 m", entrada: i % 2 === 0 });
         const t = r.lineas.map((l) => l.texto);
         vistos.add((i % 2 === 0 ? "E:" : "O:") + (t.some((x) => x === "No hay nadie.") ? "nadie" : "alguien"));
         if (t[0] !== "Cocina (6 × 4,5 m)." || !t.some((x) => /^Cómo es: /.test(x))) vistos.add("mal: " + t.slice(0, 3).join(" | "));
@@ -1788,7 +1788,7 @@
     }
 
     seccion("Terreno salvaje");
-    const ev = (id, entrada, tiradas, ui) => { secuencia(tiradas); return new N.Motor(c, p, ui || uiFalsa([])).ejecutar(id, entrada); };
+    const ev = (id, entrada, tiradas, ui) => { secuencia(tiradas); return new N.Engine(c, p, ui || uiFalsa([])).execute(id, entrada); };
     // Lugares de interés y guaridas vienen desactivados de fábrica (opciones): las pruebas de abajo los usan, así que se activan.
     p.datos.opciones.xp_interes = true; p.datos.opciones.xp_guaridas = true;
     r = await ev("exp_terreno", { terreno: "bosque" }, [58, 3, 5]);
@@ -1845,7 +1845,7 @@
       ["bosquecillo", "claro", "tala", "barranco", "afloramiento", "montanas", "colinas", "pantano", "interes"], "generador de mapas: los nombres viejos (casillas ya generadas) siguen dando su clase");
     {
       const malos = [];
-      for (const [k, cel] of Object.entries(c.tablas.xp_terreno.celdasN)) for (const e of cel.entradas) if (e.datos && e.datos.rasgo && claseDe(e.datos.corto) !== e.datos.tipo) malos.push(k + " " + e.datos.corto + " → " + claseDe(e.datos.corto) + " (tipo " + e.datos.tipo + ")");
+      for (const [k, cel] of Object.entries(c.tablas.xp_terreno.cellsN)) for (const e of cel.entradas) if (e.datos && e.datos.rasgo && claseDe(e.datos.corto) !== e.datos.tipo) malos.push(k + " " + e.datos.corto + " → " + claseDe(e.datos.corto) + " (tipo " + e.datos.tipo + ")");
       igual(malos, [], "generador de mapas: cada nombre de «Terreno de la casilla» da la misma clase que su tipo (arboleda, peñascal, desmonte, quebrada, sierra, poblado…)");
     }
     // «Cómo es»: con los rasgos menores también, y avisa antes de reemplazar una descripción que ya estaba.
@@ -1857,7 +1857,7 @@
     r = await ev("vj_rasgo", { lugar: "Bosquecillo" }, [58], uiFalsa([null]));
     igual(BQ.campos.detalle, "Antiguo / Amenazante", "«Cómo es» con descripción: si cancelás, queda la que estaba");
     let preguntado = "";
-    r = await ev("vj_rasgo", { lugar: "Bosquecillo" }, [3, 5], { preguntar: async (q) => { preguntado = q.texto; return "si"; } });
+    r = await ev("vj_rasgo", { lugar: "Bosquecillo" }, [3, 5], { question: async (q) => { preguntado = q.texto; return "si"; } });
     igual([preguntado, BQ.campos.detalle], ["Bosquecillo ya tiene una descripción: «Antiguo / Amenazante». Si tirás de nuevo, se reemplaza por la nueva. ¿Tirar igual?",
       "Roto / Tenso"], "«Cómo es» con descripción: avisa que se pisa y, si decís que sí, la reemplaza");
     p.quitar("lugares", BQ.id);
@@ -1940,12 +1940,12 @@
       const pueblo = pt.add("lugares", { nombre: "Villaduna", campos: { tamano: "ciudad" } });
       const posada = pt.add("lugares", { nombre: "La posada del puerto", campos: { tipo: "locacion", dentro: pueblo.id } });
       secuencia([1, 7, ...resto]);
-      let rt = await new N.Motor(c, pt, uiFalsa([])).ejecutar("exp_taberna", { lugar: "La posada del puerto" });
+      let rt = await new N.Engine(c, pt, uiFalsa([])).execute("exp_taberna", { lugar: "La posada del puerto" });
       const pos = pt.list("lugares").find((x) => x.id === posada.id);
       igual([lin(rt).includes("La taberna se llama «La Liebre Tuerta»."), N.Partida.textoNotas(pos).includes("Nombre sugerido: La Liebre Tuerta."), "calidad" in pos.campos, rt.sugerencias.map((s) => s.lista)],
         [true, true, false, ["pnjs"]], "en una posada anotada: la completa en su ficha (nombre sugerido, sin calidad) y solo propone anotar al PNJ");
 
-      const rumor = async (tiradas) => { secuencia(tiradas); return lin(await new N.Motor(c, pt, uiFalsa([])).ejecutar("exp_rumor", {})); };
+      const rumor = async (tiradas) => { secuencia(tiradas); return lin(await new N.Engine(c, pt, uiFalsa([])).execute("exp_rumor", {})); };
       const g0 = c.tablas.pt_giros.entradas[0].texto, t0 = c.tablas.palabras_tema.entradas[0].texto;
       let l = await rumor([1, 1, 2]);
       igual([l.includes("Rumor: «" + g0 + "» + «" + t0 + "»."), l.some((x) => /^Tiene que ver|lista está vacía/.test(x))], [true, false], "rumor: una palabra de Giros de la trama y una de Tema; con 2 a 10 en el d10, nada de tu partida");
@@ -1972,143 +1972,143 @@
     {
       const MZ = N.mazmorra, dd = {};
       const M2caja = (mz, e) => { const b = mz.caja(e); return [b.w, b.h]; };
-      const mp = MZ.nuevo(dd, "Prueba");
+      const mp = MZ.createNew(dd, "Prueba");
       igual([mp.nombre, mp.cursor], ["Prueba", { x: 0, y: 0, d: 2 }], "mapa nuevo: la entrada está en (0, 0) mirando hacia abajo");
-      const s1 = MZ.colocarSala(mp, { forma: "rectangular", ancho: 3, alto: 2, salidas: 3 });
+      const s1 = MZ.placeRoom(mp, { forma: "rectangular", ancho: 3, alto: 2, salidas: 3 });
       igual([s1.celdas.length, s1.etiqueta, mp.salidas.length, mp.puertas.length, mp.cursor], [6, "S1", 2, 1, { x: 0, y: 2, d: 2 }], "sala de 3 × 2 con 3 salidas: 6 cuadrados, la entrada y 2 salidas sin usar (la del fondo es el origen)");
-      const p1 = MZ.colocarPasillo(mp, { largo: 2, giro: "der" });
+      const p1 = MZ.placeCorridor(mp, { largo: 2, giro: "der" });
       igual([p1.celdas, p1.d1, mp.cursor, mp.salidas.length], [[[0, 2], [0, 3]], 3, { x: -1, y: 3, d: 3 }, 2], "pasillo de 2 que gira a la derecha: gasta la salida del fondo y sigue hacia la izquierda de la pantalla");
       igual(MZ.deshacer(mp) && [mp.elementos.length, mp.cursor, mp.salidas.length], [1, { x: 0, y: 2, d: 2 }, 2], "deshacer vuelve al estado anterior (origen y salidas)");
       mp.cursor = { x: 0, y: 0, d: 2 };
       mp.salidas = [];
-      igual(MZ.colocarSala(mp, { forma: "cuadrada", ancho: 2 }).superpone, true, "una sala que cae sobre otra queda marcada como superpuesta");
-      const t = MZ.nuevo(dd, "T");
-      MZ.colocarPasillo(t, { largo: 1, cruce: "T" });
+      igual(MZ.placeRoom(mp, { forma: "cuadrada", ancho: 2 }).superpone, true, "una sala que cae sobre otra queda marcada como superpuesta");
+      const t = MZ.createNew(dd, "T");
+      MZ.placeCorridor(t, { largo: 1, cruce: "T" });
       igual([t.salidas.length, t.salidas.map((s) => s.d).sort()], [2, [1, 3]], "pasillo con bifurcación en T: solo salen los dos costados");
       MZ.elegirOrigen(t, t.salidas[1].id);
       igual(t.cursor, { x: t.salidas[1].x, y: t.salidas[1].y, d: t.salidas[1].d }, "elegir una salida la deja como origen de lo próximo");
-      MZ.colocarEscalera(t, {});
+      MZ.placeStairs(t, {});
       igual([t.elementos[t.elementos.length - 1].tipo, t.salidas.length], ["escalera", 1], "la escalera gasta su salida y no sigue");
       // Niveles: unas escaleras que bajan llevan a otro plano, que empieza con la escalera de llegada.
       {
-        const dn = {}, n0 = MZ.nuevo(dn, "Cripta");
-        MZ.colocarSala(n0, { forma: "cuadrada", ancho: 2, salidas: 3 });
+        const dn = {}, n0 = MZ.createNew(dn, "Cripta");
+        MZ.placeRoom(n0, { forma: "cuadrada", ancho: 2, salidas: 3 });
         const antes = MZ.mark(dn);
-        MZ.colocarEscalera(n0, {});
+        MZ.placeStairs(n0, {});
         const e0 = n0.elementos[n0.elementos.length - 1], quedan = n0.salidas.length;
-        const r1 = MZ.cambiarNivel(dn, n0, -1), n1 = r1.mapa, l1 = n1.elementos[0];
+        const r1 = MZ.changeLevel(dn, n0, -1), n1 = r1.mapa, l1 = n1.elementos[0];
         const [ex, ey] = e0.celdas[0], ev = MZ.DIR[e0.d];
         igual([r1.nuevo, n1.nombre, n1.base, n1.nivel, MZ.state(dn).actual, n1.elementos.length, l1.tipo, n1.cursor, n1.salidas.length], [true, "Cripta · nivel −1", n0.id, -1, n1.id, 1, "escalera", { x: ex + ev[0], y: ey + ev[1], d: e0.d }, 1], "escaleras que bajan: plano nuevo del nivel −1 con la escalera de llegada y su salida hacia donde se iba (lo próximo va ahí)");
         igual([l1.celdas[0], l1.d, l1.etiqueta], [[ex, ey], e0.d, e0.etiqueta], "la llegada cae justo debajo de la escalera que se bajó y lleva su mismo nombre");
         igual([e0.conecta, l1.conecta, n0.salidas.length], [{ mapa: n1.id, el: l1.id }, { mapa: n0.id, el: e0.id }, quedan], "las dos escaleras quedan unidas y el nivel de arriba conserva sus salidas");
-        MZ.colocarSala(n1, { forma: "cuadrada", ancho: 2, salidas: 2 });
-        MZ.colocarEscalera(n1, {}, dn);
-        const e1 = n1.elementos[n1.elementos.length - 1], r2 = MZ.cambiarNivel(dn, n1, 1), l0 = n0.elementos[n0.elementos.length - 1];
+        MZ.placeRoom(n1, { forma: "cuadrada", ancho: 2, salidas: 2 });
+        MZ.placeStairs(n1, {}, dn);
+        const e1 = n1.elementos[n1.elementos.length - 1], r2 = MZ.changeLevel(dn, n1, 1), l0 = n0.elementos[n0.elementos.length - 1];
         igual([r2.mapa === n0, r2.nuevo, l0.tipo, l0.llegada, e1.etiqueta, l0.etiqueta, l0.superpone, MZ.state(dn).actual], [true, false, "escalera", true, "E2", "E2", false, n0.id], "subir al nivel de entrada: la escalera nueva sigue la numeración de toda la mazmorra (E2, no otra E1) y la llegada lleva su nombre, sin pisar nada");
-        igual([MZ.levels(dn, n1).map((m) => m.id), MZ.raiz(dn, n1) === n0], [[n0.id, n1.id], true], "los niveles de una mazmorra: el de entrada y los otros");
+        igual([MZ.levels(dn, n1).map((m) => m.id), MZ.root(dn, n1) === n0], [[n0.id, n1.id], true], "los niveles de una mazmorra: el de entrada y los otros");
         const cambio = MZ.diferencia(antes, dn);
         igual(MZ.deshacerCambio(dn, cambio) && [MZ.state(dn).mapas.length, n0.elementos.length], [1, 1], "deshacer la tirada saca la escalera, el plano del otro nivel y la llegada");
       }
       // «Tirar de nuevo» sobre una tirada que dibujó en el plano: se rehace en su lugar solo si después no se colocó nada más ahí.
       {
-        const dr = {}, mr = MZ.nuevo(dr, "Cripta");
-        MZ.colocarSala(mr, { forma: "cuadrada", ancho: 2, salidas: 2 });
+        const dr = {}, mr = MZ.createNew(dr, "Cripta");
+        MZ.placeRoom(mr, { forma: "cuadrada", ancho: 2, salidas: 2 });
         const m1 = MZ.mark(dr);
-        MZ.colocarSala(mr, { forma: "cuadrada", ancho: 2, salidas: 2 });
+        MZ.placeRoom(mr, { forma: "cuadrada", ancho: 2, salidas: 2 });
         const c1 = MZ.diferencia(m1, dr);
         igual([MZ.deshacible(dr, c1), MZ.deshacible(dr, null)], [true, false], "la última sala colocada se puede sacar para volver a tirarla");
         const m2 = MZ.mark(dr), cursor1 = JSON.stringify(mr.cursor);
-        MZ.colocarPasillo(mr, { largo: 2 });
+        MZ.placeCorridor(mr, { largo: 2 });
         const c2 = MZ.diferencia(m2, dr);
         igual([MZ.deshacible(dr, c1), MZ.deshacerCambio(dr, c1), mr.elementos.length], [false, false, 3], "con algo colocado después, la sala anterior ya no se saca (no se rompe lo de después)");
         igual([MZ.deshacerCambio(dr, c2), mr.elementos.length, JSON.stringify(mr.cursor)], [true, 2, cursor1], "sacar el último pasillo vuelve el plano a la salida desde donde se tiró");
         const m3 = MZ.mark(dr);
-        MZ.colocarPasillo(mr, { largo: 3 });
+        MZ.placeCorridor(mr, { largo: 3 });
         const c3 = MZ.diferencia(m3, dr);
         igual([MZ.deshacible(dr, c3), MZ.deshacerCambio(dr, c3), mr.elementos.length, JSON.stringify(mr.cursor)], [true, true, 2, cursor1], "lo que se tiró de nuevo también se puede volver a tirar (otra vez desde el mismo lugar)");
       }
       // Si debajo (o encima) de la escalera ya hay algo dibujado en el otro nivel, la llegada va al cuadrado libre más cercano.
       {
-        const dc = {}, a0 = MZ.nuevo(dc, "Pozo");
-        MZ.colocarSala(a0, { forma: "cuadrada", ancho: 3, salidas: 2 });   // ocupa x −1..1, y 0..2; sale por (0, 3)
-        MZ.colocarEscalera(a0, {}, dc);
-        const b1 = MZ.cambiarNivel(dc, a0, -1).mapa;
+        const dc = {}, a0 = MZ.createNew(dc, "Pozo");
+        MZ.placeRoom(a0, { forma: "cuadrada", ancho: 3, salidas: 2 });   // ocupa x −1..1, y 0..2; sale por (0, 3)
+        MZ.placeStairs(a0, {}, dc);
+        const b1 = MZ.changeLevel(dc, a0, -1).mapa;
         b1.cursor = { x: 0, y: 1, d: 2 };
-        MZ.colocarEscalera(b1, {}, dc);
-        MZ.cambiarNivel(dc, b1, 1);
+        MZ.placeStairs(b1, {}, dc);
+        MZ.changeLevel(dc, b1, 1);
         const ll = a0.elementos[a0.elementos.length - 1];
         igual([b1.elementos[0].celdas[0], ll.celdas[0], ll.etiqueta, ll.superpone], [[0, 3], [-2, 1], "E2", false], "la escalera de arriba cae dentro de una sala: la llegada va al lado, en lo libre más cercano");
       }
       // Pedido del jugador (2026-12-11): unas escaleras que no entran se vuelven a tirar. MZ.escaleraNoEntra dice por qué.
       {
-        const dq = {}, q0 = MZ.nuevo(dq, "Torre");
-        MZ.colocarSala(q0, { forma: "cuadrada", ancho: 5, salidas: 2 });   // ocupa x −2..2, y 0..4; sale por (0, 5) hacia abajo
-        igual(MZ.escaleraNoEntra(dq, q0, "baja"), "", "unas escaleras que bajan a un nivel que todavía no existe entran");
-        MZ.colocarEscalera(q0, { sentido: "baja" }, dq);
-        const q1 = MZ.cruzarEscaleras(dq, q0).mapa;
-        igual([MZ.trasEscaleras(q1), MZ.escaleraNoEntra(dq, q1, "sube"), MZ.escaleraNoEntra(dq, q1, "baja")], [true, "se acaban de cruzar otras escaleras", "se acaban de cruzar otras escaleras"], "justo después de cruzar unas escaleras no entran otras (se vuelve a tirar)");
-        igual([MZ.escaleraNoEntra(dq, q1, "sube", 2), MZ.escaleraNoEntra(dq, q1, "sube", 5)], ["hay otras escaleras muy cerca", ""], "al final de un pasillo largo sí entran; a pocos pasos de otras escaleras (bajar, subir y volver a bajar), no");
+        const dq = {}, q0 = MZ.createNew(dq, "Torre");
+        MZ.placeRoom(q0, { forma: "cuadrada", ancho: 5, salidas: 2 });   // ocupa x −2..2, y 0..4; sale por (0, 5) hacia abajo
+        igual(MZ.stairsDoNotFit(dq, q0, "baja"), "", "unas escaleras que bajan a un nivel que todavía no existe entran");
+        MZ.placeStairs(q0, { sentido: "baja" }, dq);
+        const q1 = MZ.crossStairs(dq, q0).mapa;
+        igual([MZ.trasEscaleras(q1), MZ.stairsDoNotFit(dq, q1, "sube"), MZ.stairsDoNotFit(dq, q1, "baja")], [true, "se acaban de cruzar otras escaleras", "se acaban de cruzar otras escaleras"], "justo después de cruzar unas escaleras no entran otras (se vuelve a tirar)");
+        igual([MZ.stairsDoNotFit(dq, q1, "sube", 2), MZ.stairsDoNotFit(dq, q1, "sube", 5)], ["hay otras escaleras muy cerca", ""], "al final de un pasillo largo sí entran; a pocos pasos de otras escaleras (bajar, subir y volver a bajar), no");
         // En el nivel −1, debajo de la sala de arriba: unas escaleras que suben caerían dentro de ella (la llegada está en (0, 5)).
         q1.cursor = { x: 0, y: 1, d: 2 };
         q1.salidas = [];
-        igual([MZ.escaleraNoEntra(dq, q1, "sube"), MZ.escaleraNoEntra(dq, q1, "baja")], ["en el nivel de arriba ya hay algo justo ahí", ""], "si arriba ese cuadrado está ocupado, las que suben no entran (las que bajan, sí)");
-        igual([MZ.escaleraNoEntra(dq, q1, "baja", 4), MZ.escaleraNoEntra(dq, q1, "baja", 5), MZ.escaleraNoEntra(dq, q1, "baja", 2, "izq")], ["ahí ya hay algo dibujado", "el pasillo choca con algo ya dibujado", ""],
+        igual([MZ.stairsDoNotFit(dq, q1, "sube"), MZ.stairsDoNotFit(dq, q1, "baja")], ["en el nivel de arriba ya hay algo justo ahí", ""], "si arriba ese cuadrado está ocupado, las que suben no entran (las que bajan, sí)");
+        igual([MZ.stairsDoNotFit(dq, q1, "baja", 4), MZ.stairsDoNotFit(dq, q1, "baja", 5), MZ.stairsDoNotFit(dq, q1, "baja", 2, "izq")], ["ahí ya hay algo dibujado", "el pasillo choca con algo ya dibujado", ""],
           "al final de un pasillo: el pasillo entero y el cuadrado de las escaleras (adelante o al costado) tienen que estar libres");
         // Si adelante de la llegada hay algo, sigue en el mismo cuadrado (alineada) y sale hacia un costado.
-        const dr = {}, r0 = MZ.nuevo(dr, "Sótano");
+        const dr = {}, r0 = MZ.createNew(dr, "Sótano");
         r0.cursor = { x: 0, y: 0, d: 2 };
-        MZ.colocarEscalera(r0, { sentido: "baja" }, dr);
-        const r1 = MZ.cruzarEscaleras(dr, r0).mapa;
+        MZ.placeStairs(r0, { sentido: "baja" }, dr);
+        const r1 = MZ.crossStairs(dr, r0).mapa;
         r0.cursor = { x: 5, y: -1, d: 0 };
-        MZ.colocarPasillo(r0, { largo: 1 });   // arriba ocupa (5, −1)
+        MZ.placeCorridor(r0, { largo: 1 });   // arriba ocupa (5, −1)
         r1.cursor = { x: 5, y: 0, d: 0 };
-        igual(MZ.escaleraNoEntra(dr, r1, "sube"), "", "unas escaleras que suben a (5, 0) entran aunque arriba, adelante, haya algo");
-        MZ.colocarEscalera(r1, { sentido: "sube" }, dr);
-        MZ.cruzarEscaleras(dr, r1);
+        igual(MZ.stairsDoNotFit(dr, r1, "sube"), "", "unas escaleras que suben a (5, 0) entran aunque arriba, adelante, haya algo");
+        MZ.placeStairs(r1, { sentido: "sube" }, dr);
+        MZ.crossStairs(dr, r1);
         const lq = r0.elementos[r0.elementos.length - 1];
         igual([lq.llegada, lq.celdas[0], lq.d, r0.cursor], [true, [5, 0], 1, { x: 6, y: 0, d: 1 }], "si adelante de la llegada hay algo, cae igual en su cuadrado (alineada) y sale hacia un costado");
       }
       // El mapa crece en medio de una tirada («Entrar en la casilla») y genera una mazmorra con su plano (y otro nivel):
       // eso no es de la tirada (no sale en su mensaje ni se borra al volver a tirarla); lo que dibuja la tirada, sí.
       {
-        const dg = {}, mio = MZ.nuevo(dg, "Mía");
+        const dg = {}, mio = MZ.createNew(dg, "Mía");
         const marca = MZ.mark(dg);
-        MZ.colocarSala(mio, { forma: "cuadrada", ancho: 2, salidas: 1 });
-        const antesGen = MZ.mark(dg), gen = MZ.nuevo(dg, "Tumba");
+        MZ.placeRoom(mio, { forma: "cuadrada", ancho: 2, salidas: 1 });
+        const antesGen = MZ.mark(dg), gen = MZ.createNew(dg, "Tumba");
         gen.generado = "lote1";
-        MZ.colocarEscalera(gen, {});
-        MZ.cambiarNivel(dg, gen, 1);
+        MZ.placeStairs(gen, {});
+        MZ.changeLevel(dg, gen, 1);
         MZ.absorber(marca, antesGen, dg);
         const c = MZ.diferencia(marca, dg);
         igual([c.creados, Object.keys(c.despues)], [[], [mio.id]], "lo que generó el mapa al crecer no es de la tirada");
         igual(MZ.deshacerCambio(dg, c) && [MZ.state(dg).mapas.length, mio.elementos.length], [3, 0], "volver a tirar saca solo lo de la tirada");
         // Partidas de antes del arreglo: a la tirada se le sacan esos planos al abrir la partida.
         const marca2 = MZ.mark(dg);
-        MZ.colocarSala(mio, { forma: "cuadrada", ancho: 2, salidas: 1 });
-        const gen2 = MZ.nuevo(dg, "Cueva");
+        MZ.placeRoom(mio, { forma: "cuadrada", ancho: 2, salidas: 1 });
+        const gen2 = MZ.createNew(dg, "Cueva");
         gen2.generado = "lote2";
-        MZ.colocarEscalera(gen2, {});
-        MZ.cambiarNivel(dg, gen2, -1);
+        MZ.placeStairs(gen2, {});
+        MZ.changeLevel(dg, gen2, -1);
         const vieja = { id: "e1", mazmorra: MZ.diferencia(marca2, dg) }, otra = { id: "e2", mazmorra: { actualAntes: null, creados: [gen2.id], pasos: {}, despues: { [gen2.id]: 2 }, desde: { [gen2.id]: 1 } } };
         dg.diario = [vieja, otra];
         igual([MZ.sacarGeneradosDeTiradas(dg), Object.keys(vieja.mazmorra.despues), vieja.mazmorra.creados, "mazmorra" in otra], [2, [mio.id], [], false], "al abrir la partida, a la tirada se le sacan los planos que generó el mapa (y si no queda nada, el cambio entero)");
         igual(MZ.sacarGeneradosDeTiradas({ diario: [{ mazmorra: { creados: ["mz1"], despues: { mz1: 1 } } }] }), 0, "sin mapas de mazmorra no toca nada");
         // Si lo último mencionado es la mazmorra y ya se está en otro de sus niveles, se sigue ahí.
-        const dl = {}, lugar = { id: "L1", nombre: "Torre" }, m0 = MZ.deLugar(dl, lugar, true);
-        MZ.sincronizar(dl, [lugar], () => true);
-        MZ.colocarEscalera(m0, {});
-        const m1 = MZ.cambiarNivel(dl, m0, 2).mapa;
+        const dl = {}, lugar = { id: "L1", nombre: "Torre" }, m0 = MZ.ofPlace(dl, lugar, true);
+        MZ.sync(dl, [lugar], () => true);
+        MZ.placeStairs(m0, {});
+        const m1 = MZ.changeLevel(dl, m0, 2).mapa;
         MZ.state(dl).visto = null;
-        MZ.sincronizar(dl, [lugar], () => true);
+        MZ.sync(dl, [lugar], () => true);
         igual([m1.nivel, m1.nombre, MZ.state(dl).actual], [2, "Torre · nivel +2", m1.id], "volver a mencionar la mazmorra no saca del nivel en el que se está");
       }
       // Pasillo con una puerta en la pared: lo próximo sale de esa puerta, no de adelante.
       {
-        const dp = {}, pl = MZ.nuevo(dp, "Lateral");
-        MZ.colocarPasillo(pl, { largo: 2, lado: "der", por_lado: true });
+        const dp = {}, pl = MZ.createNew(dp, "Lateral");
+        MZ.placeCorridor(pl, { largo: 2, lado: "der", por_lado: true });
         igual([pl.cursor, pl.salidas.length], [{ x: -1, y: 1, d: 3 }, 2], "pasillo con puerta a la derecha y por_lado: lo próximo sale de la derecha y lo de adelante queda pendiente");
         MZ.deshacer(pl);
-        MZ.colocarPasillo(pl, { largo: 2, lado: "der" });
+        MZ.placeCorridor(pl, { largo: 2, lado: "der" });
         igual(pl.cursor, { x: 0, y: 2, d: 2 }, "sin por_lado, sigue de frente");
       }
       // Los polígonos regulares tienen un lado plano contra la pared de entrada y llenan toda la caja.
@@ -2116,8 +2116,8 @@
       igual(planos, ["2/0.00/1.00/1.00", "2/0.00/1.00/1.00", "2/0.00/1.00/1.00"], "pentágono, hexágono y octógono: un lado plano en la entrada y tocan los bordes de la caja");
       igual([MZ.silueta("Circular").elipse, MZ.silueta("Pentagonal").puntos.length, MZ.silueta("de cueva irregular", 3).puntos.length], [true, 5, 14], "siluetas por forma");
       igual(MZ.remove(t, t.elementos[0].id) && t.elementos.length, 1, "quitar un elemento");
-      const g = MZ.nuevo(dd, "G");
-      const sg = MZ.colocarSala(g, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
+      const g = MZ.createNew(dd, "G");
+      const sg = MZ.placeRoom(g, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
       const antes = JSON.stringify(sg.celdas.map((c) => c.join(",")).sort());
       MZ.mover(g, sg.id, 2, 1);
       igual([sg.celdas[0], g.salidas[0].y, g.puertas[0].x, g.cursor.y], [[3, 1], 3, 2, 3], "mover una sala arrastra sus salidas, su puerta y el origen");
@@ -2129,66 +2129,66 @@
       // Reemplazar una tirada saca lo que dibujó (una sola vez), salvo que el mapa haya cambiado por otro lado después.
       const q2 = partidaDePrueba([]);
       const a0 = MZ.mark(q2.datos);
-      MZ.colocarSala(MZ.current(q2.datos, true), { forma: "cuadrada", ancho: 2 });
+      MZ.placeRoom(MZ.current(q2.datos, true), { forma: "cuadrada", ancho: 2 });
       const ch = MZ.diferencia(a0, q2.datos);
       igual([ch.creados.length, Object.values(ch.pasos)], [1, [1]], "una tirada que abre un mapa y coloca una sala: el cambio recuerda el mapa creado");
       const e1 = q2.anotar({ tipo: "jugada", texto: "sala", mazmorra: ch });
       q2.discard(e1.id);
       igual([q2.datos.mazmorras.mapas.length, q2.datos.mazmorras.actual], [0, null], "reemplazar esa tirada borra el mapa que había abierto");
-      const m5 = MZ.nuevo(q2.datos, "M");
+      const m5 = MZ.createNew(q2.datos, "M");
       const a1 = MZ.mark(q2.datos);
-      MZ.colocarSala(m5, { forma: "cuadrada", ancho: 2 });
-      MZ.colocarPasillo(m5, { largo: 2 });
+      MZ.placeRoom(m5, { forma: "cuadrada", ancho: 2 });
+      MZ.placeCorridor(m5, { largo: 2 });
       const ch2 = MZ.diferencia(a1, q2.datos);
       const e2 = q2.anotar({ tipo: "jugada", texto: "sala y pasillo", mazmorra: ch2 });
       q2.discard(e2.id);
       igual([m5.elementos.length, q2.datos.mazmorras.mapas.length, e2.mazmorra], [0, 1, undefined], "reemplazar una tirada que colocó dos cosas las saca a las dos y deja el mapa");
       const a2 = MZ.mark(q2.datos);
-      MZ.colocarSala(m5, { forma: "cuadrada", ancho: 2 });
+      MZ.placeRoom(m5, { forma: "cuadrada", ancho: 2 });
       const e3 = q2.anotar({ tipo: "jugada", texto: "sala", mazmorra: MZ.diferencia(a2, q2.datos) });
-      MZ.colocarPasillo(m5, { largo: 1 });
+      MZ.placeCorridor(m5, { largo: 1 });
       q2.discard(e3.id);
       igual(m5.elementos.length, 2, "si después se colocó otra cosa, reemplazar la primera tirada no toca el mapa");
       // Colocación sin choques: la sala se corre a lo largo de la pared, se aleja con un pasillo o, si no hay lugar, queda marcada.
       const bloque = (mapa, celdas) => mapa.elementos.push({ id: 900 + mapa.elementos.length, tipo: "sala", forma: "x", ancho: 1, alto: 1, d: 2, celdas, etiqueta: "X", superpone: false });
-      const ds = MZ.nuevo(dd, "Desliza");
+      const ds = MZ.createNew(dd, "Desliza");
       bloque(ds, [[1, 0], [2, 0], [1, 1], [2, 1]]);
-      const sd = MZ.colocarSala(ds, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
+      const sd = MZ.placeRoom(ds, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
       igual([sd.superpone, sd.celdas.map((c) => c[0]).sort((a, b) => a - b).filter((x, i, v) => v.indexOf(x) === i), ds.elementos.length], [false, [-2, -1, 0], 2], "una sala que chocaría se corre a lo largo de la pared (la puerta sigue pegada a ella) y no queda superpuesta");
       igual(sd.aviso.includes("corrió"), true, "y avisa que se corrió");
-      const dp = MZ.nuevo(dd, "Aleja");
+      const dp = MZ.createNew(dd, "Aleja");
       bloque(dp, [-3, -2, -1, 1, 2, 3].map((x) => [x, 1]));
-      const sp = MZ.colocarSala(dp, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
+      const sp = MZ.placeRoom(dp, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
       const conectores = dp.elementos.filter((e) => e.auto);
       igual([sp.superpone, conectores.length, conectores[0] && conectores[0].celdas.length], [false, 1, 2], "si no entra pegada a la puerta, se aleja con un pasillo corto hasta un lugar libre");
-      const dq = MZ.nuevo(dd, "Cerrada");
+      const dq = MZ.createNew(dd, "Cerrada");
       bloque(dq, Array.from({ length: 15 }, (_, i) => [i - 7, 0]).concat(Array.from({ length: 15 }, (_, i) => [i - 7, 1])));
       dq.cursor = { x: 0, y: -1, d: 2 };
-      igual(MZ.colocarSala(dq, { forma: "cuadrada", ancho: 2 }).superpone, true, "sin ningún lugar posible, la deja donde correspondía marcada como superpuesta");
-      const dc = MZ.nuevo(dd, "Pasillo");
+      igual(MZ.placeRoom(dq, { forma: "cuadrada", ancho: 2 }).superpone, true, "sin ningún lugar posible, la deja donde correspondía marcada como superpuesta");
+      const dc = MZ.createNew(dd, "Pasillo");
       bloque(dc, [[0, 3]]);
-      const pc = MZ.colocarPasillo(dc, { largo: 5, giro: "der" });
+      const pc = MZ.placeCorridor(dc, { largo: 5, giro: "der" });
       igual([pc.celdas.length, pc.aviso.includes("acortó"), dc.salidas.length], [3, true, 0], "un pasillo que choca se acorta hasta ahí, sin giro ni salida adelante");
       dc.cursor = { x: 0, y: 3, d: 2 };
       const hist = dc.historial.length;
-      igual([MZ.colocarPasillo(dc, { largo: 2 }), MZ.colocarEscalera(dc, {}), dc.historial.length], [null, null, hist], "un pasillo o escalera que empieza contra algo ya dibujado no se dibuja (y no deja un paso falso para deshacer)");
+      igual([MZ.placeCorridor(dc, { largo: 2 }), MZ.placeStairs(dc, {}), dc.historial.length], [null, null, hist], "un pasillo o escalera que empieza contra algo ya dibujado no se dibuja (y no deja un paso falso para deshacer)");
       igual(pc.choca, true, "el pasillo que se acortó queda marcado (`choca`): en el plano se une a lo que lo cortó");
       // Lo que sigue de frente a un pasillo es el mismo pasillo (pedido del jugador, 2026-12-11): un tramo más, con su nombre.
       {
-        const dt = MZ.nuevo(dd, "Tramos");
-        const a = MZ.colocarPasillo(dt, { largo: 1, lado: "der" });   // sigue de frente (abajo) y sale otro a un costado
-        const b = MZ.colocarPasillo(dt, { largo: 2, giro: "izq" });
-        const c = MZ.colocarPasillo(dt, { largo: 1 });
+        const dt = MZ.createNew(dd, "Tramos");
+        const a = MZ.placeCorridor(dt, { largo: 1, lado: "der" });   // sigue de frente (abajo) y sale otro a un costado
+        const b = MZ.placeCorridor(dt, { largo: 2, giro: "izq" });
+        const c = MZ.placeCorridor(dt, { largo: 1 });
         MZ.elegirOrigen(dt, dt.salidas.find((q) => q.de === a.id).id);
-        const d = MZ.colocarPasillo(dt, { largo: 1 });
+        const d = MZ.placeCorridor(dt, { largo: 1 });
         igual([a.etiqueta, b.etiqueta, b.sigue, c.etiqueta, c.sigue, d.etiqueta, d.sigue], ["P1", "P1", a.id, "P1", a.id, "P2", undefined], "un pasillo que sigue de frente a otro (aunque doble) es un tramo del mismo (P1); el que sale por un costado es otro (P2)");
         igual([MZ.primerTramo(dt, c) === a, MZ.primerTramo(dt, d) === d], [true, true], "primerTramo: el primer tramo de cada pasillo");
         MZ.remove(dt, a.id);
         igual(MZ.primerTramo(dt, c) === b, true, "si se borra el primer tramo, el primero pasa a ser el más viejo que queda");
-        const ds = MZ.nuevo(dd, "Tramo y sala");
-        MZ.colocarPasillo(ds, { largo: 1 });
+        const ds = MZ.createNew(dd, "Tramo y sala");
+        MZ.placeCorridor(ds, { largo: 1 });
         bloque(ds, [[-1, 1], [1, 1]]);   // la sala de 2 × 2 no entra pegada a la salida (0, 1): se aleja un cuadrado
-        const sa = MZ.colocarSala(ds, { forma: "cuadrada", ancho: 2 }), auto = ds.elementos.find((e) => e.auto);
+        const sa = MZ.placeRoom(ds, { forma: "cuadrada", ancho: 2 }), auto = ds.elementos.find((e) => e.auto);
         igual([sa.superpone, !!auto, auto && auto.etiqueta, auto && auto.sigue], [false, true, "P1", ds.elementos[0].id], "el pasillo corto que acerca una sala a su lugar también es un tramo del pasillo del que sale");
         // Planos de antes: al abrir la partida, los pasillos que siguen de frente a otro pasan a ser tramos suyos (los números no se corren).
         const dv = { mazmorras: { actual: "mz1", mapas: [{ id: "mz1", nombre: "Vieja", cursor: { x: 9, y: 9, d: 2 }, salidas: [], puertas: [], sig: 9, historial: [], elementos: [
@@ -2200,70 +2200,70 @@
         const mv = dv.mazmorras.mapas[0];
         igual([MZ.unirTramosViejos(dv), mv.elementos.map((e) => e.etiqueta), mv.elementos.map((e) => e.sigue)], [2, ["P1", "P1", "P1", "P4"], [undefined, 1, 1, undefined]], "plano viejo: los pasillos que siguen de frente a otro pasan a ser sus tramos (P4 sale de un costado: queda)");
         mv.cursor = { x: 0, y: 3, d: 2 };
-        igual([MZ.unirTramosViejos(dv), MZ.colocarPasillo(mv, { largo: 1, etiqueta: undefined }).etiqueta], [0, "P5"], "se hace una sola vez, y un pasillo nuevo toma el número que sigue al mayor (no repite P4)");
+        igual([MZ.unirTramosViejos(dv), MZ.placeCorridor(mv, { largo: 1, etiqueta: undefined }).etiqueta], [0, "P5"], "se hace una sola vez, y un pasillo nuevo toma el número que sigue al mayor (no repite P4)");
       }
       // Un pasillo que dobla (o abre un costado) justo contra algo ya dibujado llega ahí: se une a eso (antes, la salida se perdía).
       {
-        const dj = MZ.nuevo(dd, "Dobla contra un pasillo");
+        const dj = MZ.createNew(dd, "Dobla contra un pasillo");
         dj.elementos.push({ id: dj.sig++, tipo: "pasillo", celdas: [[1, 1], [1, 2]], d0: 2, d1: 2, etiqueta: "X", superpone: false });
-        const pj = MZ.colocarPasillo(dj, { largo: 2, giro: "izq" });
+        const pj = MZ.placeCorridor(dj, { largo: 2, giro: "izq" });
         const qj = dj.puertas.find((q) => q.x === 1 && q.y === 1);
         igual([dj.salidas.length, !!qj, qj && qj.d, qj && qj.abertura, qj && qj.de], [0, true, 3, true, pj.id], "dobla contra otro pasillo: se unen con una abertura (sin puerta), que se va si se borra el pasillo");
-        const dk = MZ.nuevo(dd, "Dobla contra una sala");
+        const dk = MZ.createNew(dd, "Dobla contra una sala");
         dk.elementos.push({ id: dk.sig++, tipo: "sala", forma: "cuadrada", ancho: 2, alto: 2, d: 2, celdas: [[1, 1], [2, 1], [1, 2], [2, 2]], etiqueta: "S9", superpone: false });
-        MZ.colocarPasillo(dk, { largo: 2, giro: "izq" });
+        MZ.placeCorridor(dk, { largo: 2, giro: "izq" });
         const qk = dk.puertas.find((q) => q.x === 1 && q.y === 1);
         igual([!!qk, qk && !!qk.abertura], [true, false], "dobla contra una sala: se unen con una puerta");
-        const dl = MZ.nuevo(dd, "Dobla contra escaleras");
+        const dl = MZ.createNew(dd, "Dobla contra escaleras");
         dl.elementos.push({ id: dl.sig++, tipo: "escalera", celdas: [[1, 1]], d: 2, etiqueta: "E9", superpone: false });
-        MZ.colocarPasillo(dl, { largo: 2, giro: "izq" });
+        MZ.placeCorridor(dl, { largo: 2, giro: "izq" });
         igual([dl.salidas.length, dl.puertas.length], [0, 0], "dobla contra unas escaleras: no se une (entraría por su costado): queda la pared");
         MZ.remove(dj, pj.id);
         igual(dj.puertas.some((q) => q.abertura), false, "al borrar el pasillo se va su abertura");
       }
       // Se respeta la puerta elegida: aunque haya otras salidas con lugar, la sala no cambia de puerta.
-      const da = MZ.nuevo(dd, "Misma puerta");
-      MZ.colocarSala(da, { forma: "rectangular", ancho: 3, alto: 2, salidas: 3 });
+      const da = MZ.createNew(dd, "Misma puerta");
+      MZ.placeRoom(da, { forma: "rectangular", ancho: 3, alto: 2, salidas: 3 });
       da.elementos.push({ id: 950, tipo: "sala", forma: "x", ancho: 1, alto: 1, d: 2, celdas: Array.from({ length: 17 }, (_, i) => i - 8).flatMap((x) => [2, 3, 4, 5, 6, 7, 8].map((y) => [x, y])), etiqueta: "X", superpone: false });
       const origenDa = JSON.stringify(da.cursor);
-      const so = MZ.colocarSala(da, { forma: "cuadrada", ancho: 2 });
+      const so = MZ.placeRoom(da, { forma: "cuadrada", ancho: 2 });
       igual([so.superpone, JSON.stringify(so.celdas.map((q) => q[1]).sort()[0]) >= "2", origenDa === JSON.stringify({ x: 0, y: 2, d: 2 })], [true, true, true], "si desde la puerta elegida no hay lugar, la sala queda ahí marcada como superpuesta (no se cambia de puerta)");
       // Salidas bien repartidas: una por pared y ninguna donde no hay lugar.
-      const dr = MZ.nuevo(dd, "Reparto");
-      MZ.colocarSala(dr, { forma: "cuadrada", ancho: 4, salidas: 4 });
+      const dr = MZ.createNew(dd, "Reparto");
+      MZ.placeRoom(dr, { forma: "cuadrada", ancho: 4, salidas: 4 });
       igual(dr.salidas.map((q) => q.d).sort(), [1, 2, 3], "una sala con 4 salidas (la de entrada y 3): una por pared");
-      const dw = MZ.nuevo(dd, "Pared tapada");
+      const dw = MZ.createNew(dd, "Pared tapada");
       dw.elementos.push({ id: 960, tipo: "sala", forma: "x", ancho: 1, alto: 1, d: 2, celdas: [-3, -4].flatMap((x) => [0, 1, 2, 3].map((y) => [x, y])), etiqueta: "X", superpone: false });
-      MZ.colocarSala(dw, { forma: "cuadrada", ancho: 4, salidas: 4 });
+      MZ.placeRoom(dw, { forma: "cuadrada", ancho: 4, salidas: 4 });
       igual([dw.salidas.length, dw.salidas.some((q) => q.d === 3)], [3, false], "las salidas no se dejan en una pared que da contra otra sala: se reparten en las otras");
       // Mover una salida a lo largo de su pared.
-      const dm = MZ.nuevo(dd, "Puerta");
-      const sm = MZ.colocarSala(dm, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
+      const dm = MZ.createNew(dd, "Puerta");
+      const sm = MZ.placeRoom(dm, { forma: "rectangular", ancho: 3, alto: 2, salidas: 2 });
       const idSalida = dm.salidas[0].id;
       igual([MZ.moverSalida(dm, idSalida, 1, 2), dm.salidas[0].x, dm.cursor.x], [true, 1, 1], "una salida se corre a otro cuadrado de la misma pared (y el origen la acompaña)");
       igual([MZ.moverSalida(dm, idSalida, 5, 2), MZ.moverSalida(dm, idSalida, 1, 3), sm.id > 0], [false, false, true], "no se puede correr una salida lejos de su pared");
       // Varias mazmorras: cada lugar tiene su mapa y las tiradas van al del último lugar mencionado.
       const q3 = partidaDePrueba([]).datos, stm = MZ.state(q3);
-      const mA = MZ.nuevo(q3, "Mina"), mB = MZ.nuevo(q3, "Cripta");
+      const mA = MZ.createNew(q3, "Mina"), mB = MZ.createNew(q3, "Cripta");
       const lA = { id: "a", nombre: "mina" }, lB = { id: "b", nombre: "Cripta" };
-      igual([MZ.sincronizar(q3, [lA]).id === mA.id, mA.lugar, stm.actual === mA.id], [true, "a", true], "al nombrar una mazmorra con mapa (por nombre) las tiradas pasan a su mapa y queda atado al lugar");
+      igual([MZ.sync(q3, [lA]).id === mA.id, mA.lugar, stm.actual === mA.id], [true, "a", true], "al nombrar una mazmorra con mapa (por nombre) las tiradas pasan a su mapa y queda atado al lugar");
       stm.actual = mB.id;
-      MZ.sincronizar(q3, [lA]);
+      MZ.sync(q3, [lA]);
       igual(stm.actual === mB.id, true, "si lo último mencionado no cambió, no vuelve a cambiar el mapa elegido");
-      MZ.sincronizar(q3, [lB]);
+      MZ.sync(q3, [lB]);
       igual([stm.actual === mB.id, mB.lugar], [true, "b"], "cambiar a otra mazmorra cambia de mapa");
-      igual([MZ.sincronizar(q3, [{ id: "z", nombre: "Taberna" }]), stm.actual === mB.id], [null, true], "un lugar sin mapa no cambia nada");
-      const lC = { id: "c", nombre: "Torre" }, mC = MZ.deLugar(q3, lC, true);
-      igual([mC.lugar, mC.nombre, MZ.deLugar(q3, lC, true) === mC, stm.mapas.length], ["c", "Torre", true, 3], "desde la ficha se abre (o se reusa) el mapa del lugar");
+      igual([MZ.sync(q3, [{ id: "z", nombre: "Taberna" }]), stm.actual === mB.id], [null, true], "un lugar sin mapa no cambia nada");
+      const lC = { id: "c", nombre: "Torre" }, mC = MZ.ofPlace(q3, lC, true);
+      igual([mC.lugar, mC.nombre, MZ.ofPlace(q3, lC, true) === mC, stm.mapas.length], ["c", "Torre", true, 3], "desde la ficha se abre (o se reusa) el mapa del lugar");
     }
 
     seccion("Mazmorra generada entera (Generar, Revelar)");
     {
       const MZ = N.mazmorra, dg = {};
-      const r = MZ.nuevo(dg, "Gen");
-      MZ.colocarSala(r, { forma: "cuadrada", ancho: 2, salidas: 3 });   // la entrada: una sala con 2 salidas sin usar
+      const r = MZ.createNew(dg, "Gen");
+      MZ.placeRoom(r, { forma: "cuadrada", ancho: 2, salidas: 3 });   // la entrada: una sala con 2 salidas sin usar
       let corridas = 0;
-      const res = await MZ.generar(dg, r, { salas: 5, correr: async (m) => { corridas++; MZ.colocarSala(m, { forma: "cuadrada", ancho: 2, salidas: 2 }); return { lineas: [{ tipo: "narrado", texto: "Una sala." }, { tipo: "ayuda", texto: "En el plano…" }], ofertas: corridas === 1 ? [{ intencion: "mz_pasa_algo", parametros: { probabilidad: "improbable" } }] : [] }; } });
+      const res = await MZ.generar(dg, r, { salas: 5, correr: async (m) => { corridas++; MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 2 }); return { lineas: [{ tipo: "narrado", texto: "Una sala." }, { tipo: "ayuda", texto: "En el plano…" }], ofertas: corridas === 1 ? [{ intencion: "mz_pasa_algo", parametros: { probabilidad: "improbable" } }] : [] }; } });
       const r1 = MZ.find(dg, r.id), todos = r1.elementos;
       igual([res.salas, todos.filter((e) => e.tipo === "sala").length, todos.some((e) => e.superpone), r1.salidas.length, r1.historial.length], [4, 5, false, 0, 0], "generar arma las salas que faltan (5 en total, contando la de entrada), sin superponer nada; lo que sobra queda cerrado y no se deshace de a pedazos");
       igual(await MZ.generar(dg, r1, { correr: async () => null }), null, "una mazmorra ya generada no se vuelve a generar");
@@ -2277,25 +2277,25 @@
       igual([MZ.vista(dg, r1).elementos.length, rv.grupo.visto, MZ.revelar(dg, r1, g1.id)], [1 + deG1, true, null], "revelar muestra lo de esa salida (una sola vez)");
       // Dónde estás (pedido del jugador, 2026-12-10): queda solo en lo último revelado; se cambia tocando algo ya visto, no algo oculto.
       const deG1ult = todos.filter((e) => e.g === g1.id && !e.auto).pop(), oculto1 = todos.find((e) => e.g && e.g !== g1.id);
-      igual([MZ.here(dg, r1), MZ.ponerAqui(dg, r1, oculto1.id), MZ.here(dg, r1)], [deG1ult.id, false, deG1ult.id], "«estás acá» queda en lo último que se reveló; no se puede poner en algo sin explorar");
+      igual([MZ.here(dg, r1), MZ.setHere(dg, r1, oculto1.id), MZ.here(dg, r1)], [deG1ult.id, false, deG1ult.id], "«estás acá» queda en lo último que se reveló; no se puede poner en algo sin explorar");
       r1.gen.ver = true;
-      igual([MZ.ponerAqui(dg, r1, oculto1.id), MZ.ponerAqui(dg, r1, todos[0].id), MZ.here(dg, r1), r1.aqui], [false, true, todos[0].id, { mapa: r1.id, el: todos[0].id }], "ni con «Revelar» se pone en lo no explorado; en algo ya visto, sí (se guarda en el nivel de entrada)");
+      igual([MZ.setHere(dg, r1, oculto1.id), MZ.setHere(dg, r1, todos[0].id), MZ.here(dg, r1), r1.aqui], [false, true, todos[0].id, { mapa: r1.id, el: todos[0].id }], "ni con «Revelar» se pone en lo no explorado; en algo ya visto, sí (se guarda en el nivel de entrada)");
       r1.gen.ver = false;
       {
-        const da = {}, ma = MZ.nuevo(da, "Aquí"), sa = MZ.colocarSala(ma, { forma: "cuadrada", ancho: 2, salidas: 1 });
+        const da = {}, ma = MZ.createNew(da, "Aquí"), sa = MZ.placeRoom(ma, { forma: "cuadrada", ancho: 2, salidas: 1 });
         igual(MZ.here(da, ma), null, "un plano sin «estás acá» no muestra nada");
-        MZ.ponerAqui(da, ma, sa.id);
-        const marcaA = MZ.mark(da), pa = MZ.colocarPasillo(ma, { largo: 2 });
-        MZ.ponerAqui(da, ma, pa.id);
+        MZ.setHere(da, ma, sa.id);
+        const marcaA = MZ.mark(da), pa = MZ.placeCorridor(ma, { largo: 2 });
+        MZ.setHere(da, ma, pa.id);
         const cambioA = MZ.diferencia(marcaA, da);
         igual([MZ.here(da, ma), MZ.deshacerCambio(da, cambioA), MZ.here(da, ma)], [pa.id, true, sa.id], "al deshacer una tirada, «estás acá» vuelve a donde estaba");
-        MZ.ponerAqui(da, ma, sa.id); MZ.colocarPasillo(ma, { largo: 1 }); const pb = ma.elementos[ma.elementos.length - 1]; MZ.ponerAqui(da, ma, pb.id); MZ.deshacer(ma);
+        MZ.setHere(da, ma, sa.id); MZ.placeCorridor(ma, { largo: 1 }); const pb = ma.elementos[ma.elementos.length - 1]; MZ.setHere(da, ma, pb.id); MZ.deshacer(ma);
         igual(MZ.here(da, ma), null, "si lo que marcaba se quitó del plano, no se muestra");
       }
       {
         // Puntos de interés ligados a una sala (pedido del jugador, 2026-12-16).
-        const dp = {}, mp = MZ.nuevo(dp, "Cueva", "L1"), s1 = MZ.colocarSala(mp, { forma: "cuadrada", ancho: 2, salidas: 1 });
-        const p1 = MZ.colocarPasillo(mp, { largo: 2 }), s2 = MZ.colocarSala(mp, { forma: "cuadrada", ancho: 2, salidas: 1 });
+        const dp = {}, mp = MZ.createNew(dp, "Cueva", "L1"), s1 = MZ.placeRoom(mp, { forma: "cuadrada", ancho: 2, salidas: 1 });
+        const p1 = MZ.placeCorridor(mp, { largo: 2 }), s2 = MZ.placeRoom(mp, { forma: "cuadrada", ancho: 2, salidas: 1 });
         igual([MZ.planoDeLugar(dp, "L1") === mp, MZ.planoDeLugar(dp, "otro"), MZ.puntoDe(dp, "P1")], [true, null, null], "el plano de un lugar; un lugar sin ligar no está en ninguna sala");
         MZ.ligarPunto(dp, "P1", mp.id, s1.id); MZ.ligarPunto(dp, "P2", mp.id, s1.id);
         igual([s1.puntos, MZ.puntoDe(dp, "P2").el.id], [["P1", "P2"], s1.id], "una sala puede tener varios puntos de interés");
@@ -2322,102 +2322,102 @@
       igual(MZ.vista(dg, r1).elementos.length, 1 + deG1, "«Ocultar» vuelve a esconder lo no explorado");
 
       // Si lo que sale no entra, se vuelve a tirar desde esa salida.
-      const dc = {}, rc = MZ.nuevo(dc, "Choque");
-      MZ.colocarPasillo(rc, { largo: 1 });
+      const dc = {}, rc = MZ.createNew(dc, "Choque");
+      MZ.placeCorridor(rc, { largo: 1 });
       const pared = []; for (let x = -20; x <= 20; x++) pared.push([x, 3]);
       rc.elementos.push({ id: rc.sig++, tipo: "pasillo", celdas: pared, d0: 1, d1: 1, etiqueta: "Pared", superpone: false });
       let intentos = 0;
-      await MZ.generar(dc, rc, { salas: 0, correr: async (m) => { intentos++; if (intentos < 3) MZ.colocarSala(m, { forma: "cuadrada", ancho: 10 }); else MZ.colocarPasillo(m, { largo: 1, ciego: true }); return { lineas: [] }; } });
+      await MZ.generar(dc, rc, { salas: 0, correr: async (m) => { intentos++; if (intentos < 3) MZ.placeRoom(m, { forma: "cuadrada", ancho: 10 }); else MZ.placeCorridor(m, { largo: 1, ciego: true }); return { lineas: [] }; } });
       const rc1 = MZ.find(dc, rc.id);
       igual([intentos, rc1.elementos.some((e) => e.superpone), rc1.elementos.filter((e) => e.g).map((e) => e.tipo)], [3, false, ["pasillo"]], "una sala que no entra se vuelve a tirar hasta que salga algo que entre");
 
       // Si una salida nunca sirve, se rehace también la tirada que la abrió.
-      const dp = {}, rp = MZ.nuevo(dp, "Padre");
+      const dp = {}, rp = MZ.createNew(dp, "Padre");
       let padre = 0, hijo = 0;
       await MZ.generar(dp, rp, { salas: 0, correr: async (m, s) => {
-        if (s.x === 0 && s.y === 0) { padre++; MZ.colocarPasillo(m, { largo: 1, ciego: padre > 1 }); return { lineas: [] }; }
+        if (s.x === 0 && s.y === 0) { padre++; MZ.placeCorridor(m, { largo: 1, ciego: padre > 1 }); return { lineas: [] }; }
         hijo++; return null;
       } });
       const rp1 = MZ.find(dp, rp.id);
       igual([padre, hijo, rp1.gen.grupos.length, rp1.elementos.length, rp1.salidas.length], [2, 4, 1, 1, 0], "un plano vacío empieza por la entrada; si lo que sigue no sale en 4 intentos, se rehace la tirada anterior");
 
       // Una salida que da justo contra algo ya dibujado se une con una puerta, sin tirar.
-      const du = {}, ru = MZ.nuevo(du, "Unir");
-      MZ.colocarPasillo(ru, { largo: 1 });
+      const du = {}, ru = MZ.createNew(du, "Unir");
+      MZ.placeCorridor(ru, { largo: 1 });
       ru.elementos.push({ id: ru.sig++, tipo: "sala", forma: "cuadrada", ancho: 2, alto: 1, d: 2, celdas: [[0, 1], [1, 1]], etiqueta: "S9", superpone: false });
       let tiradas = 0;
       await MZ.generar(du, ru, { salas: 0, correr: async () => { tiradas++; return null; } });
       const ru1 = MZ.find(du, ru.id);
       igual([tiradas, ru1.puertas.some((q) => q.x === 0 && q.y === 1 && q.d === 0), ru1.salidas.length], [0, true, 0], "un pasillo que termina justo antes de otra cosa se une a ella con una puerta");
       // …y si es otro pasillo, con una abertura (sin puerta).
-      const dv = {}, rw = MZ.nuevo(dv, "Unir pasillos");
-      MZ.colocarPasillo(rw, { largo: 1 });
+      const dv = {}, rw = MZ.createNew(dv, "Unir pasillos");
+      MZ.placeCorridor(rw, { largo: 1 });
       rw.elementos.push({ id: rw.sig++, tipo: "pasillo", celdas: [[-1, 1], [0, 1], [1, 1]], d0: 1, d1: 1, etiqueta: "P9", superpone: false });
       await MZ.generar(dv, rw, { salas: 0, correr: async () => null });
       igual(MZ.find(dv, rw.id).puertas.some((q) => q.x === 0 && q.y === 1 && q.d === 0 && q.abertura), true, "un pasillo que termina justo antes de otro pasillo se une a él con una abertura");
       // Un pasillo que se acortaría (choca) no entra: se vuelve a tirar (si no, el texto diría «sigue 15 m y se abre en T» y no).
-      const dz = {}, rz = MZ.nuevo(dz, "Sin acortar");
-      MZ.colocarPasillo(rz, { largo: 1 });
+      const dz = {}, rz = MZ.createNew(dz, "Sin acortar");
+      MZ.placeCorridor(rz, { largo: 1 });
       rz.elementos.push({ id: rz.sig++, tipo: "sala", forma: "cuadrada", ancho: 1, alto: 1, d: 2, celdas: [[0, 4]], etiqueta: "S9", superpone: false });
       let tiradasZ = 0;
-      await MZ.generar(dz, rz, { salas: 0, correr: async (m) => { tiradasZ++; MZ.colocarPasillo(m, tiradasZ === 1 ? { largo: 5, cruce: "T" } : { largo: 1, ciego: true }); return { lineas: [] }; } });
+      await MZ.generar(dz, rz, { salas: 0, correr: async (m) => { tiradasZ++; MZ.placeCorridor(m, tiradasZ === 1 ? { largo: 5, cruce: "T" } : { largo: 1, ciego: true }); return { lineas: [] }; } });
       const rz1 = MZ.find(dz, rz.id);
       igual([tiradasZ, rz1.elementos.some((e) => e.choca), rz1.elementos.filter((e) => e.g).map((e) => e.celdas.length)], [2, false, [1]], "al generar, un pasillo que choca y se acortaría se vuelve a tirar");
       // Una mazmorra que empieza con unas escaleras sin cruzar (la entrada «Unas escaleras bajan…»): lo primero que se genera es cruzarlas.
       {
-        const de = {}, re = MZ.nuevo(de, "Sótanos");
-        MZ.colocarEscalera(re, { sentido: "baja" }, de);
+        const de = {}, re = MZ.createNew(de, "Sótanos");
+        MZ.placeStairs(re, { sentido: "baja" }, de);
         let cruzo = 0;
-        const res = await MZ.generar(de, re, { salas: 1, correr: async (m) => { if (MZ.cruzarEscaleras(de, m)) cruzo++; MZ.colocarSala(MZ.current(de), { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
+        const res = await MZ.generar(de, re, { salas: 1, correr: async (m) => { if (MZ.crossStairs(de, m)) cruzo++; MZ.placeRoom(MZ.current(de), { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
         const r1 = MZ.find(de, re.id), niv = MZ.levels(de, r1), sv = MZ.vista(de, r1).salidas;
         igual([cruzo, res.salas, niv.length, r1.salidas.length, r1.puertas.length, sv.length, sv[0] && sv[0].grupo], [1, 1, 2, 0, 0, 1, 1], "unas escaleras de entrada sin cruzar: «Generar» las cruza y sigue en el otro nivel (antes no generaba nada); en el plano queda su salida sin explorar");
       }
       // Pasillos pegados de costado a otro (pedido del jugador, 2026-12-11): al generar no entran.
       {
         const pas = (m, celdas, d0, d1) => { const e = { id: m.sig++, tipo: "pasillo", celdas, d0, d1, etiqueta: "X", superpone: false }; m.elementos.push(e); return e; };
-        const dq = {}, mq = MZ.nuevo(dq, "Pegados");
+        const dq = {}, mq = MZ.createNew(dq, "Pegados");
         pas(mq, [[1, 0], [1, 1], [1, 2]], 2, 2);
-        const pq = MZ.colocarPasillo(mq, { largo: 3 });
-        const dr = {}, mr = MZ.nuevo(dr, "Punta");
+        const pq = MZ.placeCorridor(mq, { largo: 3 });
+        const dr = {}, mr = MZ.createNew(dr, "Punta");
         pas(mr, [[-1, 3], [0, 3], [1, 3]], 1, 1);
-        const pr = MZ.colocarPasillo(mr, { largo: 3, ciego: true });
-        const ds2 = {}, ms2 = MZ.nuevo(ds2, "Dobla y se une");
+        const pr = MZ.placeCorridor(mr, { largo: 3, ciego: true });
+        const ds2 = {}, ms2 = MZ.createNew(ds2, "Dobla y se une");
         pas(ms2, [[1, 1], [1, 2]], 2, 2);
-        const ps2 = MZ.colocarPasillo(ms2, { largo: 2, giro: "izq" });
+        const ps2 = MZ.placeCorridor(ms2, { largo: 2, giro: "izq" });
         igual([MZ.pegadoDeCostado(mq, [pq]), MZ.pegadoDeCostado(mr, [pr]), MZ.pegadoDeCostado(ms2, [ps2])], [true, false, false], "pegado de costado: dos pasillos que corren lado a lado sí; una punta contra el costado de otro o uno que dobla y se une a otro, no");
-        const dg2 = {}, rg2 = MZ.nuevo(dg2, "No pegar");
-        MZ.colocarPasillo(rg2, { largo: 1 });
+        const dg2 = {}, rg2 = MZ.createNew(dg2, "No pegar");
+        MZ.placeCorridor(rg2, { largo: 1 });
         pas(rg2, [[1, 2], [1, 3], [1, 4]], 2, 2);
         let tiradasP = 0;
-        await MZ.generar(dg2, rg2, { salas: 0, correr: async (m) => { tiradasP++; MZ.colocarPasillo(m, tiradasP === 1 ? { largo: 3, ciego: true } : { largo: 1, ciego: true }); return { lineas: [] }; } });
+        await MZ.generar(dg2, rg2, { salas: 0, correr: async (m) => { tiradasP++; MZ.placeCorridor(m, tiradasP === 1 ? { largo: 3, ciego: true } : { largo: 1, ciego: true }); return { lineas: [] }; } });
         igual([tiradasP, MZ.find(dg2, rg2.id).elementos.filter((e) => e.g).map((e) => e.celdas.length)], [2, [1]], "al generar, un pasillo que correría pegado de costado a otro se vuelve a tirar");
       }
       // Escaleras y niveles al generar (pedido del jugador, 2026-12-11): unas escaleras tienen que llevar a una sala en el nivel
       // al que llegan (lo de su lado se genera primero); no más de un nivel cada 10 salas; la única salida no se cierra por eso.
       {
-        const bajar = (d, m, extra) => { MZ.colocarEscalera(m, { sentido: "baja" }, d); MZ.cruzarEscaleras(d, m); extra(MZ.current(d)); };
+        const bajar = (d, m, extra) => { MZ.placeStairs(m, { sentido: "baja" }, d); MZ.crossStairs(d, m); extra(MZ.current(d)); };
         const salasDe = (d, r) => MZ.levels(d, MZ.find(d, r.id)).reduce((n, m) => n + m.elementos.filter((e) => e.tipo === "sala").length, 0);
         // Del otro lado, solo un pasillo sin salida: no entra, y se vuelve a tirar esa salida.
-        const da = {}, ra = MZ.nuevo(da, "Escaleras a nada");
+        const da = {}, ra = MZ.createNew(da, "Escaleras a nada");
         let na = 0;
-        await MZ.generar(da, ra, { salas: 0, correr: async (m) => { na++; if (na === 1) bajar(da, m, (o) => MZ.colocarPasillo(o, { largo: 1, ciego: true })); else MZ.colocarSala(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
+        await MZ.generar(da, ra, { salas: 0, correr: async (m) => { na++; if (na === 1) bajar(da, m, (o) => MZ.placeCorridor(o, { largo: 1, ciego: true })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
         igual([na, MZ.levels(da, MZ.find(da, ra.id)).length, salasDe(da, ra)], [2, 1, 1], "al generar, unas escaleras que del otro lado no llevan a ninguna sala se vuelven a tirar");
         // Lo del otro lado va primero (antes que otra salida más vieja de arriba), hasta que aparece una sala allá.
-        const db = {}, rb = MZ.nuevo(db, "Primero lo de abajo");
-        MZ.colocarSala(rb, { forma: "cuadrada", ancho: 2, salidas: 3 });
+        const db = {}, rb = MZ.createNew(db, "Primero lo de abajo");
+        MZ.placeRoom(rb, { forma: "cuadrada", ancho: 2, salidas: 3 });
         const dondeB = [];
         let nb = 0;
-        await MZ.generar(db, rb, { salas: 0, correr: async (m) => { nb++; dondeB.push(m.id === rb.id ? "arriba" : "abajo"); if (nb === 1) bajar(db, m, (o) => MZ.colocarPasillo(o, { largo: 1 })); else MZ.colocarSala(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
+        await MZ.generar(db, rb, { salas: 0, correr: async (m) => { nb++; dondeB.push(m.id === rb.id ? "arriba" : "abajo"); if (nb === 1) bajar(db, m, (o) => MZ.placeCorridor(o, { largo: 1 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
         igual([dondeB, MZ.levels(db, MZ.find(db, rb.id)).length, salasDe(db, rb)], [["arriba", "abajo", "arriba"], 2, 3], "al generar, lo que hay del otro lado de unas escaleras se genera antes que las otras salidas, y con una sala allá, entran");
         // Una mazmorra de 2 salas tiene un solo nivel: unas escaleras que abrirían otro se vuelven a tirar.
-        const dc = {}, rc = MZ.nuevo(dc, "Un nivel");
+        const dc = {}, rc = MZ.createNew(dc, "Un nivel");
         let nc = 0;
-        await MZ.generar(dc, rc, { salas: 2, correr: async (m) => { nc++; if (nc === 1) bajar(dc, m, (o) => MZ.colocarSala(o, { forma: "cuadrada", ancho: 2, salidas: 1 })); else MZ.colocarSala(m, { forma: "cuadrada", ancho: 2, salidas: nc === 2 ? 2 : 1 }); return { lineas: [] }; } });
+        await MZ.generar(dc, rc, { salas: 2, correr: async (m) => { nc++; if (nc === 1) bajar(dc, m, (o) => MZ.placeRoom(o, { forma: "cuadrada", ancho: 2, salidas: 1 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: nc === 2 ? 2 : 1 }); return { lineas: [] }; } });
         igual([nc, MZ.levels(dc, MZ.find(dc, rc.id)).length, salasDe(dc, rc)], [3, 1, 2], "al generar, no más de un nivel cada 10 salas: lo que abriría uno de más se vuelve a tirar");
         // (En colocarSala, «salidas» cuenta la puerta por la que se entra.) Si la única salida da siempre escaleras, después de 4 tiradas entran igual (si no, la mazmorra quedaría sin salas).
-        const dd = {}, rd = MZ.nuevo(dd, "Única salida");
+        const dd = {}, rd = MZ.createNew(dd, "Única salida");
         let nd = 0;
-        await MZ.generar(dd, rd, { salas: 2, correr: async (m) => { nd++; if (m.id === rd.id) bajar(dd, m, (o) => MZ.colocarSala(o, { forma: "cuadrada", ancho: 2, salidas: 2 })); else MZ.colocarSala(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
+        await MZ.generar(dd, rd, { salas: 2, correr: async (m) => { nd++; if (m.id === rd.id) bajar(dd, m, (o) => MZ.placeRoom(o, { forma: "cuadrada", ancho: 2, salidas: 2 })); else MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); return { lineas: [] }; } });
         igual([nd, MZ.levels(dd, MZ.find(dd, rd.id)).length, salasDe(dd, rd)], [6, 2, 2], "al generar, si la única salida no entra por el límite de niveles, después de 4 tiradas entra igual");
       }
 
@@ -2427,12 +2427,12 @@
       let choques = 0, conSalas = 0, aquiOculto = 0, desalineadas = 0, tras = 0, acortados = 0, otroNombre = 0, pegados = 0;
       for (let i = 0; i < 14; i++) {
         const tt = ["cueva", "mina", "cripta", "fortaleza", "cloacas", "torre"][i % 6];
-        const px = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mx = new N.Motor(cx, px, uiFalsa([]));
-        mx.planoActual = true;
-        await mx.ejecutar("mz_nueva", {});
-        const rid = MZ.state(px.datos).mapas[0].id, r0 = (await mx.ejecutar("mz_generar", { mz_tipo: tt })).resultado || {};
+        const px = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mx = new N.Engine(cx, px, uiFalsa([]));
+        mx.currentPlan = true;
+        await mx.execute("mz_nueva", {});
+        const rid = MZ.state(px.datos).mapas[0].id, r0 = (await mx.execute("mz_generar", { mz_tipo: tt })).resultado || {};
         await MZ.generar(px.datos, MZ.find(px.datos, rid), { salas: Number(r0.salas) || 0, foto: () => JSON.stringify(px.datos.valores), restaurar: (f) => { px.datos.valores = JSON.parse(f); },
-          correr: async (mp, s) => { const de = mp.elementos.find((e) => e.id === s.de); return { lineas: (await mx.ejecutar(de && de.tipo === "pasillo" ? "mz_pasillo" : "mz_tras_puerta", { mz_tipo: tt })).lineas }; } });
+          correr: async (mp, s) => { const de = mp.elementos.find((e) => e.id === s.de); return { lineas: (await mx.execute(de && de.tipo === "pasillo" ? "mz_pasillo" : "mz_tras_puerta", { mz_tipo: tt })).lineas }; } });
         const niv = MZ.levels(px.datos, MZ.find(px.datos, rid));
         for (const mp of niv) { const vistas = new Set(); for (const e of mp.elementos) { if (e.superpone) choques++; for (const [x, y] of e.celdas) { if (vistas.has(x + "," + y)) choques++; vistas.add(x + "," + y); } } }
         for (const mp of niv) for (const e of mp.elementos) {
@@ -2463,16 +2463,16 @@
         // porque Generar volvía a tirar el tamaño). Con «Mazmorra nueva»: el tamaño y la cantidad de salas quedan en el plano.
         let distintos = 0, sinTirar = 0, total = 0, malas = 0;
         for (let i = 0; i < 14; i++) {
-          const px = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mx = new N.Motor(cx, px, uiFalsa([]));
-          mx.planoActual = true;
-          await mx.ejecutar("mz_nueva", { anotar: "si" });
-          const rz = MZ.state(px.datos).mapas[0], g = await mx.ejecutar("mz_generar", {});
+          const px = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mx = new N.Engine(cx, px, uiFalsa([]));
+          mx.currentPlan = true;
+          await mx.execute("mz_nueva", { anotar: "si" });
+          const rz = MZ.state(px.datos).mapas[0], g = await mx.execute("mz_generar", {});
           if (Number(g.resultado.salas) !== Number(rz.datos.salas)) distintos++;
           if (g.lineas.filter((l) => /ya estaba: no se tira/.test(l.texto)).length === (Number(rz.datos.salas) > 0 ? 2 : 1)) sinTirar++;
           // Y la mazmorra generada tiene esa cantidad de salas (o menos, si no entraron).
           const rid = rz.id, tt = g.resultado.mz_tipo;
           await MZ.generar(px.datos, rz, { salas: Number(g.resultado.salas) || 0, foto: () => JSON.stringify(px.datos.valores), restaurar: (f) => { px.datos.valores = JSON.parse(f); },
-            correr: async (mp, s) => { const de = mp.elementos.find((e) => e.id === s.de); return { lineas: (await mx.ejecutar(de && de.tipo === "pasillo" ? "mz_pasillo" : "mz_tras_puerta", { mz_tipo: tt })).lineas }; } });
+            correr: async (mp, s) => { const de = mp.elementos.find((e) => e.id === s.de); return { lineas: (await mx.execute(de && de.tipo === "pasillo" ? "mz_pasillo" : "mz_tras_puerta", { mz_tipo: tt })).lineas }; } });
           const n = MZ.levels(px.datos, MZ.find(px.datos, rid)).reduce((k, mp) => k + mp.elementos.filter((e) => e.tipo === "sala").length, 0);
           if (Number(g.resultado.salas) > 0 && n > Number(g.resultado.salas)) malas++;
           total++;
@@ -2485,18 +2485,18 @@
           const conTipo = (t, d) => { const primeras = [t, d]; U.randomSource = (n) => (primeras.length ? primeras.shift() : 1 + Math.floor(Math.random() * n)); };
           const entre = (txt, n) => { const m = /\(de (\d+) a (\d+) salas\)/.exec(txt); return !!m && Number(m[1]) > 0 && n >= Number(m[1]) && n <= Number(m[2]); };
           for (let t = 1; t <= 6; t++) for (let d = 1; d <= 20; d++) {
-            const pa = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), ma = new N.Motor(cx, pa, uiFalsa([]));
+            const pa = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), ma = new N.Engine(cx, pa, uiFalsa([]));
             conTipo(t, d);
-            await ma.ejecutar("mz_nueva", { anotar: "si" });
+            await ma.execute("mz_nueva", { anotar: "si" });
             const ra = MZ.state(pa.datos).mapas[0];
             if (!(pa.value("mz_salas") > 0) || pa.value("mz_salas") !== Number(ra.datos.salas) || !entre(ra.resumen, Number(ra.datos.salas))) malasL.push("nueva " + t + "/" + d);
-            const pb = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mb = new N.Motor(cx, pb, uiFalsa([]));
+            const pb = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mb = new N.Engine(cx, pb, uiFalsa([]));
             conTipo(t, d);
-            const g0 = (await mb.ejecutar("mapa_mazmorra", {})).resultado;
+            const g0 = (await mb.execute("mapa_mazmorra", {})).resultado;
             const eb = pb.add("lugares", { nombre: g0.nombre, notas: g0.notas, campos: { tipo: "mazmorra", mz_tipo: g0.mz_tipo } });
-            MZ.nuevo(pb.datos, g0.nombre, eb.id);
-            mb.planoActual = true;
-            const gb = await mb.ejecutar("mz_generar", {});
+            MZ.createNew(pb.datos, g0.nombre, eb.id);
+            mb.currentPlan = true;
+            const gb = await mb.execute("mz_generar", {});
             if (!entre(g0.notas, Number(gb.resultado.salas))) malasL.push("mapa " + t + "/" + d);
             probadas++;
           }
@@ -2506,11 +2506,11 @@
         // Las del generador de mapas: el tamaño está en las notas de la ficha («Mazmorra: tipo. Tamaño»); se usa ese y se tira la cantidad.
         let fuera = 0, usado = 0;
         for (let i = 0; i < 10; i++) {
-          const px = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mx = new N.Motor(cx, px, uiFalsa([]));
+          const px = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mx = new N.Engine(cx, px, uiFalsa([]));
           const el = px.add("lugares", { nombre: "Cripta", notas: "Mazmorra: cripta. Tumba familiar (de 2 a 4 salas)\nCon algo anotado abajo.", campos: { tipo: "mazmorra", mz_tipo: "cripta" } });
-          MZ.nuevo(px.datos, "Cripta", el.id);
-          mx.planoActual = true;
-          const g = await mx.ejecutar("mz_generar", {}), n = Number(g.resultado.salas);
+          MZ.createNew(px.datos, "Cripta", el.id);
+          mx.currentPlan = true;
+          const g = await mx.execute("mz_generar", {}), n = Number(g.resultado.salas);
           if (!(n >= 2 && n <= 4)) fuera++;
           if (g.lineas.some((l) => /Tumba familiar \(de 2 a 4 salas\) \(ya estaba: no se tira\)/.test(l.texto))) usado++;
         }
@@ -2518,12 +2518,12 @@
         {
           // Partidas viejas: una mazmorra sin tipo se arma como Fortaleza en ruinas y conserva su tamaño y su límite, aunque la tabla ya no los tenga.
           const viejaCon = async (notas, salas) => {
-            const pv = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mv = new N.Motor(cx, pv, uiFalsa([]));
+            const pv = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mv = new N.Engine(cx, pv, uiFalsa([]));
             const ev = pv.add("lugares", { nombre: "Vieja", notas, campos: { tipo: "mazmorra", mz_tipo: "" } });
-            const mapaV = MZ.nuevo(pv.datos, "Vieja", ev.id);
+            const mapaV = MZ.createNew(pv.datos, "Vieja", ev.id);
             if (salas) mapaV.datos = { salas };
-            mv.planoActual = true;
-            const g = await mv.ejecutar("mz_generar", {});
+            mv.currentPlan = true;
+            const g = await mv.execute("mz_generar", {});
             return { g, mv, tiro: g.lineas.some((l) => /d20: /.test(l.texto)), salas: Number(g.resultado.salas) };
           };
           const v1 = await viejaCon("Mazmorra. Enorme (de 40 a 90 salas)", 51);
@@ -2532,19 +2532,19 @@
           for (let i = 0; i < 20; i++) { const v = await viejaCon("Mazmorra. Rara (de 7 a 9 salas)", 0); if (v.tiro || !(v.salas >= 7 && v.salas <= 9)) mal++; }
           igual(mal, 0, "partida vieja: un tamaño que ya no está en la tabla vale igual, y la cantidad sale entre lo que decía");
           const rv = [];
-          for (const id of ["mz_pasillo", "mz_sala", "mz_tras_puerta"]) rv.push((await v1.mv.ejecutar(id, { mz_tipo: "neutro" })).lineas.some((l) => /\(Fortaleza en ruinas\)/.test(l.texto)));
+          for (const id of ["mz_pasillo", "mz_sala", "mz_tras_puerta"]) rv.push((await v1.mv.execute(id, { mz_tipo: "neutro" })).lineas.some((l) => /\(Fortaleza en ruinas\)/.test(l.texto)));
           igual(rv, [true, true, true], "partida vieja: Pasillo, Sala y Tras una puerta tiran en la columna de la fortaleza");
         }
         {
           // Los cinco caminos por los que una mazmorra podía quedar sin límite (pedido del jugador, 2026-12-30). El límite se
           // guarda en cada mazmorra (`datos.salas` de su plano de entrada).
-          const nueva = () => { const pc = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]); return [pc, new N.Motor(cx, pc, uiFalsa([]))]; };
+          const nueva = () => { const pc = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]); return [pc, new N.Engine(cx, pc, uiFalsa([]))]; };
           const con = (pc, notas, tipo, dibujadas, extra) => {
             const el = pc.add("lugares", { nombre: "Honda", notas, campos: { tipo: "mazmorra", mz_tipo: tipo } });
-            const m = MZ.nuevo(pc.datos, "Honda", el.id);
+            const m = MZ.createNew(pc.datos, "Honda", el.id);
             for (let i = 0; i < dibujadas; i++) m.elementos.push({ id: m.sig++, tipo: "sala", etiqueta: "S" + (i + 1), celdas: [[i * 2, 50]] });
             Object.assign(m, extra || {});
-            pc.mencionar("lugares", "Honda", el.id);
+            pc.mention("lugares", "Honda", el.id);
             return [m, el];
           };
           const lim = (m) => Number((m.datos || {}).salas) || 0;
@@ -2553,23 +2553,23 @@
             const mal = [];
             for (const id of ["mz_sala", "mz_pasillo", "mz_tras_puerta"]) for (let i = 0; i < 6; i++) {
               const [pc, mc] = nueva(), [m] = con(pc, "Mazmorra: cripta. Catacumbas (de 12 a 21 salas)", "cripta", 1);
-              const g = await mc.ejecutar(id, {}), l1 = lim(m);
-              await mc.ejecutar("mz_sala", {});
+              const g = await mc.execute(id, {}), l1 = lim(m);
+              await mc.execute("mz_sala", {});
               if (!rango(m, 12, 21) || l1 !== lim(m) || pc.value("mz_salas") !== l1 || !g.lineas.some((l) => /^Cantidad de salas/.test(l.texto))) mal.push(id + " " + l1 + " " + lim(m));
             }
             igual(mal, [], "camino 1: una mazmorra del mapa, a mano, tira su límite con la primera tirada (entre lo que dice la ficha) y lo conserva");
-            const [pc, mc] = nueva(), mp = MZ.nuevo(pc.datos, "Del mapa");
-            mc.mapaFijo = mp;
-            await mc.ejecutar("mapa_mazmorra_entrada", { mz_tipo: "cripta" });
-            mc.mapaFijo = null;
+            const [pc, mc] = nueva(), mp = MZ.createNew(pc.datos, "Del mapa");
+            mc.fixedMap = mp;
+            await mc.execute("mapa_mazmorra_entrada", { mz_tipo: "cripta" });
+            mc.fixedMap = null;
             igual([lim(mp), pc.sinValor("mz_salas")], [0, true], "al dibujar la entrada desde el mapa todavía no se tira el límite: el panel dice «—»");
           }
           {
             const mal = [];
             for (const id of ["mz_sala", "mz_pasillo", "mz_tras_puerta", "mz_escaleras"]) for (const vacio of [true, false]) {
               const [pc, mc] = nueva();
-              if (vacio) MZ.nuevo(pc.datos, "");
-              await mc.ejecutar(id, { texto: "bajo" });
+              if (vacio) MZ.createNew(pc.datos, "");
+              await mc.execute(id, { texto: "bajo" });
               if (!(lim(MZ.state(pc.datos).mapas[0]) > 0)) mal.push(id + " " + vacio);
             }
             igual(mal, [], "camino 2: «Mapa nuevo», o tirar Sala, Pasillo, Tras una puerta o Escaleras sin mazmorra, también le da un límite");
@@ -2580,7 +2580,7 @@
             const mal = [], fichas = []; let chicas = 0;
             for (const [tipo, [a, b]] of Object.entries(grande)) for (const dib of [0, 1, 5, 6, 30, 90]) for (const id of ["mz_generar", "mz_sala"]) {
               const [pc, mc] = nueva(), [m, el] = con(pc, "Mazmorra: x. Sin límite\nMi nota", tipo === "fortaleza" ? "" : tipo, dib);
-              const antes = JSON.stringify(m.elementos), g = await mc.ejecutar(id, {});
+              const antes = JSON.stringify(m.elementos), g = await mc.execute(id, {});
               const tiro = g.lineas.some((l) => /^Tamaño de la mazmorra .* · d20: /.test(l.texto)), n = lim(m);
               if (tiro !== (dib <= 5) || (dib && n < dib + 1) || (dib > 5 && !(n >= Math.max(a, dib + 1) && n <= Math.max(b, dib + 6)))) mal.push([tipo, dib, id, n]);
               if (JSON.stringify(m.elementos.slice(0, dib)) !== antes) mal.push([tipo, dib, id, "cambió lo dibujado"]);
@@ -2591,7 +2591,7 @@
             igual([fichas, chicas > 10], [[], true], "en la ficha, el tamaño nuevo reemplaza a «Sin límite» y lo demás queda igual");
             const [pc, mc] = nueva(), [m] = con(pc, "Mazmorra: cueva. Sin límite", "cueva", 5);
             U.randomSource = ((q) => () => (q.length ? q.shift() : 1))([1, 1, 6]);   // Un par de grutas, 1d3 + 2 = 3; 1d6: 6
-            await mc.ejecutar("mz_generar", {});
+            await mc.execute("mz_generar", {});
             U.randomSource = null;
             igual(lim(m), 11, "con 5 salas dibujadas y un tamaño de 3, el límite es 5 + 1d6");
           }
@@ -2599,41 +2599,41 @@
             const mal = [];
             for (const [dib, a, b] of [[2, 3, 76], [8, 46, 76]]) for (const id of ["mz_generar", "mz_pasillo"]) {
               const [pc, mc] = nueva(), [m] = con(pc, "", "cueva", dib, { datos: { salas: 0 }, resumen: "Tipo: Cueva · Tamaño: Sin límite" });
-              await mc.ejecutar(id, {});
+              await mc.execute(id, {});
               if (!rango(m, a, b) || /Sin límite/.test(m.resumen)) mal.push([dib, id, lim(m), m.resumen]);
             }
             igual(mal, [], "camino 4: un plano que guardó «Sin límite» recibe uno, y la línea bajo su nombre dice el tamaño nuevo");
           }
           {
             const [pc, mc] = nueva(), def = cx.estado.valores.mz_salas;
-            await mc.ejecutar("mz_nueva", {});
-            for (let i = 0; i < 100; i++) pc.fijarValor("mz_salas", pc.value("mz_salas", def) - 1, def);
+            await mc.execute("mz_nueva", {});
+            for (let i = 0; i < 100; i++) pc.setValue("mz_salas", pc.value("mz_salas", def) - 1, def);
             igual([pc.value("mz_salas"), lim(MZ.state(pc.datos).mapas[0])], [1, 1], "camino 5: en el panel, las salas de la mazmorra no bajan de 1");
           }
           {
             // Dos mazmorras en la misma partida: cada una con su límite y su cuenta (antes la segunda le cambiaba el límite a la primera).
             const [pc, mc] = nueva();
-            await mc.ejecutar("mz_nueva", { anotar: "si" });
+            await mc.execute("mz_nueva", { anotar: "si" });
             const a = MZ.state(pc.datos).mapas[0], elA = pc.list("lugares").find((x) => x.id === a.lugar) || pc.list("lugares")[0];
-            pc.fijarValor("mz_salas", 40, cx.estado.valores.mz_salas); pc.fijarValor("mz_vistas", 3, cx.estado.valores.mz_vistas);
+            pc.setValue("mz_salas", 40, cx.estado.valores.mz_salas); pc.setValue("mz_vistas", 3, cx.estado.valores.mz_vistas);
             const [b, elB] = con(pc, "Mazmorra: cripta. Tumba familiar (de 2 a 4 salas)", "cripta", 1);
             const enB = pc.sinValor("mz_salas");
-            await mc.ejecutar("mz_sala", {});
+            await mc.execute("mz_sala", {});
             const lb = lim(b), vb = pc.value("mz_vistas");
-            pc.mencionar("lugares", elA.nombre, elA.id);
+            pc.mention("lugares", elA.nombre, elA.id);
             const vuelta = [pc.value("mz_salas"), pc.value("mz_vistas")];
-            await mc.ejecutar("mz_sala", {});
+            await mc.execute("mz_sala", {});
             const despues = [pc.value("mz_salas"), pc.value("mz_vistas") > 3, lim(a), lim(b) === lb];
-            pc.mencionar("lugares", elB.nombre, elB.id);
+            pc.mention("lugares", elB.nombre, elB.id);
             igual([enB, lb >= 2 && lb <= 4, vb >= 2, vuelta, despues, pc.value("mz_salas") === lb, pc.value("mz_vistas") === vb], [true, true, true, [40, 3], [40, true, 40, true], true, true], "dos mazmorras en la misma partida no comparten el límite ni las salas vistas");
-            await mc.ejecutar("mz_nueva", { anotar: "si" });
+            await mc.execute("mz_nueva", { anotar: "si" });
             igual([lim(a), lim(b), pc.datos.valores.mz_salas], [40, lb, undefined], "empezar otra tampoco cambia el de las demás");
           }
           {
             // Borrar las notas de la ficha antes de la primera tirada no cambia el tamaño.
             const [pc, mc] = nueva(), [m, el] = con(pc, "Mazmorra: cripta. Catacumbas (de 12 a 21 salas)", "cripta", 1);
-            pc.editar("lugares", el.id, { notas: "" });
-            const g = await mc.ejecutar("mz_generar", {});
+            pc.edit("lugares", el.id, { notas: "" });
+            const g = await mc.execute("mz_generar", {});
             igual([rango(m, 12, 21), g.lineas.some((l) => /d20: /.test(l.texto))], [true, false], "si se borran las notas de la ficha, «Generar» usa el tamaño que decían");
           }
           {
@@ -2641,31 +2641,31 @@
             const pasar = async (valor, notas) => {
               const [pc] = nueva(), [m] = con(pc, notas, "cripta", 2);
               pc.datos.valores.mz_salas = valor;
-              await new N.Motor(cx, pc, uiFalsa([])).ejecutar("mz_generar", {});
+              await new N.Engine(cx, pc, uiFalsa([])).execute("mz_generar", {});
               return lim(m);
             };
             const otra = await pasar(60, "Mazmorra: cripta. Catacumbas (de 12 a 21 salas)");
             igual([await pasar(17, "Mazmorra: cripta. Catacumbas (de 12 a 21 salas)"), otra >= 12 && otra <= 21, await pasar(33, "")], [17, true, 33], "partida de antes: conserva el límite que tenía; si era de otra mazmorra, no");
             const [pc] = nueva(), [m] = con(pc, "Mazmorra: cueva. Sin límite", "cueva", 9, { gen: { grupos: [] } });
-            const mg = new N.Motor(cx, pc, uiFalsa([]));
+            const mg = new N.Engine(cx, pc, uiFalsa([]));
             igual([lim(m), !!mg], [9, true], "una mazmorra «Sin límite» ya generada entera queda con las salas que tiene");
           }
         }
         // Si lo que dice la ficha no es un tamaño de la tabla, se tira como siempre.
-        const py = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), my = new N.Motor(cx, py, uiFalsa([]));
+        const py = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), my = new N.Engine(cx, py, uiFalsa([]));
         const ey = py.add("lugares", { nombre: "Cueva", notas: "Mazmorra: cueva. Cambié esto a mano", campos: { tipo: "mazmorra", mz_tipo: "cueva" } });
-        MZ.nuevo(py.datos, "Cueva", ey.id);
-        my.planoActual = true;
-        const gy = await my.ejecutar("mz_generar", {});
+        MZ.createNew(py.datos, "Cueva", ey.id);
+        my.currentPlan = true;
+        const gy = await my.execute("mz_generar", {});
         igual(gy.lineas.some((l) => /^Tamaño de la mazmorra \(Cueva\) · d20: \d+ → /.test(l.texto)), true, "si la ficha no dice un tamaño de la tabla, «Generar» lo tira");
       }
       {
         // Una tirada de verdad (sin «Generar») deja «estás acá» en lo último que dibujó; reemplazarla lo vuelve atrás.
-        const pz = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mz = new N.Motor(cx, pz, uiFalsa([]));
-        mz.planoActual = true;
-        await mz.ejecutar("mz_nueva", {});
+        const pz = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mz = new N.Engine(cx, pz, uiFalsa([]));
+        mz.currentPlan = true;
+        await mz.execute("mz_nueva", {});
         const antesZ = MZ.mark(pz.datos), aquiAntesZ = MZ.here(pz.datos, MZ.current(pz.datos));
-        await mz.ejecutar("mz_tras_puerta", { mz_tipo: "neutro" });
+        await mz.execute("mz_tras_puerta", { mz_tipo: "neutro" });
         const az = MZ.current(pz.datos), idz = MZ.here(pz.datos, az), elz = idz && az.elementos.find((e) => e.id === idz);
         igual([!!elz, !!elz && !elz.auto, !!elz && elz.id >= (antesZ.sigs[az.id] || 1)], [true, true, true], "una tirada en el plano deja «estás acá» en algo que dibujó ella");
         const chz = MZ.diferencia(antesZ, pz.datos);
@@ -2674,8 +2674,8 @@
       }
       {
         // Piezas a mano (pedido del jugador, 2026-12-13): elegir una pieza y tocar el plano; +x −x +y −y con el candado abierto.
-        const dp = {}, mp = MZ.nuevo(dp, "Piezas"), M2caja = (mz, e) => { const b = mz.caja(e); return [b.w, b.h]; };
-        MZ.colocarSala(mp, { forma: "cuadrada", ancho: 2, salidas: 2 });
+        const dp = {}, mp = MZ.createNew(dp, "Piezas"), M2caja = (mz, e) => { const b = mz.caja(e); return [b.w, b.h]; };
+        MZ.placeRoom(mp, { forma: "cuadrada", ancho: 2, salidas: 2 });
         const cur0 = Object.assign({}, mp.cursor), sal0 = mp.salidas.find((s) => s.x === cur0.x && s.y === cur0.y);
         const rs = MZ.colocarPieza(dp, mp, { tipo: "sala", forma: "circular" }, 10, 10);
         igual([rs.el && rs.el.forma, rs.el && M2caja(MZ, rs.el), rs.el && rs.el.celdas[0], rs.el && rs.el.movido, mp.cursor], ["circular", [3, 3], [9, 9], true, cur0], "una sala suelta: de 3 × 3, centrada en lo tocado, y la próxima tirada sigue saliendo de donde salía");
@@ -2689,7 +2689,7 @@
         igual([rq.puerta && [rq.puerta.x, rq.puerta.y, rq.puerta.d], MZ.colocarPieza(dp, mp, { tipo: "puerta" }, 12, 10, 3).error ? "ya" : ""], [[11, 10, 1], "ya"], "una puerta en el borde tocado (y no dos en el mismo borde, se toque de un lado o del otro)");
         {
           // Elegir una puerta ya puesta (pedido del jugador, 2026-12-13): correrla por su pared, hacerla secreta, sin hoja o quitarla.
-          const dq = {}, mq = MZ.nuevo(dq, "Puertas");
+          const dq = {}, mq = MZ.createNew(dq, "Puertas");
           const sa = MZ.colocarPieza(dq, mq, { tipo: "sala", forma: "cuadrada" }, 10, 10).el;   // 3 × 3, de (9, 9) a (11, 11)
           MZ.colocarPieza(dq, mq, { tipo: "puerta" }, 11, 10, 1);
           igual([!!MZ.puertaEn(mq, 12, 10, 3), MZ.ladosPuerta(mq, MZ.puertaEn(mq, 11, 10, 1)).map((e) => e && e.id)], [true, [sa.id, null]], "la puerta se encuentra desde los dos lados; de un lado la sala, del otro nada");
@@ -2721,35 +2721,35 @@
       {
         // Pasaje escondido (pedido del jugador, 2026-12-12): si el contenido de una sala o un pasillo dice «pasaje escondido», el
         // plano suma una salida secreta (de otro color) en una pared libre; al usarla, su puerta también queda secreta.
-        const ds = {}, ms = MZ.nuevo(ds, "Secreta"), ss = MZ.colocarSala(ms, { forma: "cuadrada", ancho: 3, salidas: 2 });
-        const curS = Object.assign({}, ms.cursor), sec = MZ.colocarSecreta(ms);
+        const ds = {}, ms = MZ.createNew(ds, "Secreta"), ss = MZ.placeRoom(ms, { forma: "cuadrada", ancho: 3, salidas: 2 });
+        const curS = Object.assign({}, ms.cursor), sec = MZ.placeSecret(ms);
         igual([sec && { x: sec.x, y: sec.y, d: sec.d, de: sec.de, secreta: sec.secreta }, ms.cursor, ms.salidas.length],
           [{ x: 2, y: 1, d: 1, de: ss.id, secreta: true }, curS, 2], "la salida secreta va en el medio de la pared más lejos de la entrada y de la otra salida; lo próximo sigue saliendo de donde salía");
         MZ.elegirOrigen(ms, sec.id);
-        const ps = MZ.colocarPasillo(ms, { largo: 2 }), qs = ms.puertas.find((q) => q.x === 2 && q.y === 1);
+        const ps = MZ.placeCorridor(ms, { largo: 2 }), qs = ms.puertas.find((q) => q.x === 2 && q.y === 1);
         igual([!!ps, qs && qs.d, qs && qs.secreta, qs && !qs.abertura, ms.salidas.some((x) => x.secreta)], [true, 3, true, true, false], "al usarla, la puerta de ese borde queda secreta (con hoja, aunque dé a un pasillo)");
-        const mc = MZ.nuevo(ds, "Ciego");
-        MZ.colocarPasillo(mc, { largo: 2, ciego: true });
-        MZ.colocarSecreta(mc);
+        const mc = MZ.createNew(ds, "Ciego");
+        MZ.placeCorridor(mc, { largo: 2, ciego: true });
+        MZ.placeSecret(mc);
         igual([mc.cursor, mc.salidas.length], [{ x: 0, y: 2, d: 2 }, 1], "en un pasillo sin salida, el pasaje secreto va al fondo y lo próximo sale de ahí");
         // Con el paquete: el 97-100 del contenido de la sala (d100).
-        const pq = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mq = new N.Motor(cx, pq, uiFalsa([]));
-        mq.planoActual = true;
-        MZ.nuevo(pq.datos, "Con paquete").datos = { salas: 10 };
+        const pq = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), mq = new N.Engine(cx, pq, uiFalsa([]));
+        mq.currentPlan = true;
+        MZ.createNew(pq.datos, "Con paquete").datos = { salas: 10 };
         secuencia([18, 2, 4, 100]);
-        const rq = await mq.ejecutar("mz_sala", { mz_tipo: "neutro" });
+        const rq = await mq.execute("mz_sala", { mz_tipo: "neutro" });
         const mpq = MZ.current(pq.datos);
         igual([rq.lineas.some((l) => /pasaje escondido/.test(l.texto)), mpq.salidas.filter((x) => x.secreta).length], [true, 1], "«Una pared suena hueca: hay un pasaje escondido» suma la salida secreta en el plano");
         secuencia([18, 2, 4, 1]);
-        await mq.ejecutar("mz_sala", { mz_tipo: "neutro" });
+        await mq.execute("mz_sala", { mz_tipo: "neutro" });
         igual(MZ.current(pq.datos).salidas.filter((x) => x.secreta).length, 1, "otro contenido no suma ninguna");
         U.randomSource = null;   // dados de verdad otra vez
         // «Generar»: lo de detrás del pasaje secreto se genera enseguida (si no, al llegar a las salas previstas se cerraba) y su
         // salida y su puerta quedan secretas también en lo generado.
-        const dg2 = {}, rg = MZ.nuevo(dg2, "Gen secreta");
-        MZ.colocarSala(rg, { forma: "cuadrada", ancho: 2, salidas: 2 });
+        const dg2 = {}, rg = MZ.createNew(dg2, "Gen secreta");
+        MZ.placeRoom(rg, { forma: "cuadrada", ancho: 2, salidas: 2 });
         let ng = 0;
-        await MZ.generar(dg2, rg, { salas: 3, correr: async (m) => { ng++; MZ.colocarSala(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); if (ng === 1) MZ.colocarSecreta(m); return { lineas: [] }; } });
+        await MZ.generar(dg2, rg, { salas: 3, correr: async (m) => { ng++; MZ.placeRoom(m, { forma: "cuadrada", ancho: 2, salidas: 1 }); if (ng === 1) MZ.placeSecret(m); return { lineas: [] }; } });
         const rg1 = MZ.find(dg2, rg.id), gs = rg1.gen.grupos;
         igual([gs.length, gs.map((g) => !!g.secreta), rg1.puertas.filter((q) => q.secreta).map((q) => q.g)], [2, [false, true], [2]], "al generar, la sala de detrás del pasaje secreto sale enseguida y su puerta queda secreta");
         const vs0 = MZ.vista(dg2, rg1).salidas.filter((x) => x.secreta).length;
@@ -2760,19 +2760,19 @@
       {
         // Dos mazmorras con el mismo nombre (bug del jugador, 2026-12-10: «Tras una puerta» en una Mina dibujó la sala en otra
         // Mina). Desde la ficha de la segunda, la tirada va a su plano y no al de la primera que se llama igual.
-        const pd = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), md = new N.Motor(cx, pd, uiFalsa([]));
+        const pd = partidaDePrueba(["basico", "exploracion", "palabras", "pnj"]), md = new N.Engine(cx, pd, uiFalsa([]));
         const l1 = pd.add("lugares", { nombre: "Mina", campos: { tipo: "mazmorra" } }), l2 = pd.add("lugares", { nombre: "Mina", campos: { tipo: "mazmorra" } });
-        const m1 = MZ.deLugar(pd.datos, l1, true), m2 = MZ.deLugar(pd.datos, l2, true);
-        MZ.colocarPasillo(m1, { largo: 2 });
-        MZ.colocarPasillo(m2, { largo: 1 });
+        const m1 = MZ.ofPlace(pd.datos, l1, true), m2 = MZ.ofPlace(pd.datos, l2, true);
+        MZ.placeCorridor(m1, { largo: 2 });
+        MZ.placeCorridor(m2, { largo: 1 });
         const n1 = m1.elementos.length, n2 = m2.elementos.length;
-        pd.mencionar("lugares", pd.uniqueName("lugares", l2), l2.id);   // lo que hace un botón de la ficha de la segunda
-        await md.ejecutar("mz_tras_puerta", { mz_tipo: "mina" });
+        pd.mention("lugares", pd.uniqueName("lugares", l2), l2.id);   // lo que hace un botón de la ficha de la segunda
+        await md.execute("mz_tras_puerta", { mz_tipo: "mina" });
         igual([MZ.find(pd.datos, m1.id).elementos.length === n1, MZ.find(pd.datos, m2.id).elementos.length > n2], [true, true], "dos mazmorras con el mismo nombre: la tirada lanzada desde la ficha de una va a su plano, no al de la otra");
         igual([pd.find("lugares", "Mina") === l2, pd.last("lugares") === l2], [true, true], "con dos que se llaman igual, nombrarlo es hablar del último mencionado");
-        pd.mencionar("lugares", "mina");
+        pd.mention("lugares", "mina");
         igual(pd.last("lugares") === l2, true, "nombrarlo otra vez por su nombre (sin decir cuál) sigue en el mismo");
-        pd.mencionar("lugares", "Otra cosa");
+        pd.mention("lugares", "Otra cosa");
         igual([pd.datos.ultimosId.lugares, pd.find("lugares", "Mina") === l1], [undefined, true], "al mencionar otro nombre se olvida cuál era: sin saberlo, vale el primero con ese nombre");
       }
       // El aspecto del plano (pedido del jugador, 2026-12-10): el paquete dice qué estilo de dibujo va con cada tipo.
@@ -2781,10 +2781,10 @@
     }
 
     seccion("Mazmorra");
-    const m2 = new N.Motor(c, p, uiFalsa([]));
+    const m2 = new N.Engine(c, p, uiFalsa([]));
     // Cueva (d6: 1), red de cavernas (d20: 12 → 2d4+4 = 10), la entrada da a una caverna (d10: 8): caverna 1d6+1 (d20: 6; 1d6: 4), 3 salidas, contenido: un peligro (d100: 70), dos palabras de Mazmorras (1, 2).
     secuencia([1, 12, 2, 4, 8, 6, 4, 3, 70, 1, 2]);
-    r = await m2.ejecutar("mz_nueva", {});
+    r = await m2.execute("mz_nueva", {});
     igual([p.value("mz_salas"), p.value("mz_vistas")], [10, 1], "red de cavernas: 2d4+4 = 10 salas; entrar en la primera la cuenta");
     igual(r.lineas.map((l) => l.texto).slice(0, 2), ["Tipo de mazmorra · d6: 1 → Cueva", "Tamaño de la mazmorra (Cueva) · d20: 12 → Red de cavernas (de 6 a 12 salas)"], "mazmorra nueva: primero el tipo y después el tamaño, que depende del tipo");
     igual(r.lineas.map((l) => l.texto).find((t) => t.startsWith("Cantidad de salas")), "Cantidad de salas · 2d4+4: 6 + 4 → 10 salas", "mazmorra nueva: en las tiradas dice cuántas salas salieron");
@@ -2828,8 +2828,8 @@
     {
       const antes = (p.datos.ultimos || {}).lugares, stz = N.mazmorra.state(p.datos), mapaAntes = stz.actual;
       const cr = p.add("lugares", { nombre: "Cripta del Eco", campos: { tipo: "mazmorra", mz_tipo: "cripta" } });
-      p.mencionar("lugares", "Cripta del Eco");
-      N.mazmorra.nuevo(p.datos, "Cripta del Eco", cr.id).datos = { salas: 10 };
+      p.mention("lugares", "Cripta del Eco");
+      N.mazmorra.createNew(p.datos, "Cripta del Eco", cr.id).datos = { salas: 10 };
       r = await ev("mz_sala", {}, [18, 1, 2, 56, 1, 2]);
       igual([r.lineas[0].texto.split(" · ")[0], narrado(r)], ["Sala (Cripta)", ["Celda cuadrada, de 6 m de lado; tiene 2 salidas.", "Contenido de la sala: Un sarcófago o una tumba principal.", "Cómo es: Antiguo / Acogedor."]], "una mazmorra con Tipo de mazmorra en la ficha usa las tablas de ese tipo (sala y rasgo propio de la cripta)");
       r = await ev("mz_pasillo", {}, [1, 1, 1, 4, 18, 1, 2, 1]);
@@ -2838,13 +2838,13 @@
       p.quitar("lugares", cr.id);
       stz.mapas = stz.mapas.filter((m) => m.nombre !== "Cripta del Eco"); stz.actual = mapaAntes; if (p.datos.ultimos) p.datos.ultimos.lugares = antes;
     }
-    p.fijarValor("mz_salas", 2, c.estado.valores.mz_salas); p.fijarValor("mz_vistas", 2, c.estado.valores.mz_vistas);
+    p.setValue("mz_salas", 2, c.estado.valores.mz_salas); p.setValue("mz_vistas", 2, c.estado.valores.mz_vistas);
     r = await ev("mz_sala", {}, [4, 1, 1, 1]);
     igual([r.lineas[0].tipo, r.lineas[0].texto.startsWith("Con esta sala pasás el total de la mazmorra")], ["ayuda", true], "al pasar el total de salas avisa que las salidas que faltan se toman como cerradas");
     // Mientras queden salas, una sala o un pasillo que cerrarían la última salida sin explorar se vuelven a tirar.
     {
       const stz = N.mazmorra.state(p.datos), mapaAntes = stz.actual;
-      const planoNuevo = (salas, vistas) => { N.mazmorra.nuevo(p.datos, "Prueba de salidas").datos = { salas, vistas }; };
+      const planoNuevo = (salas, vistas) => { N.mazmorra.createNew(p.datos, "Prueba de salidas").datos = { salas, vistas }; };
       planoNuevo(10, 0);
       r = await ev("mz_sala", {}, [1, 2, 3, 1, 4, 5, 1, 2]);
       igual(r.lineas.find((l) => l.texto.startsWith("Salidas de la sala")).texto, "Salidas de la sala · 1d6: 1 [se vuelve a tirar: quedan 9 salas por ver y no hay otra salida sin explorar] → 4", "sala sin salidas nuevas cuando no hay otra salida y quedan salas: se vuelve a tirar");
@@ -2861,7 +2861,7 @@
       igual(narrado(r)[0], "Un derrumbe corta el pasillo: no hay salida.", "con todas las salas vistas, el pasillo sin salida queda");
       stz.mapas = stz.mapas.filter((m) => m.nombre !== "Prueba de salidas"); stz.actual = mapaAntes;
     }
-    p.fijarValor("mz_salas", 99, c.estado.valores.mz_salas);   // que no llegue al límite en lo que sigue
+    p.setValue("mz_salas", 99, c.estado.valores.mz_salas);   // que no llegue al límite en lo que sigue
     r = await ev("mz_pasillo", {}, [1, 2, 89, 100, 7, 8]);
     igual(r.lineas.map((l) => l.texto), ["Pasillo (Fortaleza en ruinas) · d20: 1 → El pasillo sigue recto 1d4 × 3 m.", "Medida del pasillo (× 3 m) · 1d4: 2", "El pasillo sigue recto 6 m.", "Contenido de la sala (Fortaleza en ruinas) · d100: 89 y 100, el menor: 89 → Hay una trampa.", "Contenido del pasillo: Hay una trampa.", "Trampas · d100: 7 → Rodillo", "Trampas · d100: 8 → Rampa", "Trampa: Rodillo / Rampa."], "pasillo: medida tirada, contenido (el de la sala, el menor de dos tiradas: la línea muestra las dos) y lo que encadena (una trampa) están en el texto");
     {
@@ -2882,7 +2882,7 @@
       // El pasaje escondido de un pasillo que lleva a una sala queda en el pasillo (antes se dibujaba en la sala, porque el
       // contenido del pasillo se tiraba después de ella).
       const stz2 = N.mazmorra.state(p.datos), antes2 = stz2.actual;
-      N.mazmorra.nuevo(p.datos, "Prueba de pasaje en pasillo").datos = { salas: 10 };
+      N.mazmorra.createNew(p.datos, "Prueba de pasaje en pasillo").datos = { salas: 10 };
       r = await ev("mz_pasillo", {}, [16, 97, 100, 17, 1, 2, 1, 1, 1]);
       const mq = N.mazmorra.current(p.datos), pas = mq.elementos.find((e) => e.tipo === "pasillo"), sal = mq.elementos.find((e) => e.tipo === "sala");
       const sec = mq.salidas.filter((x) => x.secreta);
@@ -2895,8 +2895,8 @@
     // Lo que hay al otro lado de unas escaleras va en el plano de ese nivel, no en otra puerta del plano de arriba.
     {
       const stz = N.mazmorra.state(p.datos), mapaAntes = stz.actual;
-      const arriba = Object.assign(N.mazmorra.nuevo(p.datos, "Prueba de niveles"), { datos: { salas: 10 } });
-      N.mazmorra.colocarSala(arriba, { forma: "cuadrada", ancho: 2, salidas: 3 });
+      const arriba = Object.assign(N.mazmorra.createNew(p.datos, "Prueba de niveles"), { datos: { salas: 10 } });
+      N.mazmorra.placeRoom(arriba, { forma: "cuadrada", ancho: 2, salidas: 3 });
       const salidasArriba = arriba.salidas.length;
       // Unas escaleras que da una tirada solo se muestran (dicen si suben o bajan); se cruzan con la tirada que sigue (pedido del jugador, 2026-12-10).
       r = await ev("mz_tras_puerta", {}, [5]);
@@ -2906,7 +2906,7 @@
       igual([abajo.nombre, abajo.elementos.map((e) => e.tipo), arriba.elementos.map((e) => e.tipo), arriba.salidas.length], ["Prueba de niveles · nivel −1", ["escalera", "pasillo"], ["sala", "escalera"], salidasArriba - 1], "la tirada siguiente cruza las escaleras: el pasillo va en el plano del nivel −1, pegado a la escalera (y no dibuja otra puerta)");
       igual(r.lineas.some((l) => l.texto === "Plano: lo que sigue se dibuja en «Prueba de niveles · nivel −1» (plano nuevo)."), true, "el texto avisa en qué plano sigue");
       // Puerta en la pared del pasillo: lo de atrás sale de esa pared.
-      const lat = Object.assign(N.mazmorra.nuevo(p.datos, "Prueba de niveles lateral"), { datos: { salas: 10 } });
+      const lat = Object.assign(N.mazmorra.createNew(p.datos, "Prueba de niveles lateral"), { datos: { salas: 10 } });
       r = await ev("mz_pasillo", {}, [6, 1, 1, 7, 17, 1, 2, 5, 1, 2]);
       const sala = lat.elementos.find((e) => e.tipo === "sala");
       igual([lat.elementos[0].tipo, sala && sala.d, lat.puertas.some((q) => q.x === -1 && q.y === 0 && q.d === 1), lat.salidas.some((q) => q.x === 0 && q.y === 1 && q.d === 2)], ["pasillo", 3, true, true], "puerta en la pared derecha del pasillo: se marca y la sala de atrás sale de ese costado (lo de adelante queda pendiente)");
@@ -2915,11 +2915,11 @@
     // Escaleras que encontró el jugador (2026-12-09): suben o bajan según la frase; si no lo dice, pregunta. Cambian un nivel y sigue qué hay tras una puerta.
     {
       const stz = N.mazmorra.state(p.datos), mapaAntes = stz.actual;
-      N.mazmorra.nuevo(p.datos, "Prueba de escaleras").datos = { salas: 10 };
+      N.mazmorra.createNew(p.datos, "Prueba de escaleras").datos = { salas: 10 };
       r = await ev("mz_escaleras", { texto: "Subo por las escaleras" }, [1, 7, 1, 1]);
       igual([N.mazmorra.current(p.datos).nombre, narrado(r).slice(0, 2)], ["Prueba de escaleras · nivel +1", ["Subís un nivel.", "Un pasillo."]], "«subo las escaleras»: un nivel arriba y qué hay al llegar");
       let preg = "";
-      r = await ev("mz_escaleras", {}, [1, 7, 1, 1], { preguntar: async (q) => { preg = q.texto; return "baja"; } });
+      r = await ev("mz_escaleras", {}, [1, 7, 1, 1], { question: async (q) => { preg = q.texto; return "baja"; } });
       igual([preg, N.mazmorra.current(p.datos).nombre, narrado(r)[0]], ["¿Subís o bajás?", "Prueba de escaleras", "Bajás un nivel."], "escaleras sin decir para dónde: pregunta, y al bajar vuelve al nivel de entrada");
       stz.mapas = stz.mapas.filter((m) => !m.nombre.startsWith("Prueba de escaleras")); stz.actual = mapaAntes;
     }
@@ -2969,7 +2969,7 @@
     p.datos.opciones.xp_interes = true; p.datos.opciones.xp_guaridas = true;
     // Un asentamiento sin marcar es siempre una pequeña aldea, y «Anotar» completa la casilla donde estás (no crea otro lugar).
     const CA = p.add("lugares", { nombre: "Costa", campos: { codigo: "0001", terreno: "artico", principal: "artico" } });
-    p.mencionar("lugares", "0001");
+    p.mention("lugares", "0001");
     const antesLugares = p.list("lugares").length;
     r = await ev("exp_terreno", { terreno: "artico" }, [94, 10, 5, 77, 15, 66, 22, 91, 35, 48, 12]);
     igual([r.lineas.some((l) => l.tipo === "narrado" && l.texto === "Avanzás por terreno de ártico y te encontrás con una pequeña aldea."), r.sugerencias.length, r.sugerencias[0].id === CA.id, r.sugerencias[0].campos, /^[A-Z][a-z]+$/.test(r.sugerencias[0].nombre), p.list("lugares").length],
@@ -2980,29 +2980,29 @@
     igual([r.sugerencias.length, r.sugerencias[0].id, r.sugerencias[0].campos.tamano], [1, undefined, "aldea"], "asentamiento sin casilla: se sugiere un lugar nuevo, de tamaño aldea");
     // Una casilla que ya tiene rasgo: entrar no vuelve a tirar; «Explorar» avisa antes de reemplazarlo, y el rasgo nuevo completa la casilla.
     const CB = p.add("lugares", { nombre: "Lago Azul", campos: { codigo: "0002", terreno: "artico", principal: "lago", detalle: "Lago chico" } });
-    p.mencionar("lugares", "0002");
+    p.mention("lugares", "0002");
     r = await ev("vj_entrar", { explorar: "si" }, [50, 50, 50, 50, 50, 50, 50, 50]);
     igual([r.lineas.some((l) => /^Terreno de la casilla/.test(l.texto)), r.lineas.some((l) => /ya tiene su rasgo/.test(l.texto))], [false, true], "entrar en una casilla con rasgo: no vuelve a explorar y lo avisa");
     let avisoPregunta = "";
-    r = await ev("exp_terreno", {}, [78, 10, 10, 10, 10], { preguntar: async (q) => { avisoPregunta = q.texto; return "si"; } });
+    r = await ev("exp_terreno", {}, [78, 10, 10, 10, 10], { question: async (q) => { avisoPregunta = q.texto; return "si"; } });
     igual(/ya tiene un rasgo: Lago Azul/.test(avisoPregunta), true, "Explorar en una casilla con rasgo: avisa que el resultado reemplazaría lo que hay");
     igual([r.sugerencias.length, r.sugerencias[0].id === CB.id, r.sugerencias[0].campos.principal, r.sugerencias[0].vaciar, r.sugerencias[0].nombre], [1, true, "barranco", ["detalle"], "Quebrada de hielo"], "Explorar en una casilla con rasgo: si seguís, el rasgo nuevo se propone sobre la misma casilla");
     igual([r.sugerencias[0].pregunta, /no existe en el mundo/.test(r.sugerencias[0].aviso)], ["¿Encontrás algo en el camino? Sí: quebrada de hielo. ¿Querés anotarlo en la casilla 0002?", true], "la propuesta del rasgo dice cuál y en qué casilla (pregunta del paquete), y aclara que sin anotarlo no existe");
     p.quitar("lugares", CB.id);
     // Un rasgo que es también un terreno (colinas halladas en la costa) tiene principal = terreno: lo distingue la nota que dejó al anotarse.
     const CC = p.add("lugares", { nombre: "Colinas", notas: "Colinas (con un mirador)", campos: { codigo: "0003", terreno: "colinas", principal: "colinas" } });
-    p.mencionar("lugares", "0003");
+    p.mention("lugares", "0003");
     avisoPregunta = "";
-    await ev("exp_terreno", {}, [55, 10, 10, 10, 10], { preguntar: async (q) => { avisoPregunta = q.texto; return "si"; } });
+    await ev("exp_terreno", {}, [55, 10, 10, 10, 10], { question: async (q) => { avisoPregunta = q.texto; return "si"; } });
     igual(/ya tiene un rasgo: Colinas/.test(avisoPregunta), true, "colinas halladas (principal = terreno, con nota): también cuentan como rasgo y Explorar avisa");
     p.quitar("lugares", CC.id);
-    p.mencionar("lugares", "0001");
+    p.mention("lugares", "0001");
     {
       // Explorar ya no te pregunta si lo hallado es una mazmorra (las mazmorras salen del mapa o de «Mazmorra nueva»).
       let pregunto = false;
-      r = await ev("exp_terreno", { terreno: "desierto" }, [100], { preguntar: async () => { pregunto = true; return "si"; } });
+      r = await ev("exp_terreno", { terreno: "desierto" }, [100], { question: async () => { pregunto = true; return "si"; } });
       igual([pregunto, r.sugerencias.map((s) => s.nombre), narr2(r).some((t) => /mazmorra/i.test(t))], [false, ["Guarida"], false], "una guarida no pregunta si es una mazmorra: se sugiere como lugar");
-      r = await ev("exp_terreno", { terreno: "bosque" }, [58, 3, 5], { preguntar: async () => { pregunto = true; return "si"; } });
+      r = await ev("exp_terreno", { terreno: "bosque" }, [58, 3, 5], { question: async () => { pregunto = true; return "si"; } });
       igual(pregunto, false, "un claro tampoco pregunta nada");
     }
     igual(c.avisos.filter((a) => /descubrir|acción al llegar/.test(a)), [], "el mapa (descubrir y acciones al llegar) no da avisos");
@@ -3043,29 +3043,29 @@
 
     seccion("Crear un PNJ con género y edad (paquete PNJ)");
     const pcv = partidaDePrueba(ids);
-    const mcv = new N.Motor(c, pcv, uiFalsa([]));
+    const mcv = new N.Engine(c, pcv, uiFalsa([]));
     // 2d12 con total T: dos dados (T-1 y 1, o 12 y el resto).
     const dados = (t) => { const a = Math.min(12, t - 1); return [a, t - a]; };
     {
       // Género, edad y después «Crear un PNJ» del paquete PNJ (aspecto, identidad, personalidad, motivaciones, dos sílabas: A + Ur).
       secuencia([1, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1, 10]);
-      const rg = await mcv.ejecutar("mt_generar_pnj", {});
+      const rg = await mcv.execute("mt_generar_pnj", {});
       const sg = rg.sugerencias[0] || {};
       igual([/^[^.]+, [^.]+\. Aspecto: [^.]+\. A qué se dedica: [^.]+\. Personalidad: [^.]+\. Qué quiere: [^.]+\.$/.test(sg.notas || ""), sg.nombre, sg.lista, rg.sugerencias.length],
         [true, "Aur", "pnjs", 1], "Crear un PNJ: género y edad delante de lo demás, un solo PNJ propuesto, con nombre sugerido");
     }
 
     seccion("Básico: conflictos (barras Ganar y Perder, intercambios con el oráculo y giros)");
-    const giro = (total, sesgo) => { secuencia(dados(total)); return mcv.tirarTabla("bas_conflicto_giro", { sesgo: String(sesgo) }).entrada.id; };
+    const giro = (total, sesgo) => { secuencia(dados(total)); return mcv.rollTable("bas_conflicto_giro", { sesgo: String(sesgo) }).entrada.id; };
     const GESP = [[2, "desastre"], [5, "desastre"], [6, "refuerzos"], [7, "refuerzos"], [8, "entorno_contra"], [9, "entorno_contra"], [10, "sin_algo"], [11, "sin_algo"], [12, "cambia"], [13, "tercero"],
       [14, "pausa"], [15, "algo_util"], [16, "algo_util"], [17, "entorno_favor"], [18, "entorno_favor"], [19, "flaquea"], [20, "flaquea"], [21, "ayuda"], [24, "ayuda"]];
     igual(GESP.map(([t]) => giro(t, 0)), GESP.map(([, id]) => id), "giro sin modificador: los bordes de cada resultado (2d12, bajo = malo para vos)");
     igual([giro(13, 3), giro(13, -3), giro(2, 6), giro(24, -6)], ["algo_util", "sin_algo", "entorno_contra", "entorno_favor"], "el modificador se suma: positivo hacia lo bueno, negativo hacia lo malo");
 
     const pcf = partidaDePrueba(ids);
-    const mcf = new N.Motor(c, pcf, uiFalsa(["dificil", "dificil"]));
+    const mcf = new N.Engine(c, pcf, uiFalsa(["dificil", "dificil"]));
     secuencia([]);
-    let rf = await mcf.ejecutar("bas_conflicto_nuevo", { texto: "conflicto escapar del puerto", que: "Escapar del puerto" });
+    let rf = await mcf.execute("bas_conflicto_nuevo", { texto: "conflicto escapar del puerto", que: "Escapar del puerto" });
     const cf = () => pcf.find("hilos", "Escapar del puerto");
     const barras = (x) => [Number(x.campos.avance), Number(x.campos.contra)];
     igual([cf().campos.subtipo, cf().campos.forma, cf().campos.lado_favor, cf().campos.lado_contra, cf().campos.largo, cf().campos.largo_contra, barras(cf()), cf().campos.mod, pcf.datos.ultimos.hilos, rf.lineas[rf.lineas.length - 1].texto],
@@ -3082,7 +3082,7 @@
     const valores = [];
     for (const t of [70, 52, 40, 20, 5, 95]) {
       secuencia([t]);
-      rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Escapar del puerto" });
+      rf = await mcf.execute("bas_intercambio", { conflicto: "Escapar del puerto" });
       valores.push(barras(cf()));
     }
     igual(valores, [[1, 0], [2, 0], [2, 1], [2, 2], [2, 4], [4, 4]], "sí y sí pero llenan 1 de Ganar; no pero y no, 1 de Perder; los excepcionales, 2");
@@ -3093,23 +3093,23 @@
     // Doble (77, sí): Ganar 5 de 10, Perder 4 de 10 → cómo va 0 (parejo); a mano +2 → modificador +2; 2d12 = 13 → 15.
     pcf.find("hilos", "Escapar del puerto").campos.mod = "2";
     secuencia([77, ...dados(13)]);
-    rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Escapar del puerto" });
+    rf = await mcf.execute("bas_intercambio", { conflicto: "Escapar del puerto" });
     let ult = rf.lineas[rf.lineas.length - 1].texto;
     igual([barras(cf()), /^Doble en el d100 \(77\): ¡giro!.*Modificador \+2 \(cómo va 0, a mano \+2\)\. Encontrás algo útil/.test(ult)], [[5, 4], true], "doble en el d100: giro con cómo va + el modificador a mano");
     // El 100 (00) es doble y sí excepcional: Ganar 7 de 10, Perder 4 de 10 → cómo va +1; +2 a mano = +3; 2d12 = 24 → 27.
     secuencia([100, ...dados(24)]);
-    rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Escapar del puerto" });
+    rf = await mcf.execute("bas_intercambio", { conflicto: "Escapar del puerto" });
     ult = rf.lineas[rf.lineas.length - 1].texto;
     igual([barras(cf()), /Doble en el d100 \(100\).*Modificador \+3 \(cómo va \+1, a mano \+2\)\. Llega ayuda/.test(ult)], [[7, 4], true], "el 00 cuenta como doble; cuando vas ganando, el giro se corre hacia lo bueno");
     cf().campos.largo = "8";
     secuencia([70]);
-    rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Escapar del puerto" });
+    rf = await mcf.execute("bas_intercambio", { conflicto: "Escapar del puerto" });
     igual([barras(cf()), cf().cerrado, rf.lineas[rf.lineas.length - 1].texto], [[8, 4], true, "«Escapar del puerto» se resolvió a tu favor (se llenó Ganar: 8 de 8)."], "al llenarse Ganar se gana y el conflicto se tacha");
     const gsRes = resumenBotones(rf).filter((g) => g[1] === "conflicto:" + cf().id);
     igual([gsRes.length > 0, gsRes.every((g) => g[2].length === 0)], [true, true], "un conflicto resuelto deja la clave sin botones (apaga los anteriores)");
     // Sin conflicto abierto: intercambio suelto (tira, dice cuánto vale y aclara que no lleva la cuenta ni declara ganador).
     secuencia([70]);
-    rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Escapar del puerto" });
+    rf = await mcf.execute("bas_intercambio", { conflicto: "Escapar del puerto" });
     let txs = rf.lineas.map((l) => l.texto);
     igual([barras(cf()), txs.includes("¿Este intercambio te favorece en el conflicto? Sí."), txs.includes("Intercambio suelto: vale +1."),
       txs.some((t) => /^No hay un conflicto abierto \(«Escapar del puerto» ya se resolvió\): este intercambio no lleva la cuenta del total ni declara si se gana o se pierde/.test(t))],
@@ -3118,7 +3118,7 @@
     igual(resumenBotones(rf), sueltos, "el intercambio suelto deja sus botones de probabilidad, sin conflicto y con su propia clave");
     // Sin nombrar ninguno; 44 (no pero, doble): vale −1 y hay giro sin modificador (2d12 = 13 → «tercero»).
     secuencia([44, ...dados(13)]);
-    rf = await mcf.ejecutar("bas_intercambio", {});
+    rf = await mcf.execute("bas_intercambio", {});
     txs = rf.lineas.map((l) => l.texto);
     igual([txs.includes("Intercambio suelto: vale -1."), txs.some((t) => /^No hay un conflicto abierto: este intercambio/.test(t)),
       /^Doble en el d100 \(44\): ¡giro!.*Sin modificador .*Entra un tercero/.test(txs[txs.length - 1])],
@@ -3126,36 +3126,36 @@
     // Un hilo o un reloj nombrado no es un conflicto: el intercambio es suelto y no lo toca.
     const hiloSuelto = pcf.add("hilos", { nombre: "Encontrar el mapa", campos: { subtipo: "hilo" } });
     secuencia([70]);
-    rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Encontrar el mapa", conflicto_id: hiloSuelto.id });
+    rf = await mcf.execute("bas_intercambio", { conflicto: "Encontrar el mapa", conflicto_id: hiloSuelto.id });
     igual([Number(hiloSuelto.campos.avance || 0), rf.lineas.some((l) => l.texto === "Intercambio suelto: vale +1.")], [0, true], "un intercambio con un hilo nombrado es suelto: no le mueve la barra");
 
     secuencia([]);
-    rf = await mcf.ejecutar("bas_conflicto_nuevo", { que: "Huir de los guardias" });
+    rf = await mcf.execute("bas_conflicto_nuevo", { que: "Huir de los guardias" });
     igual(resumenBotones(rf).map((g) => [g[1], g[2].length]), [["conflicto:" + pcf.find("hilos", "Huir de los guardias").id, 7], ["intercambio-suelto", 0], ["encuentro", 0]], "iniciar un conflicto apaga los botones del intercambio suelto (y el del encuentro)");
     const cg2 = () => pcf.find("hilos", "Huir de los guardias");
     // Difícil (Ganar 3, Perder 2). Doble (33, no): Perder 1 de 2 → cómo va −1; sin modificador a mano; 2d12 = 13 → 12.
     secuencia([33, ...dados(13)]);
-    rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Huir de los guardias" });
+    rf = await mcf.execute("bas_intercambio", { conflicto: "Huir de los guardias" });
     ult = rf.lineas[rf.lineas.length - 1].texto;
     igual([barras(cg2()), /Modificador -1 \(cómo va -1, a mano 0\)\./.test(ult)], [[0, 1], true], "cuando va mal, el giro se corre hacia lo malo");
     secuencia([5]);
-    rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Huir de los guardias" });
+    rf = await mcf.execute("bas_intercambio", { conflicto: "Huir de los guardias" });
     igual([barras(cg2()), cg2().cerrado, /^«Huir de los guardias» se resolvió en tu contra \(se llenó Perder: 2 de 2\)/.test(rf.lineas[rf.lineas.length - 1].texto)], [[0, 2], true, true], "no pasa del largo, y al llenarse Perder se pierde");
 
     // Renombrar el conflicto en curso (desde el panel o la ficha): sigue siendo el último mencionado, y los botones (que guardan el id) lo siguen encontrando.
     secuencia([]);
-    await mcf.ejecutar("bas_conflicto_nuevo", { que: "Asalto" });
+    await mcf.execute("bas_conflicto_nuevo", { que: "Asalto" });
     const asalto = pcf.find("hilos", "Asalto");
-    pcf.editar("hilos", asalto.id, { nombre: "Asalto al fuerte" });
-    pcf.editar("pnjs", "no-existe", { nombre: "Otro" });
+    pcf.edit("hilos", asalto.id, { nombre: "Asalto al fuerte" });
+    pcf.edit("pnjs", "no-existe", { nombre: "Otro" });
     igual([pcf.datos.ultimos.hilos, N.interpreter.interpret("intercambio ¿entro? +", c, pcf).parametros.conflicto], ["Asalto al fuerte", "Asalto al fuerte"],
       "renombrar el último mencionado lo sigue siendo con el nombre nuevo (el intercambio escrito va a él)");
     secuencia([70]);
-    rf = await mcf.ejecutar("bas_intercambio", { conflicto: "Asalto", conflicto_id: asalto.id });
+    rf = await mcf.execute("bas_intercambio", { conflicto: "Asalto", conflicto_id: asalto.id });
     igual([barras(asalto), rf.lineas.some((l) => l.texto === "«Asalto al fuerte»: +1 a Ganar. Ganar 1 de 3, Perder 0 de 3."), rf.lineas.some((l) => /suelto/.test(l.texto)), rf.botones[0].clave, rf.botones[0].botones[0].parametros.conflicto, rf.botones[0].botones[0].refs],
       [[1, 0], true, false, "conflicto:" + asalto.id, "Asalto al fuerte", { conflicto: { lista: "hilos", id: asalto.id } }], "un botón con el nombre viejo encuentra el conflicto renombrado por su id (no tira suelto)");
     // Nombrar después un hilo no le saca el lugar al conflicto: «intercambio» escrito va al último conflicto.
-    pcf.mencionar("hilos", "Encontrar el mapa");
+    pcf.mention("hilos", "Encontrar el mapa");
     igual(N.interpreter.interpret("intercambio ¿entro? +", c, pcf).parametros.conflicto, "Asalto al fuerte", "el intercambio escrito toma el último conflicto aunque el último marcador nombrado sea un hilo");
 
     // Cerrar un conflicto: ofrece los abiertos (no los tachados ni los hilos o relojes) y cierra el elegido sin declarar ganador.
@@ -3167,35 +3167,35 @@
     pcc.add("hilos", { nombre: "Un hilo", campos: { subtipo: "hilo" } });
     pcc.find("hilos", "Viejo").cerrado = true;
     const vistas = [];
-    const mcc = new N.Motor(c, pcc, { preguntar: async (q) => { vistas.push(q.opciones.map((o) => o.texto)); return pcc.find("hilos", "Persecución").id; } });
+    const mcc = new N.Engine(c, pcc, { question: async (q) => { vistas.push(q.opciones.map((o) => o.texto)); return pcc.find("hilos", "Persecución").id; } });
     secuencia([]);
-    let rcc = await mcc.ejecutar("bas_conflicto_cerrar", {});
+    let rcc = await mcc.execute("bas_conflicto_cerrar", {});
     igual([vistas, pcc.find("hilos", "Persecución").cerrado, pcc.find("hilos", "Duelo").cerrado, rcc.lineas[rcc.lineas.length - 1].texto, resumenBotones(rcc)],
       [[["Duelo", "Persecución"]], true, false, "Conflicto «Persecución» cerrado sin resolverse: quedó Ganar 0 de 4, Perder 2 de 4. No se declara ganador.", [["", "conflicto:" + pcc.find("hilos", "Persecución").id, []]]],
       "cerrar conflicto: ofrece los abiertos, tacha el elegido, dice cómo quedó y apaga sus botones");
-    rcc = await mcc.ejecutar("bas_conflicto_cerrar", { conflicto: "Duelo" });
+    rcc = await mcc.execute("bas_conflicto_cerrar", { conflicto: "Duelo" });
     igual([vistas.length, pcc.find("hilos", "Duelo").cerrado, /^Conflicto «Duelo» cerrado sin resolverse: quedó Ganar 1 de 3/.test(rcc.lineas[rcc.lineas.length - 1].texto)], [1, true, true], "con el conflicto nombrado, lo cierra sin preguntar");
-    rcc = await mcc.ejecutar("bas_conflicto_cerrar", {});
+    rcc = await mcc.execute("bas_conflicto_cerrar", {});
     igual([vistas.length, rcc.lineas.map((l) => l.texto)], [1, ["No hay conflictos abiertos para cerrar."]], "sin conflictos abiertos (un hilo no cuenta), lo avisa y no pregunta");
 
     // Continuar un conflicto (botón de la ficha): lo reabre con las barras como estaban y deja sus botones.
     const pers = pcc.find("hilos", "Persecución");
-    rcc = await mcc.ejecutar("bas_conflicto_continuar", { conflicto: "Persecución", conflicto_id: pers.id });
+    rcc = await mcc.execute("bas_conflicto_continuar", { conflicto: "Persecución", conflicto_id: pers.id });
     igual([pers.cerrado, barras(pers), rcc.lineas.map((l) => l.texto), rcc.botones.map((g) => [g.clave, g.botones.length])],
       [false, [0, 2], ["Conflicto «Persecución» reabierto: Ganar 0 de 4, Perder 2 de 4."], [["conflicto:" + pers.id, 7], ["intercambio-suelto", 0]]],
       "continuar un conflicto cerrado: lo reabre como estaba y deja sus botones de intercambio");
-    rcc = await mcc.ejecutar("bas_conflicto_continuar", { conflicto: "Viejo" });
+    rcc = await mcc.execute("bas_conflicto_continuar", { conflicto: "Viejo" });
     igual([pcc.find("hilos", "Viejo").cerrado, /^Una de las barras ya está llena/.test(rcc.lineas[rcc.lineas.length - 1].texto)], [false, true], "continuar uno con una barra llena avisa que el próximo intercambio lo puede volver a resolver");
-    rcc = await mcc.ejecutar("bas_conflicto_continuar", { conflicto: "Persecución", conflicto_id: pers.id });
+    rcc = await mcc.execute("bas_conflicto_continuar", { conflicto: "Persecución", conflicto_id: pers.id });
     igual(rcc.lineas[0].texto, "Conflicto «Persecución» en curso: Ganar 0 de 4, Perder 2 de 4.", "continuar uno abierto solo lo vuelve el que está en curso");
     // Con dos conflictos del mismo nombre, el id (que pasa el botón de la ficha) elige el correcto.
     conf("Conflicto", 0, 0, "4", "4");
     conf("Conflicto", 1, 0, "4", "4");
     const [dobleA, dobleB] = pcc.list("hilos").filter((x) => x.nombre === "Conflicto");
-    await mcc.ejecutar("bas_conflicto_cerrar", { conflicto: "Conflicto", conflicto_id: dobleB.id });
+    await mcc.execute("bas_conflicto_cerrar", { conflicto: "Conflicto", conflicto_id: dobleB.id });
     igual([dobleA.cerrado, dobleB.cerrado], [false, true], "cerrar con nombres repetidos cierra el del id, no el primero");
     secuencia([70]);
-    await mcc.ejecutar("bas_intercambio", { conflicto: "Conflicto", conflicto_id: dobleA.id });
+    await mcc.execute("bas_intercambio", { conflicto: "Conflicto", conflicto_id: dobleA.id });
     igual([barras(dobleA), barras(dobleB)], [[1, 0], [1, 0]], "un intercambio con id va a ese conflicto aunque haya otro con el mismo nombre");
 
     // Conflicto agregado a mano («Agregar a Marcadores de progreso»): `al_agregar` de la lista corre un procedimiento
@@ -3205,32 +3205,32 @@
     igual([aaH.procedimiento, aaH.como, siAgregar({ subtipo: "conflicto" }), siAgregar({ subtipo: "conflicto" }, true), siAgregar({ subtipo: "hilo" }), siAgregar({ subtipo: "reloj" })],
       ["bas_conflicto_agregado", "conflicto", true, false, false, false], "al agregar a mano: corre solo con un conflicto sin tachar (no con hilos ni relojes)");
     const aMano = conf("Escape", 0, 0, "4", "3");
-    rcc = await mcc.ejecutar("bas_conflicto_agregado", { lista: "hilos", id: aMano.id, nombre: "Escape", conflicto: "Escape", conflicto_id: aMano.id });
+    rcc = await mcc.execute("bas_conflicto_agregado", { lista: "hilos", id: aMano.id, nombre: "Escape", conflicto: "Escape", conflicto_id: aMano.id });
     igual([rcc.lineas.map((l) => l.texto), resumenBotones(rcc).map((g) => [g[0], g[1], g[2].length])],
       [["Conflicto «Escape»: se gana al llenar 4 casilleros de Ganar y se pierde al llenar 3 de Perder."], [["Intercambio:", "conflicto:" + aMano.id, 7], ["", "intercambio-suelto", 0], ["", "encuentro", 0]]],
       "conflicto agregado a mano: dice cómo se gana y se pierde y deja sus botones de intercambio");
     const aManoAvanzado = conf("Emboscada", 1, 2, "3", "4");
-    rcc = await mcc.ejecutar("bas_conflicto_agregado", { conflicto: "Emboscada", conflicto_id: aManoAvanzado.id });
+    rcc = await mcc.execute("bas_conflicto_agregado", { conflicto: "Emboscada", conflicto_id: aManoAvanzado.id });
     igual(rcc.lineas[0].texto, "Conflicto «Emboscada»: se gana al llenar 3 casilleros de Ganar y se pierde al llenar 4 de Perder. Ya va Ganar 1, Perder 2.", "agregado a mano con casilleros ya llenos: dice cómo va");
 
     // Las tiradas que nombran a un marcador (los intercambios de un conflicto, una pregunta sobre un hilo) van también en
     // la nota de su escena (`diario_en_escena` del Básico).
     {
       const pde = partidaDePrueba(ids);
-      pde.abrirEscena({ expectativa: "", tipo: "esperada" });
+      pde.openScene({ expectativa: "", tipo: "esperada" });
       const duelo = pde.add("hilos", { nombre: "Duelo en el muelle", campos: { subtipo: "conflicto" } });
       pde.add("hilos", { nombre: "Rescatar a Ana", campos: { subtipo: "hilo" } });
       const tirada = (texto, resp) => pde.anotar({ tipo: "jugada", texto, lineas: [{ tipo: "narrado", texto: resp }] });
       const j1 = tirada("Le tiro un golpe", "Sí. «Duelo en el muelle»: +1 a Ganar.");
       tirada("¿Encuentro una pista?", "Sí. Sirve para !Rescatar_a_Ana.");
       pde.anotar({ tipo: "nota", texto: "El duelo en el muelle se complica.", deEscena: true });
-      pde.abrirEscena({ expectativa: "", tipo: "esperada" });
+      pde.openScene({ expectativa: "", tipo: "esperada" });
       tirada("Me cubro", "No. «Duelo en el muelle»: +1 a Perder.");
       const enEsc = (n) => N.pistas.diarioEnEscena(pde, c, n).map((x) => [x.el.nombre, x.m.texto, x.m.respuesta]);
       igual([c.estado.listas.hilos.diario_en_escena, enEsc(1), enEsc(2)],
         [true, [["Duelo en el muelle", "Le tiro un golpe", "Sí. «Duelo en el muelle»: +1 a Ganar."], ["Rescatar a Ana", "¿Encuentro una pista?", "Sí. Sirve para !Rescatar_a_Ana."]], [["Duelo en el muelle", "Me cubro", "No. «Duelo en el muelle»: +1 a Perder."]]],
         "nota de la escena: las tiradas de esa escena que nombran a un conflicto o a un hilo (no las notas, que ya están o no van)");
-      pde.anotarEn("hilos", duelo.id, { texto: "Le tiro un golpe → ¡Le acierto!", diario: j1.id, escena: 1, de: "tirada" });
+      pde.annotateIn("hilos", duelo.id, { texto: "Le tiro un golpe → ¡Le acierto!", diario: j1.id, escena: 1, de: "tirada" });
       igual([enEsc(1).map((x) => x[0]), pde.anotacionesDeEscena(1).map((x) => [x.a.texto, x.a.de])], [["Rescatar a Ana"], [["Le tiro un golpe → ¡Le acierto!", "tirada"]]],
         "corregida (en la ficha o en la escena): sale una sola vez, como lo sumado a la ficha");
     }
@@ -3244,37 +3244,37 @@
       [["conflicto_cerrar", "", ""], ["conflicto_cerrar", "Huir de los guardias", ""], ["conflicto_cerrar", "", ""]], "el intérprete reconoce cerrar conflicto (sin nombre pregunta cuál; con !nombre, ese)");
 
     seccion("Variantes propias: encuentros (dificultad y dinámica)");
-    const dif = (t) => { secuencia([t]); return mcv.tirarTabla("mt_dificultad").entrada.id; };
+    const dif = (t) => { secuencia([t]); return mcv.rollTable("mt_dificultad").entrada.id; };
     const DESP = [[1, "muy_dificil"], [4, "muy_dificil"], [5, "dificil"], [10, "dificil"], [11, "moderado"], [16, "moderado"], [17, "facil"], [20, "facil"]];
     igual(DESP.map(([t]) => dif(t)), DESP.map(([, id]) => id), "dificultad (d20): los bordes de cada resultado");
-    const din = (t) => { secuencia([t]); return mcv.tirarTabla("mt_dinamica").entrada.id; };
+    const din = (t) => { secuencia([t]); return mcv.rollTable("mt_dinamica").entrada.id; };
     igual([din(1), din(5), din(13)], ["proteger", "escapar", "terreno"], "dinámica: 13 entradas con la misma chance");
     // Encuentro: d20 = 7 (Difícil); 50/50 con 70 (sí, no es doble) → dinámica 1 (proteger).
     const pen = partidaDePrueba(ids);
-    const men = new N.Motor(c, pen, uiFalsa(["Emboscada en el puente", "Duelo", "azar"]));
+    const men = new N.Engine(c, pen, uiFalsa(["Emboscada en el puente", "Duelo", "azar"]));
     secuencia([7, 70, 1]);
-    let ren = await men.ejecutar("mt_encuentro", { probabilidad: "50_50" });
+    let ren = await men.execute("mt_encuentro", { probabilidad: "50_50" });
     igual([ren.lineas.filter((l) => l.tipo !== "mecanico").map((l) => l.texto), ren.botones.map((g) => [g.clave, g.botones.map((b) => b.texto + "|" + b.intencion + "|" + b.parametros.dificultad)])],
       [["Encuentro difícil.", "¿Hay algo más en este encuentro?", "Sí.", "Hay algo más: Proteger o escoltar algo o a alguien."], [["encuentro", ["Iniciar conflicto (Difícil)|conflicto_nuevo|dificil"]]]],
       "encuentro: dificultad, pregunta al oráculo, la respuesta tal cual y, con un sí, la dinámica; deja el botón para iniciar un conflicto con esa dificultad");
     secuencia([20, 20]);
-    ren = await men.ejecutar("mt_encuentro", { probabilidad: "50_50" });
+    ren = await men.execute("mt_encuentro", { probabilidad: "50_50" });
     igual(ren.lineas.filter((l) => l.tipo !== "mecanico").map((l) => l.texto), ["Encuentro fácil.", "¿Hay algo más en este encuentro?", "No.", "Nada más: es un encuentro directo."], "encuentro: con un no, no hay dinámica");
     // El botón del encuentro: inicia el conflicto con esa dificultad (pregunta solo qué está en juego) y apaga el botón.
     secuencia([]);
-    ren = await men.ejecutar("bas_conflicto_nuevo", { dificultad: "dificil", que: "" });
+    ren = await men.execute("bas_conflicto_nuevo", { dificultad: "dificil", que: "" });
     const emb = pen.find("hilos", "Emboscada en el puente");
     igual([emb.campos.subtipo, emb.campos.largo, emb.campos.largo_contra, ren.lineas[ren.lineas.length - 1].texto, ren.botones.map((g) => [g.clave, g.botones.length]).pop()],
       ["conflicto", "3", "2", "Conflicto «Emboscada en el puente» (Difícil): se gana al llenar 3 casilleros de Ganar y se pierde al llenar 2 de Perder.", ["encuentro", 0]],
       "iniciar conflicto desde el encuentro: usa su dificultad y apaga el botón del encuentro");
     // Dificultad al azar al iniciar un conflicto (tabla del Básico, d6): 6 → Muy difícil (Ganar 4, Perder 2).
     secuencia([6]);
-    ren = await men.ejecutar("bas_conflicto_nuevo", { que: "" });
+    ren = await men.execute("bas_conflicto_nuevo", { que: "" });
     const duelo = pen.find("hilos", "Duelo");
     igual([duelo.campos.largo, duelo.campos.largo_contra, /\(Muy difícil\): se gana al llenar 4 .* 2 de Perder\.$/.test(ren.lineas[ren.lineas.length - 1].texto)], ["4", "2", true], "dificultad al azar: tira la tabla y usa sus largos");
     // Asimétrico: en Muy difícil, un «no excepcional» alcanza para perder.
     secuencia([5]);
-    ren = await men.ejecutar("bas_intercambio", { conflicto: "Duelo" });
+    ren = await men.execute("bas_intercambio", { conflicto: "Duelo" });
     igual([Number(duelo.campos.contra), duelo.cerrado, /se resolvió en tu contra \(se llenó Perder: 2 de 2\)/.test(ren.lineas[ren.lineas.length - 1].texto)], [2, true, true], "Muy difícil: un «no excepcional» alcanza para perder");
     // El intérprete.
     const ien = (t) => N.interpreter.interpret(t, c, pen).intencion;
@@ -3282,7 +3282,7 @@
       ["encuentro", "encuentro", "dificultad", "dinamica", "pregunta"], "el intérprete reconoce encuentro, dificultad y dinámica (y «¿Encuentro…?» sigue siendo una pregunta)");
 
     seccion("Qué tira cada botón (línea «Tira:» del menú)");
-    const tira = (id, op) => N.tiradasDe(c, id, op).map((x) => x.tipo + ":" + x.id + (x.siempre ? "" : " (a veces)"));
+    const tira = (id, op) => N.rollsOf(c, id, op).map((x) => x.tipo + ":" + x.id + (x.siempre ? "" : " (a veces)"));
     igual(tira("mt_encuentro"), ["tabla:mt_dificultad", "tabla:oraculo", "tabla:mt_dinamica (a veces)", "procedimiento:bas_chequear_evento"],
       "Encuentro: dificultad y oráculo siempre, la dinámica a veces (dentro del «si»), y el procedimiento que llama, sin abrirlo");
     igual(tira("bas_conflicto_nuevo"), ["tabla:bas_dificultad (a veces)"], "Iniciar conflicto: la dificultad solo si se elige al azar");
@@ -3290,7 +3290,7 @@
     const exEnc = c.opciones.ex_encuentro.valor;
     igual([tira("vj_evento").includes("procedimiento:" + exEnc + " (a veces)"), tira("vj_evento", { ex_encuentro: "no-existe" }).some((t) => t.includes("no-existe"))], [true, false],
       "«{opciones.x}» se resuelve con la opción de la partida (o la de fábrica); si no existe, no se muestra");
-    igual(N.tiradasDe(c, "mt_encuentro")[0].nombre, "Dificultad de un encuentro", "cada ficha lleva el nombre de la tabla");
+    igual(N.rollsOf(c, "mt_encuentro")[0].nombre, "Dificultad de un encuentro", "cada ficha lleva el nombre de la tabla");
   }
 
   async function pruebasBasico() {
@@ -3298,14 +3298,14 @@
     const c = N.paquetes.combinar(["basico"]);
     igual(c.avisos, [], "sin avisos");
     const p = partidaDePrueba(["basico"]);
-    const preg = async (tiradas, entrada) => { secuencia(tiradas); return (await new N.Motor(c, p, uiFalsa([])).ejecutar("bas_pregunta", entrada || { probabilidad: "50_50" })).lineas.map((l) => l.texto); };
+    const preg = async (tiradas, entrada) => { secuencia(tiradas); return (await new N.Engine(c, p, uiFalsa([])).execute("bas_pregunta", entrada || { probabilidad: "50_50" })).lineas.map((l) => l.texto); };
     const hayEvento = (lineas) => lineas.some((l) => l.startsWith("¡Evento aleatorio!"));
     // Ventana Tablas: el oráculo como rangos del d100 por resultado (N.rangosCelda).
     const orc = c.tablas.oraculo;
-    const rgo = (prob) => N.rangosCelda(orc, orc.celdasN[prob].valores, {}).map((r) => r.id + " " + r.rangos.map((x) => x.join("-")).join(","));
+    const rgo = (prob) => N.cellRanges(orc, orc.cellsN[prob].valores, {}).map((r) => r.id + " " + r.rangos.map((x) => x.join("-")).join(","));
     igual(rgo("muy_improbable"), ["si_exc 98-100", "si 90-97", "si_pero 86-89", "no_pero 65-85", "no 18-64", "no_exc 1-17"], "rangos del oráculo en Muy improbable (cada número va a un solo resultado)");
     igual(rgo("casi_imposible")[0], "si_exc 100-100", "un solo número también es un rango");
-    igual(N.rangosCelda(Object.assign({}, orc, { dado: "d100000" }), orc.celdasN["50_50"].valores, {}), null, "un dado demasiado grande no se recorre");
+    igual(N.cellRanges(Object.assign({}, orc, { dado: "d100000" }), orc.cellsN["50_50"].valores, {}), null, "un dado demasiado grande no se recorre");
 
     let l = await preg([33, 1, 1, 1]);
     igual([l.includes("¡Evento aleatorio! (dobles: 33)"), l.includes("Tipo de evento · d12: 1 → Un obstáculo se interpone")], [true, true], "por defecto (11 a 55): un 33 dispara un evento");
@@ -3316,12 +3316,12 @@
     igual(hayEvento(await preg([11])), false, "con «ninguno»: ni el 11");
     delete p.datos.opciones.bas_dobles;
     secuencia([33]);
-    const esc = (await new N.Motor(c, p, uiFalsa([])).ejecutar("bas_escena", { expectativa: "llego al puerto" })).lineas.map((x) => x.texto);
+    const esc = (await new N.Engine(c, p, uiFalsa([])).execute("bas_escena", { expectativa: "llego al puerto" })).lineas.map((x) => x.texto);
     igual(hayEvento(esc), false, "al empezar una escena no se miran los dobles");
 
     seccion("Básico: tirada de dados");
     {
-      const dados = async (entrada, resp, tiradas) => { secuencia(tiradas || []); const ui = uiFalsa(resp); ui.preguntas = []; const preg = ui.preguntar; ui.preguntar = (...a) => { ui.preguntas.push(a); return preg(...a); }; const r = await new N.Motor(c, p, ui).ejecutar("bas_dados", entrada); return { r, ui }; };
+      const dados = async (entrada, resp, tiradas) => { secuencia(tiradas || []); const ui = uiFalsa(resp); ui.preguntas = []; const preg = ui.question; ui.question = (...a) => { ui.preguntas.push(a); return preg(...a); }; const r = await new N.Engine(c, p, ui).execute("bas_dados", entrada); return { r, ui }; };
       let d = await dados({ expresion: "Cuántos son?" }, ["2d6"], [3, 4]);
       igual([d.ui.preguntas.length, d.r.lineas.some((x) => /7/.test(x.texto) && /2d6/.test(x.texto))], [1, true],
         "si lo recibido no es una tirada (ej. al corregir una pregunta a «Tirada de dados»), pide los dados con el cartel y tira lo que se escribe");
@@ -3334,10 +3334,10 @@
     seccion("Básico: marcadores de progreso (avance de los hilos y relojes)");
     {
       const pt = partidaDePrueba(["basico"]);
-      const correrT = async (id, entrada, resp) => new N.Motor(c, pt, uiFalsa(resp || [])).ejecutar(id, entrada || {});
+      const correrT = async (id, entrada, resp) => new N.Engine(c, pt, uiFalsa(resp || [])).execute(id, entrada || {});
       const textos = (r) => r.lineas.map((x) => x.texto);
       const h = pt.add("hilos", { nombre: "Escapar del palacio", campos: {} });
-      igual(N.barra(c, "hilos", h, "avance"), { valor: 0, max: 10 }, "barra: un hilo sin datos va 0 de 10 (el largo por defecto)");
+      igual(N.bar(c, "hilos", h, "avance"), { valor: 0, max: 10 }, "barra: un hilo sin datos va 0 de 10 (el largo por defecto)");
       let r = await correrT("bas_avanzar", { lista: "hilos", id: h.id, cuanto: 1 });
       const notasDe = (x) => (x.anotaciones || []).map((a) => a.texto);
       igual([h.campos.avance, textos(r), notasDe(h), r.sugerencias.map((s) => [s.tipo, s.estado, s.lista, s.id, s.texto])],
@@ -3350,12 +3350,12 @@
       igual([notasDe(h).length, r.sugerencias.length], [2, 0], "si no cambió, no deja nota");
       // Desde el − / + del panel (`al_mover`): pregunta qué pasó, con «Sin comentario» en vez de «Omitir».
       const preguntas = [];
-      const uiNota = (resp) => ({ preguntar: async (o) => { preguntas.push(o); return resp; } });
-      r = await new N.Motor(c, pt, uiNota("Encontramos la llave.")).ejecutar("bas_avanzar", { lista: "hilos", id: h.id, campo: "avance", cuanto: 1, pedir_nota: true });
+      const uiNota = (resp) => ({ question: async (o) => { preguntas.push(o); return resp; } });
+      r = await new N.Engine(c, pt, uiNota("Encontramos la llave.")).execute("bas_avanzar", { lista: "hilos", id: h.id, campo: "avance", cuanto: 1, pedir_nota: true });
       igual([h.campos.avance, notasDe(h)[2], preguntas[0].libre, preguntas[0].omitir, preguntas[0].texto],
         [1, "«Escapar del palacio» avanza: 1 de 10. Encontramos la llave.", true, "Sin comentario", "«Escapar del palacio» avanza. ¿Qué pasó? (Se suma a la nota del avance.)"],
         "con pedir_nota pregunta (libre, «Sin comentario») y suma la respuesta a la nota");
-      await new N.Motor(c, pt, uiNota("")).ejecutar("bas_avanzar", { lista: "hilos", id: h.id, campo: "avance", cuanto: -1, pedir_nota: true });
+      await new N.Engine(c, pt, uiNota("")).execute("bas_avanzar", { lista: "hilos", id: h.id, campo: "avance", cuanto: -1, pedir_nota: true });
       igual([h.campos.avance, notasDe(h)[3]], [0, "«Escapar del palacio» retrocede: 0 de 10."], "«Sin comentario»: la nota dice solo cómo quedó");
       {
         // Como en la app: lo que devuelve el motor se anota en el diario y las notas «próximas» se enlazan a ese mensaje.
@@ -3366,7 +3366,7 @@
           "la nota del avance está enlazada a su mensaje del diario");
         pt.borrarDelDiario(msj.id);
         igual([h.anotaciones.length, h.anotaciones.includes(ultima)], [otras - 1, false], "borrar ese mensaje del diario borra también la nota que salió de él (las demás quedan)");
-        pt.editar("hilos", h.id, { campos: { avance: 0 } });
+        pt.edit("hilos", h.id, { campos: { avance: 0 } });
       }
       igual(["avance", "contra"].map((k) => c.estado.listas.hilos.campos[k].al_mover.procedimiento),
         ["bas_avanzar", "bas_avanzar"], "el − / + del panel de los marcadores (los dos lados) pasa por el procedimiento que pregunta");
@@ -3375,7 +3375,7 @@
         const pm = partidaDePrueba(["basico"]);
         const h1 = pm.add("hilos", { nombre: "El pasado de Ilvar", campos: {} });
         const h2 = pm.add("hilos", { nombre: "Viejo asunto", campos: {} });
-        pm.editar("hilos", h2.id, { cerrado: true });
+        pm.edit("hilos", h2.id, { cerrado: true });
         pm.add("pnjs", { nombre: "Ilvar", campos: {} });
         const I = N.interpreter;
         igual([["avance", "contra"].map((k) => c.estado.listas.hilos.campos[k].al_mover.nota_como),
@@ -3384,10 +3384,10 @@
           [["nota", "nota"], [["hilos", h1.id, "El pasado de Ilvar"]], []],
           "marcadores para mover desde una nota: solo los nombrados con «!», sin repetir y sin los tachados");
         const preg = [];
-        await new N.Motor(c, pm, { preguntar: async (o) => { preg.push(o); return "no"; } }).ejecutar("bas_avanzar", { lista: "hilos", id: h1.id, campo: "avance", cuanto: 1, pedir_nota: true, nota: "Se pone evasivo con !El pasado de Ilvar." });
+        await new N.Engine(c, pm, { question: async (o) => { preg.push(o); return "no"; } }).execute("bas_avanzar", { lista: "hilos", id: h1.id, campo: "avance", cuanto: 1, pedir_nota: true, nota: "Se pone evasivo con !El pasado de Ilvar." });
         igual([h1.campos.avance, preg.length, (h1.anotaciones || []).map((a) => a.texto)], [1, 0, ["«El pasado de Ilvar» avanza: 1 de 10. Se pone evasivo con !El pasado de Ilvar."]],
           "moverlo con la nota: no pregunta «¿Qué pasó?» y la nota va en la del avance");
-        pm.abrirEscena({ expectativa: "", tipo: "esperada" });
+        pm.openScene({ expectativa: "", tipo: "esperada" });
         const jug = pm.anotar({ tipo: "jugada", texto: "¿Ilvar me cuenta de !El pasado de Ilvar?", lineas: [{ tipo: "mecanico", texto: "Probable · 34 → Sí" }, { tipo: "narrado", texto: "Sí." }] });
         const nota = pm.anotar({ tipo: "nota", texto: "Se va sin hablar." });
         igual([N.pistas.textoDeEntrada(pm, jug), N.pistas.textoDeEntrada(pm, nota)], ["¿Ilvar me cuenta de !El pasado de Ilvar? → Sí.", "Se va sin hablar."],
@@ -3399,7 +3399,7 @@
       }
       r = await correrT("bas_avanzar", { lista: "hilos", id: h.id, cuanto: -1 });
       igual(textos(r).includes("Ya estaba en el borde: no cambió."), true, "en el borde avisa que no cambió");
-      pt.editar("hilos", h.id, { campos: { avance: 4, largo: "5" } });
+      pt.edit("hilos", h.id, { campos: { avance: 4, largo: "5" } });
       r = await correrT("bas_avanzar", { lista: "hilos", id: h.id, cuanto: 1 });
       igual([h.campos.avance, textos(r).includes("«Escapar del palacio» llegó al final de su avance: el hilo se puede resolver."), r.botones.length && r.botones[0].botones[0].texto],
         [5, true, "Tachar «Escapar del palacio»"], "al llenarse (largo 5): avisa y ofrece tacharlo");
@@ -3412,7 +3412,7 @@
       const rm = pt.add("hilos", { nombre: "Los soldados nos alcanzan", campos: { subtipo: "reloj", largo: "4" } });
       const rt = pt.add("hilos", { nombre: "El capellán avisa", campos: { subtipo: "reloj", largo: "4", avanza: "tirada", probabilidad: "50_50", avance: 3 } });
       pt.add("hilos", { nombre: "Solo a mano", campos: { subtipo: "reloj", avanza: "a_mano" } });
-      pt.abrirEscena({ expectativa: "huimos", tipo: "esperada" });
+      pt.openScene({ expectativa: "huimos", tipo: "esperada" });
       secuencia([70]);   // 50/50: 70 es «sí» → el reloj con tirada avanza y se llena
       r = await correrT("bas_fin_escena", {});
       const tx = textos(r);
@@ -3421,13 +3421,13 @@
       const grupo = (t) => r.botones.find((g) => g.titulo === t);
       igual(grupo("¿Avanzó algún hilo?").botones.map((b) => b.texto), ["+1 Llegar a lo de Maruk"], "botones de los hilos abiertos (no el tachado)");
       igual(grupo("¿Avanzó algún reloj?").botones.map((b) => [b.texto, b.parametros.id]), [["+1 Los soldados nos alcanzan", rm.id]], "botones de los relojes «preguntar al cerrar» (ni el de tirada ni el de a mano)");
-      igual(pt.escenaActual().abierta, false, "la escena quedó cerrada");
+      igual(pt.currentScene().abierta, false, "la escena quedó cerrada");
       secuencia([]);
       r = await correrT("bas_fin_escena", {});
       igual(r.botones.length, 0, "sin escena abierta no pregunta nada");
-      pt.abrirEscena({ expectativa: "otra", tipo: "esperada" });
+      pt.openScene({ expectativa: "otra", tipo: "esperada" });
       secuencia([20]);   // reloj lleno: ya no tira (y el 20 sobraría)
-      pt.editar("hilos", rt.id, { cerrado: false });
+      pt.edit("hilos", rt.id, { cerrado: false });
       r = await correrT("bas_fin_escena", {});
       igual(textos(r).some((t) => t.includes("El capellán")), false, "un reloj lleno no vuelve a tirar al cerrar");
       r = await correrT("bas_reloj_reiniciar", { id: rt.id });
@@ -3453,7 +3453,7 @@
       const hu = pt.find("hilos", "Huida");
       igual(hu && [hu.campos.forma, hu.campos.lado_favor, hu.campos.largo, hu.campos.lado_contra, hu.campos.largo_contra, hu.campos.avanza, hu.campos.probabilidad, textos(r)[0]],
         ["enfrentado", "Escapamos", "4", "Nos atrapan", "6", "tirada", "probable", "Reloj nuevo: «Huida», enfrentado: «Escapamos» 0 de 4 contra «Nos atrapan» 0 de 6."], "Nuevo reloj enfrentado: nombres y largos de cada lado");
-      igual([N.barra(c, "hilos", hu, "contra"), N.rotuloBarra(c, "hilos", hu, "avance"), N.rotuloBarra(c, "hilos", hu, "contra"), N.rotuloBarra(c, "hilos", nuevo, "avance")],
+      igual([N.bar(c, "hilos", hu, "contra"), N.barLabel(c, "hilos", hu, "avance"), N.barLabel(c, "hilos", hu, "contra"), N.barLabel(c, "hilos", nuevo, "avance")],
         [{ valor: 0, max: 6 }, "Escapamos", "Nos atrapan", ""], "cada barra con su largo y su rótulo (un reloj simple, sin rótulo)");
       await correrT("bas_reloj_nuevo", { nombre: "Sin nombres" }, ["enfrentado", "", "", "", "", "a_mano"]);
       const sn = pt.find("hilos", "Sin nombres");
@@ -3470,7 +3470,7 @@
       r = await correrT("bas_avanzar", { ficha_lista: "hilos", ficha_id: hu.id, cuanto: 3, campo: "contra" });
       igual([hu.campos.contra, textos(r)[0], textos(r).includes("En «Huida» se llenó «Nos atrapan»: gana ese lado."), r.botones[0].botones.map((b) => b.texto)],
         [6, "Reloj · Huida: Nos atrapan 3 → 6 de 6", true, ["Tachar «Huida»", "Empezar de nuevo"]], "al llenarse un lado: avisa cuál ganó y ofrece tachar o empezar de nuevo");
-      pt.abrirEscena({ expectativa: "x", tipo: "esperada" });
+      pt.openScene({ expectativa: "x", tipo: "esperada" });
       secuencia([20, 20, 20, 20]);   // los otros relojes con tirada («no»)
       r = await correrT("bas_fin_escena", {});
       igual(textos(r).some((t) => t.includes("Huida")), false, "un enfrentado con un lado lleno no vuelve a tirar al cerrar");
@@ -3479,7 +3479,7 @@
       r = await correrT("bas_avanzar", { lista: "hilos", id: hu.id, cuanto: 1 });
       igual([hu.campos.avance, (hu.anotaciones || []).map((a) => a.texto).pop()], [1, "«Huida» · Escapamos avanza: 1 de 4."], "sin decir el campo, avanza el lado a favor (y la nota lo nombra)");
       const pf = pt.add("hilos", { nombre: "Pelea", campos: { subtipo: "reloj", forma: "enfrentado", lado_favor: "Ganamos", lado_contra: "Perdemos", avanza: "al_cerrar", largo: "4", largo_contra: "4" } });
-      pt.abrirEscena({ expectativa: "y", tipo: "esperada" });
+      pt.openScene({ expectativa: "y", tipo: "esperada" });
       secuencia([20, 20, 20, 20, 20]);
       r = await correrT("bas_fin_escena", {});
       const gRel = r.botones.find((g) => g.titulo === "¿Avanzó algún reloj?").botones.filter((b) => b.parametros.id === pf.id);
@@ -3504,10 +3504,10 @@
         const lh = c.estado.listas.hilos;
         const rl = pt.add("hilos", { nombre: "Reloj sin largo", campos: { subtipo: "reloj" } });
         const cn = pt.add("hilos", { nombre: "Conflicto sin largo", campos: { subtipo: "conflicto" } });
-        igual([N.barra(c, "hilos", rl, "avance").max, N.barra(c, "hilos", cn, "avance").max, N.barra(c, "hilos", cn, "contra").max, N.barra(c, "hilos", h2, "avance").max,
+        igual([N.bar(c, "hilos", rl, "avance").max, N.bar(c, "hilos", cn, "avance").max, N.bar(c, "hilos", cn, "contra").max, N.bar(c, "hilos", h2, "avance").max,
           N.paquetes.fieldValue(lh, cn.campos, "lado_favor"), N.paquetes.fieldValue(lh, rl.campos, "lado_favor")],
           [6, 3, 3, 10, "Ganar", ""], "el largo por defecto depende del subtipo (hilo 10, reloj 6, conflicto 3 y 3; `inferir` con `valores`)");
-        pt.editar("hilos", rl.id, { cerrado: true }); pt.editar("hilos", cn.id, { cerrado: true });
+        pt.edit("hilos", rl.id, { cerrado: true }); pt.edit("hilos", cn.id, { cerrado: true });
         igual([lh.texto, lh.mencion, lh.agrupar, lh.campos.subtipo.valores.map((v) => v.id + ":" + v.grupo), lh.campos.subtipo.defecto],
           ["Marcadores de progreso", "!", "subtipo", ["hilo:Hilos", "reloj:Relojes", "conflicto:Conflictos"], "hilo"], "una sola lista con el símbolo !, agrupada por subtipo (Hilo por defecto)");
         if (lh.campos.estado) igual([lh.orden.slice(-3), !!lh.mostrar.estado, !!lh.mostrar.forma], [["estado", "lugar", "involucrados"], true, true],
@@ -3518,7 +3518,7 @@
         const pz = partidaDePrueba(["z"]);
         pz.add("cosas", { nombre: "Uno" }); pz.add("cosas", { nombre: "Dos", campos: { t: "b" } }); pz.add("cosas", { nombre: "Tres", campos: { t: "a" } });
         const salidas = [];
-        for (let i = 0; i < 6; i++) { const rz = await new N.Motor(cz, pz, uiFalsa([])).ejecutar("p", {}); if (i === 0) salidas.push(/^Cosas b al azar/.test(textos(rz)[0])); salidas.push(textos(rz).pop()); }
+        for (let i = 0; i < 6; i++) { const rz = await new N.Engine(cz, pz, uiFalsa([])).execute("p", {}); if (i === 0) salidas.push(/^Cosas b al azar/.test(textos(rz)[0])); salidas.push(textos(rz).pop()); }
         igual([cz.avisos, salidas], [[], [true, "Salió Dos.", "Salió Dos.", "Salió Dos.", "Salió Dos.", "Salió Dos.", "Salió Dos."]], "elegir con filtro: solo sortea entre los que lo cumplen (con su campo por defecto), con su propio texto");
 
         const pv = partidaDePrueba(["basico"]);
@@ -3568,7 +3568,7 @@
       igual([textos(r).includes("Precio: Perdés tiempo."), textos(r).some((t) => t.startsWith("Tardás más de lo que querías"))], [true, true], "«Tirar en Precio» tira en la tabla Precio y muestra la idea");
       igual(c.tablas.bas_precio.entradas.length, 12, "la tabla Precio tiene 12 entradas");
       const h3 = pt.add("hilos", { nombre: "Largo a mano", campos: { largo: "7", avance: 3 } });
-      igual(N.barra(c, "hilos", h3, "avance"), { valor: 3, max: 7 }, "un largo escrito a mano (fuera de las opciones) es el máximo de la barra");
+      igual(N.bar(c, "hilos", h3, "avance"), { valor: 3, max: 7 }, "un largo escrito a mano (fuera de las opciones) es el máximo de la barra");
 
       const malo = N.paquetes.combinarDatos([{ formato: 1, id: "x", nombre: "x", version: "1", al_cerrar_escena: ["no_existe"],
         estado: { listas: { cosas: { campos: { b: { tipo: "barra" }, c: { tipo: "barra", max_campo: "nada", al_llenarse: "tampoco" } } } } },
@@ -3621,8 +3621,8 @@
     igual([def.requiere.filter((r) => !["basico", "pnj", "palabras"].includes(r)), def.activar_en_partidas_existentes],
       [[], true], "solo requiere paquetes de la app y se activa solo en las partidas existentes");
     igual(c.interprete.atajos.filter((a) => /^av_/.test(a.intencion)).map((a) => a.texto), ["Giro de la trama (5 giros)", "Giro"], "el menú: Giro de la trama y Giro (sin Personaje nuevo)");
-    const tira = (tabla, n) => { secuencia([n]); return m.tirarTabla(tabla, {}).entrada.texto; };
-    let p = partidaDePrueba(ids), m = new N.Motor(c, p, uiFalsa([]));
+    const tira = (tabla, n) => { secuencia([n]); return m.rollTable(tabla, {}).entrada.texto; };
+    let p = partidaDePrueba(ids), m = new N.Engine(c, p, uiFalsa([]));
     igual([1, 2, 20].map((n) => tira("av_tipo", n)), ["Meta", "Giro y tono", "Giro y tono"], "Giro: 1 de cada 20 es Meta");
     const metas = c.tablas.av_meta.entradas;
     igual([metas.length, metas.every((x, k) => String(x.rango) === (k * 5 + 1) + "," + (k * 5 + 5)), metas.filter((x) => !(x.datos || {}).elige).map((x) => x.id),
@@ -3643,7 +3643,7 @@
     p.datos.opciones.av_cantidad = 3;
     // 1: palabras (giro 3, tono 5). 2: Meta 1 → sale, PNJ 2 de 2. 3: Meta 46 → dos asuntos: hilo 1 de 3, después 2 de 2.
     secuencia([5, 3, 5, 1, 1, 2, 1, 46, 1, 2]);
-    let r = await m.ejecutar("av_giro", {});
+    let r = await m.execute("av_giro", {});
     igual(texto(r, ["titulo", "narrado"]), [
       "Giro de la trama: 3 giros",
       "1. " + giros[2].texto + " · " + tono[4].texto,
@@ -3657,16 +3657,16 @@
     igual(r.lineas.some((l) => /Hilos al azar · d3: 1 → La deuda/.test(l.texto)) && r.lineas.some((l) => /Hilos al azar · d2: 2 → La boda/.test(l.texto)), true, "el segundo hilo no repite el primero");
     delete p.datos.opciones.av_cantidad;
     secuencia([5, 1, 2, 5, 1, 2, 5, 1, 2, 5, 1, 2, 5, 1, 2]);
-    igual(texto(await m.ejecutar("av_giro", {}), ["titulo"]), ["Giro de la trama: 5 giros"], "por defecto, 5 giros");
+    igual(texto(await m.execute("av_giro", {}), ["titulo"]), ["Giro de la trama: 5 giros"], "por defecto, 5 giros");
 
     const g = giros.findIndex((e) => tono.some((t) => t.texto === e.texto));
     if (g >= 0) {
       const t = tono.findIndex((e) => e.texto === giros[g].texto);
       secuencia([5, g + 1, t + 1, t === 0 ? 2 : 1]);
-      igual(texto(await m.ejecutar("av_plot_point", {}), ["narrado"]), [giros[g].texto + " · " + tono[t === 0 ? 1 : 0].texto], "Giro suelto (sin número); si Giro y Tono dan la misma palabra, se vuelve a tirar el Tono");
+      igual(texto(await m.execute("av_plot_point", {}), ["narrado"]), [giros[g].texto + " · " + tono[t === 0 ? 1 : 0].texto], "Giro suelto (sin número); si Giro y Tono dan la misma palabra, se vuelve a tirar el Tono");
     }
 
-    const meta = async (n, extra) => { secuencia([1, n].concat(extra || [])); return m.ejecutar("av_plot_point", {}); };
+    const meta = async (n, extra) => { secuencia([1, n].concat(extra || [])); return m.execute("av_plot_point", {}); };
     p.list("pnjs")[0].cerrado = true;
     igual(texto(await meta(6), ["narrado"]), ["Meta: Alguien que había quedado atrás vuelve.", "Tiene que ver con: Brakk."], "«vuelve» elige entre los PNJs tachados");
     p.list("pnjs")[0].cerrado = false;
@@ -3682,7 +3682,7 @@
     igual(texto(await meta(96), ["narrado"])[1], "Tiene que ver con: La torre.", "«…cambia de escenario»: un lugar de tu lista");
 
     // Al empezar una aventura (listas vacías): la misma frase, sin «Tiene que ver con», y se propone como Hilo.
-    p = partidaDePrueba(ids); m = new N.Motor(c, p, uiFalsa([]));
+    p = partidaDePrueba(ids); m = new N.Engine(c, p, uiFalsa([]));
     const crear = Array.from({ length: 80 }, (_, i) => (i % 7) + 1); // para Crear un PNJ
     r = await meta(31);
     igual([texto(r, ["narrado"]), r.sugerencias.map((s) => s.lista + ": " + s.nombre + " — " + s.notas)],
@@ -3695,10 +3695,10 @@
     p.add("hilos", { nombre: "La deuda" });
     igual(texto(await meta(46), ["narrado"])[1], "Tiene que ver con: La deuda.", "«Dos asuntos…» con un solo hilo: ese");
     // Giro de cero: 1 Meta sin listas, 2 y 3 de palabras, 4 junta dos anteriores (sorteo 2 y 1 → «el 2 y el 3»), 5 parte uno anterior (sorteo 1 → el 2).
-    p = partidaDePrueba(ids); m = new N.Motor(c, p, uiFalsa([]));
+    p = partidaDePrueba(ids); m = new N.Engine(c, p, uiFalsa([]));
     p.datos.opciones.av_cantidad = 5;
     secuencia([1, 1, 5, 3, 5, 5, 4, 6, 1, 46, 2, 1, 1, 51, 1]);
-    r = await m.ejecutar("av_giro", {});
+    r = await m.execute("av_giro", {});
     igual(texto(r, ["titulo", "narrado"]), [
       "Giro de la trama: 5 giros",
       "1. Meta: Alguien que importaba sale de la historia: se va, cae o desaparece.",
@@ -3758,18 +3758,18 @@
       const c2 = N.paquetes.combinarDatos([dp]);
       igual(c2.avisos, [], "paquete con guías: sin avisos");
       const p2 = partidaDePrueba(["pistas-prueba"]);
-      p2.usarContenido(c2);
-      const m2 = new N.Motor(c2, p2, uiFalsa([]));
+      p2.useContent(c2);
+      const m2 = new N.Engine(c2, p2, uiFalsa([]));
       secuencia([1]);
-      const r2 = await m2.ejecutar("ev", {});
+      const r2 = await m2.execute("ev", {});
       igual(r2.tiradas.map((t) => [t.tabla, t.id, t.texto]), [["ev", "pide", "Alguien pide ayuda"]], "el motor deja el rastro de lo que salió");
 
       const murk = p2.add("pnjs", { nombre: "General Murk", notas: "Sufre una enfermedad que oculta.", campos: { relacion: "hostil" } });
       p2.add("pnjs", { nombre: "Nimbra", notas: "Está enfermo y preso." });
-      p2.agregarContexto({ titulo: "Premisa", texto: "Una plaga avanza. @General_Murk la oculta." });
-      p2.agregarContexto({ titulo: "Tono", texto: "Fantasía oscura." });
+      p2.addContext({ titulo: "Premisa", texto: "Una plaga avanza. @General_Murk la oculta." });
+      p2.addContext({ titulo: "Tono", texto: "Fantasía oscura." });
       p2.anotar({ tipo: "jugada", texto: "antes de la escena", lineas: [{ tipo: "narrado", texto: "No cuenta: es de otra escena." }] });
-      p2.abrirEscena({ expectativa: "escapo", tipo: "esperada" });
+      p2.openScene({ expectativa: "escapo", tipo: "esperada" });
       p2.anotar({ tipo: "nota", texto: "Los guardias de Nimbra nos persiguen." });
       const tachada = p2.anotar({ tipo: "jugada", texto: "tirada tachada", lineas: [{ tipo: "narrado", texto: "No cuenta." }] });
       p2.discard(tachada.id);
@@ -3812,9 +3812,9 @@
         // Una nota sumada a la ficha de otro (ej. desde un evento) que lo nombra: no está en el diario, pero cuenta.
         const nim = p2.list("pnjs").find((x) => x.nombre === "Nimbra");
         const ev = p2.anotar({ tipo: "jugada", texto: "Evento", lineas: [{ tipo: "narrado", texto: "Un personaje es puesto a prueba." }] });
-        const aNim = p2.anotarEn("pnjs", nim.id, { texto: "Nos atacan; era una preocupación de @General_Murk", diario: ev.id });
-        p2.anotarEn("pnjs", nim.id, { texto: "No nombra a nadie", diario: ev.id });
-        p2.anotarEn("pnjs", murk.id, { texto: "Su propia nota: General Murk", diario: ev.id });
+        const aNim = p2.annotateIn("pnjs", nim.id, { texto: "Nos atacan; era una preocupación de @General_Murk", diario: ev.id });
+        p2.annotateIn("pnjs", nim.id, { texto: "No nombra a nadie", diario: ev.id });
+        p2.annotateIn("pnjs", murk.id, { texto: "Su propia nota: General Murk", diario: ev.id });
         const otras = PI.anotacionesQueNombran(p2, c2, "pnjs", murk.id);
         igual(otras.map((o) => [o.el.nombre, o.a.id]), [["Nimbra", aNim.id]], "anotacionesQueNombran: lo sumado a otra ficha que lo nombra (no las suyas ni las que no lo nombran)");
         igual(PI.anotacionesQueNombran(p2, c2, "pnjs", "no-existe"), [], "anotacionesQueNombran de un elemento que no existe: ninguna");
@@ -3828,7 +3828,7 @@
       igual(d.relevant[0].motivos, ["involucrado principal", "coincide con «Enfermedad»"], "motivos del puntaje");
       igual(PI.build(p2, c2, e, { palabra: 15, cantidad: 1 }).relevant.map((x) => x.nombre), ["General Murk"], "se puede ajustar cuántos se muestran");
       igual(PI.build(p2, c2, e, { palabra: 15, escena: 100 }).relevant.map((x) => x.nombre)[1], "Nimbra", "los pesos ajustados cambian el puntaje (nombrado en la escena sube)");
-      p2.agregarContexto({ titulo: "Historia", texto: "El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel. El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel. General Murk comandó el ejército del norte. El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel." });
+      p2.addContext({ titulo: "Historia", texto: "El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel. El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel. General Murk comandó el ejército del norte. El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel." });
       igual(PI.build(p2, c2, e, CON_PALABRAS).contexto.relacionadas.find((n) => n.titulo === "Historia").excerpt, "General Murk comandó el ejército del norte.", "Contexto: de una nota larga solo las frases que nombran al involucrado");
 
       // Tirada anterior a las pistas (sin rastro): se lee de las líneas
@@ -3875,26 +3875,26 @@
   // Las notas de Contexto que se le mandan siempre a la IA, nombren o no a alguien.
   function pruebasNotasGenerales(c) {
     const CO = N.query;
-    const nueva = () => { const p = partidaDePrueba(["ia-prueba"]); p.usarContenido(c); return p; };
+    const nueva = () => { const p = partidaDePrueba(["ia-prueba"]); p.useContent(c); return p; };
     const tirar = (p) => p.anotar({ tipo: "jugada", texto: "¿Qué pasa?", lineas: [{ tipo: "narrado", texto: "Uno" }],
       rastro: { tiradas: [{ tabla: "giro", tablaNombre: "Giro", palabras: true, id: "", texto: "Uno", nota: "" }], elegidos: [] } });
     const contexto = (p, e) => CO.data(p, c, e).contexto;
 
     // Una sola nota, que no nombra a nadie (el caso que falló)
     let p = nueva();
-    const situacion = p.agregarContexto({ titulo: "Situación", texto: "Una aldea de pescadores.\n\nTono: tranquilo." });
+    const situacion = p.addContext({ titulo: "Situación", texto: "Una aldea de pescadores.\n\nTono: tranquilo." });
     let e = tirar(p);
     const pistas = () => JSON.stringify(N.pistas.build(p, c, e));
     igual(contexto(p, e), "Nota «Situación»: Una aldea de pescadores.\nTono: tranquilo.", "una sola nota, que no nombra a nadie y sin marcar: va entera");
     igual([N.pistas.build(p, c, e).relevant, N.pistas.build(p, c, e).contexto.otras.map((n) => n.titulo)], [[], ["Situación"]], "las Pistas siguen mostrando solo el título de esa nota");
 
     // Sin marcar: la primera que se escribió
-    const segunda = p.agregarContexto({ titulo: "", texto: "" });
+    const segunda = p.addContext({ titulo: "", texto: "" });
     p.anotarEnContexto(segunda.id, { texto: "Hay una feria." });
     situacion.creada = "2026-01-02T00:00:00.000Z"; segunda.creada = "2026-01-03T00:00:00.000Z";
     p.moverContexto(segunda.id, -1);
     igual([p.contextNotes()[0] === segunda, contexto(p, e).startsWith("Nota «Situación»"), contexto(p, e).includes("feria")], [true, true, false], "sin marcar: va solo la primera que se escribió, aunque se reordene la lista");
-    const vieja = p.agregarContexto({ titulo: "Vacía", texto: " " });
+    const vieja = p.addContext({ titulo: "Vacía", texto: " " });
     vieja.creada = "2026-01-01T00:00:00.000Z";
     igual(contexto(p, e).startsWith("Nota «Situación»"), true, "una nota vacía no cuenta como la primera");
 
@@ -3923,10 +3923,10 @@
 
     // Las de escena
     p = nueva();
-    p.abrirEscena({ expectativa: "Llegamos al puerto", tipo: "esperada" });
+    p.openScene({ expectativa: "Llegamos al puerto", tipo: "esperada" });
     p.anotar({ tipo: "nota", texto: "Nadie nos recibe.", deEscena: true });
     const deEscena = p.sceneNote(1, true);
-    p.abrirEscena({ expectativa: "", tipo: "esperada" });
+    p.openScene({ expectativa: "", tipo: "esperada" });
     e = tirar(p);
     igual(contexto(p, e), "", "sin marcar, una nota de escena no va");
     p.editarContexto(deEscena.id, { siempre: true });
@@ -3955,20 +3955,20 @@
     igual([c.avisos.length, c.avisos[0].includes("'cosa' no existe (persona, gancho, lugar, objeto, conversacion)"), "tipo_interpretacion" in c.tablas.raro, c.tablas.quien.tipo_interpretacion], [1, true, false, "persona"], "tipo de una tabla: uno que no existe da un aviso y no se usa");
 
     const p = partidaDePrueba(["ia-prueba"]);
-    p.usarContenido(c);
+    p.useContent(c);
     const murk = p.add("pnjs", { nombre: "General Murk", notas: "Manda la guardia.", campos: { oficio: "Soldado" } });
     const nimbra = p.add("pnjs", { nombre: "Nimbra", notas: "Espía de la reina." });
     p.add("lugares", { nombre: "Faro viejo" });
     N.connections.save(p, { a: { lista: "pnjs", id: murk.id }, b: { lista: "pnjs", id: nimbra.id }, fuerza: 4, tipo: "enemigo", nota: "" });
-    p.agregarContexto({ titulo: "La traición", texto: "@General_Murk vendió el puerto." });
+    p.addContext({ titulo: "La traición", texto: "@General_Murk vendió el puerto." });
     const jugada = (texto, resultado, tiradas, mas) => p.anotar(Object.assign({ tipo: "jugada", texto, lineas: [{ tipo: "narrado", texto: resultado }],
       rastro: { tiradas: tiradas.map(([tabla, sale]) => ({ tabla, tablaNombre: tabla, cruzada: tabla === "oraculo", palabras: !!(c.tablas[tabla] || {}).palabras, id: "", texto: sale, nota: "" })), elegidos: [] } }, mas));
     const datos = (e) => CO.data(p, c, e);
 
     // Qué se manda
-    p.abrirEscena({ expectativa: "otra cosa", tipo: "esperada" });
+    p.openScene({ expectativa: "otra cosa", tipo: "esperada" });
     p.anotar({ tipo: "nota", texto: "Esto fue antes." });
-    p.abrirEscena({ expectativa: "escapo con @Nimbra", tipo: "esperada" });
+    p.openScene({ expectativa: "escapo con @Nimbra", tipo: "esperada" });
     jugada("¿Nos siguen?", "Sí, y…", [["oraculo", "Sí, y…"]], { significado: "Nos sigue la guardia\nde @General_Murk." });
     p.discard(jugada("¿Llueve?", "No.", [["oraculo", "No"]]).id);
     p.anotar({ tipo: "nota", texto: "Nos metemos en el #Faro_viejo" });
@@ -3996,7 +3996,7 @@
 
     // Los límites
     for (let i = 1; i <= 40; i++) p.anotar({ tipo: "nota", texto: "Hecho " + i + ": " + "pasa algo ".repeat(30) });
-    p.editar("pnjs", murk.id, { notas: "Manda la guardia. ".repeat(100) });
+    p.edit("pnjs", murk.id, { notas: "Manda la guardia. ".repeat(100) });
     for (let i = 1; i <= 60; i++) p.add("pnjs", { nombre: "Vecino del puerto número " + i });
     const l = datos(jugada("¿Qué quiere @General_Murk?", "Uno. " + "Y algo más. ".repeat(100), [["quien", "Uno"]]));
     const suma = l.hechos.join("").length;
@@ -4061,9 +4061,9 @@
       const ids = ["basico", "palabras", "pnj"].map((x) => x + sufijo);
       if (!ids.every((id) => N.paquetes.disponibles.has(id))) { saltar("Tipos de las tablas de la app: faltan los paquetes en inglés"); continue; }
       const cp = N.paquetes.combinar(ids), pp = partidaDePrueba(ids);
-      pp.usarContenido(cp);
+      pp.useContent(cp);
       igual(Object.values(cp.tablas).filter((t) => t.tipo_interpretacion).map((t) => t.id + ":" + t.tipo_interpretacion).sort(), esperados, "tipos de las tablas de la app («" + cp.idioma + "»)");
-      const r = await new N.Motor(cp, pp, uiFalsa([])).ejecutar("pn_conversacion", { pnj: "Ana" });
+      const r = await new N.Engine(cp, pp, uiFalsa([])).execute("pn_conversacion", { pnj: "Ana" });
       const x = CO.data(pp, cp, pp.anotar({ tipo: "jugada", texto: "", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: r.elegidos } }));
       igual([x.tipo, x.idioma], ["conversacion", cp.idioma], "una conversación de verdad manda su tipo y su idioma («" + cp.idioma + "»)");
     }
@@ -4083,9 +4083,9 @@
     }]);
     igual(c.avisos, [], "una tabla con `respuesta: true` no da avisos");
     const p = partidaDePrueba(["interp-prueba"]);
-    p.usarContenido(c);
+    p.useContent(c);
     const murk = p.add("pnjs", { nombre: "General Murk" }), nimbra = p.add("pnjs", { nombre: "Nimbra" });
-    p.abrirEscena({ expectativa: "escapo", tipo: "esperada" });
+    p.openScene({ expectativa: "escapo", tipo: "esperada" });
     const t = (tabla, texto, palabras) => ({ tabla, tablaNombre: tabla, cruzada: false, palabras: !!palabras, id: "", texto, nota: "" });
     const e = p.anotar({ tipo: "jugada", texto: "¿Quién nos vendió?", interpretacion: "Acción + Tema", lineas: [{ tipo: "narrado", texto: "Traición / Puente" }],
       rastro: { tiradas: [t("pal", "Traición", true), t("pal", "Puente", true)], elegidos: [] } });
@@ -4147,7 +4147,7 @@
 
     // Partida de antes, sin el dato
     const vieja = partidaDePrueba(["interp-prueba"]);
-    vieja.abrirEscena({ expectativa: "", tipo: "esperada" });
+    vieja.openScene({ expectativa: "", tipo: "esperada" });
     vieja.anotar({ tipo: "jugada", texto: "¿Hay guardias?", interpretacion: "Pregunta de sí o no", lineas: [{ tipo: "narrado", texto: "Sí." }] });
     const abierta = N.Partida.desdeJson(vieja.exportGame());
     igual([abierta.exportGame() === vieja.exportGame(), abierta.datos.diario.some((x) => "significado" in x)], [true, false], "partida vieja, sin interpretaciones: abre igual y no se le agrega nada");
@@ -4168,8 +4168,8 @@
     const cp = N.paquetes.combinar(ids);
     const tirar = async (proc, entrada) => {
       const pp = partidaDePrueba(ids);
-      pp.usarContenido(cp);
-      const r = await new N.Motor(cp, pp, uiFalsa([])).ejecutar(proc, entrada || {});
+      pp.useContent(cp);
+      const r = await new N.Engine(cp, pp, uiFalsa([])).execute(proc, entrada || {});
       return { r, va: PI.seInterpreta(cp, { tipo: "jugada", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: r.elegidos } }) };
     };
     U.randomSource = null;
@@ -4368,12 +4368,12 @@
       p.add("hilos", { nombre: "Zeta", campos: { subtipo: "hilo", avance: 2, largo: 10 } });
       p.add("hilos", { nombre: "Yota", campos: { subtipo: "conflicto", largo: 3, largo_contra: 3 } });
       p.add("lugares", { nombre: "0101", campos: { tipo: "casilla", codigo: "0101", terreno: ["bosque", "mar", "montanas"][semilla % 3], principal: semilla % 2 ? "asentamiento" : "", tamano: semilla % 2 ? "ciudad" : "" } });
-      const ui = { preguntar: async (q) => { const o = q.opciones || []; k++; if (!o.length) return "3"; const x = o[(semilla + k) % o.length]; return U.isObject(x) && x.id !== undefined ? x.id : x; } };
+      const ui = { question: async (q) => { const o = q.opciones || []; k++; if (!o.length) return "3"; const x = o[(semilla + k) % o.length]; return U.isObject(x) && x.id !== undefined ? x.id : x; } };
       dadosFijos(semilla);
       try {
-        const m = new N.Motor(c, p, ui);
-        if (/^mz_(pasillo|sala|tras|esc|gen)/.test(proc)) await m.ejecutar("mz_nueva", { lugar: "0101" });
-        const r = await m.ejecutar(proc, { lugar: "0101", texto: "", pnj: "Brakk" });
+        const m = new N.Engine(c, p, ui);
+        if (/^mz_(pasillo|sala|tras|esc|gen)/.test(proc)) await m.execute("mz_nueva", { lugar: "0101" });
+        const r = await m.execute(proc, { lugar: "0101", texto: "", pnj: "Brakk" });
         return [r.lineas.map((l) => l.tipo).join(), (r.sugerencias || []).map((x) => x.lista).join()].join(" · ");
       } catch (e) { return "error"; } // le falta un dato que acá no se le da: tiene que faltar en los dos
       finally { U.randomSource = null; }
@@ -4435,21 +4435,21 @@
     p.save = () => {};
     igual(JSON.parse(p.exportGame()), JSON.parse(F.game), "opening and exporting a game does not change any key or value");
     const c = N.paquetes.combinar(p.datos.paquetes);
-    p.usarContenido(c);
+    p.useContent(c);
     igual([c.avisos, c.idioma, c.tablas.faro_cuidador.nombre, c.estado.listas.faros.texto], [[], "es", "Quién cuida el faro", "Faros"], "the pack combines with the bundled ones without warnings");
     igual([p.find("pnjs", "nela orto").id, p.location("lugares").nombre, p.last("pnjs").nombre, p.activeItems("hilos").length, p.list("faros")[0].campos.color], ["id4", "Faro viejo", "Nela Orto", 1, "blanco"], "items are found by name, by position and by last mention");
-    igual([p.escenaActual().expectativa, p.sceneNotes(1).map((e) => e.texto), p.entradaDiario("id12").significado, p.preguntaPrevia("¿Nela miente?").resultado], ["Llegamos al faro de noche", ["El mar está en calma"], "Dice la verdad, pero tiene miedo.", "Sí, pero…"], "scene, journal, interpretation and answered question are read");
+    igual([p.currentScene().expectativa, p.sceneNotes(1).map((e) => e.texto), p.entradaDiario("id12").significado, p.preguntaPrevia("¿Nela miente?").resultado], ["Llegamos al faro de noche", ["El mar está en calma"], "Dice la verdad, pero tiene miedo.", "Sí, pero…"], "scene, journal, interpretation and answered question are read");
     igual([N.Partida.textoNotas(p.find("pnjs", "Nela Orto")), p.anotacionesDeEscena(1).map((x) => x.lista + ":" + x.a.texto)], ["Cuida el faro\n\nPerdió la llave", ["pnjs:Perdió la llave", "lugares:La puerta está trabada"]], "notes, annotations and log lines are read");
     igual(N.connections.all(p, c).filter((x) => !x.derived).map((x) => [N.connections.item(p, x.a).nombre, N.connections.item(p, x.b).nombre, x.fuerza, x.tipo, x.nota]), [["Nela Orto", "Dovik", 4, "familia", "hermanos"]], "connections are read");
     const plano = N.mazmorra.current(p.datos);
-    igual([plano.nombre, N.mazmorra.contarSalas(p.datos, plano), plano.elementos.map((e) => e.tipo + " " + e.etiqueta), plano.puertas.length, plano.datos.salas], ["Cloacas", 2, ["pasillo P1", "pasillo P1", "sala S1", "sala S2"], 3, 19], "the dungeon plan is read: rooms, corridors, doors and its own values");
+    igual([plano.nombre, N.mazmorra.countRooms(p.datos, plano), plano.elementos.map((e) => e.tipo + " " + e.etiqueta), plano.puertas.length, plano.datos.salas], ["Cloacas", 2, ["pasillo P1", "pasillo P1", "sala S1", "sala S2"], 3, 19], "the dungeon plan is read: rooms, corridors, doors and its own values");
     igual(N.mazmorra.deshacer(plano) && [plano.elementos.length, plano.cursor], [3, { x: 1, y: 3, d: 1 }], "the undo history saved in the plan still works");
 
     // Jugar con las dos cosas.
     const jugar = async (texto, dados) => {
       const r = N.interpreter.interpret(texto, c, p);
       secuencia(dados);
-      try { return [r.intencion, r.parametros, await new N.Motor(c, p, uiFalsa([])).ejecutar(N.interpreter.procedure(N.interpreter.find(c, r.intencion), r.parametros), Object.assign({ texto }, r.parametros))]; }
+      try { return [r.intencion, r.parametros, await new N.Engine(c, p, uiFalsa([])).execute(N.interpreter.procedure(N.interpreter.find(c, r.intencion), r.parametros), Object.assign({ texto }, r.parametros))]; }
       finally { U.randomSource = null; }
     };
     const [it1, par1, r1] = await jugar("Hago guardia ~~", [7]);

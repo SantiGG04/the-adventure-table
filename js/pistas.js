@@ -340,7 +340,7 @@ window.Narrador = Narrador;
     }
     const nombreDe = (l, id) => { const x = partida.list(l).find((y) => y.id === String(id)); return x ? x.nombre : ""; };
     if (def.tipo === "lista" && def.lista) return nombreDe(def.lista, valor);
-    if (def.tipo === "barra" && N.barra) { const b = N.barra(contenido, lista, el || { campos: { [k]: valor } }, k); return T("pistas.de", { valor: b.valor, max: b.max }); }
+    if (def.tipo === "barra" && N.bar) { const b = N.bar(contenido, lista, el || { campos: { [k]: valor } }, k); return T("pistas.de", { valor: b.valor, max: b.max }); }
     if (def.tipo === "varios" && Array.isArray(valor)) {
       const nombres = [];
       for (const id of valor) for (const l of def.listas || []) { const n = nombreDe(l, id); if (n) { nombres.push(n); break; } }

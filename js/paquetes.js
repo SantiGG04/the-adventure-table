@@ -162,7 +162,7 @@ window.Narrador = Narrador;
     P.disponibles.set(id, { datos: reg.original, origen: "app" });
   };
 
-  P.nuevo = function (id, nombre) {
+  P.createNew = function (id, nombre) {
     if (!P.idValido(id)) throw new Error(T("paquetes.el_id_solo_puede_tener_minusculas"));
     if (P.disponibles.has(id)) throw new Error(T("paquetes.ya_hay_un_paquete_con_el", { id }));
     return P.guardarEdicion({
@@ -440,7 +440,7 @@ window.Narrador = Narrador;
       valores: (eje.valores || []).map((v) =>
         U.isObject(v)
           ? Object.assign({}, v, { id: String(v.id), texto: v.texto || String(v.id) })
-          : { id: String(v), texto: String(v), numerico: typeof v === "number" }
+          : { id: String(v), texto: String(v), numeric: typeof v === "number" }
       ),
     });
   }
@@ -489,7 +489,7 @@ window.Narrador = Narrador;
     t.ejes = (def.ejes || []).map(normalizarEje);
     if (!t.ejes.length) throw new Error(T("paquetes.una_tabla_cruzada_necesita_ejes"));
     t.resultados = (def.resultados || []).map(normalizarEntrada);
-    t.celdasN = {};
+    t.cellsN = {};
 
     // Todas las combinaciones de valores de los ejes.
     let claves = [[]];
@@ -507,12 +507,12 @@ window.Narrador = Narrador;
 
       if (Array.isArray(crudo)) {
         // Forma (i): números de la celda + resultados con condición.
-        t.celdasN[clave] = { modo: "condicion", valores: crudo };
+        t.cellsN[clave] = { modo: "condicion", valores: crudo };
       } else if (U.isObject(crudo) && (crudo.lista || crudo.entradas)) {
         // Forma (ii): cada celda es una tabla simple.
         const entradas = normalizarSimple(crudo, t.dado);
         revisarCobertura(nombreCelda, entradas, t.dado, avisos);
-        t.celdasN[clave] = { modo: "rangos", entradas };
+        t.cellsN[clave] = { modo: "rangos", entradas };
       } else if (t.ejes.length === 1 && t.resultados.some((r) => r.rangos)) {
         // Forma (iii): cada resultado dice su rango en cada columna.
         const entradas = [];
@@ -521,7 +521,7 @@ window.Narrador = Narrador;
           if (rg) entradas.push(Object.assign({}, r, { rango: rg }));
         }
         revisarCobertura(nombreCelda, entradas, t.dado, avisos);
-        t.celdasN[clave] = { modo: "rangos", entradas };
+        t.cellsN[clave] = { modo: "rangos", entradas };
       } else {
         avisos.push(T("paquetes.falta_la_celda", { nombreCelda }));
       }

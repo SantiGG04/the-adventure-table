@@ -30,7 +30,7 @@
     if (!Array.isArray(datos.asentamientos.planos)) datos.asentamientos.planos = [];
     return datos.asentamientos;
   };
-  A.deLugar = function (datos, lugarId) {
+  A.ofPlace = function (datos, lugarId) {
     const st = datos && datos.asentamientos;
     return (st && Array.isArray(st.planos) && st.planos.find((p) => p.lugar === lugarId)) || null;
   };
@@ -60,7 +60,7 @@
   };
   // Deja `plano.espacios` al día con los lugares de adentro (`vivos`, en orden; `tachados`): saca lo que sobra y le da a cada
   // uno que no tenía un espacio libre al azar. Devuelve { cambio, sinLugar: ids que no entraron }.
-  A.sincronizar = function (plano, vivos, tachados) {
+  A.sync = function (plano, vivos, tachados) {
     const res = { cambio: false, sinLugar: [] };
     if (!plano) return res;
     if (!U_esObjeto(plano.espacios)) { plano.espacios = {}; res.cambio = true; }
@@ -120,7 +120,7 @@
   };
   A.object = (plano, ref) => (ref && Array.isArray(plano[ref.tipo]) && plano[ref.tipo][ref.i]) || null;
   // `p`: { tipo: "casa" | "carpa" | "espacio" | "cultivo" | "muelle" }. Devuelve { ref } o { error }.
-  A.colocar = function (plano, p, x, y) {
+  A.place = function (plano, p, x, y) {
     if (!dentro(plano, x, y)) return { error: T("asentamiento.toca_adentro_del_plano") };
     const L = plano.lado, poner = (lista, o) => { (plano[lista] = plano[lista] || []).push(o); return { ref: { tipo: lista, i: plano[lista].length - 1 } }; };
     const caja = (w, h) => ({ x: Math.min(x, L - w), y: Math.min(y, L - h), w, h });

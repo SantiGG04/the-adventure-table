@@ -24,7 +24,7 @@
   const MIN = 2;   // lado mínimo de una habitación, en cuadrados
 
   // «3-5» → [3, 5]; «2» → [2, 2].
-  I.rango = function (t) {
+  I.range = function (t) {
     const m = /^\s*(-?\d+)\s*(?:-\s*(-?\d+))?\s*$/.exec(String(t === undefined || t === null ? "" : t));
     if (!m) return [1, 1];
     const a = Number(m[1]), b = m[2] === undefined ? a : Number(m[2]);
@@ -40,7 +40,7 @@
   // Qué habitaciones van en un piso: las de `siempre` (en orden) y, hasta completar la cantidad (su rango más el ajuste por el
   // tamaño del asentamiento), de `pueden` al azar (las que no dicen `varias` salen una sola vez). Devuelve [{ nombre, tamano }].
   function elegirPiso(p, ajuste) {
-    const [a, b] = I.rango(p.cantidad === undefined ? (p.siempre || []).length || 1 : p.cantidad);
+    const [a, b] = I.range(p.cantidad === undefined ? (p.siempre || []).length || 1 : p.cantidad);
     const n = Math.max(1, entre(a, b) + (ajuste || 0));
     const out = (p.siempre || []).slice(0, n).map((h) => ({ nombre: String(h.nombre || ""), tamano: h.tamano || "mediana" }));
     let resto = (p.pueden || []).slice();
@@ -151,7 +151,7 @@
     const { W, H } = I.medidas(area, op.w, op.h, Math.max(...pisos.map((p) => p.habitaciones.length)));
     const frente = [0, 1, 2, 3].includes(op.frente) ? op.frente : 2;
     const escala = Number(cfg.escala) || 1.5;
-    const raiz = MZ.nuevo(datos, op.nombre, op.lugar);
+    const raiz = MZ.createNew(datos, op.nombre, op.lugar);
     raiz.interior = { escala, tipo: String(op.tipo || "") };
     const grupos = [], habitaciones = [];
     const mapas = { 0: raiz };
@@ -244,7 +244,7 @@
       const e = rincones[azar(rincones.length) - 1];
       escaleras.push({ x: e.x, y: e.y });
       const nombre = String(op.nombre || "").trim() + " · " + I.nombrePiso(p.nivel);
-      const mp = MZ.nuevo(datos, nombre);
+      const mp = MZ.createNew(datos, nombre);
       mp.base = raiz.id;
       mp.nivel = p.nivel;
       mapas[p.nivel] = mp;
@@ -282,19 +282,19 @@
 
   // ¿Es el plano (o su planta baja) el interior de un lugar?
   I.is = function (datos, mapa) {
-    const r = mapa && N.mazmorra && N.mazmorra.raiz(datos, mapa);
+    const r = mapa && N.mazmorra && N.mazmorra.root(datos, mapa);
     return !!(r && r.interior);
   };
 
   // El plano interior de un lugar (la planta baja), o null.
-  I.deLugar = function (datos, lugarId) {
+  I.ofPlace = function (datos, lugarId) {
     if (!N.mazmorra || !lugarId) return null;
     return N.mazmorra.state(datos).mapas.find((m) => m.interior && !m.base && m.lugar === lugarId) || null;
   };
 
   // Borra el plano interior de un lugar (con sus pisos). Devuelve cuántos planos se borraron.
   I.remove = function (datos, lugarId) {
-    const r = I.deLugar(datos, lugarId);
+    const r = I.ofPlace(datos, lugarId);
     if (!r) return 0;
     const st = N.mazmorra.state(datos), antes = st.mapas.length;
     st.mapas = st.mapas.filter((m) => m.id !== r.id && m.base !== r.id);

@@ -111,7 +111,7 @@ window.Narrador = Narrador;
     return null;
   };
 
-  A.boton = function (clave) {
+  A.button = function (clave) {
     return A.textoDe(clave) ? ' <button type="button" class="ayuda-i" data-ayuda-op="nota" data-ayuda-v="' + esc(clave) + '" title="' + T("ayuda.que_es_esto") + '" aria-label="' + T("ayuda.ayuda") + '">?</button>' : "";
   };
 
