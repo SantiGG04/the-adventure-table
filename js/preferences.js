@@ -56,7 +56,7 @@ window.Narrador = Narrador;
     }
     if (field === "iaModelo") return ready({ ia: con(prefs.ia, "modelo", text || undefined) }, text || N.query.DEFAULTS.modelo);
     const k = field.replace(/^pp-/, "");
-    if (k === field || !(k in N.pistas.WEIGHTS)) throw new Error(T("preferencias.no_existe_la_preferencia", { campo: field }));
+    if (k === field || !(k in N.hints.WEIGHTS)) throw new Error(T("preferencias.no_existe_la_preferencia", { campo: field }));
     const error = weightError(k, text, unreadable);
     if (error) return { error };
     const v = text === "" ? undefined : Number(text);

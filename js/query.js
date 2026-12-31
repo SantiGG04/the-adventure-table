@@ -114,7 +114,7 @@ window.Narrador = Narrador;
   C.data = function (game, content, e, weights) {
     const roll = Object.assign({}, e);
     delete roll.significado;
-    const d = N.pistas.build(game, content, roll, weights);
+    const d = N.hints.build(game, content, roll, weights);
     const lines = (type) => d.rolled.lineas.filter((l) => l.tipo === type).map((l) => cleaned(l.texto));
     const outcome = lines("narrado").join(" ") || lines("mecanico")[0] || "";
     const words = wordsOf(content, d.rolled.tiradas, outcome);

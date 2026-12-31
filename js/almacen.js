@@ -312,7 +312,7 @@ window.Narrador = Narrador;
       // ---- Arranque ----
 
       // Pasa a la base de datos del navegador. Devuelve false si no se puede (queda en modo local, como antes).
-      async iniciar() {
+      async start() {
         try {
           const idb = op.idb || window.indexedDB;
           if (!idb) return false;
@@ -468,7 +468,7 @@ window.Narrador = Narrador;
 
     function ponerError(lugar, e) {
       const antes = A.error();
-      errores[lugar] = e ? { lugar, nombre: e.name || "", mensaje: e.message || String(e) } : null;
+      errores[lugar] = e ? { lugar, nombre: e.name || "", message: e.message || String(e) } : null;
       const ahora = A.error();
       if ((antes === null) !== (ahora === null) || (antes && ahora && antes.lugar !== ahora.lugar) ) { if (A.alCambiarEstado) A.alCambiarEstado(ahora); }
     }

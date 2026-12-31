@@ -204,7 +204,7 @@
       const texto = (id, nombre, act, extra) => JSON.stringify(Object.assign({ formato: 1, id, nombre, actualizada: act, escenas: [], diario: [] }, extra || {}));
       const base = "narrador-pruebas-" + Date.now();
       const abiertos = [];
-      const nuevo = async (op) => { const S = N.crearAlmacen(Object.assign({ base, ls: cajitaFalsa() }, op)); abiertos.push(S); await S.iniciar(); return S; };
+      const nuevo = async (op) => { const S = N.crearAlmacen(Object.assign({ base, ls: cajitaFalsa() }, op)); abiertos.push(S); await S.start(); return S; };
       try {
         const ls = cajitaFalsa({ "narrador.partida.a": texto("a", "Aventura", "2026-01-01"), "narrador.respaldo.a": texto("a", "Aventura", "2025-12-01", { respaldo: "2025-12-02" }),
           "narrador.preferencias": "{}", "otra.pagina": "x" });
@@ -261,7 +261,7 @@
         igual(S5.carpeta().lista, false, "sin permiso, la carpeta queda esperando que el jugador lo dé");
 
         // Papelera y copias automáticas (2026-12-18, pedido del jugador: por si se borra o se rompe una partida sin querer).
-        const nuevo2 = async (op) => { const S = N.crearAlmacen(Object.assign({ base: base + "-2", ls: cajitaFalsa() }, op)); abiertos.push(S); await S.iniciar(); return S; };
+        const nuevo2 = async (op) => { const S = N.crearAlmacen(Object.assign({ base: base + "-2", ls: cajitaFalsa() }, op)); abiertos.push(S); await S.start(); return S; };
         const dir2 = carpetaFalsa("Otra");
         dir2.archivos.set("Dragón.json", texto("d", "Dragón", "2026-04-01"));
         const P1 = await nuevo2({ dir: dir2 });
@@ -1070,8 +1070,8 @@
     const avp = P.combineData([propio]).avisos.filter((a) => /Ayuda/.test(a));
     igual([avp.some((a) => /'algo_raro' no existe/.test(a)), avp.some((a) => /'nunca' no existe/.test(a))], [false, true], "un evento que pide un procedimiento (ayuda_evento) es válido para un aviso; uno que nadie pide, no");
 
-    if (N.ayuda) {
-      const F = N.ayuda.format;
+    if (N.help) {
+      const F = N.help.format;
       igual(F("**a** y `b`\n\nc <i>"), "<p><b>a</b> y <code>b</code></p><p>c &lt;i&gt;</p>", "texto de ayuda: negrita, código y párrafos; el HTML se escapa");
       igual([F(""), F(undefined), F("a\nb")], ["", "", "<p>a<br>b</p>"], "texto de ayuda: vacío y salto de línea");
     } else saltar("formato del texto de ayuda (js/ayuda.js no está cargado)");
@@ -1081,8 +1081,8 @@
   async function pruebasBienvenida() {
     seccion("Bienvenida del diario vacío");
     igual(N.Game.createNew("Prueba", ["basico"]).datos.diario, [], "una partida nueva arranca con el diario vacío");
-    const b = N.ayuda.bienvenida, h = N.ayuda.htmlBienvenida(true), sin = N.ayuda.htmlBienvenida(false);
-    igual([h.includes(b.texto), h.includes(b.invita), (h.match(/data-bienvenida="\d"/g) || []).length], [true, true, 3], "muestra la presentación y las tres preguntas");
+    const b = N.help.welcome, h = N.help.welcomeHtml(true), sin = N.help.welcomeHtml(false);
+    igual([h.includes(b.texto), h.includes(b.invites), (h.match(/data-bienvenida="\d"/g) || []).length], [true, true, 3], "muestra la presentación y las tres preguntas");
     igual([sin.includes(b.texto), sin.includes("data-bienvenida")], [true, false], "sin paquetes activos, la presentación sola (no habría con qué responder)");
     const ids = N.packs.defaultOrder(), c = N.packs.combine(ids), p = partidaDePrueba(ids);
     const salidas = [];
@@ -1102,31 +1102,31 @@
     const avisos = () => Array.from(document.querySelectorAll("#capa-ayuda .ayuda-aviso .ayuda-titulo")).map((x) => x.textContent);
     const limpiar = () => { const capa = document.getElementById("capa-ayuda"); if (capa) capa.remove(); };
     tapa.innerHTML = '<button type="button" data-bienvenida="0" style="position:fixed;top:-100000px;left:0;width:100vw;height:200000px;opacity:0"></button>';
-    N.app = { prefs, contenido: c, partida: p, guardarPreferencias() {} };
+    N.app = { prefs, content: c, partida: p, savePreferences() {} };
     const medida = window.matchMedia;
     let celular = false;
     window.matchMedia = () => ({ matches: celular });   // así da lo mismo en qué pantalla se corran las pruebas
     try {
       limpiar();
       document.body.appendChild(tapa);
-      N.ayuda.alIniciar();
-      N.ayuda.event("partida-nueva");
+      N.help.onStart();
+      N.help.event("partida-nueva");
       igual([avisos(), Object.keys(prefs.ayuda.vistos)], [[], []], "si taparían las preguntas, «Tutorial disponible» y «Partida nueva» no salen (ni cuentan como vistos)");
       tapa.remove();
-      N.ayuda.event("jugada", {});
+      N.help.event("jugada", {});
       igual(avisos(), ["Tutorial disponible"], "después de la primera tirada sale «Tutorial disponible»");
-      N.ayuda.event("jugada", {});
-      N.ayuda.event("jugada", {});
+      N.help.event("jugada", {});
+      N.help.event("jugada", {});
       igual(avisos(), ["Tutorial disponible", "Partida nueva"], "el otro sale en la tirada siguiente, y ninguno se repite");
       limpiar();
-      N.app = { prefs: {}, contenido: c, partida: p, guardarPreferencias() {} };
-      N.ayuda.alIniciar();
+      N.app = { prefs: {}, content: c, partida: p, savePreferences() {} };
+      N.help.onStart();
       igual(avisos(), ["Tutorial disponible"], "si no tapa las preguntas, sale al abrir, como siempre");
       celular = true;
-      N.ayuda.event("partida-nueva");
+      N.help.event("partida-nueva");
       igual(avisos(), ["Partida nueva"], "en celular hay un aviso a la vez: el nuevo reemplaza al anterior");
       document.querySelector("#capa-ayuda .ayuda-aviso").remove();
-      N.ayuda.event("jugada", {});
+      N.help.event("jugada", {});
       igual(avisos(), ["Tutorial disponible"], "y el que recién había salido vuelve en la tirada siguiente");
     } finally { window.matchMedia = medida; tapa.remove(); limpiar(); if (antes === undefined) delete N.app; else N.app = antes; }
   }
@@ -1187,10 +1187,10 @@
       igual([av.some((a) => /no hay resultado para 6/.test(a)), av.some((a) => /no_existe/.test(a)), av.some((a) => /1 \+/.test(a) || /Procedimiento 'p'/.test(a))], [true, true, true], "combinarDatos avisa de huecos, tablas inexistentes y expresiones mal escritas");
 
       // Pegar filas en una tabla.
-      const f = N.editor.filasDesdeTexto;
+      const f = N.editor.rowsFromText;
       igual(f("1-3 | Nada\n4: Algo\n\nOtra", 1, false), [{ rango: "1-3", texto: "Nada" }, { rango: "4", texto: "Algo" }, { rango: "5", texto: "Otra" }], "pegar filas: rangos escritos y numeración a continuación");
       igual(f("Uno\nDos", 7, false), [{ rango: "7", texto: "Uno" }, { rango: "8", texto: "Dos" }], "pegar filas: sin número se sigue desde donde se pide");
-      const pa = N.editor.patronAsistido;
+      const pa = N.editor.assistedPattern;
       igual([pa("empieza", "Hablo, Charlo"), pa("contiene", "Ñandú, a.b"), pa("empieza", " , ")], ["^(hablo|charlo)\\b", "\\b(nandu|a\\.b)\\b", null], "asistente de patrones: empieza con / contiene, sin tildes y con signos escapados");
       igual(f("Uno\nDos", 1, true), [{ texto: "Uno", peso: 1 }, { texto: "Dos", peso: 1 }], "pegar filas en una tabla por pesos");
     } catch (e) {
@@ -3226,7 +3226,7 @@
       pde.annotate({ tipo: "nota", texto: "El duelo en el muelle se complica.", deEscena: true });
       pde.openScene({ expectativa: "", tipo: "esperada" });
       tirada("Me cubro", "No. «Duelo en el muelle»: +1 a Perder.");
-      const enEsc = (n) => N.pistas.diarioEnEscena(pde, c, n).map((x) => [x.el.nombre, x.m.texto, x.m.respuesta]);
+      const enEsc = (n) => N.hints.journalInScene(pde, c, n).map((x) => [x.el.nombre, x.m.texto, x.m.respuesta]);
       igual([c.estado.listas.hilos.diario_en_escena, enEsc(1), enEsc(2)],
         [true, [["Duelo en el muelle", "Le tiro un golpe", "Sí. «Duelo en el muelle»: +1 a Ganar."], ["Rescatar a Ana", "¿Encuentro una pista?", "Sí. Sirve para !Rescatar_a_Ana."]], [["Duelo en el muelle", "Me cubro", "No. «Duelo en el muelle»: +1 a Perder."]]],
         "nota de la escena: las tiradas de esa escena que nombran a un conflicto o a un hilo (no las notas, que ya están o no van)");
@@ -3390,9 +3390,9 @@
         pm.openScene({ expectativa: "", tipo: "esperada" });
         const jug = pm.annotate({ tipo: "jugada", texto: "¿Ilvar me cuenta de !El pasado de Ilvar?", lineas: [{ tipo: "mecanico", texto: "Probable · 34 → Sí" }, { tipo: "narrado", texto: "Sí." }] });
         const nota = pm.annotate({ tipo: "nota", texto: "Se va sin hablar." });
-        igual([N.pistas.textoDeEntrada(pm, jug), N.pistas.textoDeEntrada(pm, nota)], ["¿Ilvar me cuenta de !El pasado de Ilvar? → Sí.", "Se va sin hablar."],
+        igual([N.hints.entryText(pm, jug), N.hints.entryText(pm, nota)], ["¿Ilvar me cuenta de !El pasado de Ilvar? → Sí.", "Se va sin hablar."],
           "el texto que va en la nota del avance: de una tirada, «pregunta → respuesta»; de una nota, la nota");
-        const enEscena = () => N.pistas.diarioEnEscena(pm, c, 1).some((x) => x.m.id === jug.id);
+        const enEscena = () => N.hints.journalInScene(pm, c, 1).some((x) => x.m.id === jug.id);
         const antes = enEscena();
         jug.sugerencias = [{ tipo: "mover", lista: "hilos", id: h1.id, estado: "anotada" }];
         igual([antes, enEscena()], [true, false], "una tirada que movió el marcador con «¿Mover…?» no se repite en la nota de la escena (ya está en la del avance)");
@@ -3729,10 +3729,10 @@
   async function pruebasPistas() {
     seccion("Pistas para interpretar");
     {
-      const PI = N.pistas;
+      const PI = N.hints;
       igual([PI.similarOnes("enfermo", "enfermedad"), PI.similarOnes("ayuda", "ayudar"), PI.similarOnes("herir", "herida"), PI.similarOnes("casa", "casas"),
         PI.similarOnes("casa", "cama"), PI.similarOnes("robo", "robar"), PI.similarOnes("mano", "mana")], [true, true, true, true, false, false, false], "palabras parecidas: misma raíz sí, solo letras sueltas no");
-      igual(PI.palabrasDe("El General y la enfermedad de Murk"), ["general", "enfermedad", "murk"], "palabras con contenido: sin relleno ni cortas ni tildes");
+      igual(PI.wordsOf("El General y la enfermedad de Murk"), ["general", "enfermedad", "murk"], "palabras con contenido: sin relleno ni cortas ni tildes");
 
       const dp = {
         formato: 1, id: "pistas-prueba", nombre: "Pistas", version: "0",
@@ -3777,24 +3777,24 @@
       const e = p2.annotate({ tipo: "jugada", texto: "", interpretacion: "Evento", lineas: [{ tipo: "narrado", texto: "Alguien pide ayuda — General Murk. Palabras: «Descubrir / Enfermedad»." }],
         rastro: { tiradas: [t("ev", "pide", "Alguien pide ayuda"), t("pal", "1", "Descubrir", true), t("pal", "2", "Enfermedad", true)], elegidos: [{ lista: "pnjs", id: murk.id, nombre: "General Murk" }] } });
       const CON_PALABRAS = { palabra: 15 };   // por defecto las palabras no cuentan (0); acá se activan
-      igual(PI.build(p2, c2, e).cruces.length, 0, "por defecto las palabras no se cruzan (peso 0)");
+      igual(PI.build(p2, c2, e).crossings.length, 0, "por defecto las palabras no se cruzan (peso 0)");
       const d = PI.build(p2, c2, e, CON_PALABRAS);
       igual(d.involucrados.map((f) => f.nombre), ["General Murk"], "involucrado: el que eligió el sorteo");
       igual(d.involucrados[0].campos.relacion.valor, "Hostil", "la ficha trae el campo con su texto");
       igual(d.rolled.palabras, ["Descubrir", "Enfermedad"], "palabras: solo las de las tablas marcadas");
-      igual(d.cruces.map((c) => [c.etiqueta, c.hallazgos.map((h) => h.exacta)]), [["Notas de «General Murk»", [true]], ["Notas de «Nimbra»", [false]]], "cruces: «enfermedad» exacta y «enfermo» parecida");
+      igual(d.crossings.map((c) => [c.etiqueta, c.findings.map((h) => h.exact)]), [["Notas de «General Murk»", [true]], ["Notas de «Nimbra»", [false]]], "cruces: «enfermedad» exacta y «enfermo» parecida");
       igual(d.escena.messages.map((x) => x.tipo), ["escena", "nota"], "escena: todo lo de esa escena hasta acá (sin lo descartado ni lo de otra escena)");
-      igual(d.relacionados.map((x) => x.nombre), ["Nimbra"], "relacionados: lo nombrado en la escena");
-      igual(d.contexto.relacionadas.map((x) => x.titulo), ["Premisa"], "Contexto: la nota que nombra al involucrado");
-      igual(d.contexto.otras.map((x) => x.titulo), ["Tono"], "Contexto: de las otras, solo el título");
+      igual(d.related.map((x) => x.nombre), ["Nimbra"], "relacionados: lo nombrado en la escena");
+      igual(d.contexto.relatedOnes.map((x) => x.titulo), ["Premisa"], "Contexto: la nota que nombra al involucrado");
+      igual(d.contexto.others.map((x) => x.titulo), ["Tono"], "Contexto: de las otras, solo el título");
       igual(d.preguntas, ["General Murk es hostil: ¿trampa?", "¿Qué pide General Murk? «Descubrir / Enfermedad»", "¿Qué conecta esto?"], "preguntas guía: la más específica primero, solo las que corresponden");
-      const texto = PI.aTexto(d);
+      const texto = PI.toText(d);
       igual([texto.includes("PISTAS PARA INTERPRETAR"), texto.includes("General Murk (PNJs)"), texto.includes("LO MÁS RELEVANTE"), texto.includes("PREGUNTAS GUÍA")], [true, true, true, true], "texto plano para copiar");
 
       const e2 = p2.annotate({ tipo: "jugada", texto: "¿Hay guardias?", lineas: [{ tipo: "mecanico", texto: "d100: 50" }, { tipo: "narrado", texto: "Sí." }] });
       const d2 = PI.build(p2, c2, e2);
-      igual([d2.sinPalabras, d2.cruces.length, d2.involucrados.length, d2.preguntas], [true, 0, 0, []], "tirada sin palabras: no hay cruces ni preguntas generales");
-      igual(PI.nombradosEn(p2, c2, "hablo con @General_Murk y nimbra").map((x) => x.el.nombre), ["General Murk", "Nimbra"], "nombres dentro de un texto (sin distinguir mayúsculas, con guion bajo)");
+      igual([d2.noWords, d2.crossings.length, d2.involucrados.length, d2.preguntas], [true, 0, 0, []], "tirada sin palabras: no hay cruces ni preguntas generales");
+      igual(PI.namedIn(p2, c2, "hablo con @General_Murk y nimbra").map((x) => x.el.nombre), ["General Murk", "Nimbra"], "nombres dentro de un texto (sin distinguir mayúsculas, con guion bajo)");
       {
         const murk = p2.list("pnjs").find((x) => x.nombre === "General Murk");
         const n1 = p2.annotate({ tipo: "nota", texto: "Le hablo a @General_Murk" });
@@ -3805,38 +3805,38 @@
         const av1 = p2.annotate({ tipo: "nota", texto: "Anotado en PNJs: @@General Murk.", aviso: true });
         const av2 = p2.annotate({ tipo: "nota", texto: "Ya existe en PNJs: @Nimbra (nota sumada).", aviso: true, agregado: "le teme a General Murk" });
         const av3 = p2.annotate({ tipo: "nota", texto: "Anotado en PNJs: @General Murk." });
-        const ap = PI.apariciones(p2, c2, "pnjs", murk.id).map((x) => x.id);
+        const ap = PI.appearances(p2, c2, "pnjs", murk.id).map((x) => x.id);
         igual([ap.includes(n1.id), ap.includes(j1.id), ap.includes(jd.id), ap[ap.length - 1]], [true, true, false, av2.id], "apariciones: notas y tiradas (también en la respuesta, sin marca), sin descartadas, de la más vieja a la más nueva");
         igual([ap.includes(av1.id), ap.includes(av2.id), ap.includes(av3.id)], [false, true, false], "apariciones: de los avisos del sistema solo cuenta lo que escribió el jugador (también en avisos viejos, sin la marca)");
-        igual(PI.apariciones(p2, c2, "pnjs", "no-existe"), [], "apariciones de un elemento que no existe: ninguna");
+        igual(PI.appearances(p2, c2, "pnjs", "no-existe"), [], "apariciones de un elemento que no existe: ninguna");
         // Una nota sumada a la ficha de otro (ej. desde un evento) que lo nombra: no está en el diario, pero cuenta.
         const nim = p2.list("pnjs").find((x) => x.nombre === "Nimbra");
         const ev = p2.annotate({ tipo: "jugada", texto: "Evento", lineas: [{ tipo: "narrado", texto: "Un personaje es puesto a prueba." }] });
         const aNim = p2.annotateIn("pnjs", nim.id, { texto: "Nos atacan; era una preocupación de @General_Murk", diario: ev.id });
         p2.annotateIn("pnjs", nim.id, { texto: "No nombra a nadie", diario: ev.id });
         p2.annotateIn("pnjs", murk.id, { texto: "Su propia nota: General Murk", diario: ev.id });
-        const otras = PI.anotacionesQueNombran(p2, c2, "pnjs", murk.id);
+        const otras = PI.annotationsNaming(p2, c2, "pnjs", murk.id);
         igual(otras.map((o) => [o.el.nombre, o.a.id]), [["Nimbra", aNim.id]], "anotacionesQueNombran: lo sumado a otra ficha que lo nombra (no las suyas ni las que no lo nombran)");
-        igual(PI.anotacionesQueNombran(p2, c2, "pnjs", "no-existe"), [], "anotacionesQueNombran de un elemento que no existe: ninguna");
-        igual([PI.loMarca(p2, c2, "Le hablo a @General_Murk", "pnjs", murk.id), PI.loMarca(p2, c2, "Sí, general murk desenvaina.", "pnjs", murk.id),
-          PI.loMarca(p2, c2, "@Nimbra se va", "pnjs", murk.id), PI.loMarca(p2, c2, "", "pnjs", murk.id)], [true, false, false, false],
+        igual(PI.annotationsNaming(p2, c2, "pnjs", "no-existe"), [], "anotacionesQueNombran de un elemento que no existe: ninguna");
+        igual([PI.marksIt(p2, c2, "Le hablo a @General_Murk", "pnjs", murk.id), PI.marksIt(p2, c2, "Sí, general murk desenvaina.", "pnjs", murk.id),
+          PI.marksIt(p2, c2, "@Nimbra se va", "pnjs", murk.id), PI.marksIt(p2, c2, "", "pnjs", murk.id)], [true, false, false, false],
           "loMarca: solo cuenta el nombre con su símbolo (para separar «Sobre…» de «Lo nombran» en la ficha)");
       }
 
       // Qué pesa más
       igual(d.relevant.map((x) => x.nombre), ["General Murk", "Nimbra", "Premisa"], "lo más relevante: el involucrado, lo nombrado en la escena y la nota que lo nombra, de más a menos");
-      igual(d.relevant[0].motivos, ["involucrado principal", "coincide con «Enfermedad»"], "motivos del puntaje");
+      igual(d.relevant[0].reasons, ["involucrado principal", "coincide con «Enfermedad»"], "motivos del puntaje");
       igual(PI.build(p2, c2, e, { palabra: 15, cantidad: 1 }).relevant.map((x) => x.nombre), ["General Murk"], "se puede ajustar cuántos se muestran");
       igual(PI.build(p2, c2, e, { palabra: 15, escena: 100 }).relevant.map((x) => x.nombre)[1], "Nimbra", "los pesos ajustados cambian el puntaje (nombrado en la escena sube)");
       p2.addContext({ titulo: "Historia", texto: "El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel. El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel. General Murk comandó el ejército del norte. El invierno fue duro y las cosechas se perdieron en todas las aldeas del valle, y nadie recordaba un año peor que aquel." });
-      igual(PI.build(p2, c2, e, CON_PALABRAS).contexto.relacionadas.find((n) => n.titulo === "Historia").excerpt, "General Murk comandó el ejército del norte.", "Contexto: de una nota larga solo las frases que nombran al involucrado");
+      igual(PI.build(p2, c2, e, CON_PALABRAS).contexto.relatedOnes.find((n) => n.titulo === "Historia").excerpt, "General Murk comandó el ejército del norte.", "Contexto: de una nota larga solo las frases que nombran al involucrado");
 
       // Tirada anterior a las pistas (sin rastro): se lee de las líneas
       const vieja = p2.annotate({ tipo: "jugada", texto: "", interpretacion: "Evento", lineas: [
         { tipo: "mecanico", texto: "ev · d2: 1 → Alguien pide ayuda" }, { tipo: "mecanico", texto: "pal · d2: 1 → Descubrir" }, { tipo: "mecanico", texto: "pal · d2: 2 → Enfermedad" },
         { tipo: "narrado", texto: "Alguien pide ayuda — General Murk. Palabras: «Descubrir / Enfermedad»." }] });
       const dv = PI.build(p2, c2, vieja, CON_PALABRAS);
-      igual([dv.rolled.reconstruido, dv.rolled.palabras, dv.cruces.length > 0, dv.preguntas[0]], [true, ["Descubrir", "Enfermedad"], true, "General Murk es hostil: ¿trampa?"], "tirada vieja: se reconstruye qué salió y las pistas funcionan igual");
+      igual([dv.rolled.rebuilt, dv.rolled.palabras, dv.crossings.length > 0, dv.preguntas[0]], [true, ["Descubrir", "Enfermedad"], true, "General Murk es hostil: ¿trampa?"], "tirada vieja: se reconstruye qué salió y las pistas funcionan igual");
 
       // Ganchos: lo relevante cruzado con las palabras, con plantillas del paquete
       igual(PI.build(p2, c2, e).ganchos.map((g) => g.texto), ["P General Murk Descubrir", "E Nimbra Enfermedad General Murk"], "ganchos: un dato relevante por gancho, con las palabras en rotación");
@@ -3884,9 +3884,9 @@
     let p = nueva();
     const situacion = p.addContext({ titulo: "Situación", texto: "Una aldea de pescadores.\n\nTono: tranquilo." });
     let e = tirar(p);
-    const pistas = () => JSON.stringify(N.pistas.build(p, c, e));
+    const pistas = () => JSON.stringify(N.hints.build(p, c, e));
     igual(contexto(p, e), "Nota «Situación»: Una aldea de pescadores.\nTono: tranquilo.", "una sola nota, que no nombra a nadie y sin marcar: va entera");
-    igual([N.pistas.build(p, c, e).relevant, N.pistas.build(p, c, e).contexto.otras.map((n) => n.titulo)], [[], ["Situación"]], "las Pistas siguen mostrando solo el título de esa nota");
+    igual([N.hints.build(p, c, e).relevant, N.hints.build(p, c, e).contexto.others.map((n) => n.titulo)], [[], ["Situación"]], "las Pistas siguen mostrando solo el título de esa nota");
 
     // Sin marcar: la primera que se escribió
     const segunda = p.addContext({ titulo: "", texto: "" });
@@ -4023,7 +4023,7 @@
     igual([pedidos[0].opciones.abortSignal instanceof AbortSignal, cortado(0)], [true, false], "la señal sirve para `fetch`, y mientras se espera no corta nada");
     pedidos[0].ok("  Murk es su padre.  "); await pide;
     igual(q.of(e.id), { waiting: false, propuesta: "Murk es su padre.", error: "" }, "la respuesta queda como propuesta");
-    igual([JSON.stringify(p.datos) === guardada, p.exportGame().includes("Murk es su padre"), N.pistas.aTexto(N.pistas.build(p, c, e)).includes("Murk es su padre")], [true, false, false], "una propuesta sin elegir no está en la partida, ni al exportar, ni en las Pistas");
+    igual([JSON.stringify(p.datos) === guardada, p.exportGame().includes("Murk es su padre"), N.hints.toText(N.hints.build(p, c, e)).includes("Murk es su padre")], [true, false, false], "una propuesta sin elegir no está en la partida, ni al exportar, ni en las Pistas");
     pide = q.ask(e.id, d, op); pedidos[1].falla(new Error("El servidor está apagado.")); await pide;
     igual(q.of(e.id), { waiting: false, propuesta: "Murk es su padre.", error: "El servidor está apagado." }, "si «Otra» falla: se ve el mensaje del error y queda la propuesta anterior");
     pide = q.ask(e.id, d, op); q.cancel(); pedidos[2].ok("Tarde"); await pide;
@@ -4037,7 +4037,7 @@
     N.interpretation = deAntes;
     igual([cortado(0), cortado(1), cortado(2)], [false, false, true], "cancelar corta el pedido en curso; los que ya habían terminado, no");
     p.saveMeaning(e.id, q.takeToken(e.id));
-    igual([e.significado, q.of(e.id), N.pistas.aTexto(N.pistas.build(p, c, e)).includes("Murk es su padre")], ["Murk es su padre.", libre, true], "usar: se guarda como la interpretación del jugador, y recién ahí la leen las Pistas");
+    igual([e.significado, q.of(e.id), N.hints.toText(N.hints.build(p, c, e)).includes("Murk es su padre")], ["Murk es su padre.", libre, true], "usar: se guarda como la interpretación del jugador, y recién ahí la leen las Pistas");
     p.saveMeaning(e.id, "Murk es su tío.");
     igual(e.significado, "Murk es su tío.", "usada, se edita como cualquier otra");
     pide = q.ask(e.id, d, op); pedidos[3].ok("Otra más"); await pide; q.discard();
@@ -4071,7 +4071,7 @@
 
   async function pruebasInterpretacion() {
     seccion("Interpretación escrita por el jugador");
-    const PI = N.pistas;
+    const PI = N.hints;
     const c = N.packs.combineData([{
       formato: 1, id: "interp-prueba", nombre: "Interpretación", version: "0",
       estado: { listas: { pnjs: { texto: "PNJs", mencion: "@" } } },
@@ -4114,21 +4114,21 @@
 
     // Pistas de una tirada posterior
     const e2 = p.annotate({ tipo: "jugada", texto: "¿Nos siguen?", lineas: [{ tipo: "narrado", texto: "Sí." }] });
-    const lee = () => { const d = PI.build(p, c, e2); return { d, texto: PI.aTexto(d), nombrados: d.escena.nombrados.map((x) => x.nombre) }; };
+    const lee = () => { const d = PI.build(p, c, e2); return { d, texto: PI.toText(d), named: d.escena.named.map((x) => x.nombre) }; };
     let l = lee();
     igual(l.texto.includes("· ¿Quién nos vendió? → Traición / Puente → Nimbra avisó a la guardia."), true, "Pistas: en la escena se lee pregunta → resultado → interpretación");
-    igual([l.nombrados, l.d.relevant.map((x) => x.nombre)], [["Nimbra"], ["Nimbra"]], "Pistas: a quien nombra solo la interpretación cuenta como nombrado en la escena");
+    igual([l.named, l.d.relevant.map((x) => x.nombre)], [["Nimbra"], ["Nimbra"]], "Pistas: a quien nombra solo la interpretación cuenta como nombrado en la escena");
     // «En el diario» de la ficha: se muestra la tirada que lo nombra en su interpretación, sin copiar nada
-    const ap = (el) => PI.apariciones(p, c, "pnjs", el.id).map((x) => [x.id === e.id, x.texto, x.respuesta, x.significado, x.enTexto, x.enSignificado]);
+    const ap = (el) => PI.appearances(p, c, "pnjs", el.id).map((x) => [x.id === e.id, x.texto, x.respuesta, x.significado, x.inText, x.inMeaning]);
     const fichas = JSON.stringify(p.datos.listas);
     igual([ap(nimbra), ap(murk)], [[[true, "¿Quién nos vendió?", "Traición / Puente", "Nimbra avisó a la guardia.", false, true]], []],
       "ficha: la tirada sale en la de quien nombra su interpretación (y solo en esa), con la interpretación aparte del resultado");
     igual([JSON.stringify(p.datos.listas) === fichas, (nimbra.anotaciones || []).length], [true, 0], "ficha: es solo mostrarla, el texto no se copia");
     const conEscena = Object.assign({}, c, { estado: Object.assign({}, c.estado, { listas: { pnjs: Object.assign({}, c.estado.listas.pnjs, { diario_en_escena: true }) } }) });
-    igual(PI.diarioEnEscena(p, conEscena, e.escena), [], "nota de la escena: no suma una tirada que lo nombra solo en la interpretación");
+    igual(PI.journalInScene(p, conEscena, e.escena), [], "nota de la escena: no suma una tirada que lo nombra solo en la interpretación");
     // Pistas de la misma tirada
     let d = PI.build(p, c, e);
-    igual([d.involucrados.map((x) => x.nombre), PI.aTexto(d).includes("Interpretación del jugador: Nimbra avisó a la guardia.")], [["Nimbra"], true], "Pistas de la misma tirada: quien nombra la interpretación está involucrado, y el texto copiado la incluye");
+    igual([d.involucrados.map((x) => x.nombre), PI.toText(d).includes("Interpretación del jugador: Nimbra avisó a la guardia.")], [["Nimbra"], true], "Pistas de la misma tirada: quien nombra la interpretación está involucrado, y el texto copiado la incluye");
     const e3 = p.annotate({ tipo: "jugada", texto: "¿Quién manda?", lineas: [{ tipo: "narrado", texto: "General Murk." }], significado: "Nimbra le pasó el dato." });
     igual(PI.build(p, c, e3).involucrados.map((x) => x.nombre), ["General Murk", "Nimbra"], "el involucrado principal sigue siendo el que dice la tirada");
     igual([ap(murk).length, ap(murk)[0].slice(4), ap(nimbra).length], [1, [true, false], 2], "ficha: la misma tirada sale en la de quien nombra el resultado y en la de quien nombra la interpretación");
@@ -4137,13 +4137,13 @@
     igual([p.deleteMeaning(e.id), "significado" in e, p.deleteMeaning(e.id)], [true, false, false], "borrar: el dato se va de la entrada (la segunda vez no hay nada)");
     igual(JSON.stringify(e), sinNada, "borrar: la tirada queda como antes de interpretarla");
     l = lee();
-    igual([l.nombrados, l.texto.includes("· ¿Quién nos vendió? → Traición / Puente\n")], [[], true], "borrada, las Pistas ya no la leen");
+    igual([l.named, l.texto.includes("· ¿Quién nos vendió? → Traición / Puente\n")], [[], true], "borrada, las Pistas ya no la leen");
     igual(ap(nimbra).some((x) => x[0]), false, "borrada, la tirada ya no sale en la ficha");
 
     // Descartada (se corrigió la etiqueta): la interpretación queda con la tirada tachada y no cuenta en la escena
     p.saveMeaning(e.id, "Fue Nimbra.");
     p.discard(e.id);
-    igual([e.significado, lee().nombrados], ["Fue Nimbra.", []], "tirada descartada: conserva su interpretación, pero las Pistas no la leen");
+    igual([e.significado, lee().named], ["Fue Nimbra.", []], "tirada descartada: conserva su interpretación, pero las Pistas no la leen");
 
     // Partida de antes, sin el dato
     const vieja = partidaDePrueba(["interp-prueba"]);
@@ -4153,12 +4153,12 @@
     igual([abierta.exportGame() === vieja.exportGame(), abierta.datos.diario.some((x) => "significado" in x)], [true, false], "partida vieja, sin interpretaciones: abre igual y no se le agrega nada");
 
     // Dónde aparece el botón
-    const va = (tiradas, extra) => PI.seInterpreta(c, Object.assign({ tipo: "jugada", lineas: [], rastro: { tiradas, elegidos: [] } }, extra));
+    const va = (tiradas, extra) => PI.isInterpreted(c, Object.assign({ tipo: "jugada", lineas: [], rastro: { tiradas, elegidos: [] } }, extra));
     igual([va([t("pal", "Puente", true)]), va([t("idea", "Algo cambia")]), va([t("medida", "Chica")]), va([t("medida", "Chica"), t("pal", "Puente", true)])], [true, true, false, true],
       "botón: sí con palabras o un resultado abierto; no si todo lo que salió ya es una respuesta; con una mezcla, sí");
-    igual([va([]), PI.seInterpreta(c, { tipo: "jugada", lineas: [{ tipo: "mecanico", texto: "2d6: [4, 5] = 9" }] }), PI.seInterpreta(c, nota)], [false, false, false], "botón: no en dados sueltos, en lo que no tiró tablas ni en una nota");
+    igual([va([]), PI.isInterpreted(c, { tipo: "jugada", lineas: [{ tipo: "mecanico", texto: "2d6: [4, 5] = 9" }] }), PI.isInterpreted(c, nota)], [false, false, false], "botón: no en dados sueltos, en lo que no tiró tablas ni en una nota");
     igual([va([t("pal", "Puente", true)], { descartada: true }), va([t("pal", "Puente", true)], { retenida: { ofertas: [] } })], [false, false], "botón: no en una tirada descartada ni en una que todavía no se mostró");
-    const sinRastro = (texto) => PI.seInterpreta(c, { tipo: "jugada", lineas: [{ tipo: "mecanico", texto }] });
+    const sinRastro = (texto) => PI.isInterpreted(c, { tipo: "jugada", lineas: [{ tipo: "mecanico", texto }] });
     igual([sinRastro("Idea · d2: 1 → Algo cambia"), sinRastro("Medida · d2: 1 → Chica")], [true, false], "botón en una tirada vieja (sin rastro): se decide leyendo sus líneas");
     igual([va([t("ya-no-esta", "Puente", true)]), va([t("ya-no-esta", "Chica")])], [true, false], "botón: de una tabla que ya no está, solo si daba palabras");
 
@@ -4170,7 +4170,7 @@
       const pp = partidaDePrueba(ids);
       pp.useContent(cp);
       const r = await new N.Engine(cp, pp, uiFalsa([])).execute(proc, entrada || {});
-      return { r, va: PI.seInterpreta(cp, { tipo: "jugada", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: r.elegidos } }) };
+      return { r, va: PI.isInterpreted(cp, { tipo: "jugada", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: r.elegidos } }) };
     };
     U.randomSource = null;
     const si = [], no = [];
@@ -4395,7 +4395,7 @@
     const anota = (t) => I.suggestions(t, ci, pi).map((x) => x.lista + ":" + x.nombre).join();
     igual(["I'm in the old lighthouse", "I arrive at the inn", "We enter the tower of the mage and wait", "I talk to the old man about the map", "I'm in trouble", "I talk to him", "I go to sleep"].map(anota),
       ["lugares:old lighthouse", "lugares:inn", "lugares:tower of the mage", "pnjs:old man", "", "", ""], "propone anotar lugares y PNJ nombrados en inglés");
-    igual([I.nearTables("Which weather is it?", ci, pi)[0], N.pistas.palabrasDe("sobre los lobos about wolves")], ["xp_clima", ["lobos", "about", "wolves"]], "tablas cercanas en inglés; las palabras que no cuentan son las del idioma de la partida");
+    igual([I.nearTables("Which weather is it?", ci, pi)[0], N.hints.wordsOf("sobre los lobos about wolves")], ["xp_clima", ["lobos", "about", "wolves"]], "tablas cercanas en inglés; las palabras que no cuentan son las del idioma de la partida");
 
     const A = N.learning, S = N.storage, leer = S.read, escribir0 = S.write, caja = {};
     try {
@@ -4405,7 +4405,7 @@
       const antes = A.data().ejemplos.length;
       A.register({ texto: "What is the beast like?", clave: "what is the beast like", corregida: { intencion: "elemento", parametros: { tabla: "pt_objetos" } } });
       const parecida = I.interpret("What is this beast like?", ci, pi, { aprendizaje: A }), otra = I.interpret("What is the merchant like?", ci, pi, { aprendizaje: A });
-      igual([antes, parecida.parametros.tabla, otra.aprendido, N.pistas.palabrasDe("sobre los lobos about wolves")], [0, "pt_objetos", false, ["sobre", "lobos", "wolves"]], "una corrección en inglés se aplica a frases parecidas en inglés");
+      igual([antes, parecida.parametros.tabla, otra.aprendido, N.hints.wordsOf("sobre los lobos about wolves")], [0, "pt_objetos", false, ["sobre", "lobos", "wolves"]], "una corrección en inglés se aplica a frases parecidas en inglés");
       A.deleteAll(); L.playGame("es");
       igual([Object.keys(caja).sort(), A.data().ejemplos.map((e) => e.clave)], [["narrador.aprendizaje", "narrador.aprendizaje.en"], ["como es la bestia"]], "cada idioma guarda sus correcciones: borrar unas no toca las otras");
     } finally { S.read = leer; S.write = escribir0; L.playGame("es"); }
