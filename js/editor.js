@@ -7,7 +7,7 @@ window.Narrador = Narrador;
   "use strict";
 
   const T = N.language.t;
-  const U = N.utils, P = N.paquetes;
+  const U = N.utils, P = N.packs;
   const esc = U.escapeHtml;
   const $ = (s) => document.querySelector(s);
 
@@ -16,7 +16,7 @@ window.Narrador = Narrador;
     pestana: "general",
     sel: { tabla: null, proc: null, celda: null },
     avanzado: { seccion: "todo" },
-    ctx: { activeItems: [], alGuardar: null },
+    ctx: { activeItems: [], onSave: null },
     comb: null,       // contenido combinado de los paquetes activos con este cambio (para avisos y sugerencias)
     sucio: false,
     temporizador: null,
@@ -120,9 +120,9 @@ window.Narrador = Narrador;
   // ---------- Pestaña General ----------
 
   function tabGeneral() {
-    const reg = P.disponibles.get(Ed.datos.id);
+    const reg = P.available.get(Ed.datos.id);
     let h = "";
-    if (reg && reg.editado) h += '<p class="ed-nota">' + T("editor.es_tu_version_de_un_paquete") + "</p>";
+    if (reg && reg.edited) h += '<p class="ed-nota">' + T("editor.es_tu_version_de_un_paquete") + "</p>";
     h += '<div class="ed-fila">' + campo(T("editor.id_no_se_cambia"), ["id"], "texto", { solo: 1 }) + campo(T("editor.nombre"), ["nombre"], "texto", { req: 1 }) + campo(T("editor.nombre_corto_menu_de_atajos_y"), ["nombre_corto"], "texto") + "</div>";
     h += '<div class="ed-fila">' + campo(T("editor.version"), ["version"], "texto") + campo(T("editor.idioma"), ["idioma"], "texto") + campo(T("editor.licencia"), ["licencia"], "texto") + "</div>";
     h += campo(T("editor.fuente_de_donde_sale_el_contenido"), ["fuente"], "texto");
@@ -326,7 +326,7 @@ window.Narrador = Narrador;
       '<div class="ed-fila">' + campo(T("editor.nombre"), r.concat("nombre"), "texto") + campo(T("editor.dado"), r.concat("dado"), "texto", { req: 1, dl: "dados", re: 1, ayuda: T("editor.d100_2d6_pesos") }) + campo(T("editor.grupo"), r.concat("grupo"), "texto") + "</div>" +
       '<div class="ed-fila">' + campo(T("editor.sinonimos_separados_por_coma"), r.concat("sinonimos"), "lista") + campo(T("editor.detalle_de_la_tirada_plantilla"), r.concat("detalle"), "texto") + campo(T("editor.procedimiento_al_pedirla_por_nombre"), r.concat("procedimiento"), "texto", { dl: "procs" }) + "</div>" +
       '<div class="ed-fila">' + campo(T("editor.nota"), r.concat("nota"), "texto") +
-      campo(T("editor.tipo_para_interpretar_con_ia"), r.concat("tipo_interpretacion"), "select", { valores: N.paquetes.TIPOS_INTERPRETACION, vacio: T("editor.sin_tipo"), ayuda: T("editor.opcional_de_que_habla_lo_que") }) + "</div>" +
+      campo(T("editor.tipo_para_interpretar_con_ia"), r.concat("tipo_interpretacion"), "select", { valores: N.packs.INTERPRETATION_TYPES, vacio: T("editor.sin_tipo"), ayuda: T("editor.opcional_de_que_habla_lo_que") }) + "</div>" +
       campo(T("editor.temas_expresiones_regulares_una_por"), r.concat("temas"), "lineas", { filas: 2, ayuda: T("editor.sobre_el_texto_en_minuscula_y") }) +
       campo(T("editor.pistas_palabras_separadas_por_coma"), r.concat("pistas"), "lista", { ayuda: T("editor.sin_tildes_si_la_pregunta_tiene") });
     if (t.dado === "pesos") h += campo(T("editor.opcion_que_reemplaza_los_pesos_id"), r.concat("pesos_opcion"), "texto", { dl: "opciones" });
@@ -693,17 +693,17 @@ window.Narrador = Narrador;
     const claves = (o) => Object.keys(o || {});
     return dl("tablas", claves(c && c.tablas)) + dl("procs", claves(c && c.procedimientos)) + dl("listas", claves(c && c.estado && c.estado.listas)) +
       dl("fijables", claves(c && c.estado && c.estado.valores).map((k) => "estado." + k)) + dl("textos", claves(c && c.textos)) + dl("opciones", claves(c && c.opciones)) +
-      dl("intenciones", ((c && c.interprete.intenciones) || []).filter((i) => !i.shadow).map((i) => i.id)) + dl("paquetes", Array.from(P.disponibles.keys())) + dl("dados", DADOS) +
+      dl("intenciones", ((c && c.interprete.intenciones) || []).filter((i) => !i.shadow).map((i) => i.id)) + dl("paquetes", Array.from(P.available.keys())) + dl("dados", DADOS) +
       dl("tutoriales", claves(c && c.ayuda && c.ayuda.tutoriales)) +
       dl("ejes", Object.values((c && c.tablas) || {}).flatMap((t) => (t.ejes || []).map((e) => t.id + "." + e.id)));
   }
 
   function cabecera() {
-    const reg = P.disponibles.get(Ed.datos.id);
-    const origen = reg && reg.editado ? T("editor.tu_version_de_un_paquete_de") : reg && reg.origen === "app" ? T("editor.paquete_de_la_app") : T("editor.paquete_propio");
+    const reg = P.available.get(Ed.datos.id);
+    const origen = reg && reg.edited ? T("editor.tu_version_de_un_paquete_de") : reg && reg.origen === "app" ? T("editor.paquete_de_la_app") : T("editor.paquete_propio");
     return '<div class="ed-cab"><div><h2>' + esc(Ed.datos.nombre || Ed.datos.id) + ' <small>(' + esc(Ed.datos.id) + " · " + origen + ')</small></h2><span id="ed-estado" class="ed-estado"></span></div><div class="ed-acciones">' +
       btn("guardar", T("editor.guardar"), ' class="primario"') + btn("descargar", T("editor.descargar_js"), "", T("editor.baja_el_paquete_como_esta_ahora")) +
-      (reg && reg.editado ? btn("restaurar", T("editor.restaurar_original")) : "") + btn("cerrar", T("editor.cerrar")) + "</div></div>";
+      (reg && reg.edited ? btn("restaurar", T("editor.restaurar_original")) : "") + btn("cerrar", T("editor.cerrar")) + "</div></div>";
   }
 
   function pintar(arriba) {
@@ -730,11 +730,11 @@ window.Narrador = Narrador;
     let incluido = false;
     for (const id of ids) {
       if (id === Ed.datos.id) { lista.push(Ed.datos); incluido = true; continue; }
-      const reg = P.disponibles.get(id);
+      const reg = P.available.get(id);
       if (reg) lista.push(reg.datos);
     }
     if (!incluido) { lista.push(Ed.datos); ids.push(Ed.datos.id); }
-    return P.combinarDatos(lista, ids);
+    return P.combineData(lista, ids);
   }
 
   function revisar() {
@@ -969,9 +969,9 @@ window.Narrador = Narrador;
       case "descargar": U.download(Ed.datos.id + ".js", "Narrador.paquete(" + JSON.stringify(Ed.datos, null, 1) + ");\n", "text/javascript"); break;
       case "restaurar":
         if (confirm(T("editor.volver_al_paquete_original_se_pierde", { id: Ed.datos.id }))) {
-          P.restaurar(Ed.datos.id);
+          P.restore(Ed.datos.id);
           Ed.sucio = false;
-          if (Ed.ctx.alGuardar) Ed.ctx.alGuardar(Ed.datos.id);
+          if (Ed.ctx.onSave) Ed.ctx.onSave(Ed.datos.id);
           $("#editor-paquete").close();
         }
         break;
@@ -1090,10 +1090,10 @@ window.Narrador = Narrador;
 
   function guardar() {
     try {
-      P.guardarEdicion(Ed.datos);
+      P.saveEdit(Ed.datos);
       Ed.sucio = false;
       pintar();
-      if (Ed.ctx.alGuardar) Ed.ctx.alGuardar(Ed.datos.id);
+      if (Ed.ctx.onSave) Ed.ctx.onSave(Ed.datos.id);
     } catch (e) {
       alert(T("editor.no_se_pudo_guardar", { message: e.message }));
     }
@@ -1106,10 +1106,10 @@ window.Narrador = Narrador;
   }
 
   function abrir(id, ctx) {
-    const reg = P.disponibles.get(id);
+    const reg = P.available.get(id);
     if (!reg) return;
     Ed.datos = U.clone(reg.datos);
-    Ed.ctx = Object.assign({ activeItems: [], alGuardar: null }, ctx || {});
+    Ed.ctx = Object.assign({ activeItems: [], onSave: null }, ctx || {});
     Ed.pestana = "general";
     Ed.sel = { tabla: null, proc: null, celda: null };
     Ed.avanzado = { seccion: "todo" };
@@ -1130,6 +1130,6 @@ window.Narrador = Narrador;
     dlg.addEventListener("cancel", (ev) => { ev.preventDefault(); intentarCerrar(); });
   }
 
-  N.editor = { abrir, filasDesdeTexto, patronAsistido };
+  N.editor = { open: abrir, filasDesdeTexto, patronAsistido };
   document.addEventListener("DOMContentLoaded", iniciar);
 })(Narrador);

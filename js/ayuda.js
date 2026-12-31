@@ -184,7 +184,7 @@ window.Narrador = Narrador;
   }
 
   // `tipo`: "jugada" ({ procedimiento, intencion }) o un evento ("inicio", "partida-nueva", "mapa-abierto", "mapa-generado", "ubicacion-cambiada", o uno propio del paquete).
-  A.evento = function (tipo, d) {
+  A.event = function (tipo, d) {
     try {
       const p = pref();
       if (p.avisos === false || tut) return;
@@ -204,7 +204,7 @@ window.Narrador = Narrador;
         const partida = App().partida;
         return avisoSinTapar({ clase: "ayuda-sugerencia", titulo: s.titulo || T("ayuda.para_seguir"), html: A.format(s.texto), botones: bs, clave: clave, dura: DURA_AVISO },
           () => { if (s.una_vez !== false) { delete p.vistos[clave]; guardar(); } },
-          () => App().partida === partida && A.evento(tipo, d));   // uno por evento; si se pasó a otra partida, ya no va
+          () => App().partida === partida && A.event(tipo, d));   // uno por evento; si se pasó a otra partida, ya no va
       }
     } catch (e) { /* la ayuda nunca rompe el juego */ }
   };
@@ -212,7 +212,7 @@ window.Narrador = Narrador;
   // Al abrir la app, ofrece (una sola vez) los tutoriales que el paquete marca con `ofrecer`.
   A.alIniciar = function () {
     try {
-      A.evento("inicio");
+      A.event("inicio");
       if (!capa().querySelector(".ayuda-aviso")) ofrecerTutorial();
     } catch (e) { /* idem */ }
   };

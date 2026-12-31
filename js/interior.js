@@ -140,7 +140,7 @@
   // Arma los planos. `op`: { nombre, lugar (id), cfg (interiores del paquete), tipo, tamano (del asentamiento), w, h (del
   // edificio en el plano del asentamiento), frente }. Devuelve { raiz, pisos, habitaciones: [{ mapa, el, g, nombre, tamano,
   // medidas, entrada }] } (las habitaciones en el orden de sus grupos, la de entrada primero, sin grupo) o null si no hay receta.
-  I.generar = function (datos, op) {
+  I.generate = function (datos, op) {
     const MZ = N.mazmorra, cfg = op.cfg || {}, receta = I.receta(cfg, op.tipo);
     if (!MZ || !receta) return null;
     const med = Object.assign({ grande: 20, mediana: 12, chica: 6 }, cfg.medidas || {});

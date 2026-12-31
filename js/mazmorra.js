@@ -300,7 +300,7 @@
   // Partidas de antes del arreglo: una tirada que hizo crecer el mapa (ej. «Entrar en la casilla») se quedó con los planos
   // de las mazmorras que generó el mapa (mostraba sus imágenes y, al volver a tirarla, los borraba). Se le sacan: son los
   // planos cuya mazmorra (el nivel de entrada) nació con el generador en esa misma tirada. Devuelve cuántas tiradas arregló.
-  M.sacarGeneradosDeTiradas = function (datos) {
+  M.dropGeneratedFromRolls = function (datos) {
     let n = 0;
     if (!datos.mazmorras) return 0;   // (sin mapas no hay nada que sacar, y no se le agrega el estado vacío)
     for (const e of datos.diario || []) {
@@ -322,7 +322,7 @@
   // Planos de antes de que los tramos de un pasillo llevaran su nombre (2026-12-11): un pasillo que empieza justo en el frente de
   // otro, mirando hacia donde terminaba, salió de ahí: pasa a ser un tramo de ese (su nombre y `sigue`). Los números no se corren
   // (el diario los nombra), así que pueden quedar saltos (P1, P4…). Se hace una vez por plano (`tramos`). Devuelve cuántos unió.
-  M.unirTramosViejos = function (datos) {
+  M.joinOldSegments = function (datos) {
     let n = 0;
     for (const m of (datos.mazmorras && datos.mazmorras.mapas) || []) {
       if (m.tramos) continue;
@@ -350,7 +350,7 @@
     return true;
   };
 
-  M.deshacerCambio = function (datos, cambio) {
+  M.undoChange = function (datos, cambio) {
     const st = M.state(datos);
     if (!M.deshacible(datos, cambio)) return false;
     for (const [id, n] of Object.entries(cambio.pasos)) {
@@ -1125,7 +1125,7 @@
   // nivel); si se cierra sin ninguna, se deshace y la tirada de las escaleras se vuelve a tirar (como cualquier otra que no entra). (2) Con un tamaño fijo, no más de un nivel cada NIVEL_CADA salas: lo que abriría uno de más no
   // entra. Las escaleras de la entrada (que se cruzan al empezar) no cuentan para ninguna de las dos.
   const REHACER_HASTA = 4, NIVEL_CADA = 10;
-  M.generar = async function (datos, raiz, op) {
+  M.generate = async function (datos, raiz, op) {
     raiz = M.root(datos, raiz);
     if (!raiz || raiz.gen) return null;
     op = op || {};
@@ -1169,7 +1169,7 @@
       st.mapas = st.mapas.filter((m) => !(m.id === rid || m.base === rid));
       st.mapas.splice(i, 0, ...o.mapas);
       cola = o.cola; grupos = o.grupos; ramas = o.ramas; st.actual = o.actual;
-      if (op.restaurar) op.restaurar(o.ext);
+      if (op.restore) op.restore(o.ext);
     };
     const grupoDe = (mapaId, elId) => { const m = M.find(datos, mapaId), e = m && m.elementos.find((x) => x.id === elId); return (e && e.g) || undefined; };
     // ¿Alguna puerta o abertura del grupo `gid` une con algo de antes de la tirada `ci` (o de antes de generar)? Una puerta está
@@ -1337,7 +1337,7 @@
       e.terreno = donde && g.campo_terreno ? String((donde.campos || {})[g.campo_terreno] || "") : "";
       e.res = (await ejecutar(gm.procedimiento, { terreno: e.terreno })) || {};
     }
-    const nuevoDe = new Map(), escena = partida.numeroEscena();
+    const nuevoDe = new Map(), escena = partida.sceneNumber();
     for (const e of encargos) {
       e.extra = {};
       for (const [k, v] of Object.entries(e.res)) if (k !== "nombre" && k !== "notas" && def.campos && def.campos[k] && v !== null && v !== undefined && v !== "") e.extra[k] = v;

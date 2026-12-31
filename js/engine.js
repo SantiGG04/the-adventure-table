@@ -151,7 +151,7 @@ window.Narrador = Narrador;
       // What is deduced with `inferir` (e.g. the length of a tracker by its subtype) wins over the `defecto`.
       for (const k of Object.keys((def && def.inferir) || {})) {
         const v = (el.campos || {})[k];
-        if (v === undefined || v === null || v === "") { const x = N.paquetes.fieldValue(def, el.campos, k); if (x !== "") fields[k] = x; }
+        if (v === undefined || v === null || v === "") { const x = N.packs.fieldValue(def, el.campos, k); if (x !== "") fields[k] = x; }
       }
       return Object.assign({}, el, { campos: Object.assign(fields, el.campos || {}) });
     }
@@ -651,7 +651,7 @@ window.Narrador = Narrador;
         this.partida.edit(list, real.id, { campos: Object.assign({}, real.campos, { [ck]: now }) });
         const def = this.c.estado.listas[list] || { texto: list };
         // In a list with `agrupar` (e.g. Progress trackers) the line says the item's group («Clock · …»).
-        const group = def.agrupar ? ((((def.campos || {})[def.agrupar] || {}).valores) || []).find((v) => v && typeof v === "object" && String(v.id) === N.paquetes.fieldValue(def, real.campos, def.agrupar)) : null;
+        const group = def.agrupar ? ((((def.campos || {})[def.agrupar] || {}).valores) || []).find((v) => v && typeof v === "object" && String(v.id) === N.packs.fieldValue(def, real.campos, def.agrupar)) : null;
         if (!p.silencioso) line("mecanico", T("motor.de", { x: (group ? group.texto || group.id : def.texto || list), nombre: real.nombre, x2: (N.barLabel(this.c, list, real, ck) || cd.texto || ck), valor: b.valor, ahora: now, max: b.max }));
         const r = { antes: b.valor, ahora: now, max: b.max, lleno: now >= b.max };
         save(r);
@@ -1077,7 +1077,7 @@ window.Narrador = Narrador;
     const fields = (el && el.campos) || {};
     let max = Number(cd.max);
     if (cd.max_campo) {
-      const v = N.paquetes.fieldValue(def, fields, cd.max_campo); // with `inferir` (e.g. the length by subtype) or the `defecto`
+      const v = N.packs.fieldValue(def, fields, cd.max_campo); // with `inferir` (e.g. the length by subtype) or the `defecto`
       if (Number(v) > 0) max = Number(v);
     }
     if (!(max > 0)) max = 10;

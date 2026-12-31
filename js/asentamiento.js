@@ -61,7 +61,7 @@
   // Deja `plano.espacios` al día con los lugares de adentro (`vivos`, en orden; `tachados`): saca lo que sobra y le da a cada
   // uno que no tenía un espacio libre al azar. Devuelve { cambio, sinLugar: ids que no entraron }.
   A.sync = function (plano, vivos, tachados) {
-    const res = { cambio: false, sinLugar: [] };
+    const res = { cambio: false, withoutPlace: [] };
     if (!plano) return res;
     if (!U_esObjeto(plano.espacios)) { plano.espacios = {}; res.cambio = true; }
     const esp = plano.espacios, nums = A.numerosDeEspacios(plano), valido = new Set(nums.map(String));
@@ -74,7 +74,7 @@
       if (A.espacioDe(plano, id)) continue;
       const libres = nums.filter((n) => !esp[n]), reusables = nums.filter((n) => tach.has(esp[n]));
       const pool = libres.length ? libres : reusables;
-      if (!pool.length) { res.sinLugar.push(id); continue; }
+      if (!pool.length) { res.withoutPlace.push(id); continue; }
       esp[pool[azar(pool.length) - 1]] = id;
       res.cambio = true;
     }
@@ -209,7 +209,7 @@
 
   // Arma un plano nuevo con los parámetros (ver A.parametros) y `destacados` espacios para puntos de interés.
   // Usa el azar del motor (N.utiles.azar), así las pruebas pueden fijarlo.
-  A.generar = function (par, destacados) {
+  A.generate = function (par, destacados) {
     const L = par.lado;
     const g = Array.from({ length: L }, () => Array(L).fill("."));
     const dentro = (x, y) => x >= 0 && y >= 0 && x < L && y < L;

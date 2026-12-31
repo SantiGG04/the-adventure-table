@@ -167,7 +167,7 @@ window.Narrador = Narrador;
     // meet it, the newest one not crossed out that does is used (or nothing).
     if (d.filtro && d.filtro.campo) {
       const ldef = (c.estado.listas || {})[list];
-      const meets = (x) => (d.filtro.valores || []).map(String).includes(N.paquetes.fieldValue(ldef, x.campos, d.filtro.campo));
+      const meets = (x) => (d.filtro.valores || []).map(String).includes(N.packs.fieldValue(ldef, x.campos, d.filtro.campo));
       if (!el || !meets(el)) el = game.activeItems(list).filter(meets).pop() || null;
       return el ? game.uniqueName(list, el) : null;
     }

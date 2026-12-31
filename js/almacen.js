@@ -164,7 +164,7 @@ window.Narrador = Narrador;
           const d = JSON.parse(await textoDe(h));
           if (d && d.formato === "narrador-datos" && d.datos && typeof d.datos === "object") datos = d;
         } catch (e) { /* no está o está dañado */ }
-        return { claves, datos };
+        return { keys: claves, datos };
       },
 
       // texto null = borrar el archivo.
@@ -289,14 +289,14 @@ window.Narrador = Narrador;
         marcar(k);
       },
 
-      quitar(k) {
+      drop(k) {
         if (A.modo === "local") { ls().removeItem(k); return; }
         if (!mem.has(k)) return;
         mem.delete(k);
         marcar(k);
       },
 
-      claves() {
+      keys() {
         if (A.modo !== "local") return Array.from(mem.keys());
         const s = ls(), res = [];
         for (let i = 0; i < s.length; i++) res.push(s.key(i));
@@ -304,8 +304,8 @@ window.Narrador = Narrador;
       },
 
       // Lo que ocupa lugar en el navegador: [{ clave, tam }] (las partidas en la carpeta no cuentan).
-      espacio() {
-        return A.claves().filter((k) => A.modo === "local" || A.lugarDe(idDe(k)) !== "carpeta")
+      space() {
+        return A.keys().filter((k) => A.modo === "local" || A.placeOf(idDe(k)) !== "carpeta")
           .map((k) => ({ clave: k, tam: k.length + (A.read(k) || "").length }));
       },
 
@@ -333,7 +333,7 @@ window.Narrador = Narrador;
         }
         lugares = Object.assign({}, meta.get("lugares") || {});
         datosActualizados = meta.get("datosActualizados") || "";
-        for (const [k, v] of datos) if (A.lugarDe(idDe(k)) !== "carpeta") mem.set(k, v);
+        for (const [k, v] of datos) if (A.placeOf(idDe(k)) !== "carpeta") mem.set(k, v);
         A.modo = "chrome";
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
         const dir = op.dir || meta.get("carpeta");
@@ -346,7 +346,7 @@ window.Narrador = Narrador;
 
       // ---- Lugares ----
 
-      lugarDe(id) { return id != null && lugares[id] === "carpeta" ? "carpeta" : "chrome"; },
+      placeOf(id) { return id != null && lugares[id] === "carpeta" ? "carpeta" : "chrome"; },
 
       // Para una partida nueva, antes de guardarla por primera vez.
       async ponerLugar(id, lugar) {
@@ -398,7 +398,7 @@ window.Narrador = Narrador;
       // nuevo, comprueba que quedó bien, y recién ahí la borra del anterior.
       async mover(id, destino) {
         await A.listo();
-        if (A.lugarDe(id) === destino) return;
+        if (A.placeOf(id) === destino) return;
         if (destino === "carpeta" && !carpetaLista) throw new Error(T("almacen.la_carpeta_no_esta_disponible"));
         if (destino === "chrome" && !carpetaLista) throw new Error(T("almacen.la_carpeta_no_esta_disponible_no"));
         const claves = clavesDe(id).filter((k) => mem.has(k));
@@ -481,8 +481,8 @@ window.Narrador = Narrador;
     async function vaciarYa() {
       const claves = Array.from(sucias), datos = datosSucios;
       sucias.clear(); datosSucios = false;
-      const aCarpeta = claves.filter((k) => A.lugarDe(idDe(k)) === "carpeta");
-      const aChrome = claves.filter((k) => A.lugarDe(idDe(k)) !== "carpeta");
+      const aCarpeta = claves.filter((k) => A.placeOf(idDe(k)) === "carpeta");
+      const aChrome = claves.filter((k) => A.placeOf(idDe(k)) !== "carpeta");
       if (aChrome.length || datos) {
         try {
           await escribirTabla(db, TABLA, aChrome.map((k) => [k, mem.has(k) ? mem.get(k) : undefined]));
@@ -522,10 +522,10 @@ window.Narrador = Narrador;
     async function conectar() {
       const leido = await carpeta.leerTodo();
       const ids = new Set();
-      for (const k of leido.claves.keys()) ids.add(idDe(k));
+      for (const k of leido.keys.keys()) ids.add(idDe(k));
       const ganan = new Set(), aBorrar = [];
       for (const id of ids) {
-        const ks = clavesDe(id), kp = ks[0], fp = leido.claves.get(kp);
+        const ks = clavesDe(id), kp = ks[0], fp = leido.keys.get(kp);
         const eraCarpeta = lugares[id] === "carpeta";
         let gana;
         if (eraCarpeta) gana = true;
@@ -534,7 +534,7 @@ window.Narrador = Narrador;
         if (!gana) continue;
         ganan.add(id);
         lugares[id] = "carpeta";
-        for (const [k, f] of ks.map((k) => [k, leido.claves.get(k)])) {
+        for (const [k, f] of ks.map((k) => [k, leido.keys.get(k)])) {
           if (f != null) { if (!eraCarpeta && mem.has(k)) aBorrar.push(k); mem.set(k, f); }
           else if (!eraCarpeta && mem.has(k)) { await carpeta.write(k, mem.get(k)); aBorrar.push(k); }   // la copia que estaba en el navegador va con su partida
           else if (eraCarpeta) mem.delete(k);
