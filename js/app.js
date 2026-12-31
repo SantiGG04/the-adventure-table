@@ -154,7 +154,7 @@ window.Narrador = Narrador;
     copiaAlAbrir(p);
     App.partida = p;
     consultaIA.descartar();
-    p.alCambiar = () => { try { sincronizarPlanos(); } catch (e) { console.error(e); } pintarPanel(); refrescarLateral(); };
+    p.alCambiar = () => { try { sincronizarPlanos(); } catch (e) { console.error(e); } pintarPanel(); refrescarLateral(); refrescarEnvioIA(); };
     p.alGuardar = () => avisoGuardado();
     avisoGuardado();
     // Lo abierto al lado del registro era de la partida anterior.
@@ -864,7 +864,7 @@ window.Narrador = Narrador;
     return '<form class="form-nota-diario" data-entrada="' + esc(e.id) + '" data-modo="' + modo + '">' +
       '<textarea name="texto" rows="2" placeholder="' + (interpreta ? "¿Qué significa en tu historia?" : nueva ? "Nota sobre esto" : "Nota") + '" aria-label="' + (interpreta ? "Interpretación" : "Texto de la nota") + '">' +
       esc(nueva ? "" : interpreta ? e.significado || "" : e.texto) + "</textarea>" +
-      '<button class="primario">' + (nueva ? "Agregar nota" : "Guardar") + '</button><button type="button" data-cancelar-nota>Cancelar</button>' + (interpreta ? pintarIA(e.id) : "") + "</form>";
+      '<button class="primario">' + (nueva ? "Agregar nota" : "Guardar") + '</button><button type="button" data-cancelar-nota>Cancelar</button>' + (interpreta ? pintarIA(e.id) + pintarEnvioIA(e.id) : "") + "</form>";
   }
 
   // ---- Interpretar con IA (opcional; ver js/consulta.js) ----
@@ -902,12 +902,42 @@ window.Narrador = Narrador;
     return '<div class="ia' + (s.esperando || s.error || s.propuesta ? " ia-ancha" : "") + '" data-ia-de="' + esc(id) + '" aria-live="polite">' + h + "</div>";
   }
 
+  // Lo que se le manda a la IA para esa entrada: lo mismo para el pedido y para «Ver qué se manda».
+  const datosIA = (e) => N.consulta.datos(App.partida, App.contenido, e, App.prefs.pistas);
+
+  // «Ver qué se manda», plegado: se arma recién al abrirlo y se actualiza con cada cambio de la partida.
+  function pintarEnvioIA(id) {
+    if (!iaPrendida()) return "";
+    const abierto = App.envioIA === id;
+    return '<details class="ia-envio" data-envio-ia="' + esc(id) + '"' + (abierto ? " open" : "") + "><summary>Ver qué se manda</summary><div>" + (abierto ? htmlEnvioIA(id) : "") + "</div></details>";
+  }
+  function htmlEnvioIA(id) {
+    const e = App.partida.entradaDiario(id);
+    if (!e) return "";
+    const d = datosIA(e);
+    const valor = (v) => (v === undefined ? "<i>no se manda</i>" : !v.length ? "<i>vacío</i>" : Array.isArray(v) ? "<ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : esc(v));
+    return "<dl>" + [["Tipo", d.tipo], ["Contexto", d.contexto], ["Hechos", d.hechos], ["Pregunta", d.pregunta], ["Palabras", d.palabras]]
+      .map(([nombre, v]) => "<dt>" + nombre + "</dt><dd>" + valor(v) + "</dd>").join("") + "</dl>";
+  }
+  function refrescarEnvioIA() {
+    const nodo = document.querySelector(".ia-envio[open]");
+    if (nodo) nodo.lastElementChild.innerHTML = htmlEnvioIA(nodo.dataset.envioIa);
+  }
+  document.addEventListener("toggle", (ev) => {
+    const t = ev.target;
+    if (!t.classList || !t.classList.contains("ia-envio") || !t.isConnected) return;
+    App.envioIA = t.open ? t.dataset.envioIa : null;
+    if (t.open) refrescarEnvioIA();
+  }, true);
+
   function accionIA(op, id) {
     if (op === "cancelar") consultaIA.cancelar();
     else if (op === "descartar") consultaIA.descartar();
     else if (op === "pedir") {
       const e = App.partida.entradaDiario(id);
-      if (e) consultaIA.pedir(id, N.consulta.datos(App.partida, App.contenido, e, App.prefs.pistas), opcionesIA());
+      if (!e) return;
+      refrescarEnvioIA();
+      consultaIA.pedir(id, datosIA(e), opcionesIA());
     } else if (op === "usar") {
       const campo = document.querySelector('.form-nota-diario[data-entrada="' + CSS.escape(id) + '"] textarea');
       if (campo && campo.value.trim() && !confirm("¿Reemplazar lo que está escrito en el cuadro por la propuesta de la IA?")) return;
@@ -1284,6 +1314,7 @@ window.Narrador = Narrador;
   // Abre (o cierra) el formulario de nota de una entrada; repinta sin saltar al final y deja el cursor ahí.
   function abrirEditorNota(id, modo) {
     App.editorNota = id ? { id, modo } : null;
+    App.envioIA = null;
     consultaIA.descartar();   // el pedido a la IA es del cuadro que estaba abierto
     repintarDiarioQuieto();
     const t = id && document.querySelector('.form-nota-diario[data-entrada="' + CSS.escape(id) + '"] textarea');
@@ -1673,6 +1704,9 @@ window.Narrador = Narrador;
         // La nota de una escena no tiene Texto (se escribe con «> texto», que suma cuadros). El que tenía de antes (el
         // resumen que se hacía al cerrarla) queda guardado en la partida, pero no se muestra ni se usa.
         (!escSel ? '<label>Texto<textarea name="texto" rows="' + (conCuadros ? 6 : 14) + '" placeholder="Escribí con libertad. Usá @PNJ, #lugar, !hilo y %PJ para etiquetar.">' + esc(sel.texto) + "</textarea></label>" : "") +
+        // Solo cambia lo que se le manda a la IA: apagada, no se muestra.
+        (iaPrendida() ? '<label class="varios-op" title="Si no marcás ninguna, se manda la primera nota que escribiste (sin contar las de escena)"><input type="checkbox" name="siempre"' + (sel.siempre ? " checked" : "") +
+          '><span>Siempre presente <small class="suave">(se le manda entera a la IA en cada interpretación)</small></span></label>' : "") +
         pintarCuadrosContexto(sel, escSel) +
         '<div class="fila"><button class="primario">Guardar</button>' +
         (escSel ? ' <small class="suave">La nota de una escena se borra con la escena (desde su comienzo en el diario).</small>' : st.borrando === sel.id
@@ -4093,7 +4127,7 @@ window.Narrador = Narrador;
     if (!N.consulta.hay()) return "";
     const o = opcionesIA(), D = N.consulta.DEFECTO;
     return '<h3>Interpretar con IA</h3><p><small>Suma un botón al cuadro de «Interpretación»: un modelo de lenguaje que corre en tu compu propone qué puede significar lo que salió. ' +
-      "No se guarda nada hasta que tocás «Usar». A la dirección de abajo se le mandan la pregunta, lo que salió, lo que pasó en la escena y lo más importante de las Pistas.</small></p>" +
+      "No se guarda nada hasta que tocás «Usar». A la dirección de abajo se le mandan la pregunta, lo que salió, lo que pasó en la escena, las notas de Contexto «Siempre presente» (si no marcás ninguna, la primera que escribiste) y lo más importante de las Pistas.</small></p>" +
       filaPreferencia("Interpretar con IA (experimental)", '<input type="checkbox" name="iaActiva"' + (o.activa ? " checked" : "") + ">") +
       filaPreferencia("Dirección", '<input name="iaDireccion" size="26" spellcheck="false" placeholder="' + esc(D.direccion) + '" value="' + esc(o.direccion) + '">') +
       filaPreferencia("Modelo", '<input name="iaModelo" size="26" spellcheck="false" placeholder="' + esc(D.modelo) + '" value="' + esc(o.modelo) + '">') +
@@ -8411,7 +8445,7 @@ window.Narrador = Narrador;
             if (t && t !== c.defaultValue.trim()) p.anotarEn(c.dataset.lista, c.dataset.el, { texto: t, diario: c.name.slice(7), escena: num, de: "tirada" });
           });
         }
-        const nota = App.partida.editarContexto(f.dataset.id, { titulo: f.titulo.value, texto: textoForm });
+        const nota = App.partida.editarContexto(f.dataset.id, { titulo: f.titulo.value, texto: textoForm, siempre: f.elements.siempre ? f.elements.siempre.checked : undefined });
         if (corregido) pintarDiario(); // el diario muestra el texto corregido de cada cuadro
         // Lo que se guarda en Contexto queda también en el registro (con su propio formato).
         if (nota && cambio && nota.texto.trim()) App.partida.anotar({ tipo: "contexto", titulo: nombreNota(nota), texto: nota.texto, notaId: nota.id });

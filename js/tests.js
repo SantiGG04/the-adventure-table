@@ -3866,6 +3866,67 @@
     igual(JSON.stringify(base), antes, "las preferencias que se le pasan no se tocan: guardar es cosa de la app");
   }
 
+  // Las notas de Contexto que se le mandan siempre a la IA, nombren o no a alguien.
+  function pruebasNotasGenerales(c) {
+    const CO = N.consulta;
+    const nueva = () => { const p = partidaDePrueba(["ia-prueba"]); p.usarContenido(c); return p; };
+    const tirar = (p) => p.anotar({ tipo: "jugada", texto: "¿Qué pasa?", lineas: [{ tipo: "narrado", texto: "Uno" }],
+      rastro: { tiradas: [{ tabla: "giro", tablaNombre: "Giro", palabras: true, id: "", texto: "Uno", nota: "" }], elegidos: [] } });
+    const contexto = (p, e) => CO.datos(p, c, e).contexto;
+
+    // Una sola nota, que no nombra a nadie (el caso que falló)
+    let p = nueva();
+    const situacion = p.agregarContexto({ titulo: "Situación", texto: "Una aldea de pescadores.\n\nTono: tranquilo." });
+    let e = tirar(p);
+    const pistas = () => JSON.stringify(N.pistas.armar(p, c, e));
+    igual(contexto(p, e), "Nota «Situación»: Una aldea de pescadores.\nTono: tranquilo.", "una sola nota, que no nombra a nadie y sin marcar: va entera");
+    igual([N.pistas.armar(p, c, e).relevantes, N.pistas.armar(p, c, e).contexto.otras.map((n) => n.titulo)], [[], ["Situación"]], "las Pistas siguen mostrando solo el título de esa nota");
+
+    // Sin marcar: la primera que se escribió
+    const segunda = p.agregarContexto({ titulo: "", texto: "" });
+    p.anotarEnContexto(segunda.id, { texto: "Hay una feria." });
+    situacion.creada = "2026-01-02T00:00:00.000Z"; segunda.creada = "2026-01-03T00:00:00.000Z";
+    p.moverContexto(segunda.id, -1);
+    igual([p.notasContexto()[0] === segunda, contexto(p, e).startsWith("Nota «Situación»"), contexto(p, e).includes("feria")], [true, true, false], "sin marcar: va solo la primera que se escribió, aunque se reordene la lista");
+    const vieja = p.agregarContexto({ titulo: "Vacía", texto: " " });
+    vieja.creada = "2026-01-01T00:00:00.000Z";
+    igual(contexto(p, e).startsWith("Nota «Situación»"), true, "una nota vacía no cuenta como la primera");
+
+    // Marcadas
+    const antes = pistas(), sinMarcar = JSON.stringify(situacion);
+    p.editarContexto(segunda.id, { siempre: true });
+    igual(contexto(p, e), "Nota: Hay una feria.", "con una marcada, va esa y no la primera; lo sumado desde el diario también cuenta, y sin título no se inventa uno");
+    p.editarContexto(situacion.id, { siempre: true });
+    igual(contexto(p, e), "Nota: Hay una feria.\nNota «Situación»: Una aldea de pescadores.\nTono: tranquilo.", "varias marcadas: van todas, en el orden de la lista");
+    igual(pistas(), antes, "marcar una nota no cambia las Pistas");
+    igual(N.Partida.desdeJson(p.exportar()).notasContexto().map((n) => !!n.siempre), [true, true, false], "exportar e importar: la marca se conserva");
+    p.editarContexto(situacion.id, { texto: situacion.texto });
+    igual(situacion.siempre, true, "guardar la nota sin decir nada de la marca no la saca");
+    p.editarContexto(situacion.id, { siempre: false });
+    igual(["siempre" in situacion, Object.keys(situacion).join() === Object.keys(JSON.parse(sinMarcar)).join()], [false, true], "desmarcar: el dato se va de la nota");
+
+    // El límite
+    p.agregar("pnjs", { nombre: "Nimbra", notas: "Espía de la reina." });
+    p.editarContexto(segunda.id, { texto: "Nimbra anda por acá. " + "Llueve sin parar. ".repeat(60) });
+    e = p.anotar({ tipo: "jugada", texto: "¿Qué quiere @Nimbra?", lineas: [{ tipo: "narrado", texto: "Uno" }] });
+    let x = contexto(p, e);
+    igual([x.length > 1000, x.indexOf("Hay una feria.") < x.indexOf("Nimbra (PNJs)"), x.split("Nimbra anda por acá").length], [true, true, 2], "marcada y larga: va entera, antes de la ficha, y no se repite lo que muestran las Pistas");
+    p.editarContexto(segunda.id, { texto: "Llueve sin parar. ".repeat(400) });
+    x = contexto(p, e);
+    igual([x.length <= CO.LIMITES.contexto, x.startsWith("Nota: Llueve"), x.endsWith("…")], [true, true, true], "una nota más larga que el límite se corta ahí");
+
+    // Las de escena
+    p = nueva();
+    p.abrirEscena({ expectativa: "Llegamos al puerto", tipo: "esperada" });
+    p.anotar({ tipo: "nota", texto: "Nadie nos recibe.", deEscena: true });
+    const deEscena = p.notaDeEscena(1, true);
+    p.abrirEscena({ expectativa: "", tipo: "esperada" });
+    e = tirar(p);
+    igual(contexto(p, e), "", "sin marcar, una nota de escena no va");
+    p.editarContexto(deEscena.id, { siempre: true });
+    igual(contexto(p, e), "Nota «Escena 1»: Llegamos al puerto\nNadie nos recibe.", "marcada, va con su premisa y sus notas");
+  }
+
   // Lo que el jugador escribe con «Interpretación» debajo de una tirada (sin IA): se guarda en la entrada, en `significado`.
   // La consulta a la IA, siempre con una función falsa en lugar de js/interpretacion.js.
   async function pruebasConsulta() {
@@ -3912,16 +3973,16 @@
     igual(d.hechos, ["Escena 2 (esperada): escapo con Nimbra", "¿Nos siguen? → Sí, y… → Nos sigue la guardia de General Murk.", "Nos metemos en el Faro viejo"],
       "hechos: lo de esta escena hasta la tirada, en orden y con las interpretaciones; sin lo descartado, lo de otra escena ni lo de después");
     const lineas = d.contexto.split("\n");
-    igual(lineas[0], "General Murk (PNJs). Oficio: Soldado. Notas: Manda la guardia. Conexiones: Nimbra (enemigo).", "contexto: primero, el involucrado principal con su ficha");
-    igual([lineas.some((x) => x === "Nota «La traición»: General Murk vendió el puerto."), lineas.some((x) => x === "Nimbra (PNJs). Espía de la reina."), d.contexto.includes("Resultado completo")], [true, true, false],
-      "contexto: después, lo demás que ordenan las Pistas; el resultado no se repite si son solo las palabras");
+    igual(lineas.slice(0, 2), ["Nota «La traición»: General Murk vendió el puerto.", "General Murk (PNJs). Oficio: Soldado. Notas: Manda la guardia. Conexiones: Nimbra (enemigo)."], "contexto: primero, la nota general; después, el involucrado principal con su ficha");
+    igual([lineas.filter((x) => x.includes("La traición")).length === 1, lineas.some((x) => x === "Nimbra (PNJs). Espía de la reina."), d.contexto.includes("Resultado completo")], [true, true, false],
+      "contexto: después, lo demás que ordenan las Pistas, sin repetir la nota general; el resultado no se repite si son solo las palabras");
     igual([JSON.stringify(d).includes("ya lo escribí"), JSON.stringify(p.datos) === antes], [false, true], "datos: no manda lo que ya se escribió en esa misma tirada, y armarlos no toca la partida");
 
     const o = datos(jugada("¿Es una trampa?", "Sí, pero…", [["oraculo", "Sí, pero…"]]));
     igual(["tipo" in o, o.palabras], [false, ["Sí, pero…"]], "sin tipo, no se manda; si la tirada no da palabras, va el resultado");
     const m = datos(jugada("Sala", "Chica. Hay: Uno.", [["medida", "Chica"], ["pal", "Uno"]]));
-    igual([m.palabras, m.contexto.startsWith("Resultado completo: Chica. Hay: Uno."), datos(jugada("", "Uno", [["idea", "Uno"]], { interpretacion: "Idea suelta" })).pregunta], [["Uno"], true, "Idea suelta"],
-      "un resultado que dice más que las palabras va entero al comienzo; sin pregunta escrita, va la etiqueta");
+    igual([m.palabras, m.contexto.split("\n")[1] === "Resultado completo: Chica. Hay: Uno.", datos(jugada("", "Uno", [["idea", "Uno"]], { interpretacion: "Idea suelta" })).pregunta], [["Uno"], true, "Idea suelta"],
+      "un resultado que dice más que las palabras va entero, después de la nota general; sin pregunta escrita, va la etiqueta");
     igual([datos(jugada("a", "b", [["giro", "Uno"], ["pal", "Dos"]])).tipo, datos(jugada("a", "b", [["giro", "Uno"], ["quien", "Dos"]])).tipo], ["gancho", undefined], "tipo: el que declaran las tablas de la tirada; si declaran dos distintos, ninguno");
 
     // Los límites
@@ -3931,7 +3992,9 @@
     const l = datos(jugada("¿Qué quiere @General_Murk?", "Uno. " + "Y algo más. ".repeat(100), [["quien", "Uno"]]));
     const suma = l.hechos.join("").length;
     igual([suma <= CO.LIMITES.hechos, suma > CO.LIMITES.hechos - 500, l.hechos[0].startsWith("Escena 2"), l.hechos[l.hechos.length - 1].startsWith("Hecho 40:")], [true, true, true, true], "límite de hechos: quedan el comienzo de la escena y lo más reciente");
-    igual([l.contexto.length <= CO.LIMITES.contexto, l.contexto.indexOf("General Murk (PNJs)") > 0, l.contexto.split("\n")[0].length <= CO.LIMITES.resultado + 20], [true, true, true], "límite de contexto: un resultado muy largo no tapa la ficha del involucrado");
+    igual([l.contexto.length <= CO.LIMITES.contexto, l.contexto.indexOf("General Murk (PNJs)") > 0, l.contexto.split("\n")[1].length <= CO.LIMITES.resultado + 20], [true, true, true], "límite de contexto: un resultado muy largo no tapa la ficha del involucrado");
+
+    pruebasNotasGenerales(c);
 
     // El pedido
     const pedidos = [];

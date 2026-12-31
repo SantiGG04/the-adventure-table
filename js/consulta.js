@@ -56,13 +56,32 @@ window.Narrador = Narrador;
     return frases([f.nombre + " (" + f.listaTexto + (f.cerrado ? ", tachado" : "") + ")"].concat(partes));
   }
 
-  // De lo más importante a lo menos: el resultado entero, lo que las Pistas ponen arriba (con la ficha completa de los
-  // involucrados) y, al final, los nombres de lo demás que sigue abierto. Si no entra, se corta por el final.
-  function contextoDe(d, resultado, palabras) {
-    const bloques = [];
+  // El texto entero de una nota de Contexto, con sus renglones. La de una escena no tiene Texto: son su premisa y sus notas «> texto».
+  function textoEntero(partida, n) {
+    const deEscena = n.escena && partida.notaDeEscena(n.escena) === n;
+    const s = deEscena && partida.datos.escenas.find((x) => x.numero === n.escena);
+    const partes = [s ? s.expectativa : ""].concat(deEscena ? partida.notasDeEscena(n.escena).map((e) => e.texto) : [], partida.textoNota(n));
+    return partes.join("\n").split("\n").map(limpio).filter(Boolean).join("\n");
+  }
+
+  // Las notas de Contexto que van siempre, aunque no nombren a nadie: las marcadas «Siempre presente», en el orden de la lista.
+  // Si no hay ninguna, la primera que escribió el jugador (por fecha: la lista se puede reordenar), sin contar las de escena.
+  // Una nota vacía no cuenta. Devuelve [{ id, texto }].
+  function notasGenerales(partida) {
+    const notas = partida.notasContexto().map((n) => ({ n, texto: textoEntero(partida, n) })).filter((x) => x.texto);
+    let van = notas.filter((x) => x.n.siempre);
+    if (!van.length) van = notas.filter((x) => !x.n.escena).sort((a, b) => String(a.n.creada || "").localeCompare(String(b.n.creada || ""))).slice(0, 1);
+    return van.map(({ n, texto }) => ({ id: n.id, texto: "Nota" + (limpio(n.titulo) ? " «" + limpio(n.titulo) + "»" : "") + ": " + texto }));
+  }
+
+  // De lo más importante a lo menos: las notas generales y el resultado, enteros; lo que las Pistas ponen
+  // arriba (con la ficha completa de los involucrados) y, al final, los nombres de lo demás que sigue abierto. Si no entra, se corta por el final.
+  function contextoDe(d, generales, resultado, palabras) {
+    const bloques = generales.map((g) => g.texto), yaEstan = new Set(generales.map((g) => g.id));
     if (diceMas(resultado, palabras)) bloques.push("Resultado completo: " + recortar(resultado, C.LIMITES.resultado));
     const inv = new Map(d.involucrados.map((f) => [f.lista + ":" + f.id, f]));
     for (const x of d.relevantes) {
+      if (x.tipo === "nota" && yaEstan.has(x.id)) continue;
       const f = x.tipo === "elemento" && inv.get(x.lista + ":" + x.id);
       if (f) bloques.push(textoFicha(f));
       else if (x.tipo === "nota") bloques.push("Nota «" + limpio(x.nombre) + "»: " + limpio(x.fragmento));
@@ -99,7 +118,7 @@ window.Narrador = Narrador;
     const palabras = palabrasDe(contenido, d.salio.tiradas, resultado);
     const tipo = tipoDe(contenido, d.salio.tiradas);
     return Object.assign(tipo ? { tipo } : {}, {
-      contexto: contextoDe(d, resultado, palabras),
+      contexto: contextoDe(d, notasGenerales(partida), resultado, palabras),
       hechos: hechosDe(d.escena.mensajes),
       pregunta: limpio(d.salio.jugador || d.salio.etiqueta),
       palabras,

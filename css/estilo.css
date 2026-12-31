@@ -133,6 +133,14 @@ mark.busq.actual { background: var(--acento); color: var(--acento-texto); }
 .ia-propuesta small { color: var(--suave); }
 .ia-propuesta .texto-nota { margin: .2rem 0 .4rem; padding-right: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ia-propuesta button { margin-right: .3rem; }
+.ia-envio { flex: 1 1 100%; min-width: 0; font-size: .85rem; }
+.ia-envio > summary { cursor: pointer; color: var(--suave); width: max-content; max-width: 100%; }
+.ia-envio > summary:hover, .ia-envio[open] > summary { color: var(--acento); }
+.ia-envio > div { max-height: 40vh; overflow: auto; border-left: 2px solid var(--borde); padding-left: .6rem; }
+.ia-envio dl { margin: .2rem 0; }
+.ia-envio dt { color: var(--suave); }
+.ia-envio dd { margin: 0 0 .4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ia-envio ul { margin: 0; padding-left: 1.1rem; }
 .editada { color: var(--suave); font-size: .8rem; }
 .d-escena {
   border-top: 2px solid var(--acento); padding-top: .4rem; margin-top: .4rem; color: var(--acento);

@@ -856,8 +856,9 @@ window.Narrador = Narrador;
     }
 
     // ---- Contexto: notas de la partida (situación inicial, trama, resúmenes de escena…) ----
-    // Es del motor, no de un paquete: { id, titulo, texto, escena?, creada, actualizada }. Las marcas @/# del texto
-    // se leen con las listas de los paquetes activos (ver `etiquetasDe` en la interfaz).
+    // Es del motor, no de un paquete: { id, titulo, texto, escena?, siempre?, creada, actualizada }. `siempre` es
+    // la casilla «Siempre presente» (ver js/consulta.js); sin marcar, el dato no está.
+    // Las marcas @/# del texto se leen con las listas de los paquetes activos (ver `etiquetasDe` en la interfaz).
 
     notasContexto() {
       if (!this.datos.contexto) this.datos.contexto = [];
@@ -947,6 +948,7 @@ window.Narrador = Narrador;
       if (!n) return null;
       if (cambios.titulo !== undefined) n.titulo = String(cambios.titulo).trim();
       if (cambios.texto !== undefined) n.texto = String(cambios.texto);
+      if (cambios.siempre) n.siempre = true; else if (cambios.siempre !== undefined) delete n.siempre;
       n.actualizada = new Date().toISOString();
       this.cambio();
       return n;
