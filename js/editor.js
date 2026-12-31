@@ -324,7 +324,8 @@ window.Narrador = Narrador;
       '<p class="ed-ayuda">Al cambiar un id, revisá los avisos de abajo: los pasos que usan la tabla por su id quedan apuntando al nombre viejo.</p>' +
       '<div class="ed-fila">' + campo("Nombre", r.concat("nombre"), "texto") + campo("Dado", r.concat("dado"), "texto", { req: 1, dl: "dados", re: 1, ayuda: "d100, 2d6, pesos…" }) + campo("Grupo", r.concat("grupo"), "texto") + "</div>" +
       '<div class="ed-fila">' + campo("Sinónimos (separados por coma)", r.concat("sinonimos"), "lista") + campo("Detalle de la tirada (plantilla)", r.concat("detalle"), "texto") + campo("Procedimiento al pedirla por nombre", r.concat("procedimiento"), "texto", { dl: "procs" }) + "</div>" +
-      campo("Nota", r.concat("nota"), "texto") +
+      '<div class="ed-fila">' + campo("Nota", r.concat("nota"), "texto") +
+      campo("Tipo para interpretar con IA", r.concat("tipo_interpretacion"), "select", { valores: N.paquetes.TIPOS_INTERPRETACION, vacio: "(sin tipo)", ayuda: "Opcional: de qué habla lo que sale." }) + "</div>" +
       campo("Temas (expresiones regulares, una por línea)", r.concat("temas"), "lineas", { filas: 2, ayuda: "Sobre el texto en minúscula y sin tildes. Sirven para elegir esta tabla según la pregunta." }) +
       campo("Pistas (palabras, separadas por coma)", r.concat("pistas"), "lista", { ayuda: "Sin tildes. Si la pregunta tiene una palabra que empieza así, esta tabla se sugiere cuando The Adventure Table no sabe cómo responder (no se tira sola)." });
     if (t.dado === "pesos") h += campo("Opción que reemplaza los pesos (id)", r.concat("pesos_opcion"), "texto", { dl: "opciones" });

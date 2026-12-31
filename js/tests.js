@@ -785,6 +785,8 @@
     await pruebasBienvenida();
     await pruebasPistas();
     await pruebasInterpretacion();
+    await pruebasConsulta();
+    pruebasPreferencias();
     await pruebasDePaquetes();
   }
 
@@ -3839,7 +3841,153 @@
     }
   }
 
+  // Las preferencias del navegador (Opciones) se guardan de a una: qué se acepta y cómo queda.
+  function pruebasPreferencias() {
+    seccion("Preferencias del navegador");
+    const D = N.consulta.DEFECTO, cambiar = N.preferencias.cambiar;
+    const base = { confirmar: false, marcaNota: "//", favoritos: ["a"], pistas: { escena: 5 }, ia: { activa: false, modelo: "otro" } };
+    const antes = JSON.stringify(base);
+    const queda = (campo, valor) => { const r = cambiar(base, campo, valor); return [r.valor, r.prefs]; };
+    const mas = (cambio) => Object.assign({}, base, cambio);
+
+    igual(queda("iaActiva", true), [true, mas({ ia: { activa: true, modelo: "otro" } })], "prender la IA cambia solo eso: el modelo y las demás preferencias quedan");
+    igual(cambiar({}, "iaActiva", true).prefs, { ia: { activa: true } }, "también si nunca se había guardado nada de la IA");
+    igual(queda("confirmar", true), [true, mas({ confirmar: true })], "confirmar antes de tirar");
+    igual([queda("marcaNota", " ** ")[0], queda("marcaNota", "")[1].marcaNota], ["**", ""], "marca de nota: sin espacios alrededor; vacía, no hay marca");
+    igual(queda("pp-principal", "50"), ["50", mas({ pistas: { escena: 5, principal: 50 } })], "un peso se guarda como número, junto a los otros");
+    igual(queda("pp-escena", ""), ["", mas({ pistas: {} })], "un peso vacío vuelve al de siempre");
+    igual([queda("pp-palabra", "0")[1].pistas.palabra, queda("pp-decaimiento", "0.83")[1].pistas.decaimiento, queda("pp-decaimiento", "1")[1].pistas.decaimiento], [0, 0.83, 1], "valen el 0 y, en lo que se conserva por mensaje, los decimales hasta 1");
+    igual(queda("iaDireccion", " http://127.0.0.1:1234/ "), ["http://127.0.0.1:1234", mas({ ia: { activa: false, modelo: "otro", direccion: "http://127.0.0.1:1234" } })], "dirección: sin espacios ni barra al final");
+    igual([queda("iaDireccion", "")[0], queda("iaModelo", " ")], [D.direccion, [D.modelo, mas({ ia: { activa: false } })]], "dirección y modelo vacíos vuelven a los de siempre");
+
+    const mal = [["marcaNota", "#"], ["pp-principal", "-1"], ["pp-principal", "1.5"], ["pp-principal", "abc"], ["pp-cantidad", "0"], ["pp-decaimiento", "1.1"], ["iaDireccion", "localhost:1234"], ["iaDireccion", "ftp://localhost"], ["iaDireccion", "http://"]];
+    igual(mal.map(([campo, valor]) => { const r = cambiar(base, campo, valor); return !!r.error && !("prefs" in r); }), mal.map(() => true), "un valor que no sirve da el motivo y no cambia nada: " + mal.map((x) => x[1]).join(", "));
+    igual([cambiar(base, "pp-escena", "", true).error, cambiar(base, "pp-cantidad", "0").error, cambiar(base, "pp-decaimiento", "2").error], ["Eso no es un número.", "Tiene que ser 1 o más.", "Tiene que estar entre 0 y 1."], "letras en un número no se toman como vacío, y el motivo dice qué se espera");
+    igual(JSON.stringify(base), antes, "las preferencias que se le pasan no se tocan: guardar es cosa de la app");
+  }
+
   // Lo que el jugador escribe con «Interpretación» debajo de una tirada (sin IA): se guarda en la entrada, en `significado`.
+  // La consulta a la IA, siempre con una función falsa en lugar de js/interpretacion.js.
+  async function pruebasConsulta() {
+    seccion("Interpretar con IA (con una función falsa)");
+    const verdadera = N.interpretacion;
+    try { await pruebasConsultaFalsa(); }
+    finally { if (verdadera === undefined) delete N.interpretacion; else N.interpretacion = verdadera; }
+  }
+  async function pruebasConsultaFalsa() {
+    const CO = N.consulta;
+    const simple = (nombre, mas) => Object.assign({ nombre, tipo: "simple", dado: "d2", lista: ["Uno", "Dos"] }, mas);
+    const c = N.paquetes.combinarDatos([{
+      formato: 1, id: "ia-prueba", nombre: "IA", version: "0",
+      estado: { listas: { pnjs: { texto: "PNJs", mencion: "@", campos: { oficio: { texto: "Oficio", tipo: "texto" } } }, lugares: { texto: "Lugares", mencion: "#" } } },
+      tablas: {
+        quien: simple("Quién es", { palabras: true, tipo_interpretacion: "persona" }), giro: simple("Giro", { palabras: true, tipo_interpretacion: "gancho" }),
+        pal: simple("Palabras", { palabras: true }), idea: simple("Idea"), medida: simple("Medida", { respuesta: true }), raro: simple("Raro", { palabras: true, tipo_interpretacion: "cosa" }),
+      },
+    }]);
+    igual([c.avisos.length, c.avisos[0].includes("'cosa' no existe (persona, gancho)"), "tipo_interpretacion" in c.tablas.raro, c.tablas.quien.tipo_interpretacion], [1, true, false, "persona"], "tipo de una tabla: uno que no existe da un aviso y no se usa");
+
+    const p = partidaDePrueba(["ia-prueba"]);
+    p.usarContenido(c);
+    const murk = p.agregar("pnjs", { nombre: "General Murk", notas: "Manda la guardia.", campos: { oficio: "Soldado" } });
+    const nimbra = p.agregar("pnjs", { nombre: "Nimbra", notas: "Espía de la reina." });
+    p.agregar("lugares", { nombre: "Faro viejo" });
+    N.conexiones.guardar(p, { a: { lista: "pnjs", id: murk.id }, b: { lista: "pnjs", id: nimbra.id }, fuerza: 4, tipo: "enemigo", nota: "" });
+    p.agregarContexto({ titulo: "La traición", texto: "@General_Murk vendió el puerto." });
+    const jugada = (texto, resultado, tiradas, mas) => p.anotar(Object.assign({ tipo: "jugada", texto, lineas: [{ tipo: "narrado", texto: resultado }],
+      rastro: { tiradas: tiradas.map(([tabla, sale]) => ({ tabla, tablaNombre: tabla, cruzada: tabla === "oraculo", palabras: !!(c.tablas[tabla] || {}).palabras, id: "", texto: sale, nota: "" })), elegidos: [] } }, mas));
+    const datos = (e) => CO.datos(p, c, e);
+
+    // Qué se manda
+    p.abrirEscena({ expectativa: "otra cosa", tipo: "esperada" });
+    p.anotar({ tipo: "nota", texto: "Esto fue antes." });
+    p.abrirEscena({ expectativa: "escapo con @Nimbra", tipo: "esperada" });
+    jugada("¿Nos siguen?", "Sí, y…", [["oraculo", "Sí, y…"]], { significado: "Nos sigue la guardia\nde @General_Murk." });
+    p.descartar(jugada("¿Llueve?", "No.", [["oraculo", "No"]]).id);
+    p.anotar({ tipo: "nota", texto: "Nos metemos en el #Faro_viejo" });
+    const e = jugada("¿Quién es @General_Murk?", "Uno / Dos", [["quien", "Uno"], ["quien", "Dos"]], { significado: "Esto ya lo escribí yo." });
+    p.anotar({ tipo: "nota", texto: "Esto fue después." });
+    const antes = JSON.stringify(p.datos), d = datos(e);
+    igual([Object.keys(d), d.tipo, d.pregunta, d.palabras], [["tipo", "contexto", "hechos", "pregunta", "palabras"], "persona", "¿Quién es General Murk?", ["Uno", "Dos"]], "datos: tipo, contexto, hechos, pregunta y palabras (sin símbolos de mención)");
+    igual(d.hechos, ["Escena 2 (esperada): escapo con Nimbra", "¿Nos siguen? → Sí, y… → Nos sigue la guardia de General Murk.", "Nos metemos en el Faro viejo"],
+      "hechos: lo de esta escena hasta la tirada, en orden y con las interpretaciones; sin lo descartado, lo de otra escena ni lo de después");
+    const lineas = d.contexto.split("\n");
+    igual(lineas[0], "General Murk (PNJs). Oficio: Soldado. Notas: Manda la guardia. Conexiones: Nimbra (enemigo).", "contexto: primero, el involucrado principal con su ficha");
+    igual([lineas.some((x) => x === "Nota «La traición»: General Murk vendió el puerto."), lineas.some((x) => x === "Nimbra (PNJs). Espía de la reina."), d.contexto.includes("Resultado completo")], [true, true, false],
+      "contexto: después, lo demás que ordenan las Pistas; el resultado no se repite si son solo las palabras");
+    igual([JSON.stringify(d).includes("ya lo escribí"), JSON.stringify(p.datos) === antes], [false, true], "datos: no manda lo que ya se escribió en esa misma tirada, y armarlos no toca la partida");
+
+    const o = datos(jugada("¿Es una trampa?", "Sí, pero…", [["oraculo", "Sí, pero…"]]));
+    igual(["tipo" in o, o.palabras], [false, ["Sí, pero…"]], "sin tipo, no se manda; si la tirada no da palabras, va el resultado");
+    const m = datos(jugada("Sala", "Chica. Hay: Uno.", [["medida", "Chica"], ["pal", "Uno"]]));
+    igual([m.palabras, m.contexto.startsWith("Resultado completo: Chica. Hay: Uno."), datos(jugada("", "Uno", [["idea", "Uno"]], { interpretacion: "Idea suelta" })).pregunta], [["Uno"], true, "Idea suelta"],
+      "un resultado que dice más que las palabras va entero al comienzo; sin pregunta escrita, va la etiqueta");
+    igual([datos(jugada("a", "b", [["giro", "Uno"], ["pal", "Dos"]])).tipo, datos(jugada("a", "b", [["giro", "Uno"], ["quien", "Dos"]])).tipo], ["gancho", undefined], "tipo: el que declaran las tablas de la tirada; si declaran dos distintos, ninguno");
+
+    // Los límites
+    for (let i = 1; i <= 40; i++) p.anotar({ tipo: "nota", texto: "Hecho " + i + ": " + "pasa algo ".repeat(30) });
+    p.editar("pnjs", murk.id, { notas: "Manda la guardia. ".repeat(100) });
+    for (let i = 1; i <= 60; i++) p.agregar("pnjs", { nombre: "Vecino del puerto número " + i });
+    const l = datos(jugada("¿Qué quiere @General_Murk?", "Uno. " + "Y algo más. ".repeat(100), [["quien", "Uno"]]));
+    const suma = l.hechos.join("").length;
+    igual([suma <= CO.LIMITES.hechos, suma > CO.LIMITES.hechos - 500, l.hechos[0].startsWith("Escena 2"), l.hechos[l.hechos.length - 1].startsWith("Hecho 40:")], [true, true, true, true], "límite de hechos: quedan el comienzo de la escena y lo más reciente");
+    igual([l.contexto.length <= CO.LIMITES.contexto, l.contexto.indexOf("General Murk (PNJs)") > 0, l.contexto.split("\n")[0].length <= CO.LIMITES.resultado + 20], [true, true, true], "límite de contexto: un resultado muy largo no tapa la ficha del involucrado");
+
+    // El pedido
+    const pedidos = [];
+    delete N.interpretacion;
+    const sin = CO.hay();
+    N.interpretacion = { interpretar: (datosPedidos, opciones) => new Promise((ok, falla) => pedidos.push({ datos: datosPedidos, opciones, ok, falla })) };
+    igual([sin, CO.hay()], [false, true], "sin js/interpretacion.js no hay consulta");
+    igual([CO.DEFECTO.activa, CO.DEFECTO.direccion, CO.DEFECTO.modelo], [false, "http://localhost:1234", "google/gemma-4-12b"], "viene apagada");
+    let cambios = 0;
+    const q = CO.crear(() => cambios++), op = { activa: true, direccion: "http://localhost:1234", modelo: "prueba" };
+    const libre = { esperando: false, propuesta: "", error: "" };
+    const guardada = JSON.stringify(p.datos);
+    let pide = q.pedir(e.id, d, op);
+    const cortado = (i) => pedidos[i].opciones.senal.aborted;
+    igual([q.de(e.id).esperando, q.de("otra"), Object.keys(pedidos[0].opciones), pedidos[0].opciones.direccion, pedidos[0].opciones.modelo, pedidos[0].datos === d, cambios],
+      [true, libre, ["direccion", "modelo", "senal"], "http://localhost:1234", "prueba", true, 1], "pedir: espera (solo en esa entrada) y manda los datos, la dirección, el modelo y la señal");
+    igual([pedidos[0].opciones.senal instanceof AbortSignal, cortado(0)], [true, false], "la señal sirve para `fetch`, y mientras se espera no corta nada");
+    pedidos[0].ok("  Murk es su padre.  "); await pide;
+    igual(q.de(e.id), { esperando: false, propuesta: "Murk es su padre.", error: "" }, "la respuesta queda como propuesta");
+    igual([JSON.stringify(p.datos) === guardada, p.exportar().includes("Murk es su padre"), N.pistas.aTexto(N.pistas.armar(p, c, e)).includes("Murk es su padre")], [true, false, false], "una propuesta sin elegir no está en la partida, ni al exportar, ni en las Pistas");
+    pide = q.pedir(e.id, d, op); pedidos[1].falla(new Error("El servidor está apagado.")); await pide;
+    igual(q.de(e.id), { esperando: false, propuesta: "Murk es su padre.", error: "El servidor está apagado." }, "si «Otra» falla: se ve el mensaje del error y queda la propuesta anterior");
+    pide = q.pedir(e.id, d, op); q.cancelar(); pedidos[2].ok("Tarde"); await pide;
+    igual(q.de(e.id), { esperando: false, propuesta: "Murk es su padre.", error: "" }, "cancelar: lo que llega después se ignora");
+    // Como `fetch`: al cortar, falla
+    const comoFetch = { interpretar: (x, o) => new Promise((ok, falla) => o.senal.addEventListener("abort", () => falla(new DOMException("Se cortó", "AbortError")))) };
+    const deAntes = N.interpretacion;
+    N.interpretacion = comoFetch;
+    pide = q.pedir(e.id, d, op); q.cancelar(); cambios = 0; await pide;
+    igual([q.de(e.id), cambios], [{ esperando: false, propuesta: "Murk es su padre.", error: "" }, 0], "cancelar: el error que provoca el corte no se muestra ni vuelve a dibujar nada");
+    N.interpretacion = deAntes;
+    igual([cortado(0), cortado(1), cortado(2)], [false, false, true], "cancelar corta el pedido en curso; los que ya habían terminado, no");
+    p.guardarSignificado(e.id, q.tomar(e.id));
+    igual([e.significado, q.de(e.id), N.pistas.aTexto(N.pistas.armar(p, c, e)).includes("Murk es su padre")], ["Murk es su padre.", libre, true], "usar: se guarda como la interpretación del jugador, y recién ahí la leen las Pistas");
+    p.guardarSignificado(e.id, "Murk es su tío.");
+    igual(e.significado, "Murk es su tío.", "usada, se edita como cualquier otra");
+    pide = q.pedir(e.id, d, op); pedidos[3].ok("Otra más"); await pide; q.descartar();
+    igual([q.de(e.id), e.significado], [libre, "Murk es su tío."], "descartar: la propuesta se va y lo guardado no cambia");
+    pide = q.pedir(e.id, d, op); const pide2 = q.pedir("otra", d, op); pedidos[4].ok("De la primera"); pedidos[5].ok("De la segunda"); await pide; await pide2;
+    igual([q.de(e.id), q.de("otra").propuesta, cortado(4), cortado(5)], [libre, "De la segunda", true, false], "un pedido en otra entrada corta el anterior, sin mezclar las respuestas");
+    q.descartar();
+    pide = q.pedir(e.id, d, op); q.descartar(); pedidos[6].falla(new Error("Tarde")); await pide;
+    igual([cortado(6), q.de(e.id)], [true, libre], "cerrar el cuadro mientras se espera también corta el pedido, y un error tardío no se muestra");
+    pide = q.pedir(e.id, d, op); pedidos[7].ok("   "); await pide;
+    N.interpretacion = { interpretar: () => { throw new Error("Falta el modelo."); } };
+    const vacia = q.de(e.id);
+    await q.pedir(e.id, d, op);
+    igual([vacia.propuesta, !!vacia.error, q.de(e.id).error], ["", true, "Falta el modelo."], "una respuesta vacía es un error; uno que salta al llamar también se muestra");
+
+    // Las tablas de la app
+    if (!["pnj", "palabras"].every((id) => N.paquetes.disponibles.has(id))) { saltar("Tipos de las tablas de la app: faltan paquetes"); return; }
+    const cp = N.paquetes.combinar(["basico", "palabras", "pnj"]);
+    igual(Object.values(cp.tablas).filter((t) => t.tipo_interpretacion).map((t) => t.id + ":" + t.tipo_interpretacion).sort(),
+      ["pn_apariencia:persona", "pn_identidad:persona", "pn_motivaciones:persona", "pn_personalidad:persona", "pt_giros:gancho"], "tipos de las tablas de la app");
+  }
+
   async function pruebasInterpretacion() {
     seccion("Interpretación escrita por el jugador");
     const PI = N.pistas;

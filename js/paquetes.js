@@ -443,8 +443,16 @@ window.Narrador = Narrador;
     if (faltan.length) avisos.push(nombre + ": no hay resultado para " + faltan.slice(0, 10).join(", ") + (faltan.length > 10 ? "…" : "") + ".");
   }
 
+  // De qué habla lo que sale de una tabla, para interpretarlo con IA (`tipo_interpretacion`, opcional). Un tipo nuevo se
+  // suma acá: lo ofrece el editor y lo manda js/consulta.js.
+  P.TIPOS_INTERPRETACION = [{ id: "persona", texto: "Persona" }, { id: "gancho", texto: "Gancho" }];
+
   function normalizarTabla(id, def, paquete, avisos) {
     const t = Object.assign({}, def, { id, paquete, nombre: def.nombre || id });
+    if (t.tipo_interpretacion && !P.TIPOS_INTERPRETACION.some((x) => x.id === t.tipo_interpretacion)) {
+      avisos.push("Tabla '" + t.nombre + "' (" + paquete + "): el tipo de interpretación '" + t.tipo_interpretacion + "' no existe (" + P.TIPOS_INTERPRETACION.map((x) => x.id).join(", ") + "). Se usa sin tipo.");
+      delete t.tipo_interpretacion;
+    }
     t.dado = def.dado || "d100";
     if (t.dado !== "pesos" && !U.leerDado(t.dado)) throw new Error("dado inválido '" + t.dado + "'");
     const etiqueta = "Tabla '" + t.nombre + "' (" + paquete + ")";

@@ -71,8 +71,53 @@ window.Narrador = Narrador;
     return cambio;
   }
 
+  // Devuelve si se pudo (en la base de datos se escribe un instante después: ver N.almacen.listo).
   function guardarPreferencias() {
-    try { N.almacen.escribir(CLAVE_PREFERENCIAS, JSON.stringify(App.prefs)); } catch (e) { /* sin almacenamiento */ }
+    try { N.almacen.escribir(CLAVE_PREFERENCIAS, JSON.stringify(App.prefs)); return true; } catch (e) { return false; /* sin almacenamiento */ }
+  }
+
+  // Un campo de «Preferencias de este navegador» (en Opciones): se guarda solo, sin tocar lo demás de la ventana.
+  // Si el valor no sirve, queda el anterior y se muestra por qué. Devuelve ese motivo, o "".
+  function guardarCampoPreferencia(campo) {
+    const casilla = campo.type === "checkbox", ilegible = !!(campo.validity && campo.validity.badInput);
+    const igual = casilla ? campo.checked === campo.defaultChecked : !ilegible && campo.value === campo.defaultValue;
+    const r = igual ? {} : N.preferencias.cambiar(App.prefs, campo.name, casilla ? campo.checked : campo.value, ilegible);
+    const fila = campo.closest(".opcion"), error = r.error || "";
+    fila.querySelector(".pref-error").textContent = error ? error + " No se guardó." : "";
+    if (error) campo.setAttribute("aria-invalid", "true"); else campo.removeAttribute("aria-invalid");
+    if (error) fila.querySelector(".pref-guardado").textContent = "";
+    if (igual || error) return error;
+    App.prefs = r.prefs;
+    if (casilla) campo.defaultChecked = r.valor; else campo.value = campo.defaultValue = r.valor;
+    if (campo.name === "iaActiva" && !campo.checked) consultaIA.descartar();
+    avisarPreferencia(fila, guardarPreferencias());
+    repintarDiarioQuieto();   // las pistas abiertas se arman con los pesos nuevos, y el botón de la IA aparece o se va
+    return "";
+  }
+
+  // «Guardado ✓» al lado del campo, por un momento y recién cuando quedó escrito.
+  async function avisarPreferencia(fila, pudo) {
+    await N.almacen.listo();
+    if (!pudo || N.almacen.error()) {
+      fila.querySelector(".pref-error").textContent = "No se pudo guardar en este navegador: el cambio puede perderse al recargar.";
+      return;
+    }
+    const aviso = fila.querySelector(".pref-guardado");
+    aviso.textContent = "Guardado ✓";
+    clearTimeout(aviso.espera);
+    aviso.espera = setTimeout(() => { aviso.textContent = ""; }, 2000);
+  }
+
+  function conectarPreferencias() {
+    const campoDe = (ev) => (ev.target.matches && ev.target.matches("#form-preferencias input") ? ev.target : null);
+    // Las casillas, al tocarlas. Los demás, al salir: su «change» también salta con cada toque de las flechitas de un número.
+    document.addEventListener("change", (ev) => { const c = campoDe(ev); if (c && c.type === "checkbox") guardarCampoPreferencia(c); });
+    document.addEventListener("focusout", (ev) => { const c = campoDe(ev); if (c && c.type !== "checkbox") guardarCampoPreferencia(c); });
+    // Cerrar la ventana también es salir del campo. Lo que no se pudo guardar se avisa acá, porque el motivo ya no se ve.
+    $("#dialogo").addEventListener("close", () => {
+      const mal = Array.from(document.querySelectorAll("#form-preferencias input")).map((c) => [c, guardarCampoPreferencia(c)]).filter(([, error]) => error);
+      if (mal.length) alert(mal.map(([c, error]) => "No se guardó «" + c.closest(".opcion").querySelector("label").textContent + "». " + error).join("\n\n") + "\n\nSigue el valor anterior.");
+    });
   }
 
   // ---------- Arranque ----------
@@ -108,6 +153,7 @@ window.Narrador = Narrador;
   function usarPartida(p) {
     copiaAlAbrir(p);
     App.partida = p;
+    consultaIA.descartar();
     p.alCambiar = () => { try { sincronizarPlanos(); } catch (e) { console.error(e); } pintarPanel(); refrescarLateral(); };
     p.alGuardar = () => avisoGuardado();
     avisoGuardado();
@@ -818,7 +864,56 @@ window.Narrador = Narrador;
     return '<form class="form-nota-diario" data-entrada="' + esc(e.id) + '" data-modo="' + modo + '">' +
       '<textarea name="texto" rows="2" placeholder="' + (interpreta ? "¿Qué significa en tu historia?" : nueva ? "Nota sobre esto" : "Nota") + '" aria-label="' + (interpreta ? "Interpretación" : "Texto de la nota") + '">' +
       esc(nueva ? "" : interpreta ? e.significado || "" : e.texto) + "</textarea>" +
-      '<button class="primario">' + (nueva ? "Agregar nota" : "Guardar") + '</button><button type="button" data-cancelar-nota>Cancelar</button></form>';
+      '<button class="primario">' + (nueva ? "Agregar nota" : "Guardar") + '</button><button type="button" data-cancelar-nota>Cancelar</button>' + (interpreta ? pintarIA(e.id) : "") + "</form>";
+  }
+
+  // ---- Interpretar con IA (opcional; ver js/consulta.js) ----
+  // Solo si está js/interpretacion.js y el jugador la prendió en Opciones.
+  const opcionesIA = () => Object.assign({}, N.consulta.DEFECTO, App.prefs.ia);
+  const iaPrendida = () => N.consulta.hay() && !!opcionesIA().activa;
+  const consultaIA = N.consulta.crear((id) => {
+    // Se cambia solo esta parte del cuadro: lo que el jugador esté escribiendo al lado no se toca.
+    const nodo = document.querySelector('.form-nota-diario [data-ia-de="' + CSS.escape(id) + '"]');
+    if (!nodo) return;
+    const conFoco = nodo.contains(document.activeElement);
+    nodo.outerHTML = pintarIA(id);
+    if (!conFoco) return;
+    // Si el jugador sigue acá, que la espera o la propuesta queden a la vista.
+    const nuevo = document.querySelector('[data-ia-de="' + CSS.escape(id) + '"]'), boton = nuevo && nuevo.querySelector("button");
+    if (boton) boton.focus({ preventScroll: true });
+    if (nuevo) nuevo.scrollIntoView({ block: "nearest" });
+  });
+
+  // La parte de la IA en el cuadro de «Interpretación»: el botón, la espera, la propuesta o el error.
+  function pintarIA(id) {
+    if (!iaPrendida()) return "";
+    const s = consultaIA.de(id);
+    const boton = (op, texto, titulo) => '<button type="button" data-ia="' + op + '" data-id="' + esc(id) + '" title="' + esc(titulo) + '">' + texto + "</button>";
+    const pedir = boton("pedir", "Interpretar con IA", "Pedirle una idea a la IA. No se guarda nada hasta que la elijas");
+    let h = "";
+    if (s.esperando) h = '<p class="ia-espera">Esperando a la IA… ' + boton("cancelar", "Cancelar el pedido", "Dejar de esperar la respuesta") + "</p>";
+    else {
+      if (s.error) h += '<p class="ia-error" role="alert">' + esc(s.error) + "</p>";
+      if (s.propuesta) {
+        h += '<div class="ia-propuesta"><small>Propuesta de la IA (sin guardar)</small><div class="texto-nota">' + resaltarMenciones(s.propuesta) + "</div>" +
+          boton("usar", "Usar", "Guardarla como tu interpretación; después la podés editar") + boton("pedir", "Otra", "Pedir otra propuesta") + boton("descartar", "Descartar", "Sacarla sin guardar nada") + "</div>";
+      } else h += pedir;
+    }
+    return '<div class="ia' + (s.esperando || s.error || s.propuesta ? " ia-ancha" : "") + '" data-ia-de="' + esc(id) + '" aria-live="polite">' + h + "</div>";
+  }
+
+  function accionIA(op, id) {
+    if (op === "cancelar") consultaIA.cancelar();
+    else if (op === "descartar") consultaIA.descartar();
+    else if (op === "pedir") {
+      const e = App.partida.entradaDiario(id);
+      if (e) consultaIA.pedir(id, N.consulta.datos(App.partida, App.contenido, e, App.prefs.pistas), opcionesIA());
+    } else if (op === "usar") {
+      const campo = document.querySelector('.form-nota-diario[data-entrada="' + CSS.escape(id) + '"] textarea');
+      if (campo && campo.value.trim() && !confirm("¿Reemplazar lo que está escrito en el cuadro por la propuesta de la IA?")) return;
+      App.partida.guardarSignificado(id, consultaIA.tomar(id));
+      abrirEditorNota(null);
+    }
   }
 
   // Lo que el jugador escribió con «Interpretación», debajo del resultado: con ✓ y una línea verde al costado (o el cuadro
@@ -1189,6 +1284,7 @@ window.Narrador = Narrador;
   // Abre (o cierra) el formulario de nota de una entrada; repinta sin saltar al final y deja el cursor ahí.
   function abrirEditorNota(id, modo) {
     App.editorNota = id ? { id, modo } : null;
+    consultaIA.descartar();   // el pedido a la IA es del cuadro que estaba abierto
     repintarDiarioQuieto();
     const t = id && document.querySelector('.form-nota-diario[data-entrada="' + CSS.escape(id) + '"] textarea');
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollIntoView({ block: "nearest" }); }
@@ -1199,6 +1295,7 @@ window.Narrador = Narrador;
     const id = f.dataset.entrada;
     if (!texto) return;
     App.editorNota = null;
+    consultaIA.descartar();
     if (f.dataset.modo === "interpretar") {
       App.partida.guardarSignificado(id, texto);
       repintarDiarioQuieto();
@@ -3966,12 +4063,12 @@ window.Narrador = Narrador;
     if (ops.length) h += '<button class="primario">Guardar</button> <button type="button" data-restablecer>Volver a los valores del paquete</button>';
     h += "</form>";
 
-    h += '<h2>Preferencias de este navegador</h2><form id="form-preferencias">' +
-      '<div class="opcion"><label>Confirmar la interpretación antes de tirar</label><input type="checkbox" name="confirmar"' + (App.prefs.confirmar ? " checked" : "") + "></div>" +
-      '<div class="opcion"><label>Marca de nota (al principio del mensaje; si es # o @, seguida de un espacio)</label><input name="marcaNota" maxlength="3" size="4" value="' + esc(App.prefs.marcaNota) + '"></div>' +
+    h += '<h2>Preferencias de este navegador</h2><p><small>Se guardan solas al cambiarlas.</small></p><form id="form-preferencias">' +
+      filaPreferencia("Confirmar la interpretación antes de tirar", '<input type="checkbox" name="confirmar"' + (App.prefs.confirmar ? " checked" : "") + ">") +
+      filaPreferencia("Marca de nota (al principio del mensaje; si es @, seguida de un espacio)", '<input name="marcaNota" maxlength="3" size="4" value="' + esc(App.prefs.marcaNota) + '">') +
+      htmlOpcionesIA() +
       '<h3>Pistas para interpretar: qué pesa más</h3><p><small>Cada dato suma puntos según estas señales y arriba se muestran los de más puntaje. Dejá un campo vacío para usar el valor de siempre.</small></p>' +
-      Object.keys(N.pistas.PESOS).map((k) => '<div class="opcion"><label>' + esc(N.pistas.TEXTOS_PESOS[k]) + '</label><input type="number" min="0" step="' + (k === "decaimiento" ? "0.05" : "1") + '" name="pp-' + k + '" placeholder="' + N.pistas.PESOS[k] + '" value="' + esc(((App.prefs.pistas || {})[k] === undefined) ? "" : App.prefs.pistas[k]) + '"></div>').join("") +
-      '<button class="primario">Guardar preferencias</button></form>';
+      Object.keys(N.pistas.PESOS).map((k) => filaPreferencia(N.pistas.TEXTOS_PESOS[k], '<input type="number" min="0" step="' + (k === "decaimiento" ? "0.05" : "1") + '" name="pp-' + k + '" placeholder="' + N.pistas.PESOS[k] + '" value="' + esc(((App.prefs.pistas || {})[k] === undefined) ? "" : App.prefs.pistas[k]) + '">')).join("") + "</form>";
 
     const ejemplos = N.aprendizaje.datos().ejemplos;
     h += "<h2>Correcciones aprendidas (" + ejemplos.length + ")</h2><p><small>Cuando corregís qué tipo de pregunta era o qué tabla usar, se recuerda y se aplica a frases parecidas. Se pueden exportar como datos de entrenamiento.</small></p>";
@@ -3984,6 +4081,28 @@ window.Narrador = Narrador;
       h += '<p><button data-accion="exportar-aprendizaje">Exportar (.json)</button> <button data-accion="olvidar-todo">Olvidar todas</button></p>';
     }
     abrirDialogo(h);
+  }
+
+  // Un renglón de las preferencias, con lugar para el «Guardado ✓» y para el motivo si el valor no sirve.
+  function filaPreferencia(texto, campo) {
+    return '<div class="opcion"><label>' + esc(texto) + '</label><span class="pref-campo">' + campo + '<span class="pref-guardado" role="status"></span></span><small class="pref-error" role="alert"></small></div>';
+  }
+
+  // Las opciones de la IA, con la guía para preparar LM Studio. Sin js/interpretacion.js no hay nada que elegir.
+  function htmlOpcionesIA() {
+    if (!N.consulta.hay()) return "";
+    const o = opcionesIA(), D = N.consulta.DEFECTO;
+    return '<h3>Interpretar con IA</h3><p><small>Suma un botón al cuadro de «Interpretación»: un modelo de lenguaje que corre en tu compu propone qué puede significar lo que salió. ' +
+      "No se guarda nada hasta que tocás «Usar». A la dirección de abajo se le mandan la pregunta, lo que salió, lo que pasó en la escena y lo más importante de las Pistas.</small></p>" +
+      filaPreferencia("Interpretar con IA (experimental)", '<input type="checkbox" name="iaActiva"' + (o.activa ? " checked" : "") + ">") +
+      filaPreferencia("Dirección", '<input name="iaDireccion" size="26" spellcheck="false" placeholder="' + esc(D.direccion) + '" value="' + esc(o.direccion) + '">') +
+      filaPreferencia("Modelo", '<input name="iaModelo" size="26" spellcheck="false" placeholder="' + esc(D.modelo) + '" value="' + esc(o.modelo) + '">') +
+      '<details class="ayuda-guia"><summary>Cómo preparar LM Studio</summary><ol>' +
+      "<li><b>Cargá el modelo.</b> En LM Studio, descargalo y cargalo. El nombre con el que figura va en «Modelo», igual, letra por letra.</li>" +
+      "<li><b>Encendé el servidor.</b> En la parte para desarrolladores (Developer), prendé el servidor (Start server). La dirección que muestra va en «Dirección».</li>" +
+      "<li><b>Activá CORS</b> (Enable CORS), en los ajustes del servidor. Sin eso, el navegador no deja que la app le hable.</li>" +
+      "<li><b>Al terminar, desactivá CORS</b> y apagá el servidor. Mientras está activado, cualquier página que tengas abierta puede usar el modelo.</li>" +
+      "</ol><p>La primera respuesta puede tardar más. Si el navegador pide permiso para conectarse a tu red local, aceptalo.</p></details>";
   }
 
   // Entradas de la tabla que pesa una opción de tipo `pesos`.
@@ -7122,6 +7241,7 @@ window.Narrador = Narrador;
     conectarBusqueda();
     conectarAutocompletar();
     conectarDivisores();
+    conectarPreferencias();
     ponerAnchoPanel();
     const entrada = $("#texto-entrada");
 
@@ -7836,6 +7956,7 @@ window.Narrador = Narrador;
       else if (d.editarNota !== undefined) abrirEditorNota(d.editarNota, "editar");
       else if (d.notaSobre !== undefined) abrirEditorNota(d.notaSobre, "agregar");
       else if (d.interpretar !== undefined) abrirEditorNota(d.interpretar, "interpretar");
+      else if (d.ia !== undefined) accionIA(d.ia, d.id);
       else if (d.borrarSignificado !== undefined) {
         if (confirm("¿Borrar esta interpretación? La tirada queda en el diario.")) { App.partida.borrarSignificado(d.borrarSignificado); repintarDiarioQuieto(); }
       }
@@ -8349,17 +8470,6 @@ window.Narrador = Narrador;
           App.partida.datos.opciones[o.id] = o.tipo === "si_no" ? campo.checked : o.tipo === "numero" ? Number(campo.value) : campo.value;
         }
         App.partida.guardar();
-        cerrarDialogo();
-      } else if (f.id === "form-preferencias") {
-        ev.preventDefault();
-        App.prefs.confirmar = f.confirmar.checked;
-        App.prefs.marcaNota = f.marcaNota.value.trim();
-        const pp = {};
-        for (const k of Object.keys(N.pistas.PESOS)) { const v = f.elements["pp-" + k].value.trim(); if (v !== "" && !Number.isNaN(Number(v)) && Number(v) >= 0) pp[k] = Number(v); }
-        App.prefs.pistas = pp;
-        guardarPreferencias();
-        pintarAyudaEntrada();
-        repintarDiarioQuieto();   // las pistas abiertas se arman con los pesos nuevos
         cerrarDialogo();
       } else if (f.id === "form-mapa-generar") {
         ev.preventDefault();

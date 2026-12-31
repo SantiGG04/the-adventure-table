@@ -157,6 +157,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "Palabras por tema · Aventura",
       "palabras": true,
+      "tipo_interpretacion": "gancho",
       "procedimiento": "pt_dos_palabras",
       "sinonimos": [
         "giros de la trama",

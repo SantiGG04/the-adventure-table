@@ -133,6 +133,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "PNJ",
       "palabras": true,
+      "tipo_interpretacion": "persona",
       "procedimiento": "pn_dos_palabras",
       "sinonimos": [
         "apariencia de una persona",
@@ -249,6 +250,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "PNJ · Personajes",
       "palabras": true,
+      "tipo_interpretacion": "persona",
       "procedimiento": "pn_dos_palabras",
       "sinonimos": [
         "identidad",
@@ -371,6 +373,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "PNJ · Personajes",
       "palabras": true,
+      "tipo_interpretacion": "persona",
       "procedimiento": "pn_dos_palabras",
       "sinonimos": [
         "motivaciones",
@@ -491,6 +494,7 @@ Narrador.paquete({
       "dado": "d100",
       "grupo": "PNJ · Personajes",
       "palabras": true,
+      "tipo_interpretacion": "persona",
       "procedimiento": "pn_dos_palabras",
       "sinonimos": [
         "personalidad",

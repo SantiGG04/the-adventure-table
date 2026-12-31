@@ -125,6 +125,14 @@ mark.busq.actual { background: var(--acento); color: var(--acento-texto); }
 .diario > div:hover .acc-entrada, .diario .acc-entrada:focus { opacity: 1; }
 .form-nota-diario { display: flex; flex-wrap: wrap; gap: .3rem; align-items: flex-start; margin-top: .3rem; }
 .form-nota-diario textarea { flex: 1 1 100%; font-family: inherit; resize: vertical; }
+.ia-ancha { flex: 1 1 100%; }
+.ia p { margin: .2rem 0; }
+.ia-espera { color: var(--suave); }
+.ia-error { color: var(--aviso); overflow-wrap: anywhere; }
+.ia-propuesta { border: 1px dashed var(--borde); border-radius: var(--radio); padding: .3rem .6rem .5rem; }
+.ia-propuesta small { color: var(--suave); }
+.ia-propuesta .texto-nota { margin: .2rem 0 .4rem; padding-right: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ia-propuesta button { margin-right: .3rem; }
 .editada { color: var(--suave); font-size: .8rem; }
 .d-escena {
   border-top: 2px solid var(--acento); padding-top: .4rem; margin-top: .4rem; color: var(--acento);
@@ -575,6 +583,14 @@ button.peligro:hover { border-color: var(--aviso); color: var(--aviso); }
 .opcion .pesos { width: 100%; display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
 .opcion .pesos label { flex: 0 0 auto; }
 .opcion .pesos input { width: 4rem; }
+/* Preferencias del navegador: el «Guardado ✓» va encima del texto, sin correr nada de lugar. */
+.pref-campo { position: relative; display: inline-flex; }
+.pref-guardado { position: absolute; right: calc(100% + .4rem); top: 50%; transform: translateY(-50%); padding: 0 .3rem; background: var(--superficie); color: var(--acento); font-size: .85rem; white-space: nowrap; pointer-events: none; }
+.pref-guardado:empty { padding: 0; }
+@media (max-width: 760px) { .pref-guardado { right: 0; top: auto; bottom: calc(100% + .1rem); transform: none; } }   /* el campo puede ocupar el renglón desde la izquierda: va arriba */
+.opcion .pref-error { color: var(--aviso); }
+.opcion .pref-error:empty { display: none; }
+.pref-campo input[aria-invalid] { border-color: var(--aviso); }
 table.tabla { border-collapse: collapse; font-size: .88rem; width: 100%; margin-bottom: 1rem; }
 table.tabla td, table.tabla th { border: 1px solid var(--borde); padding: .2rem .4rem; text-align: left; vertical-align: top; }
 table.tabla td:first-child { white-space: nowrap; width: 1%; }
