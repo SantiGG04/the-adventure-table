@@ -787,6 +787,7 @@
     await pruebasInterpretacion();
     await pruebasConsulta();
     pruebasPreferencias();
+    await pruebasIdiomas();
     await pruebasDePaquetes();
   }
 
@@ -4164,6 +4165,185 @@
     const mal2 = [];
     for (let i = 0; i < 40; i++) { const x = await tirar("mz_sala"); if (x.va !== x.r.tiradas.some((y) => y.palabras)) mal2.push(x.r.lineas.map((y) => y.texto).join(" ")); }
     igual(mal2, [], "una sala de mazmorra: con medidas y nada que destaque, no; si trae palabras, sí");
+  }
+
+  // Preguntas y frases típicas en inglés: [«intención» o «intención|dato que tiene que salir en sus parámetros», frases].
+  const FRASES_EN = [
+    ["pregunta", `Is the door locked? / Will the blacksmith help me? - / Is there anyone else here? / Is there a secret door? / Is there someone behind the door? / Do they have a sword? / Isn't this the thief from last night? / Any guards around? / Has anyone been in this room? / Do I find a door? / Is the city under siege? / Does the innkeeper want something from me? / He is lying to me, right? / Does he believe me? / Do we make it in time? / Does the door open? / Do I manage to open the door? / Can I find a secret passage? / Does anything happen while we sleep? / Should I trust him? / Are we lost`],
+    ["pregunta|muy_probable", `Are there guards at the door? ++`],
+    ["pregunta|probable", `Is there anyone in the tavern? (likely)`],
+    ["pregunta|50_50", `Does the merchant know the truth? maybe / Is anyone in the room? 50/50`],
+    ["pregunta|muy_improbable", `Can I climb the wall? very unlikely`],
+    ["escena", `New scene: I arrive at the inn / scene I reach the harbor`],
+    ["fin_escena", `End scene`],
+    ["reloj_nuevo", `new clock The soldiers catch up with us`],
+    ["evento", `Random event`],
+    ["dados", `"1d7+2d4`],
+    ["elemento|pt_lugares", `Describe #tavern / What is the tavern like? / What do I see in the room? / What kind of place is it?`],
+    ["descripcion", `Describe the sword / What is in the chest? / What's on the table? / What do I see? / What does the merchant look like? / What is the animal like? / How does the cave smell? / whats in the box / What do I find in the chest? / What is she like? / Tell me about the captain`],
+    ["acciones", `What does @Brakk do? / What is going on? / What’s happening here? / What happens next? / Why did they leave? / What is the guard doing? / What is the merchant doing in the market? / What happens in the city? / What happened to the village? / What does the spell do? / What does the king do when he sees me? / What do the guards do at the market?`],
+    ["elemento|pn_motivaciones", `What does the messenger want? / What does @Merchant want? / What is the thief looking for? / What do the bandits want from the village? / What drives him?`],
+    ["elemento|pn_identidad", `What does the innkeeper do for a living? / What is her occupation? / What does he do for a living`],
+    ["elemento|pn_personalidad", `What is his personality? / What kind of person is the captain? / How does the captain behave?`],
+    ["elemento|pt_ciudades", `What is the city like? / What are the streets like? / How are things in the village? / Tell me about the town / What do I find in the village?`],
+    ["elemento|pt_mazmorras", `What is the crypt like? / What is in the dungeon?`],
+    ["elemento|pt_trampas", `What trap is it? / What kind of trap protects the chest?`],
+    ["elemento|pt_objetos", `What object is it?`],
+    ["elemento|pt_poderes", `What power does the ring have?`],
+    ["elemento|pt_tono", `What is the tone of the adventure?`],
+    ["elemento|pt_giros", `What twist comes next?`],
+    ["conflicto_nuevo", `conflict escape from the harbor with the map / Start conflict`],
+    ["intercambio", `exchange do I reach the boat? +`],
+    ["conflicto_cerrar", `close conflict`],
+    ["encuentro", `encounter / set up an encounter`],
+    ["dificultad", `encounter difficulty`],
+    ["dinamica", `encounter dynamics`],
+    ["conversacion", `I talk to @Brakk / I talk to the old man about the map / What does the innkeeper tell me? / What does she say? / I speak to the king / And what does he tell us? / We have a word with the captain`],
+    ["abierta", `What does the letter say? / Who is the traitor? / Where is the key? / How many soldiers are there? / Which way did they go? / Whose sword is this? / What does the old woman sell? / What color is the dragon? / What is that noise? / How far is the next town? / How many rooms are there? / Who lives in the tower? / Who runs the shop? / Where is the nearest inn? / When does the ship leave? / What does the book say? / How does the king react? / What's he hiding?`],
+    ["generar_pnj", `Create an NPC / Random NPC`],
+    ["av_giro", `New adventure / Plot twist`],
+    ["av_plot_point", `One twist / Another twist`],
+    ["ex_clima", `What is the weather like today? / How is the weather? / What's the weather`],
+    ["vj_entrar", `I enter the hex`],
+    ["vj_esperar", `I wait a few hours`],
+    ["ex_campamento", `I camp / We make camp / I rest / We spend the night in the cave / I sleep until dawn / We stop to rest / I go to sleep`],
+    ["ex_terreno|bosque", `I explore the forest / I walk through the forest`],
+    ["ex_terreno", `We press on / We cross the river`],
+    ["ex_viaje", `I travel to the coast / We set out at dawn / I head north / We ride to the castle`],
+    ["mz_nueva", `I enter the dungeon / New dungeon / I go down into the crypt`],
+    ["mz_pasillo", `I go down the corridor / I follow the tunnel`],
+    ["mz_puerta", `I open the door`],
+    ["mz_tras_puerta", `What is behind the door? / We go through the door`],
+    ["mz_secreta", `I find a secret door`],
+    ["mz_escaleras", `I go up the stairs / I take the stairs down / We walk down the stairs`],
+    ["mz_sala", `I enter the room`],
+    ["as_presentar", `I introduce the city / We arrive at the village / I enter the town`],
+    ["loc_buscar|posada", `I look for an inn in the city / Let's find an inn`],
+    ["loc_buscar|curandero", `We're looking for a healer`],
+    ["loc_buscar|monturas", `I need a horse`],
+    ["loc_azar", `I wander around the city / What places do I find? / I want to explore the city / I go out to explore the town`],
+    ["ex_taberna", `I go into the tavern`],
+    ["ex_rumor", `I listen for rumors / Any rumors? / I ask around for rumours`],
+    ["ex_asentamiento", `We come across a village`],
+    ["as_evento", `Does anything happen in the city?`],
+    ["vj_pasa_algo", `Does anything happen on the road?`],
+    ["mz_pasa_algo", `Does anything happen in the dungeon?`],
+    ["tabla|xp_clima", `Roll on the weather table`],
+    ["tabla|pn_personalidad", `Roll on Personality`],
+    ["nota", `The guard is asleep / There is a village in #1307 / Someone knocks at the door / I hide the letter under the bed / I attack the goblin / I sneak past the guards / I look around / I search the room for clues / I open the chest / I open the window / I enter the temple / The door is locked / Something moves in the dark / We leave the city / I ask the innkeeper about the tower / We fight the bandits on the bridge`],
+    ["loc_buscar|biblioteca", `Find me a library`],
+  ];
+
+  // Los dos idiomas: que no falte ningún texto, que cada paquete tenga su gemelo y que en inglés se entienda lo que se escribe.
+  async function pruebasIdiomas() {
+    const L = N.idioma, IDS = L.DISPONIBLES.map((x) => x.id);
+    seccion("Idiomas: textos de la interfaz");
+    igual([L.reconocer("en-US"), L.reconocer("ES_ar"), L.reconocer("fr"), L.delNavegador(["fr", "es-AR", "en"]), L.delNavegador(["fr"]), L.delNavegador([])], ["en", "es", "", "es", "en", "en"], "el idioma sale del navegador; si la app no lo tiene, inglés");
+    L.agregar("es", { "zz.prueba": "{n} {n|cosa|cosas} en {{x}" });
+    igual([L.en("es", "zz.prueba", { n: 1 }), L.en("en", "zz.prueba", { n: 2 }), L.en("en", "zz.no_existe")], ["1 cosa en {x}", "2 cosas en {x}", "zz.no_existe"], "datos, plurales y llaves; lo que falta en un idioma sale en castellano");
+    delete L.textos.es["zz.prueba"];
+    const claves = [...new Set(IDS.flatMap((i) => Object.keys(L.textos[i])))];
+    for (const i of IDS) igual(claves.filter((k) => typeof L.textos[i][k] !== "string" || !L.textos[i][k].trim()), [], "«" + i + "»: están los " + claves.length + " textos y ninguno vacío");
+    const datosDe = (t) => [...new Set(Array.from(t.replace(/\{\{/g, "").matchAll(/\{(\w+)/g), (m) => m[1]))].sort().join();
+    // «{n|uno|varios}» y «{x}» se pueden armar distinto en cada idioma, pero ninguno puede pedir un dato que el código no manda.
+    igual(claves.filter((k) => datosDe(L.textos.en[k] || "").split(",").some((d) => d && !datosDe(L.textos.es[k] || "").split(",").includes(d))), [], "ningún texto en inglés pide un dato que el de castellano no tiene");
+    igual(claves.filter((k) => /[ñ¿¡«»]/.test(L.textos.en[k]) && !/Español/.test(L.textos.en[k])), [], "en los textos en inglés no quedaron signos del castellano");
+    // Las claves que usa el código. Con doble clic el navegador no deja leer los archivos: se saltea.
+    let fuentes = null;
+    try {
+      const pagina = await (await fetch("index.html")).text();
+      fuentes = [pagina];
+      for (const m of pagina.matchAll(/<script src="(js\/[\w-]+\.js)"/g)) fuentes.push(await (await fetch(m[1])).text());
+    } catch (e) { saltar("Claves de texto que usa el código: hay que servir la carpeta"); }
+    if (fuentes) {
+      const usadas = new Set(fuentes.flatMap((f) => Array.from(f.matchAll(/(?:\bT\(|idioma\.(?:t|todos)\(|data-t(?:-[\w-]+)?=|idioma\.en\([\w".]+, )"([\w-]+\.[\w.]+)"/g), (m) => m[1])));
+      igual([usadas.size > 1000, [...usadas].filter((k) => !claves.includes(k))], [true, []], "todas las claves que usa el código existen");
+    }
+
+    seccion("Idiomas: paquetes");
+    const PAQUETES = ["basico", "palabras", "pnj", "exploracion", "aventuras"], INGLES = PAQUETES.map((x) => x + "-en");
+    if (!PAQUETES.concat(INGLES).every((id) => N.paquetes.disponibles.has(id))) { saltar("Paquetes en dos idiomas: falta alguno"); return; }
+    const datos = (id) => N.paquetes.disponibles.get(id).datos;
+    // Lo que cambia de un idioma a otro son los textos; las listas de `LIBRES` pueden tener más o menos cosas y las
+    // claves de `IGUALES`, si son un id (sin espacios), no cambian.
+    const LIBRES = new Set(["patrones", "sinonimos", "temas", "pistas", "conexion_tipo"]);
+    const IGUALES = new Set(["id", "procedimiento", "tirar", "llamar", "guardar", "decir", "tipo", "lista", "campo", "intencion", "eje", "dado", "rango", "mencion", "guia", "frase"]);
+    const distinto = (a, b, r) => {
+      if (Array.isArray(a) !== Array.isArray(b) || typeof a !== typeof b) return [r];
+      if (Array.isArray(a)) return a.length !== b.length ? [r + ": " + a.length + "/" + b.length] : a.flatMap((x, i) => distinto(x, b[i], r + "." + i));
+      if (U.esObjeto(a)) {
+        const ka = Object.keys(a), kb = Object.keys(b);
+        if (ka.join() !== kb.join()) return [r + ": claves " + ka.concat(kb).filter((k) => !(k in a) || !(k in b)).join()];
+        return ka.flatMap((k) => (LIBRES.has(k) ? (a[k].length && !b[k].length ? [r + "." + k + ": vacío"] : []) : IGUALES.has(k) && typeof a[k] === "string" && !/\s/.test(a[k]) && a[k] !== b[k] ? [r + "." + k] : distinto(a[k], b[k], r + "." + k)));
+      }
+      return typeof a === "string" ? (a.trim() && !b.trim() ? [r + ": vacío"] : []) : a === b ? [] : [r];
+    };
+    const sinPortada = (d) => { const x = Object.assign({}, d); for (const k of ["id", "idioma", "requiere", "activar_en_partidas_existentes"]) delete x[k]; return x; };
+    for (const id of PAQUETES) {
+      const a = datos(id), b = datos(id + "-en");
+      igual([a.idioma, b.idioma, b.requiere || [], distinto(sinPortada(a), sinPortada(b), "").slice(0, 5)], ["es", "en", (a.requiere || []).map((x) => x + "-en"), []], id + ": en inglés tiene los mismos ids y la misma estructura");
+    }
+    const repetidos = (d) => Object.entries(d.tablas || {}).flatMap(([id, t]) => {
+      const grupos = [t.lista, t.entradas].concat(Object.values(t.celdas || {}).map((c) => (Array.isArray(c) ? c : c.entradas))).filter(Array.isArray);
+      return grupos.flatMap((g) => { const v = g.map((e) => U.normalizar(typeof e === "string" ? e : e.texto || "")).filter(Boolean); return v.filter((x, i) => v.indexOf(x) !== i).map((x) => id + ": " + x); });
+    });
+    for (const id of INGLES) igual(repetidos(datos(id)), [], id + ": sin repetidos dentro de una tabla");
+    const visibles = (o) => (Array.isArray(o) ? o.flatMap(visibles) : U.esObjeto(o) ? Object.values(o).flatMap(visibles) : typeof o === "string" ? [o] : []);
+    igual(INGLES.flatMap((id) => visibles(datos(id)).filter((x) => /[ñ¿¡«»]/.test(x)).map((x) => id + ": " + x.slice(0, 80))), [], "en los paquetes en inglés no quedaron signos del castellano");
+
+    const ce = N.paquetes.combinar(PAQUETES), ci = N.paquetes.combinar(INGLES);
+    igual([ce.idioma, ci.idioma, ci.avisos, N.paquetes.combinar([]).idioma], ["es", "en", [], "es"], "el idioma de una partida es el de sus paquetes; los de inglés se combinan sin avisos");
+    igual(["es", "en"].map((i) => N.paquetes.ordenPorDefecto(i).filter((id) => PAQUETES.concat(INGLES).includes(id)).sort()), [PAQUETES.slice().sort(), INGLES.slice().sort()], "una partida nueva arranca solo con los paquetes de su idioma");
+    const vieja = ["basico"], nueva = ["basico-en"];
+    igual([N.paquetes.sumarNuevos(vieja, []).some((x) => INGLES.includes(x)), N.paquetes.sumarNuevos(nueva, []), nueva], [false, [], ["basico-en"]], "al abrir una partida no se suman paquetes de otro idioma");
+    // Los mismos dados dan la misma jugada en los dos idiomas: igual cantidad de líneas, de la misma clase, y las mismas sugerencias.
+    const jugar = async (c, ids, proc, semilla) => {
+      const p = partidaDePrueba(ids); let k = 0;
+      p.agregar("pnjs", { nombre: "Brakk" });
+      p.agregar("hilos", { nombre: "Zeta", campos: { subtipo: "hilo", avance: 2, largo: 10 } });
+      p.agregar("hilos", { nombre: "Yota", campos: { subtipo: "conflicto", largo: 3, largo_contra: 3 } });
+      p.agregar("lugares", { nombre: "0101", campos: { tipo: "casilla", codigo: "0101", terreno: ["bosque", "mar", "montanas"][semilla % 3], principal: semilla % 2 ? "asentamiento" : "", tamano: semilla % 2 ? "ciudad" : "" } });
+      const ui = { preguntar: async (q) => { const o = q.opciones || []; k++; if (!o.length) return "3"; const x = o[(semilla + k) % o.length]; return U.esObjeto(x) && x.id !== undefined ? x.id : x; } };
+      dadosFijos(semilla);
+      try {
+        const m = new N.Motor(c, p, ui);
+        if (/^mz_(pasillo|sala|tras|esc|gen)/.test(proc)) await m.ejecutar("mz_nueva", { lugar: "0101" });
+        const r = await m.ejecutar(proc, { lugar: "0101", texto: "", pnj: "Brakk" });
+        return [r.lineas.map((l) => l.tipo).join(), (r.sugerencias || []).map((x) => x.lista).join()].join(" · ");
+      } catch (e) { return "error"; } // le falta un dato que acá no se le da: tiene que faltar en los dos
+      finally { U.fuenteAzar = null; }
+    };
+    const difieren = [];
+    for (const proc of Object.keys(ce.procedimientos)) for (const s of [1, 2, 3]) if (await jugar(ce, PAQUETES, proc, s) !== await jugar(ci, INGLES, proc, s)) difieren.push(proc + " (" + s + ")");
+    igual(difieren, [], "con los mismos dados, cada procedimiento da la misma jugada en los dos idiomas");
+
+    seccion("Idiomas: entender lo que se escribe en inglés");
+    const pi = partidaDePrueba(INGLES), I = N.interprete;
+    for (const [esperado, frases] of FRASES_EN) {
+      const [intencion, dato] = esperado.split("|");
+      const malas = frases.split(" / ").map((f) => [f, I.interpretar(f, ci, pi)]).filter(([, r]) => r.intencion !== intencion || (dato && !Object.values(r.parametros).includes(dato))).map(([f, r]) => f + " → " + r.intencion + " " + JSON.stringify(r.parametros));
+      igual(malas, [], "«" + frases.split(" / ")[0] + "» y parecidas → " + (dato ? intencion + " (" + dato + ")" : intencion));
+    }
+    igual(I.interpretar("What’s happening here?", ci, pi).intencion, I.interpretar("What's happening here?", ci, pi).intencion, "el apóstrofo curvo vale como el recto");
+    igual([I.separar("I'm at the harbor, are there any guards?", "en"), I.separar("Is he old, or is he young?", "en").contexto, I.separar("If I climb, will they see me?", "en").contexto, I.separar("Estoy en el puerto, hay barcos?", "es").contexto],
+      [{ contexto: "I'm at the harbor", pregunta: "are there any guards?" }, "", "", ""], "en inglés, la pregunta también empieza después de una coma; en español no cambia nada");
+    const anota = (t) => I.sugerencias(t, ci, pi).map((x) => x.lista + ":" + x.nombre).join();
+    igual(["I'm in the old lighthouse", "I arrive at the inn", "We enter the tower of the mage and wait", "I talk to the old man about the map", "I'm in trouble", "I talk to him", "I go to sleep"].map(anota),
+      ["lugares:old lighthouse", "lugares:inn", "lugares:tower of the mage", "pnjs:old man", "", "", ""], "propone anotar lugares y PNJ nombrados en inglés");
+    igual([I.tablasCercanas("Which weather is it?", ci, pi)[0], N.pistas.palabrasDe("sobre los lobos about wolves")], ["xp_clima", ["lobos", "about", "wolves"]], "tablas cercanas en inglés; las palabras que no cuentan son las del idioma de la partida");
+
+    const A = N.aprendizaje, S = N.almacen, leer = S.leer, escribir0 = S.escribir, caja = {};
+    try {
+      S.leer = (k) => (k in caja ? caja[k] : null); S.escribir = (k, t) => { caja[k] = t; };
+      A.registrar({ texto: "¿Cómo es la bestia?", clave: "como es la bestia", corregida: { intencion: "nota", parametros: {} } });
+      L.jugar("en");
+      const antes = A.datos().ejemplos.length;
+      A.registrar({ texto: "What is the beast like?", clave: "what is the beast like", corregida: { intencion: "elemento", parametros: { tabla: "pt_objetos" } } });
+      const parecida = I.interpretar("What is this beast like?", ci, pi, { aprendizaje: A }), otra = I.interpretar("What is the merchant like?", ci, pi, { aprendizaje: A });
+      igual([antes, parecida.parametros.tabla, otra.aprendido, N.pistas.palabrasDe("sobre los lobos about wolves")], [0, "pt_objetos", false, ["sobre", "lobos", "wolves"]], "una corrección en inglés se aplica a frases parecidas en inglés");
+      A.borrarTodo(); L.jugar("es");
+      igual([Object.keys(caja).sort(), A.datos().ejemplos.map((e) => e.clave)], [["narrador.aprendizaje", "narrador.aprendizaje.en"], ["como es la bestia"]], "cada idioma guarda sus correcciones: borrar unas no toca las otras");
+    } finally { S.leer = leer; S.escribir = escribir0; L.jugar("es"); }
   }
 
   (async () => {
