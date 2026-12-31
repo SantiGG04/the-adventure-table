@@ -13,6 +13,7 @@
   --narrado: #ece6dc;
   --aviso: #f08080;
   --mencion: #7fc4e4;
+  --hecho: #7fbf7f;
   --sombra: none;
   --radio: 8px;
 }
@@ -157,6 +158,11 @@ a.ver-diario { font-size: .8rem; white-space: nowrap; }
 .nota-en-diario .rotulo-ctx { color: var(--acento); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .2rem; }
 .nota-en-diario .rotulo-ctx button { text-transform: none; letter-spacing: normal; font-weight: 400; margin-left: .4rem; }
 .nota-en-diario .texto-nota::before { content: none; }
+/* La interpretación de una tirada, debajo del resultado: ✓ y una línea verde al costado, sin pintar ni enmarcar el resto. */
+.significado { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .4rem; border-left: 3px solid var(--hecho); padding-left: 1.9rem; margin-top: .4rem; }
+.significado .tilde { position: absolute; left: .6rem; color: var(--hecho); font-weight: 700; }
+.significado .texto-nota { flex: 1 1 12rem; min-width: 0; padding-right: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.significado-acciones { display: flex; gap: .3rem; }
 .jugador { font-weight: 600; padding-right: 1.5rem; }
 .interpretado { color: var(--suave); font-size: .85rem; }
 .tiradas { margin: .2rem 0; }
@@ -941,6 +947,7 @@ button.ayuda-ejemplo { font-size: .85rem; text-align: left; font-style: italic; 
 .pistas-escena { max-height: 16rem; overflow-y: auto; padding-right: .3rem; }
 .pistas-escena .m-nota { color: var(--suave); font-style: italic; }
 .pistas-escena .m-escena { color: var(--acento); }
+.pistas-significado { color: var(--hecho); }
 .pistas-preguntas li { margin: .25rem 0; }
 .pistas-pie { display: flex; flex-wrap: wrap; gap: .35rem; margin: .45rem 0 .2rem; }
 .pistas-pie button { font-size: .8rem; padding: .05em .6em; }

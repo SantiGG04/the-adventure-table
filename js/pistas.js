@@ -186,6 +186,18 @@ window.Narrador = Narrador;
     return res;
   }
 
+  // ¿Va el botón «Interpretación» en esta entrada? Sí, si se tiró en al menos una tabla que da algo para interpretar: todas,
+  // menos las que su paquete marca `respuesta: true` (lo que sale ya dice qué es: el clima, las medidas de una sala…). Lo que
+  // no sale de una tabla (dados sueltos, avisos, algo elegido al azar de una lista) tampoco. De una tabla que ya no está
+  // solo se sabe si daba palabras (lo guarda el rastro).
+  P.seInterpreta = function (contenido, e) {
+    if (!e || e.tipo !== "jugada" || e.descartada || e.retenida) return false;
+    return (rastroDe(contenido, e).tiradas || []).some((t) => {
+      const tabla = contenido.tablas[t.tabla];
+      return tabla ? !tabla.respuesta : !!t.palabras;
+    });
+  };
+
   // ---------- Escena ----------
 
   // Lo que pasó en la escena de esta entrada hasta este punto (las tiradas descartadas no cuentan), como líneas cortas.
@@ -220,12 +232,14 @@ window.Narrador = Narrador;
       const narradas = ls.filter((l) => l.tipo === "narrado").map(textoLinea).filter(Boolean);
       const resp = narradas.length ? narradas : ls.filter((l) => l.tipo === "mecanico").map(textoLinea).filter(Boolean).slice(0, 1);
       const pregunta = (x.texto || x.interpretacion || "").trim();
-      if (pregunta || resp.length) return { id: x.id, tipo: "jugada", texto: pregunta, respuesta: resp.join(" ") };
+      // `significado`: lo que el jugador escribió con «Interpretación». Lo leen las Pistas y «En el diario» de las fichas.
+      if (pregunta || resp.length) return Object.assign({ id: x.id, tipo: "jugada", texto: pregunta, respuesta: resp.join(" ") }, x.significado ? { significado: x.significado } : {});
     }
     return null;
   }
 
-  const textoMensaje = (m) => (m.tipo === "nota" ? "Nota: " + m.texto : m.tipo === "jugada" ? (m.texto ? m.texto + (m.respuesta ? " → " : "") : "") + (m.respuesta || "") : m.texto);
+  // Un mensaje en una línea. Una tirada: «pregunta → resultado → interpretación» (lo que haya).
+  const textoMensaje = (m) => (m.tipo === "nota" ? "Nota: " + m.texto : m.tipo === "jugada" ? [m.texto, m.respuesta, m.significado].filter(Boolean).join(" → ") : m.texto);
 
   // El texto de una entrada del diario como nota: una nota, su texto; una tirada, «pregunta → respuesta». "" si no hay.
   // Para «¿Mover !X con esta nota / tirada?».
@@ -236,21 +250,26 @@ window.Narrador = Narrador;
   };
 
   // Los mensajes de todo el diario que nombran a un elemento (con su marca o sin ella, o por un alias), del más viejo al
-  // más nuevo: { id, escena, tipo, texto, respuesta?, titulo? }. Sin las tiradas descartadas. Para «En el diario» de la ficha.
+  // más nuevo: { id, escena, tipo, texto, respuesta?, significado?, titulo?, enTexto, enSignificado }. Sin las tiradas
+  // descartadas. Para «En el diario» de la ficha. `enTexto`: lo nombra el mensaje (la pregunta o el resultado);
+  // `enSignificado`: lo nombra la interpretación que escribió el jugador. Puede ser cualquiera de los dos, o ambos.
   P.apariciones = function (partida, contenido, lista, id) {
     const el = partida.lista(lista).find((y) => y.id === id);
     if (!el) return [];
     const nombres = [el.nombre].concat(partida.aliasDe ? partida.aliasDe(lista, el) : []).map((n) => String(n || "").replace(/_/g, " ").toLowerCase()).filter((n) => n.length >= 3);
+    const nombra = (texto) => {
+      // Atajo: si el nombre ni aparece, no hace falta revisar el texto contra todas las listas.
+      const t = texto.replace(/_/g, " ").toLowerCase();
+      return nombres.some((n) => t.includes(n)) && P.nombradosEn(partida, contenido, texto).some((n) => n.lista === lista && n.el.id === id);
+    };
     const res = [];
     for (const x of partida.datos.diario) {
       if (x.descartada) continue;
       const m = mensajeDe(partida, x, true);
       if (!m) continue;
-      const texto = m.tipo === "jugada" ? [m.texto, m.respuesta].filter(Boolean).join(" → ") : m.texto;
-      // Atajo: si el nombre ni aparece, no hace falta revisar el texto contra todas las listas.
-      const t = texto.replace(/_/g, " ").toLowerCase();
-      if (!nombres.some((n) => t.includes(n))) continue;
-      if (P.nombradosEn(partida, contenido, texto).some((n) => n.lista === lista && n.el.id === id)) res.push(Object.assign({ escena: x.escena }, m));
+      const enTexto = nombra(m.tipo === "jugada" ? [m.texto, m.respuesta].filter(Boolean).join(" → ") : m.texto);
+      const enSignificado = !!m.significado && nombra(m.significado);
+      if (enTexto || enSignificado) res.push(Object.assign({ escena: x.escena, enTexto, enSignificado }, m));
     }
     return res;
   };
@@ -258,7 +277,7 @@ window.Narrador = Narrador;
   // Las tiradas de una escena que también van en la nota de esa escena porque nombran a un elemento de una lista con
   // `diario_en_escena` (true, o una expresión con `el`; ej. los conflictos del Básico: sus intercambios). Es lo mismo que
   // sale en «En el diario» de su ficha, pero solo las tiradas: las notas «> texto» ya están en la escena y las personales
-  // no van. Sin las que ya tienen un cuadro sumado en esa escena (ej. la copia corregida en la ficha, que sale como lo
+  // no van, ni las que solo lo nombran en la interpretación del jugador (eso se ve en la ficha). Sin las que ya tienen un cuadro sumado en esa escena (ej. la copia corregida en la ficha, que sale como lo
   // sumado) ni las que proponen «¿Anotar en…?» ese elemento (entran al anotarlas). Cada tirada una sola vez (con el
   // primer elemento que la nombra). `campos(lista, el)`: el elemento con sus campos efectivos, para la expresión (sin
   // dato, el elemento tal cual). Devuelve [{ lista, el, m }] (m como en `apariciones`), del más viejo al más nuevo.
@@ -272,7 +291,7 @@ window.Narrador = Narrador;
       for (const el of partida.lista(k)) {
         if (cond !== true) { try { if (!E.evaluar(String(cond), { el: campos ? campos(k, el) : el })) continue; } catch (e) { continue; } }
         for (const m of P.apariciones(partida, contenido, k, el.id)) {
-          if (m.escena !== numero || m.tipo !== "jugada" || vistos.has(m.id)) continue;
+          if (m.escena !== numero || m.tipo !== "jugada" || !m.enTexto || vistos.has(m.id)) continue;
           const x = porId.get(m.id);
           // Tampoco las que movieron el elemento con «¿Mover…?»: ya están dentro de la nota del avance.
           if (x && (x.sugerencias || []).some((s) => s.lista === k && s.id === el.id && (s.tipo === "nota-en" || (s.tipo === "mover" && s.estado === "anotada")))) continue;
@@ -546,8 +565,8 @@ window.Narrador = Narrador;
     const lineas = (e.lineas || []).filter((l) => l.tipo !== "aviso");
     const palabras = palabrasDeResultado(rastro);
 
-    // Quiénes están involucrados: lo que eligió el sorteo y lo que nombra el texto o el resultado.
-    const todoTexto = [e.texto || ""].concat((e.lineas || []).map(textoLinea)).join("\n");
+    // Quiénes están involucrados: lo que eligió el sorteo y lo que nombra el texto, el resultado o la interpretación del jugador.
+    const todoTexto = [e.texto || ""].concat((e.lineas || []).map(textoLinea), e.significado || "").join("\n");
     const todasCx = CX ? CX.todas(partida, contenido) : [];
     const vistos = new Set(), inv = [];
     const sumar = (lista, el) => {
@@ -707,6 +726,7 @@ window.Narrador = Narrador;
         lineas: lineas.map((l) => ({ tipo: l.tipo, texto: textoLinea(l) })).filter((l) => l.texto),
         palabras: palabras.tiradas.map((t) => t.texto),
         notasDeTabla: Array.from(new Set((rastro.tiradas || []).map((t) => t.nota).filter(Boolean))),
+        significado: e.significado || "",
       },
       relevantes, relevantesTotal: todos.length, ganchos,
       involucrados: inv, principal: principal ? { lista: principal.lista, id: principal.id, nombre: principal.nombre } : null,
@@ -731,6 +751,7 @@ window.Narrador = Narrador;
     for (const l of d.salio.lineas) L.push((l.tipo === "mecanico" ? "· (dados) " : l.tipo === "ayuda" ? "· (nota) " : "· ") + l.texto);
     for (const n of d.salio.notasDeTabla) if (!d.salio.lineas.some((l) => l.texto === n)) L.push("· (nota) " + n);
     if (d.salio.palabras.length) L.push("Palabras para interpretar: " + d.salio.palabras.join(" / "));
+    if (d.salio.significado) L.push("Interpretación del jugador: " + d.salio.significado.replace(/\s+/g, " "));
     L.push("");
     L.push("LO MÁS RELEVANTE (de más a menos)" + r(d.relevantes.length, ": nada en particular"));
     d.relevantes.forEach((x, i) => {

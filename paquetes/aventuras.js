@@ -29,6 +29,7 @@ Narrador.paquete({
       "nombre": "Giro: ¿palabras o Meta?",
       "tipo": "simple",
       "dado": "d20",
+      "respuesta": true,
       "grupo": "Aventuras",
       "nota": "Tabla propia. Con 1, el giro es un Meta (mueve la historia); si no, una palabra de Giros de la trama y una de Tono de la aventura.",
       "entradas": [

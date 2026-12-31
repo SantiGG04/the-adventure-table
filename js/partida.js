@@ -739,7 +739,7 @@ window.Narrador = Narrador;
 
     // ---- Diario ----
 
-    // entrada: { tipo: "jugada" | "nota" | "escena" | "sistema", texto, interpretacion?, interp?, lineas?, sugerencias?, sobre? }
+    // entrada: { tipo: "jugada" | "nota" | "escena" | "sistema", texto, interpretacion?, interp?, lineas?, sugerencias?, sobre?, significado? }
     // Con `despuesDe`, se inserta detrás de esa entrada (y de las notas colgadas de ella).
     anotar(entrada, despuesDe) {
       const e = Object.assign({ id: U.nuevoId(), fecha: new Date().toISOString(), escena: this.numeroEscena() }, entrada);
@@ -765,6 +765,25 @@ window.Narrador = Narrador;
       e.sugerencias = (sugerencias || []).slice();
       this.cambio();
       return e;
+    }
+
+    // Lo que significa una tirada, escrito por el jugador (botón «Interpretación» del diario). Vive en la misma entrada, en
+    // `significado` (`interpretacion` ya era otra cosa: el texto de la etiqueta, y las partidas guardadas lo usan).
+    // Sirve para escribirlo y para corregirlo. Un texto vacío no cambia nada: para sacarlo está `borrarSignificado`.
+    guardarSignificado(id, texto) {
+      const e = this.entradaDiario(id);
+      texto = String(texto || "").trim();
+      if (!e || e.tipo !== "jugada" || !texto) return null;
+      if (texto !== e.significado) { e.significado = texto; this.cambio(); }
+      return e;
+    }
+
+    borrarSignificado(id) {
+      const e = this.entradaDiario(id);
+      if (!e || !e.significado) return false;
+      delete e.significado;
+      this.cambio();
+      return true;
     }
 
     entradaDiario(id) { return this.datos.diario.find((e) => e.id === id) || null; }

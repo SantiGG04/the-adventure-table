@@ -811,12 +811,32 @@ window.Narrador = Narrador;
     return h;
   }
 
-  // Formulario en línea para escribir (o corregir) una nota del diario. Ctrl+Enter guarda, Esc cancela.
+  // Formulario en línea para escribir (o corregir) una nota del diario o la interpretación de una tirada (`modo`:
+  // "agregar", "editar" o "interpretar"). Ctrl+Enter guarda, Esc cancela.
   function pintarFormNota(e, modo) {
-    const nueva = modo === "agregar";
+    const nueva = modo === "agregar", interpreta = modo === "interpretar";
     return '<form class="form-nota-diario" data-entrada="' + esc(e.id) + '" data-modo="' + modo + '">' +
-      '<textarea name="texto" rows="2" placeholder="' + (nueva ? "Nota sobre esto" : "Nota") + '" aria-label="Texto de la nota">' + (nueva ? "" : esc(e.texto)) + "</textarea>" +
+      '<textarea name="texto" rows="2" placeholder="' + (interpreta ? "¿Qué significa en tu historia?" : nueva ? "Nota sobre esto" : "Nota") + '" aria-label="' + (interpreta ? "Interpretación" : "Texto de la nota") + '">' +
+      esc(nueva ? "" : interpreta ? e.significado || "" : e.texto) + "</textarea>" +
       '<button class="primario">' + (nueva ? "Agregar nota" : "Guardar") + '</button><button type="button" data-cancelar-nota>Cancelar</button></form>';
+  }
+
+  // Lo que el jugador escribió con «Interpretación», debajo del resultado: con ✓ y una línea verde al costado (o el cuadro
+  // para escribirlo). En una tirada descartada se ve, pero no se cambia.
+  function pintarSignificado(e) {
+    if (!e.descartada && App.editorNota && App.editorNota.id === e.id && App.editorNota.modo === "interpretar") return pintarFormNota(e, "interpretar");
+    return htmlSignificado(e.significado, e.descartada ? "" : '<div class="significado-acciones"><button type="button" class="pistas-boton" data-interpretar="' + esc(e.id) + '" title="Corregir la interpretación">Editar</button>' +
+      '<button type="button" class="pistas-boton" data-borrar-significado="' + esc(e.id) + '" title="Borrar la interpretación (la tirada queda)">Borrar</button></div>');
+  }
+  function htmlSignificado(texto, acciones) {
+    return texto ? '<div class="significado"><span class="tilde" title="Tu interpretación" aria-label="Interpretación">✓</span><div class="texto-nota">' + resaltarMenciones(texto) + "</div>" + (acciones || "") + "</div>" : "";
+  }
+
+  // El botón «Interpretación»: solo si la tirada da algo para interpretar (ver `seInterpreta` en js/pistas.js) y todavía
+  // no tiene nada escrito (después se cambia con «Editar»).
+  function botonInterpretar(e) {
+    if (e.significado || (App.editorNota && App.editorNota.id === e.id && App.editorNota.modo === "interpretar") || !N.pistas.seInterpreta(App.contenido, e)) return "";
+    return '<button type="button" class="pistas-boton" data-interpretar="' + esc(e.id) + '" title="Escribir qué significa esto en tu historia">Interpretación</button>';
   }
 
   function pintarEntradaDiario(e) {
@@ -877,7 +897,7 @@ window.Narrador = Narrador;
         App.partida.datos.diario.filter(esCierre).pop() === e) {
       h += '<button type="button" class="reabrir-escena" data-reabrir-escena="' + esc(ult.numero) + '" title="Cancela el cierre: la escena vuelve a estar abierta">Reabrir escena</button>';
     }
-    return h + "</div>" + (e.descartada ? "" : pintarBotonesEntrada(e) + pintarPistas(e) + pintarPlanoEnEntrada(e) + sugerenciasYTirarDeNuevo(e)) + agregando + "</div>";
+    return h + "</div>" + pintarSignificado(e) + (e.descartada ? "" : pintarBotonesEntrada(e) + pintarPistas(e) + pintarPlanoEnEntrada(e) + sugerenciasYTirarDeNuevo(e)) + agregando + "</div>";
   }
 
   // Valor de la opción que agrega la tarjeta de un resultado retenido a cada selector: no hacer esa tirada.
@@ -1085,7 +1105,7 @@ window.Narrador = Narrador;
     }
     const nm = d.escena.mensajes.length;
     let esc2 = nm ? '<ol class="pistas-escena">' + d.escena.mensajes.map((m) => '<li class="m-' + esc(m.tipo) + '">' + (m.tipo === "nota" ? "<small class=\"suave\">Nota</small> " : "") +
-      (m.tipo === "jugada" ? (m.texto ? "<b>" + esc(m.texto) + "</b>" + (m.respuesta ? " → " : "") : "") + esc(m.respuesta || "") : esc(m.texto)) + "</li>").join("") + "</ol>"
+      (m.tipo === "jugada" ? [m.texto && "<b>" + esc(m.texto) + "</b>", esc(m.respuesta || ""), m.significado && '<span class="pistas-significado">' + esc(m.significado) + "</span>"].filter(Boolean).join(" → ") : esc(m.texto)) + "</li>").join("") + "</ol>"
       : '<p class="vacio">Todavía no pasó nada antes de esto en la escena.</p>';
     if (d.escena.nombrados.length) esc2 += '<p><small class="suave">Nombrados en la escena:</small> ' + d.escena.nombrados.map((n) => enlaceElemento(n.lista, n.id, n.nombre) + ' <small class="suave">(' + esc(n.listaTexto) + ")</small>").join(" · ") + "</p>";
     resto += pistasSeccion("Escena " + (d.escena.numero || "(sin escena)") + ": " + nm + (nm === 1 ? " mensaje" : " mensajes") + " hasta acá", esc2, false);
@@ -1120,6 +1140,7 @@ window.Narrador = Narrador;
       boton = '<button type="button" class="pistas-boton" data-pistas="' + esc(e.id) + '" aria-expanded="' + abierta + '" title="Material para interpretar esto: involucrados, cruces por palabras, escena, Contexto y preguntas guía">' +
         (abierta ? "▾" : "▸") + " Pistas</button>";
     }
+    boton = botonInterpretar(e) + boton;
     if (!boton && !pl.botones) return "";
     return '<div class="pistas"><div class="pistas-fila">' + boton + pl.botones + "</div>" + cuerpo + pl.cuerpos + "</div>";
   }
@@ -1178,6 +1199,11 @@ window.Narrador = Narrador;
     const id = f.dataset.entrada;
     if (!texto) return;
     App.editorNota = null;
+    if (f.dataset.modo === "interpretar") {
+      App.partida.guardarSignificado(id, texto);
+      repintarDiarioQuieto();
+      return;
+    }
     if (f.dataset.modo === "agregar") {
       // Cuelga de esa entrada, justo debajo (y detrás de las notas que ya tenga).
       for (const m of N.interprete.menciones(texto, App.contenido, App.partida)) App.partida.mencionar(m.lista, m.nombre);
@@ -1651,9 +1677,10 @@ window.Narrador = Narrador;
   // Un cuadro editable con algo sumado desde el diario (a una ficha o a una nota de Contexto): el texto, la escena,
   // «↩ ver en el diario» y una × para borrarlo. `prefijo`: comienzo del name del cuadro (se lee al guardar);
   // `quitar`: el atributo del botón ×; `marca`: qué es, al pie (ej. «sumada a la ficha»); `aviso`: el cartel que sale al
-  // cambiar el texto, si la nota también está en otro lado.
-  function cuadroDiario(a, prefijo, quitar, marca, aviso) {
-    return '<div class="nota-escena"><textarea name="' + prefijo + esc(a.id) + '" rows="3" aria-label="Nota ' + esc(marca) + '"' + (aviso ? ' data-aviso="' + esc(aviso) + '"' : "") + ">" + esc(a.texto) + "</textarea>" +
+  // cambiar el texto, si la nota también está en otro lado; `significado`: la interpretación de la tirada de la que salió,
+  // si hay que mostrarla (debajo del cuadro, solo para leer).
+  function cuadroDiario(a, prefijo, quitar, marca, aviso, significado) {
+    return '<div class="nota-escena"><textarea name="' + prefijo + esc(a.id) + '" rows="3" aria-label="Nota ' + esc(marca) + '"' + (aviso ? ' data-aviso="' + esc(aviso) + '"' : "") + ">" + esc(a.texto) + "</textarea>" + htmlSignificado(significado) +
       '<small class="nota-escena-pie">' + (a.escena ? "Escena " + esc(a.escena) + " · " : "") + esc(marca) + " · " + tablasDeMensaje(a.diario) + enlaceDiario(a.diario, a.escena) +
       ' <button type="button" class="borrar" ' + quitar + '="' + esc(a.id) + '" title="Borrar esta nota (el mensaje del diario queda)">×</button></small></div>';
   }
@@ -1663,20 +1690,32 @@ window.Narrador = Narrador;
   // Lo que se le sumó a propósito («@PNJ: texto», «¿Anotar en…?», un evento) es un cuadro editable (va dentro del
   // formulario de la ficha: se guarda con «Guardar»); los demás mensajes que lo nombran, un cuadro igual pero sin ×
   // (las notas se corrigen ahí; las tiradas y lo demás, de solo lectura).
+  // La interpretación de una tirada se ve debajo de su cuadro, fuera de él: así, al corregir el cuadro, no se copia a la
+  // ficha. Vive solo en la entrada del diario, y se cambia ahí.
   function pintarEnDiario(lista, el) {
     const p = App.partida, diario = p.datos.diario;
-    const pos = new Map(diario.map((e, i) => [e.id, i]));
+    const pos = new Map(diario.map((e, i) => [e.id, i])), porId = new Map(diario.map((e) => [e.id, e]));
+    const apariciones = N.pistas.apariciones(p, App.contenido, lista, el.id);
     const items = [], vistos = new Set();
-    for (const a of el.anotaciones || []) { items.push({ cuadro: a, orden: pos.has(a.diario) ? pos.get(a.diario) : Infinity }); if (a.diario) vistos.add(a.diario); }
+    // Un cuadro que salió de una tirada muestra también su interpretación si lo nombra (o si el cuadro es la tirada
+    // corregida). Una sola vez, aunque de esa tirada hayan salido varios cuadros.
+    const enSignificado = new Set(apariciones.filter((m) => m.enSignificado).map((m) => m.id));
+    for (const a of el.anotaciones || []) {
+      const e = porId.get(a.diario);
+      const significado = e && !e.descartada && !vistos.has(e.id) && (a.de === "tirada" || enSignificado.has(e.id)) ? e.significado : "";
+      items.push({ cuadro: a, significado, orden: e ? pos.get(e.id) : Infinity });
+      if (a.diario) vistos.add(a.diario);
+    }
     // Lo sumado antes de que existieran los cuadros y que no se pudo separar de las notas (ej. porque se editó).
     for (const e of diario) {
       if (e.notaDe && e.notaDe.lista === lista && e.notaDe.id === el.id && !e.descartada && !vistos.has(e.id)) { items.push({ viejo: e, orden: pos.get(e.id) }); vistos.add(e.id); }
     }
     // Un mensaje que propone «¿Anotar en…?» este elemento (ej. un evento que afecta al hilo) no sale solo por nombrarlo:
-    // entra recién cuando se anota (como cuadro sumado). Si se descarta con ×, tampoco.
+    // entra recién cuando se anota (como cuadro sumado). Si se descarta con ×, tampoco. Si lo nombra la interpretación, sí
+    // sale: eso lo escribió el jugador.
     // Una nota que movió este marcador («¿Mover !Hilo con esta nota?») ya está en la nota del avance: no se repite.
     const propone = (id) => { const e = diario[pos.get(id)]; return !!(e && (e.sugerencias || []).some((s) => s.lista === lista && s.id === el.id && (s.tipo === "nota-en" || (s.tipo === "mover" && s.estado === "anotada")))); };
-    for (const m of N.pistas.apariciones(p, App.contenido, lista, el.id)) if (!vistos.has(m.id) && !propone(m.id)) items.push({ m, orden: pos.get(m.id) });
+    for (const m of apariciones) if (!vistos.has(m.id) && (m.enSignificado || !propone(m.id))) items.push({ m, orden: pos.get(m.id) });
     // Lo sumado a la ficha de otro (ej. una nota de Dorvan que dice «@Ilvar») o a su Registro: no está en el diario.
     for (const o of N.pistas.anotacionesQueNombran(p, App.contenido, lista, el.id)) items.push({ otra: o, orden: pos.has(o.a.diario) ? pos.get(o.a.diario) : Infinity });
     if (!items.length) return "";
@@ -1685,20 +1724,19 @@ window.Narrador = Narrador;
     // Las notas del jugador que lo nombran se corrigen acá (cambia el mensaje del diario, como las notas de escena en
     // Contexto); lo demás (tiradas, avisos, lo de Contexto, lo sumado antes de los cuadros) es de solo lectura. Sin ×:
     // salen porque el mensaje lo nombra.
-    const porId = new Map(diario.map((e) => [e.id, e]));
     const pie = (escena, marca, id) => '<small class="nota-escena-pie">' + (escena ? "Escena " + esc(escena) + " · " : "") + esc(marca) + " · " + tablasDeMensaje(id) + enlaceDiario(id, escena) + "</small>";
     // Lo que no es una nota del jugador (una tirada, un comienzo, lo de Contexto) también se corrige acá, pero el diario
     // no cambia: al guardar, la ficha se queda con una copia corregida (un cuadro «sumado», con su ×; ver «copia-»).
     const avisoCopia = "El diario no cambia: al guardar, la ficha se queda con este texto. Con × volvés a ver el original.";
-    const lectura = (texto, escena, marca, id) => '<div class="nota-escena"><textarea name="copia-' + esc(id) + '" data-escena="' + esc(escena || "") + '" data-de="' + esc(marca) +
-      '" rows="3" aria-label="' + esc(marca) + '" data-aviso="' + esc(avisoCopia) + '">' + esc(texto) + "</textarea>" + pie(escena, marca, id) + "</div>";
+    const lectura = (texto, escena, marca, id, significado) => '<div class="nota-escena"><textarea name="copia-' + esc(id) + '" data-escena="' + esc(escena || "") + '" data-de="' + esc(marca) +
+      '" rows="3" aria-label="' + esc(marca) + '" data-aviso="' + esc(avisoCopia) + '">' + esc(texto) + "</textarea>" + htmlSignificado(significado) + pie(escena, marca, id) + "</div>";
     const tipoTexto = (m) => (m.tipo === "nota" ? "nota que lo nombra" : m.tipo === "jugada" ? "tirada" : m.tipo === "escena" ? "comienzo" : "Contexto «" + m.titulo + "»");
     // El cartel de los cuadros que también están en otro lado (sale al cambiar el texto).
     const enEscena = (n) => (n && p.notaDeEscena(n) ? "la nota de la Escena " + n + " (Contexto)" : "");
     const avisoAnot = (a) => (enEscena(a.escena) ? "También está en " + enEscena(a.escena) + ": al guardar, cambia en los dos lugares." : "");
     const avisoNota = (e) => (e.deEscena && enEscena(e.escena) ? "También está en el diario y en " + enEscena(e.escena) + ": al guardar, cambia en todos lados." : "Es una nota del diario: al guardar, cambia también ahí.");
     const li = (x) => {
-      if (x.cuadro) return '<li class="con-cuadro">' + cuadroDiario(x.cuadro, "anot-", "data-quitar-anotacion", x.cuadro.de ? x.cuadro.de + " · texto corregido en la ficha" : "sumada a la ficha", avisoAnot(x.cuadro)) + "</li>";
+      if (x.cuadro) return '<li class="con-cuadro">' + cuadroDiario(x.cuadro, "anot-", "data-quitar-anotacion", x.cuadro.de ? x.cuadro.de + " · texto corregido en la ficha" : "sumada a la ficha", avisoAnot(x.cuadro), x.significado) + "</li>";
       if (x.viejo) return '<li class="con-cuadro">' + lectura(x.viejo.agregado, x.viejo.escena, "nota sumada", x.viejo.id) + "</li>";
       if (x.otra) {
         // Es la misma nota que en la otra ficha (y en la nota de su escena): se corrige acá y cambia en todos lados.
@@ -1712,16 +1750,16 @@ window.Narrador = Narrador;
         return '<li class="con-cuadro"><div class="nota-escena"><textarea name="ndia-' + esc(m.id) + '" rows="3" aria-label="Nota del diario que lo nombra" data-aviso="' + esc(avisoNota(e)) + '">' + esc(e.texto) + "</textarea>" +
           pie(m.escena, tipoTexto(m), m.id) + "</div></li>";
       }
-      return '<li class="con-cuadro">' + lectura(m.tipo === "jugada" ? [m.texto, m.respuesta].filter(Boolean).join(" → ") : m.texto, m.escena, tipoTexto(m), m.id) + "</li>";
+      return '<li class="con-cuadro">' + lectura(m.tipo === "jugada" ? [m.texto, m.respuesta].filter(Boolean).join(" → ") : m.texto, m.escena, tipoTexto(m), m.id, m.significado) + "</li>";
     };
     // Dos grupos: «Sobre…» es lo sumado a la ficha y lo que lo nombra con su símbolo («@Ilvar», «#Valdura»: el jugador lo
     // marcó porque habla de él); «Lo nombran» es lo que solo dice el nombre, plegado (suele ser relleno para esta ficha).
     const marca = (t) => N.pistas.loMarca(p, App.contenido, t, lista, el.id);
     const esSobre = (x) => {
       if (x.viejo) return true;
-      if (x.cuadro) return !x.cuadro.de || marca(x.cuadro.texto);   // una copia corregida de una tirada sigue la regla de su texto
+      if (x.cuadro) return !x.cuadro.de || marca(x.cuadro.texto) || marca(x.significado);   // una copia corregida de una tirada sigue la regla de su texto
       if (x.otra) return marca(x.otra.a.texto);
-      return marca(x.m.tipo === "jugada" ? [x.m.texto, x.m.respuesta].filter(Boolean).join(" → ") : [x.m.titulo, x.m.texto].filter(Boolean).join(" "));
+      return marca(x.m.tipo === "jugada" ? [x.m.texto, x.m.respuesta, x.m.significado].filter(Boolean).join(" → ") : [x.m.titulo, x.m.texto].filter(Boolean).join(" "));
     };
     const sobre = items.filter(esSobre), nombran = items.filter((x) => !esSobre(x));
     const VISIBLES = 8;
@@ -7797,6 +7835,10 @@ window.Narrador = Narrador;
       else if (d.aprender !== undefined) cambiarAprendizaje(d.aprender, d.valor === "1");
       else if (d.editarNota !== undefined) abrirEditorNota(d.editarNota, "editar");
       else if (d.notaSobre !== undefined) abrirEditorNota(d.notaSobre, "agregar");
+      else if (d.interpretar !== undefined) abrirEditorNota(d.interpretar, "interpretar");
+      else if (d.borrarSignificado !== undefined) {
+        if (confirm("¿Borrar esta interpretación? La tirada queda en el diario.")) { App.partida.borrarSignificado(d.borrarSignificado); repintarDiarioQuieto(); }
+      }
       else if (d.reabrirEscena !== undefined) { App.partida.reabrirEscena(Number(d.reabrirEscena)); pintarDiario(); }
       else if (d.botonEntrada !== undefined) {
         const e = App.partida.entradaDiario(d.botonEntrada);

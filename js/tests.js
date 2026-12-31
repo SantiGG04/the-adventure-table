@@ -784,6 +784,7 @@
     pruebasAyuda();
     await pruebasBienvenida();
     await pruebasPistas();
+    await pruebasInterpretacion();
     await pruebasDePaquetes();
   }
 
@@ -3836,6 +3837,122 @@
       igual(PI.armar(p2, c2, e).ganchos.map((g) => g.texto)[1], "X Nimbra enemigo General Murk 3 Enfermedad", "ganchos: la plantilla se elige según la conexión (tipo e intensidad)");
       igual(PI.armar(p2, c2, e2).ganchos, [], "ganchos: sin palabras para interpretar no hay ganchos");
     }
+  }
+
+  // Lo que el jugador escribe con «Interpretación» debajo de una tirada (sin IA): se guarda en la entrada, en `significado`.
+  async function pruebasInterpretacion() {
+    seccion("Interpretación escrita por el jugador");
+    const PI = N.pistas;
+    const c = N.paquetes.combinarDatos([{
+      formato: 1, id: "interp-prueba", nombre: "Interpretación", version: "0",
+      estado: { listas: { pnjs: { texto: "PNJs", mencion: "@" } } },
+      tablas: {
+        pal: { nombre: "Palabras", tipo: "simple", dado: "d2", palabras: true, lista: ["Traición", "Puente"] },
+        idea: { nombre: "Idea", tipo: "simple", dado: "d2", lista: ["Algo cambia", "Alguien duda"] },
+        medida: { nombre: "Medida", tipo: "simple", dado: "d2", respuesta: true, lista: ["Chica", "Grande"] },
+      },
+    }]);
+    igual(c.avisos, [], "una tabla con `respuesta: true` no da avisos");
+    const p = partidaDePrueba(["interp-prueba"]);
+    p.usarContenido(c);
+    const murk = p.agregar("pnjs", { nombre: "General Murk" }), nimbra = p.agregar("pnjs", { nombre: "Nimbra" });
+    p.abrirEscena({ expectativa: "escapo", tipo: "esperada" });
+    const t = (tabla, texto, palabras) => ({ tabla, tablaNombre: tabla, cruzada: false, palabras: !!palabras, id: "", texto, nota: "" });
+    const e = p.anotar({ tipo: "jugada", texto: "¿Quién nos vendió?", interpretacion: "Acción + Tema", lineas: [{ tipo: "narrado", texto: "Traición / Puente" }],
+      rastro: { tiradas: [t("pal", "Traición", true), t("pal", "Puente", true)], elegidos: [] } });
+    const nota = p.anotar({ tipo: "nota", texto: "Una nota" });
+
+    // Guardar, editar y borrar
+    const aparte = () => JSON.stringify([p.datos.listas, p.datos.contexto, p.datos.diario.length]);
+    const antes = aparte(), sinNada = JSON.stringify(e);
+    igual([p.guardarSignificado(e.id, "   "), p.guardarSignificado(nota.id, "No va"), p.guardarSignificado("no-existe", "No va"), JSON.stringify(e) === sinNada, nota.significado], [null, null, null, true, undefined],
+      "guardar: un texto vacío, una nota o una entrada que no existe no guardan nada");
+    let avisos = 0;
+    p.alCambiar = () => avisos++;
+    p.guardarSignificado(e.id, "  Nimbra nos vendió\nen el puente.  ");
+    igual([e.significado, e.interpretacion, avisos], ["Nimbra nos vendió\nen el puente.", "Acción + Tema", 1], "guardar: queda en la entrada (sin espacios de más); la etiqueta de la tirada no cambia");
+    p.guardarSignificado(e.id, "Nimbra avisó a la guardia.");
+    igual(e.significado, "Nimbra avisó a la guardia.", "editar: reemplaza el texto");
+    p.guardarSignificado(e.id, " ");
+    p.guardarSignificado(e.id, "Nimbra avisó a la guardia.");
+    igual([e.significado, avisos], ["Nimbra avisó a la guardia.", 2], "editar: vacío no lo borra, y sin cambios no vuelve a guardar");
+    igual(aparte(), antes, "no se copia a ninguna ficha ni nota, ni suma entradas al diario");
+
+    // Exportar e importar
+    const copia = N.Partida.desdeJson(p.exportar());
+    igual([copia.entradaDiario(e.id).significado, JSON.stringify(copia.datos) === JSON.stringify(p.datos)], ["Nimbra avisó a la guardia.", true], "exportar e importar: se conserva");
+    p.alCambiar = null;
+
+    // Pistas de una tirada posterior
+    const e2 = p.anotar({ tipo: "jugada", texto: "¿Nos siguen?", lineas: [{ tipo: "narrado", texto: "Sí." }] });
+    const lee = () => { const d = PI.armar(p, c, e2); return { d, texto: PI.aTexto(d), nombrados: d.escena.nombrados.map((x) => x.nombre) }; };
+    let l = lee();
+    igual(l.texto.includes("· ¿Quién nos vendió? → Traición / Puente → Nimbra avisó a la guardia."), true, "Pistas: en la escena se lee pregunta → resultado → interpretación");
+    igual([l.nombrados, l.d.relevantes.map((x) => x.nombre)], [["Nimbra"], ["Nimbra"]], "Pistas: a quien nombra solo la interpretación cuenta como nombrado en la escena");
+    // «En el diario» de la ficha: se muestra la tirada que lo nombra en su interpretación, sin copiar nada
+    const ap = (el) => PI.apariciones(p, c, "pnjs", el.id).map((x) => [x.id === e.id, x.texto, x.respuesta, x.significado, x.enTexto, x.enSignificado]);
+    const fichas = JSON.stringify(p.datos.listas);
+    igual([ap(nimbra), ap(murk)], [[[true, "¿Quién nos vendió?", "Traición / Puente", "Nimbra avisó a la guardia.", false, true]], []],
+      "ficha: la tirada sale en la de quien nombra su interpretación (y solo en esa), con la interpretación aparte del resultado");
+    igual([JSON.stringify(p.datos.listas) === fichas, (nimbra.anotaciones || []).length], [true, 0], "ficha: es solo mostrarla, el texto no se copia");
+    const conEscena = Object.assign({}, c, { estado: Object.assign({}, c.estado, { listas: { pnjs: Object.assign({}, c.estado.listas.pnjs, { diario_en_escena: true }) } }) });
+    igual(PI.diarioEnEscena(p, conEscena, e.escena), [], "nota de la escena: no suma una tirada que lo nombra solo en la interpretación");
+    // Pistas de la misma tirada
+    let d = PI.armar(p, c, e);
+    igual([d.involucrados.map((x) => x.nombre), PI.aTexto(d).includes("Interpretación del jugador: Nimbra avisó a la guardia.")], [["Nimbra"], true], "Pistas de la misma tirada: quien nombra la interpretación está involucrado, y el texto copiado la incluye");
+    const e3 = p.anotar({ tipo: "jugada", texto: "¿Quién manda?", lineas: [{ tipo: "narrado", texto: "General Murk." }], significado: "Nimbra le pasó el dato." });
+    igual(PI.armar(p, c, e3).involucrados.map((x) => x.nombre), ["General Murk", "Nimbra"], "el involucrado principal sigue siendo el que dice la tirada");
+    igual([ap(murk).length, ap(murk)[0].slice(4), ap(nimbra).length], [1, [true, false], 2], "ficha: la misma tirada sale en la de quien nombra el resultado y en la de quien nombra la interpretación");
+
+    // Borrar
+    igual([p.borrarSignificado(e.id), "significado" in e, p.borrarSignificado(e.id)], [true, false, false], "borrar: el dato se va de la entrada (la segunda vez no hay nada)");
+    igual(JSON.stringify(e), sinNada, "borrar: la tirada queda como antes de interpretarla");
+    l = lee();
+    igual([l.nombrados, l.texto.includes("· ¿Quién nos vendió? → Traición / Puente\n")], [[], true], "borrada, las Pistas ya no la leen");
+    igual(ap(nimbra).some((x) => x[0]), false, "borrada, la tirada ya no sale en la ficha");
+
+    // Descartada (se corrigió la etiqueta): la interpretación queda con la tirada tachada y no cuenta en la escena
+    p.guardarSignificado(e.id, "Fue Nimbra.");
+    p.descartar(e.id);
+    igual([e.significado, lee().nombrados], ["Fue Nimbra.", []], "tirada descartada: conserva su interpretación, pero las Pistas no la leen");
+
+    // Partida de antes, sin el dato
+    const vieja = partidaDePrueba(["interp-prueba"]);
+    vieja.abrirEscena({ expectativa: "", tipo: "esperada" });
+    vieja.anotar({ tipo: "jugada", texto: "¿Hay guardias?", interpretacion: "Pregunta de sí o no", lineas: [{ tipo: "narrado", texto: "Sí." }] });
+    const abierta = N.Partida.desdeJson(vieja.exportar());
+    igual([abierta.exportar() === vieja.exportar(), abierta.datos.diario.some((x) => "significado" in x)], [true, false], "partida vieja, sin interpretaciones: abre igual y no se le agrega nada");
+
+    // Dónde aparece el botón
+    const va = (tiradas, extra) => PI.seInterpreta(c, Object.assign({ tipo: "jugada", lineas: [], rastro: { tiradas, elegidos: [] } }, extra));
+    igual([va([t("pal", "Puente", true)]), va([t("idea", "Algo cambia")]), va([t("medida", "Chica")]), va([t("medida", "Chica"), t("pal", "Puente", true)])], [true, true, false, true],
+      "botón: sí con palabras o un resultado abierto; no si todo lo que salió ya es una respuesta; con una mezcla, sí");
+    igual([va([]), PI.seInterpreta(c, { tipo: "jugada", lineas: [{ tipo: "mecanico", texto: "2d6: [4, 5] = 9" }] }), PI.seInterpreta(c, nota)], [false, false, false], "botón: no en dados sueltos, en lo que no tiró tablas ni en una nota");
+    igual([va([t("pal", "Puente", true)], { descartada: true }), va([t("pal", "Puente", true)], { retenida: { ofertas: [] } })], [false, false], "botón: no en una tirada descartada ni en una que todavía no se mostró");
+    const sinRastro = (texto) => PI.seInterpreta(c, { tipo: "jugada", lineas: [{ tipo: "mecanico", texto }] });
+    igual([sinRastro("Idea · d2: 1 → Algo cambia"), sinRastro("Medida · d2: 1 → Chica")], [true, false], "botón en una tirada vieja (sin rastro): se decide leyendo sus líneas");
+    igual([va([t("ya-no-esta", "Puente", true)]), va([t("ya-no-esta", "Chica")])], [true, false], "botón: de una tabla que ya no está, solo si daba palabras");
+
+    // Con los paquetes de la app
+    const ids = ["basico", "palabras", "pnj", "exploracion", "aventuras"];
+    if (!ids.every((id) => N.paquetes.disponibles.has(id))) { saltar("Dónde aparece «Interpretación»: faltan paquetes"); return; }
+    const cp = N.paquetes.combinar(ids);
+    const tirar = async (proc, entrada) => {
+      const pp = partidaDePrueba(ids);
+      pp.usarContenido(cp);
+      const r = await new N.Motor(cp, pp, uiFalsa([])).ejecutar(proc, entrada || {});
+      return { r, va: PI.seInterpreta(cp, { tipo: "jugada", lineas: r.lineas, rastro: { tiradas: r.tiradas, elegidos: r.elegidos } }) };
+    };
+    U.fuenteAzar = null;
+    const si = [], no = [];
+    for (const [proc, entrada] of [["bas_pregunta"], ["bas_acciones"], ["bas_evento"], ["exp_rumor"], ["mt_generar_pnj"], ["pn_conversacion", { pnj: "Ana" }], ["av_plot_point"]]) si.push((await tirar(proc, entrada)).va);
+    for (const [proc, entrada] of [["bas_dados", { expresion: "2d6" }], ["exp_clima"], ["mt_dificultad_tirar"], ["xp_taberna_primera"], ["bas_reloj_nuevo", { nombre: "x" }]]) no.push((await tirar(proc, entrada)).va);
+    igual(si, si.map(() => true), "con los paquetes de la app: aparece en el oráculo, las palabras, un evento, un rumor, un PNJ, una charla y un giro");
+    igual(no, no.map(() => false), "con los paquetes de la app: no aparece en dados, clima, dificultad, nombre de taberna ni reloj nuevo");
+    // Una sala: las medidas son una respuesta; solo se interpreta si además salieron palabras.
+    const mal2 = [];
+    for (let i = 0; i < 40; i++) { const x = await tirar("mz_sala"); if (x.va !== x.r.tiradas.some((y) => y.palabras)) mal2.push(x.r.lineas.map((y) => y.texto).join(" ")); }
+    igual(mal2, [], "una sala de mazmorra: con medidas y nada que destaque, no; si trae palabras, sí");
   }
 
   (async () => {

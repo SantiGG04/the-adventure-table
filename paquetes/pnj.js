@@ -17,6 +17,7 @@ Narrador.paquete({
       "nombre": "Sílabas de nombres",
       "tipo": "simple",
       "dado": "d100",
+      "respuesta": true,
       "grupo": "PNJ",
       "sinonimos": [
         "silabas",
@@ -1210,6 +1211,7 @@ Narrador.paquete({
       "nombre": "Género de un PNJ",
       "tipo": "simple",
       "dado": "d100",
+      "respuesta": true,
       "grupo": "PNJ",
       "sinonimos": [
         "genero del pnj",
@@ -1235,6 +1237,7 @@ Narrador.paquete({
       "nombre": "Edad de un PNJ",
       "tipo": "simple",
       "dado": "d100",
+      "respuesta": true,
       "grupo": "PNJ",
       "sinonimos": [
         "edad del pnj",

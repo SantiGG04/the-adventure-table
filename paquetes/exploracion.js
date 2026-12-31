@@ -334,6 +334,7 @@ Narrador.paquete({
       "nombre": "Terreno de la casilla",
       "tipo": "cruzada",
       "dado": "d100",
+      "respuesta": true,
       "grupo": "Exploración · Terreno salvaje",
       "procedimiento": "exp_terreno",
       "sinonimos": [
@@ -1351,6 +1352,7 @@ Narrador.paquete({
       "nombre": "Tipo de mazmorra",
       "tipo": "simple",
       "dado": "d6",
+      "respuesta": true,
       "grupo": "Exploración · Mazmorra",
       "sinonimos": [
         "tipo de mazmorra"
@@ -1405,6 +1407,7 @@ Narrador.paquete({
       "nombre": "Tamaño de la mazmorra",
       "tipo": "cruzada",
       "dado": "d20",
+      "respuesta": true,
       "grupo": "Exploración · Mazmorra",
       "sinonimos": [
         "tamano de la mazmorra",
@@ -1711,6 +1714,7 @@ Narrador.paquete({
       "nombre": "Entrada de la mazmorra",
       "tipo": "cruzada",
       "dado": "d10",
+      "respuesta": true,
       "grupo": "Exploración · Mazmorra",
       "sinonimos": [
         "entrada de la mazmorra",
@@ -2239,6 +2243,7 @@ Narrador.paquete({
       "nombre": "Qué hay tras una puerta",
       "tipo": "cruzada",
       "dado": "d12",
+      "respuesta": true,
       "grupo": "Exploración · Mazmorra",
       "procedimiento": "mz_tras_puerta",
       "sinonimos": [
@@ -2730,6 +2735,7 @@ Narrador.paquete({
       "nombre": "Pasillo",
       "tipo": "cruzada",
       "dado": "d20",
+      "respuesta": true,
       "grupo": "Exploración · Mazmorra",
       "procedimiento": "mz_pasillo",
       "sinonimos": [
@@ -4371,6 +4377,7 @@ Narrador.paquete({
       "nombre": "Sala",
       "tipo": "cruzada",
       "dado": "d20",
+      "respuesta": true,
       "grupo": "Exploración · Mazmorra",
       "procedimiento": "mz_sala",
       "sinonimos": [
@@ -5234,6 +5241,7 @@ Narrador.paquete({
       "nombre": "Contenido de la sala",
       "tipo": "cruzada",
       "dado": "d100",
+      "respuesta": true,
       "grupo": "Exploración · Mazmorra",
       "sinonimos": [
         "contenido de la sala",
@@ -6004,6 +6012,7 @@ Narrador.paquete({
       "nombre": "Clima del día",
       "tipo": "cruzada",
       "dado": "d20",
+      "respuesta": true,
       "grupo": "Exploración · Viaje",
       "sinonimos": [
         "clima",
@@ -6655,6 +6664,7 @@ Narrador.paquete({
       "nombre": "Nombre de taberna · primera parte",
       "tipo": "simple",
       "dado": "d20",
+      "respuesta": true,
       "grupo": "Exploración · Asentamiento",
       "procedimiento": "exp_taberna_nombre",
       "sinonimos": [
@@ -6842,6 +6852,7 @@ Narrador.paquete({
       "nombre": "Nombre de taberna · segunda parte",
       "tipo": "simple",
       "dado": "d20",
+      "respuesta": true,
       "grupo": "Exploración · Asentamiento",
       "sinonimos": [],
       "nota": "Tabla propia (no es de ningún libro). El género (m / f) sirve para concordar con la primera parte.",
@@ -7062,6 +7073,7 @@ Narrador.paquete({
       "nombre": "Tamaño de un asentamiento al azar",
       "tipo": "simple",
       "dado": "d100",
+      "respuesta": true,
       "grupo": "Exploración · Ciudad",
       "sinonimos": [
         "tamano del asentamiento",
@@ -7105,6 +7117,7 @@ Narrador.paquete({
       "nombre": "Buscar un lugar en un asentamiento",
       "tipo": "cruzada",
       "dado": "d20",
+      "respuesta": true,
       "grupo": "Exploración · Ciudad",
       "sinonimos": [
         "buscar lugar",
@@ -7514,6 +7527,7 @@ Narrador.paquete({
       "nombre": "Punto de interés al azar en un asentamiento",
       "tipo": "cruzada",
       "dado": "d100",
+      "respuesta": true,
       "grupo": "Exploración · Ciudad",
       "sinonimos": [
         "punto de interes al azar",
@@ -7708,6 +7722,7 @@ Narrador.paquete({
       "nombre": "Quién hay en la habitación",
       "tipo": "cruzada",
       "dado": "d6",
+      "respuesta": true,
       "grupo": "Exploración · Ciudad",
       "sinonimos": [
         "quien hay"
