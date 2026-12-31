@@ -79,6 +79,13 @@ window.Narrador = Narrador;
     return besides ? { answer: answer.filter(Boolean).join(" "), event: event.filter(Boolean).join(" "), notes: Array.from(new Set(notes)).filter(Boolean) } : null;
   }
 
+  // Was an event asked for, without writing anything (the «Random event» button)? The action itself has to be one: not a scene that
+  // starts from an event, nor «Does anything happen?».
+  function askedForEvent(content, e) {
+    const it = !cleaned(e.texto) && e.interp, intent = it && N.interpreter.find(content, it.intencion);
+    return (content.procedimientos[N.interpreter.procedure(intent, it && it.parametros)] || {}).tipo_interpretacion === "suceso";
+  }
+
   // Does the result say anything more than the words? (e.g. who an event affects, or which of the twists each one belongs to).
   function saysMore(outcome, words) {
     let rest = outcome;
@@ -251,7 +258,7 @@ window.Narrador = Narrador;
       idioma: content.idioma,
       contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, apart, besides, T),
       hechos: factsOf(withoutRepeated(game, content, d.escena.messages, e), besides ? [question, besides.answer].filter(Boolean).join(" → ") : ""),
-      pregunta: besides ? T("query.what_happens_now") : question,
+      pregunta: besides || askedForEvent(content, e) ? T("query.what_happens_now") : question,
       palabras: words,
     });
   };

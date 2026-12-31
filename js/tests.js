@@ -4573,6 +4573,15 @@
         const [w1, w2] = [c.tablas.palabras_accion.entradas[0].texto, c.tablas.palabras_tema.entradas[1].texto];
         equal([camp.palabras, last(camp).includes(w1 + " / " + w2), camp.contexto.split("\n").slice(0, 2)], [t.words, true, [t.event, t.also + w1 + " / " + w2]], say("the words of the answer are not among those of the event"));
 
+        // The «Random event» button, and the same event asked for in writing
+        newOne();
+        const tag = (id) => ({ interpretacion: "Label", interp: { intencion: id, parametros: {} } });
+        const button = data(await roll("", [["bas_evento"]], EVENT, tag("evento"))), written = data(await roll(t.question, [["bas_evento"]], EVENT, tag("evento")));
+        equal([button.tipo, button.pregunta, button.palabras, written.pregunta], ["suceso", t.now, t.words, t.question], say("the «Random event» button asks what happens now; if the player wrote something, that goes"));
+        newOne();
+        const fromScene = data(await roll("", [["bas_evento"]], EVENT, tag("escena")));
+        equal([fromScene.tipo, fromScene.pregunta], ["suceso", "Label"], say("an event that starts a scene keeps its label"));
+
         // An event that is the answer itself, or that opens a scene
         newOne();
         const yes = data(await roll(t.question, [["vj_evento", half]], [YES, 1, 2]));
