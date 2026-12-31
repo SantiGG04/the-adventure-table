@@ -176,7 +176,7 @@ window.Narrador = Narrador;
     // Applies a set of rules. Returns null if the set is `requerida` and no rule matches.
     reword(text, id) {
       const ruleSet = this.c.reformulaciones[id];
-      if (!ruleSet) throw new Error(T("motor.no_existe_la_reformulacion", { id }));
+      if (!ruleSet) throw new Error(T("engine.there_is_no_rewording_rule", { id }));
       let t = String(text);
       const rules = ruleSet.reglas || [];
       if (ruleSet.modo === "todas") {
@@ -219,7 +219,7 @@ window.Narrador = Narrador;
     // `keepRule` ("menor" or "mayor"): the die is rolled twice and the lower (or the higher) counts; the line shows both.
     rollTable(id, axes, ctx, keepWhich) {
       const t = this.c.tablas[id];
-      if (!t) throw new Error(T("motor.no_existe_la_tabla", { id }));
+      if (!t) throw new Error(T("engine.there_is_no_table", { id }));
       ctx = ctx || this.newContext();
       const rolls = [];
       let res;
@@ -275,11 +275,11 @@ window.Narrador = Narrador;
         if ((v === undefined || v === null || v === "") && axis.de) v = E.evaluate(axis.de, ctx);
         if ((v === undefined || v === null || v === "") && axis.defecto !== undefined) v = axis.defecto;
         const value = axis.valores.find((x) => x.id === String(v));
-        if (!value) throw new Error(T("motor.la_tabla_necesita_un_valor_valido", { nombre: t.nombre, texto: axis.texto, v }));
+        if (!value) throw new Error(T("engine.table_needs_a_valid_value_for_got", { name: t.nombre, text: axis.texto, v }));
         chosenOnes.push({ eje: axis, valor: value });
       }
       const cell = t.cellsN[chosenOnes.map((x) => x.valor.id).join("|")];
-      if (!cell) throw new Error(T("motor.la_tabla_no_tiene_esa_celda", { nombre: t.nombre }));
+      if (!cell) throw new Error(T("engine.table_has_no_such_cell", { name: t.nombre }));
       return { elegidos: chosenOnes, celda: cell };
     }
 
@@ -295,7 +295,7 @@ window.Narrador = Narrador;
       if (!entry) return null;
       let s = t.nombre;
       if (chosenOnes && chosenOnes.length) s += " (" + chosenOnes.map((x) => (x.valor.numeric ? x.eje.texto + " " + x.valor.texto : x.valor.texto)).join(" · ") + ")";
-      return { entrada: entry, ejes: chosenOnes, tabla: t, tiradas: [], celda: null, line: s + " → " + entry.texto + (last ? " " + T("motor.lo_mas_alto_de_la_tabla") : " " + T("motor.ya_estaba_no_se_tira")) };
+      return { entrada: entry, ejes: chosenOnes, tabla: t, tiradas: [], celda: null, line: s + " → " + entry.texto + (last ? " " + T("engine.the_top_of_the_table_no_roll") : " " + T("engine.it_was_already_there_no_roll")) };
     }
 
     rollCrossed(t, axes, ctx, keepWhich) {
@@ -321,11 +321,11 @@ window.Narrador = Narrador;
       }
       const die = r.diceText || t.dado;
       // With two rolls («quedarse»): «7 and 15, the lower: 7».
-      const num = (x) => (x.todas ? x.todas.join(" " + T("motor.y") + " ") + ", " + (x.quedarse === "mayor" ? T("motor.el_mayor") : T("motor.el_menor")) + ": " + x.tirada : String(x.tirada));
-      const rolls = r.tiradas.map((x, i) => (i < r.tiradas.length - 1 ? T("motor.se_vuelve_a_tirar", { num: num(x), texto: x.texto, x: (x.motivo ? ": " + x.motivo : "") }) : num(x))).join(" → ");
+      const num = (x) => (x.todas ? x.todas.join(" " + T("engine.and") + " ") + ", " + (x.quedarse === "mayor" ? T("engine.the_higher") : T("engine.the_lower")) + ": " + x.tirada : String(x.tirada));
+      const rolls = r.tiradas.map((x, i) => (i < r.tiradas.length - 1 ? T("engine.rolled_again", { num: num(x), text: x.texto, x: (x.motivo ? ": " + x.motivo : "") }) : num(x))).join(" → ");
       s += " · " + die + ": " + rolls;
       if (r.detalle) s += " (" + r.detalle + ")";
-      s += " → " + (r.entrada ? r.entrada.texto : T("motor.sin_resultado"));
+      s += " → " + (r.entrada ? r.entrada.texto : T("engine.no_result"));
       return s;
     }
 
@@ -394,14 +394,14 @@ window.Narrador = Narrador;
           session.resultado = ctx.resultado;
         }
       } else {
-        throw new Error(T("motor.no_existe_el_procedimiento_ni_la", { id }));
+        throw new Error(T("engine.there_is_no_procedure_or_table", { id }));
       }
     }
 
     async runSteps(steps, ctx, session, depth) {
-      if (depth > MAX_DEPTH) throw new Error(T("motor.demasiados_procedimientos_anidados"));
+      if (depth > MAX_DEPTH) throw new Error(T("engine.too_many_nested_procedures"));
       for (const p of steps) {
-        if (++session.pasos > MAX_STEPS) throw new Error(T("motor.el_procedimiento_no_termina_demasiados"));
+        if (++session.pasos > MAX_STEPS) throw new Error(T("engine.the_procedure_never_ends_too_many"));
         await this.runStep(p, ctx, session, depth);
       }
     }
@@ -446,7 +446,7 @@ window.Narrador = Narrador;
           if (prior && prior.valor) {
             save(prior.valor);
             session.conservados[key] = withButton(prior);
-            if (!p.silencioso) line("mecanico", T("motor.se_mantiene", { linea: prior.line }), { tabla: id });
+            if (!p.silencioso) line("mecanico", T("engine.stays_the_same", { line: prior.line }), { tabla: id });
             if (prior.rastro) session.tiradas.push(prior.rastro);
             if (p.narrar) {
               const caption = this.c.tablas[id] && this.c.tablas[id].rotulo;
@@ -521,7 +521,7 @@ window.Narrador = Narrador;
           if (p.detalle || !r.simple) title = r.texto;
           save(t);
           if (!p.repetir_si || !E.evaluate(p.repetir_si, ctx)) break;
-          discarded.push(T("motor.se_vuelve_a_tirar_2", { ver: look(r), x: (p.motivo ? ": " + E.interpolate(p.motivo, ctx) : "") }));
+          discarded.push(T("engine.rolled_again_2", { ver: look(r), x: (p.motivo ? ": " + E.interpolate(p.motivo, ctx) : "") }));
         }
         if (!p.silencioso) line("mecanico", (p.texto ? E.interpolate(p.texto, ctx) + " · " : "") + title + ": " + discarded.concat([look(r)]).join(" → "));
         return;
@@ -546,7 +546,7 @@ window.Narrador = Narrador;
         }
         const n = U.random(activeItems.length);
         const chosenOne = activeItems[n - 1];
-        if (!p.silencioso) line("mecanico", T("motor.al_azar_d", { x: (p.texto ? E.interpolate(p.texto, ctx) : def.texto), nActivos: activeItems.length, n, nombre: chosenOne.nombre }));
+        if (!p.silencioso) line("mecanico", T("engine.at_random_d", { x: (p.texto ? E.interpolate(p.texto, ctx) : def.texto), nActive: activeItems.length, n, name: chosenOne.nombre }));
         session.elegidos.push({ lista: list, id: chosenOne.id, nombre: chosenOne.nombre });
         save(this.withFields(list, chosenOne));
         return;
@@ -628,7 +628,7 @@ window.Narrador = Narrador;
         const old = real.nombre;
         this.partida.edit(list, real.id, changes);
         if (wasTheLast) this.partida.mention(list, changes.nombre, real.id);
-        if (!p.silencioso) line("mecanico", def.texto + ": " + (changes.nombre ? old + " → " + changes.nombre : real.nombre) + (changes.cerrado === true ? " " + T("motor.liberado") : changes.cerrado === false ? " " + T("motor.reabierto") : " " + T("motor.actualizado")));
+        if (!p.silencioso) line("mecanico", def.texto + ": " + (changes.nombre ? old + " → " + changes.nombre : real.nombre) + (changes.cerrado === true ? " " + T("engine.released") : changes.cerrado === false ? " " + T("engine.reopened") : " " + T("engine.updated")));
         save(this.withFields(list, real));
         return;
       }
@@ -652,7 +652,7 @@ window.Narrador = Narrador;
         const def = this.c.estado.listas[list] || { texto: list };
         // In a list with `agrupar` (e.g. Progress trackers) the line says the item's group («Clock · …»).
         const group = def.agrupar ? ((((def.campos || {})[def.agrupar] || {}).valores) || []).find((v) => v && typeof v === "object" && String(v.id) === N.packs.fieldValue(def, real.campos, def.agrupar)) : null;
-        if (!p.silencioso) line("mecanico", T("motor.de", { x: (group ? group.texto || group.id : def.texto || list), nombre: real.nombre, x2: (N.barLabel(this.c, list, real, ck) || cd.texto || ck), valor: b.valor, ahora: now, max: b.max }));
+        if (!p.silencioso) line("mecanico", T("engine.of", { x: (group ? group.texto || group.id : def.texto || list), name: real.nombre, x2: (N.barLabel(this.c, list, real, ck) || cd.texto || ck), value: b.valor, now, max: b.max }));
         const r = { antes: b.valor, ahora: now, max: b.max, lleno: now >= b.max };
         save(r);
         if (r.lleno && b.valor < b.max && cd.al_llenarse && this.c.procedimientos[cd.al_llenarse]) {
@@ -680,7 +680,7 @@ window.Narrador = Narrador;
         if (p.fijar.startsWith("estado.")) {
           const k = p.fijar.slice(7);
           const def = this.c.estado.valores[k];
-          if (!def) throw new Error(T("motor.no_existe_el_valor_de_estado", { k }));
+          if (!def) throw new Error(T("engine.there_is_no_state_value", { k }));
           const before = this.partida.value(k, def);
           const now = this.partida.setValue(k, v, def);
           if (!p.silencioso && before !== now) line("mecanico", (def.texto || k) + ": " + before + " → " + now);
@@ -700,7 +700,7 @@ window.Narrador = Narrador;
         const el = this.partida.add(list, { nombre: name, notas: E.interpolate(p.notas || "", ctx), campos: fields, diario: "proximo" });
         if (p.mencionar) this.partida.mention(list, this.partida.uniqueName(list, el), el.id);
         const def = this.c.estado.listas[list] || { texto: list };
-        if (!p.silencioso) line("mecanico", T("motor.agregado_a", { texto: def.texto, nombre: name }));
+        if (!p.silencioso) line("mecanico", T("engine.added_to", { text: def.texto, name }));
         save(el);
         return;
       }
@@ -746,7 +746,7 @@ window.Narrador = Narrador;
             if (b.por_eje) {
               const [t, axisId] = String(b.por_eje).split(".");
               const axis = this.c.tablas[t] && this.c.tablas[t].ejes ? this.c.tablas[t].ejes.find((x) => x.id === axisId) : null;
-              if (!axis) throw new Error(T("motor.paso_botones_no_existe_el_eje", { por_eje: b.por_eje }));
+              if (!axis) throw new Error(T("engine.botones_step_there_is_no_axis", { by_axis: b.por_eje }));
               for (const v of axis.valores) {
                 buttons.push(Object.assign({}, base, { texto: v.texto, atajo: [].concat(v.atajo || [])[0] || undefined,
                   parametros: Object.assign({}, params, { [b.parametro || axisId]: v.id }) }));
@@ -852,7 +852,7 @@ window.Narrador = Narrador;
         if (!DG || !data) return;
         const v = (k) => (p[k] === undefined ? undefined : E.evaluate(String(p[k]), ctx));
         const type = p.colocar;
-        if (type === "nuevo") { const m = DG.createNew(data, E.interpolate(p.nombre || "", ctx).trim()); if (p.resumen) m.resumen = E.interpolate(String(p.resumen), ctx).trim(); if (U.isObject(p.datos)) m.datos = Object.fromEntries(Object.entries(p.datos).map(([k, x]) => [k, E.evaluate(String(x), ctx)])); if (!p.silencioso) line("mecanico", T("motor.mapa_de_la_mazmorra_empieza", { nombre: m.nombre })); this.markNote(m, session.lineas, depth); return; }
+        if (type === "nuevo") { const m = DG.createNew(data, E.interpolate(p.nombre || "", ctx).trim()); if (p.resumen) m.resumen = E.interpolate(String(p.resumen), ctx).trim(); if (U.isObject(p.datos)) m.datos = Object.fromEntries(Object.entries(p.datos).map(([k, x]) => [k, E.evaluate(String(x), ctx)])); if (!p.silencioso) line("mecanico", T("engine.dungeon_map_begins", { name: m.nombre })); this.markNote(m, session.lineas, depth); return; }
         const map = this.dungeonMap(true);
         let el = null;
         // "datos": adds data (expressions) to that of the current dungeon and, with `resumen`, changes the line under its name.
@@ -866,24 +866,24 @@ window.Narrador = Narrador;
         else if (type === "pasillo") el = DG.placeCorridor(map, { largo: v("largo"), giro: v("giro"), lado: v("lado"), por_lado: v("por_lado"), cruce: v("cruce"), ciego: v("ciego"), etiqueta: v("etiqueta") });
         else if (type === "escalera") el = DG.placeStairs(map, { etiqueta: v("etiqueta"), sentido: v("sentido") }, data);
         else if (type === "puerta") { DG.placeDoor(map); return; }
-        else if (type === "secreta") { if (!DG.placeSecret(map)) line("ayuda", T("motor.en_el_plano_no_hay_una")); return; }
+        else if (type === "secreta") { if (!DG.placeSecret(map)) line("ayuda", T("engine.the_plan_has_no_wall_with_room")); return; }
         else if (type === "nivel") {
           const r = p.pendiente ? DG.crossStairs(data, map) : DG.changeLevel(data, map, v("cambio"));
           // The player reaches the arrival stairs of the other level (not while the whole dungeon is generated: setHere prevents it).
           if (r) { const ll = r.mapa.elementos.filter((e) => e.llegada).pop(); if (ll) DG.setHere(data, r.mapa, ll.id); }
-          if (r && !p.silencioso) line("mecanico", T("motor.plano_lo_que_sigue_se_dibuja", { nombre: r.mapa.nombre, x: (r.nuevo ? " " + T("motor.plano_nuevo") : "") }));
+          if (r && !p.silencioso) line("mecanico", T("engine.plan_what_follows_is_drawn_on", { name: r.mapa.nombre, x: (r.nuevo ? " " + T("engine.new_plan") : "") }));
           return;
         }
-        else throw new Error(T("motor.no_se_colocar_en_el_mapa", { tipo: type }));
+        else throw new Error(T("engine.i_dont_know_how_to_place_on", { type }));
         // Placing leaves no line (it only warns if something was moved or did not fit): the plan is viewed from its sheet.
-        if (!el) { line("ayuda", T("motor.en_el_plano_esto_da_contra")); return; }
+        if (!el) { line("ayuda", T("engine.on_the_plan_this_runs_into_something")); return; }
         // The sentence that describes this element (the `decir` right before drawing it) is not part of what came before.
         const latest = session.lineas[session.lineas.length - 1];
         if (latest && latest === this._lastSay) (this._own = this._own || new WeakSet()).add(latest);
         this.markNote(el, session.lineas, depth);   // what is narrated from here on (contents, details) stays on the sheet of this element
         DG.setHere(data, map, el.id);   // the player stays at the last thing drawn (not while the whole dungeon is generated)
-        if (el.aviso) line("ayuda", T("motor.en_el_plano", { etiqueta: el.etiqueta, aviso: el.aviso }));
-        if (el.superpone) line("ayuda", T("motor.en_el_mapa_se_superpone_con", { etiqueta: el.etiqueta }));
+        if (el.aviso) line("ayuda", T("engine.on_the_plan", { label: el.etiqueta, notice: el.aviso }));
+        if (el.superpone) line("ayuda", T("engine.on_the_map_overlaps_something_already", { label: el.etiqueta }));
         return;
       }
 
@@ -980,7 +980,7 @@ window.Narrador = Narrador;
         return;
       }
 
-      throw new Error(T("motor.paso_desconocido", { stringify: JSON.stringify(p) }));
+      throw new Error(T("engine.unknown_step", { stringify: JSON.stringify(p) }));
     }
   }
 

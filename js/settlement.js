@@ -121,7 +121,7 @@
   A.object = (plan, ref) => (ref && Array.isArray(plan[ref.tipo]) && plan[ref.tipo][ref.i]) || null;
   // `p`: { tipo: "casa" | "carpa" | "espacio" | "cultivo" | "muelle" }. Returns { ref } or { error }.
   A.place = function (plan, p, x, y) {
-    if (!inner(plan, x, y)) return { error: T("asentamiento.toca_adentro_del_plano") };
+    if (!inner(plan, x, y)) return { error: T("settlement.tap_inside_the_plan") };
     const L = plan.lado, put = (list, o) => { (plan[list] = plan[list] || []).push(o); return { ref: { tipo: list, i: plan[list].length - 1 } }; };
     const box = (w, h) => ({ x: Math.min(x, L - w), y: Math.min(y, L - h), w, h });
     const type = p && p.tipo;
@@ -142,9 +142,9 @@
         const a = x - DIR[d][0], b = y - DIR[d][1];
         if (inner(plan, a, b) && !water(a, b)) { const n = lengthFrom(a, b, d); if (n && (!best || n > best.largo)) best = { x: a, y: b, d, largo: n }; }
       }
-      return best ? put("muelles", best) : { error: T("asentamiento.un_muelle_va_en_la_orilla") };
+      return best ? put("muelles", best) : { error: T("settlement.a_dock_goes_on_the_shore_tap") };
     }
-    return { error: T("asentamiento.no_se_poner_eso") };
+    return { error: T("settlement.i_dont_know_how_to_place_that") };
   };
   // Moves what `ref` names dx, dy squares (without leaving the plan).
   A.moveObject = function (plan, ref, dx, dy) {
@@ -552,7 +552,7 @@
     const at = (x, y) => (x >= 0 && y >= 0 && x < L && y < L ? row[y][x] : null);
     const de = (cs) => (x, y) => cs.includes(at(x, y));
     const id = "as" + (++svgSeq);
-    let o = '<svg class="as-mapa" viewBox="0 0 ' + W + " " + W + '"' + (op.ancho ? ' width="' + Math.round(op.ancho) + '" height="' + Math.round(op.ancho) + '"' : "") + ' role="img" aria-label="' + escapeText(T("asentamiento.plano_de", { titulo: (op.titulo || T("asentamiento.el_asentamiento")) })) + '">';
+    let o = '<svg class="as-mapa" viewBox="0 0 ' + W + " " + W + '"' + (op.ancho ? ' width="' + Math.round(op.ancho) + '" height="' + Math.round(op.ancho) + '"' : "") + ' role="img" aria-label="' + escapeText(T("settlement.plan_of", { title: (op.titulo || T("settlement.the_settlement")) })) + '">';
     o += "<defs>" + [0, 1].map((d) => '<pattern id="' + id + "c" + d + '" patternUnits="userSpaceOnUse" width="5" height="5"' + (d ? ' patternTransform="rotate(90)"' : "") + '><rect width="5" height="5" fill="' + K.cultivo + '"/><path d="M0 1.5H5" stroke="' + K.cultivo_raya + '" stroke-width="1.4"/></pattern>').join("") + "</defs>";
     o += '<rect width="' + W + '" height="' + W + '" fill="' + K.fondo + '"/>';
     // Soft patches on the grass.
@@ -667,7 +667,7 @@
       const ins = C * 0.12, x0 = e.x * C + ins, y0 = e.y * C + ins, w = e.w * C - 2 * ins, h = e.h * C - 2 * ins;
       const occup = !!(e.destacado && esp[e.espacio]);   // a point of interest takes it
       const roof = occup ? K.ocupado : e.destacado ? K.destacado : K.techo, edge = occup ? K.ocupado_borde : e.destacado ? K.destacado_borde : K.techo_borde;
-      const title = e.destacado ? "<title>" + escapeText(T("asentamiento.espacio", { espacio: e.espacio, x: (esp[e.espacio] || T("asentamiento.libre")) })) + "</title>" : "";
+      const title = e.destacado ? "<title>" + escapeText(T("settlement.space", { space: e.espacio, x: (esp[e.espacio] || T("settlement.free")) })) + "</title>" : "";
       const attr = e.destacado ? ' class="as-destacado' + (occup ? " as-ocupado" : "") + '" data-as-espacio="' + e.espacio + '"' : "";
       // The number of the space, on the taken ones; and a red ring around the one to look at (`op.highlight`).
       const mark = (cx, cy, r) => (occup ? '<text x="' + f(cx) + '" y="' + f(cy) + '" font-size="' + f(Math.min(C * 0.8, r * 1.1)) + '" font-family="Georgia, serif" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="' + K.ocupado_texto + '">' + e.espacio + "</text>" : "") +

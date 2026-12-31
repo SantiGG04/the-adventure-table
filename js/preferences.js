@@ -14,19 +14,19 @@ window.Narrador = Narrador;
   const LIMITS = { decaimiento: { max: 1, decimals: true }, cantidad: { min: 1 } };
 
   function weightError(k, text, unreadable) {
-    if (unreadable) return T("preferencias.eso_no_es_un_numero");
+    if (unreadable) return T("preferences.that_is_not_a_number");
     if (text === "") return "";
     const v = Number(text), o = Object.assign({ min: 0, max: Infinity, decimals: false }, LIMITS[k]);
-    if (!Number.isFinite(v)) return T("preferencias.eso_no_es_un_numero");
-    if (v < o.min || v > o.max) return o.max === Infinity ? T("preferencias.tiene_que_ser_o_mas", { min: o.min }) : T("preferencias.tiene_que_estar_entre_y", { min: o.min, max: o.max });
-    if (!o.decimals && !Number.isInteger(v)) return T("preferencias.tiene_que_ser_un_numero_entero");
+    if (!Number.isFinite(v)) return T("preferences.that_is_not_a_number");
+    if (v < o.min || v > o.max) return o.max === Infinity ? T("preferences.it_has_to_be_or_more", { min: o.min }) : T("preferences.it_has_to_be_between_and", { min: o.min, max: o.max });
+    if (!o.decimals && !Number.isInteger(v)) return T("preferences.it_has_to_be_a_whole_number");
     return "";
   }
 
   function addressError(text) {
     if (text === "") return "";
-    if (!/^https?:\/\//i.test(text)) return T("preferencias.tiene_que_empezar_con_http_o");
-    try { new URL(text); } catch (e) { return T("preferencias.no_es_una_direccion_valida_ejemplo", { direccion: N.query.DEFAULTS.direccion }); }
+    if (!/^https?:\/\//i.test(text)) return T("preferences.it_has_to_start_with_http_or");
+    try { new URL(text); } catch (e) { return T("preferences.that_is_not_a_valid_address_example", { direction: N.query.DEFAULTS.direccion }); }
     return "";
   }
 
@@ -46,7 +46,7 @@ window.Narrador = Narrador;
     if (field === "confirmar") return ready({ confirmar: !!value }, !!value);
     if (field === "marcaNota") {
       // "#" alone was the earlier mark: when the app opens it is changed to "//" (see readPreferences, in app.js).
-      if (text === "#") return { error: T("preferencias.sola_no_se_puede_usar_se") };
+      if (text === "#") return { error: T("preferences.cannot_be_used_on_its_own_it") };
       return ready({ marcaNota: text }, text);
     }
     if (field === "iaActiva") return ready({ ia: con(prefs.ia, "activa", !!value) }, !!value);
@@ -56,7 +56,7 @@ window.Narrador = Narrador;
     }
     if (field === "iaModelo") return ready({ ia: con(prefs.ia, "modelo", text || undefined) }, text || N.query.DEFAULTS.modelo);
     const k = field.replace(/^pp-/, "");
-    if (k === field || !(k in N.hints.WEIGHTS)) throw new Error(T("preferencias.no_existe_la_preferencia", { campo: field }));
+    if (k === field || !(k in N.hints.WEIGHTS)) throw new Error(T("preferences.there_is_no_preference_called", { field }));
     const error = weightError(k, text, unreadable);
     if (error) return { error };
     const v = text === "" ? undefined : Number(text);

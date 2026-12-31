@@ -30,7 +30,7 @@ window.Narrador = Narrador;
 
   U.rollDie = function (text) {
     const d = U.readDie(text);
-    if (!d) throw new Error(T("utiles.dado_invalido", { texto: text }));
+    if (!d) throw new Error(T("utils.invalid_die", { text }));
     let total = 0;
     for (let i = 0; i < d.cantidad; i++) total += U.random(d.sides);
     return total;
@@ -70,7 +70,7 @@ window.Narrador = Narrador;
   // With an expression that is not understood, it throws an error.
   U.rollExpression = function (text) {
     const e = U.readDiceExpression(text);
-    if (!e) throw new Error(T("utiles.tirada_invalida", { texto: text }));
+    if (!e) throw new Error(T("utils.invalid_roll", { text }));
     let total = 0, written = "", detail = "";
     e.terms.forEach((t, i) => {
       const op = i === 0 ? (t.sign < 0 ? "-" : "") : t.sign < 0 ? " - " : " + ";

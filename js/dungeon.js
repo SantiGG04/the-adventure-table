@@ -32,7 +32,7 @@
   M.createNew = function (data, name, placeId) {
     const st = M.state(data);
     const id = "mz" + (st.mapas.reduce((m, x) => Math.max(m, Number(String(x.id).slice(2)) || 0), 0) + 1);
-    const map = { id, nombre: String(name || "").trim() || T("mazmorra.mazmorra", { x: (st.mapas.length + 1) }), cursor: { x: 0, y: 0, d: 2 }, elementos: [], salidas: [], puertas: [], sig: 1, historial: [], tramos: 1 };
+    const map = { id, nombre: String(name || "").trim() || T("dungeon.dungeon", { x: (st.mapas.length + 1) }), cursor: { x: 0, y: 0, d: 2 }, elementos: [], salidas: [], puertas: [], sig: 1, historial: [], tramos: 1 };
     if (placeId) map.lugar = placeId;
     st.mapas.push(map);
     st.actual = id;
@@ -91,7 +91,7 @@
   M.countRooms = function (data, map, seenOnes) {
     return M.levels(data, map).reduce((n, m) => n + m.elementos.filter((e) => e.tipo === "sala" && !(seenOnes && M.isHidden(data, m, e, true))).length, 0);
   };
-  M.levelName = function (n) { return n === 0 ? T("mazmorra.nivel_de_entrada") : T("mazmorra.nivel") + " " + (n > 0 ? "+" + n : "−" + -n); };
+  M.levelName = function (n) { return n === 0 ? T("dungeon.entrance_level") : T("dungeon.level") + " " + (n > 0 ? "+" + n : "−" + -n); };
 
   // Some stairs (or whatever changes level) lead `change` levels up (+) or down (−) from `map`. What
   // follows is drawn on the plan of that level (it is opened if it does not exist; it becomes the current one), starting with
@@ -162,20 +162,20 @@
     const c = map.cursor, occup = occupiedOnes(map), v = DIR[c.d], n = Math.max(0, Math.round(Number(len)) || 0);
     let x = c.x, y = c.y, d = c.d;
     if (n > 0) {
-      for (let i = 0; i < n; i++) if (occup.has(key(c.x + i * v[0], c.y + i * v[1]))) return T("mazmorra.el_pasillo_choca_con_algo_ya");
+      for (let i = 0; i < n; i++) if (occup.has(key(c.x + i * v[0], c.y + i * v[1]))) return T("dungeon.the_corridor_runs_into_something");
       const fx = c.x + (n - 1) * v[0], fy = c.y + (n - 1) * v[1];
       d = side === "izq" ? mod4(c.d + 3) : side === "der" ? mod4(c.d + 1) : c.d;
       x = fx + DIR[d][0]; y = fy + DIR[d][1];
-    } else if (M.beyondStairs(map)) return T("mazmorra.se_acaban_de_cruzar_otras_escaleras");
-    if (occup.has(key(x, y))) return T("mazmorra.ahi_ya_hay_algo_dibujado");
+    } else if (M.beyondStairs(map)) return T("dungeon.it_would_come_right_after_another");
+    if (occup.has(key(x, y))) return T("dungeon.something_is_already_drawn_there");
     // Nor right in front of arrival stairs (e.g. a corridor from elsewhere that ends with stairs there).
     if (map.elementos.some((e) => e.tipo === "escalera" && e.llegada && e.celdas[0][0] + DIR[e.d][0] === x && e.celdas[0][1] + DIR[e.d][1] === y))
-      return T("mazmorra.quedarian_pegadas_a_otras_escaleras");
+      return T("dungeon.it_would_be_right_against_another");
     // Requested by the player (2026-12-11): stairs that go down, up and down again within a few steps make no sense. They do not fit
     // if there are other stairs (outgoing or arrival) at STAIRS_NEAR squares or less, neither here nor on the level they lead to.
     const other = data ? levelPlan(data, map, direction) : null;
-    if (stairsNearby(map, x, y) || (other && stairsNearby(other, x, y))) return T("mazmorra.hay_otras_escaleras_muy_cerca");
-    if (other && !alignedArrival(other, { x, y, d })) return T("mazmorra.en_el_nivel_de_ya_hay", { x: (direction === "sube" ? T("mazmorra.arriba") : T("mazmorra.abajo")) });
+    if (stairsNearby(map, x, y) || (other && stairsNearby(other, x, y))) return T("dungeon.there_is_another_staircase_very_close");
+    if (other && !alignedArrival(other, { x, y, d })) return T("dungeon.on_the_level_there_is_already", { x: (direction === "sube" ? T("dungeon.above") : T("dungeon.below")) });
     return "";
   };
 
@@ -376,7 +376,7 @@
   const WITH_LETTER = ["sala", "pasillo", "escalera"];
   function letterOf(maps, type) {
     const uses = (letters) => maps.some((m) => m.elementos.some((e) => { const i = WITH_LETTER.indexOf(e.tipo); return i >= 0 && new RegExp("^" + letters[i] + "\\d+$").test(String(e.etiqueta || "")); }));
-    return (N.language.everyone("mazmorra.letras").find(uses) || T("mazmorra.letras"))[WITH_LETTER.indexOf(type)];
+    return (N.language.everyone("dungeon.rcs").find(uses) || T("dungeon.rcs"))[WITH_LETTER.indexOf(type)];
   }
 
   // The number after the highest of that type (not the count: the segments of a corridor share a name and in the old plans that
@@ -503,8 +503,8 @@
     for (let i = 0; i < depth; i++) for (let j = 0; j < across; j++) cells.push(pos(i, j));
     if (k > 0) {
       map.elementos.push(corridorSegment(map, { id: map.sig++, tipo: "pasillo", celdas: Array.from({ length: k }, (_, i) => [c.x + i * dv[0], c.y + i * dv[1]]), d0: d, d1: d, superpone: false, auto: true }, null));
-      notices.push(T("mazmorra.se_alejo_m_de_la_puerta", { x: k * 3 }));
-    } else if (!overlaps && j0 !== center) notices.push(T("mazmorra.se_corrio_a_lo_largo_de"));
+      notices.push(T("dungeon.was_moved_m_away_from_the_door", { x: k * 3 }));
+    } else if (!overlaps && j0 !== center) notices.push(T("dungeon.was_shifted_along_the_wall_because"));
     const total = Number(o.salidas) > 0 ? Math.round(Number(o.salidas)) : 0;
     const pending = total > 0 ? total - 1 : 1;
     const ownOnes = new Set(cells.map(([x, y]) => key(x, y)));
@@ -582,7 +582,7 @@
     }
     const el = close(map, corridorSegment(map, { tipo: "pasillo", celdas: cells, d0, d1, superpone: false }, o.etiqueta), freeOnes, comesOut(d1));
     // `choca`: it was cut against something already drawn; on the plan it stays joined to it (when a whole dungeon is generated, it does not fit: it is rerolled).
-    if (shortened) { el.aviso = T("mazmorra.se_acorto_a_m_porque_chocaba", { x: cells.length * 3 }); el.choca = true; }
+    if (shortened) { el.aviso = T("dungeon.was_shortened_to_m_because_it_ran", { x: cells.length * 3 }); el.choca = true; }
     // If it turns or opens a side right against something already drawn, it reaches it: it is joined to it (before, that exit was lost and it was left without an exit).
     for (const n of against) joinWith(map, n, { de: el.id }, occup);
     return el;
@@ -801,11 +801,11 @@
       const d = mod4(Math.round(Number(side)) || 0), v = DIR[d], ox = x + v[0], oy = y + v[1];
       const a = inItem(x, y), b = inItem(ox, oy);
       if (p.tipo === "puerta") {
-        if (!a && !b) return { error: T("mazmorra.toca_el_borde_de_una_sala") };
-        if (a && a === b) return { error: T("mazmorra.ese_borde_esta_dentro_de_una") };
+        if (!a && !b) return { error: T("dungeon.tap_the_edge_of_a_room_or") };
+        if (a && a === b) return { error: T("dungeon.that_edge_is_inside_a_single_room") };
         const same = (q) => (q.x === x && q.y === y && q.d === d) || (q.x === ox && q.y === oy && q.d === mod4(d + 2));
         const ya = map.puertas.find(same);
-        if (ya && !ya.abertura) return { error: T("mazmorra.ahi_ya_hay_una_puerta") };
+        if (ya && !ya.abertura) return { error: T("dungeon.there_is_already_a_door_there") };
         saveStep(map);
         if (ya) { delete ya.abertura; return { puerta: ya }; }
         const q = { x, y, d, manual: true };
@@ -815,15 +815,15 @@
       // Exit: on the inner side, a room or a corridor; on the outer one, a free square.
       let el = a, s = { x: ox, y: oy, d };
       if (!a || b) { el = b; s = { x, y, d: mod4(d + 2) }; }
-      if (!el || !free(s.x, s.y) || el.tipo === "escalera") return { error: T("mazmorra.toca_la_pared_de_una_sala") };
-      if (map.salidas.some((q) => q.x === s.x && q.y === s.y)) return { error: T("mazmorra.ahi_ya_hay_una_salida") };
+      if (!el || !free(s.x, s.y) || el.tipo === "escalera") return { error: T("dungeon.tap_the_wall_of_a_room_or") };
+      if (map.salidas.some((q) => q.x === s.x && q.y === s.y)) return { error: T("dungeon.there_is_already_an_exit_there") };
       saveStep(map);
       const newOne = Object.assign({ id: map.sig++, x: s.x, y: s.y, d: s.d, de: el.id }, p.secreta ? { secreta: true } : {});
       map.salidas.push(newOne);
       map.cursor = { x: newOne.x, y: newOne.y, d: newOne.d };
       return { exit: newOne };
     }
-    if (p.tipo !== "sala" && p.tipo !== "pasillo" && p.tipo !== "escalera") return { error: T("mazmorra.no_se_colocar_eso") };
+    if (p.tipo !== "sala" && p.tipo !== "pasillo" && p.tipo !== "escalera") return { error: T("dungeon.i_dont_know_how_to_place_that") };
     const from = map.salidas.find((q) => q.x === x && q.y === y) || null;
     const before = Object.assign({}, map.cursor);
     const exitBefore = map.salidas.find((q) => q.x === before.x && q.y === before.y);
@@ -861,12 +861,12 @@
         looseOne(el);
       }
     } else if (p.tipo === "pasillo") {
-      if (!from && !free(x, y)) return { error: T("mazmorra.ese_cuadrado_ya_esta_ocupado_toca") };
+      if (!from && !free(x, y)) return { error: T("dungeon.that_square_is_taken_tap_an_empty") };
       const o = Object.assign({ largo: PIECE_LENGTH }, CORRIDOR_SHAPES[p.forma] || {});
       el = withCursor(from ? { x: from.x, y: from.y, d: from.d } : { x, y, d: 1 }, () => corridorFromCursor(map, o));
       if (el && !from) looseOne(el);
     } else {
-      if (!from && !free(x, y)) return { error: T("mazmorra.ese_cuadrado_ya_esta_ocupado_toca") };
+      if (!from && !free(x, y)) return { error: T("dungeon.that_square_is_taken_tap_an_empty") };
       const direction = p.sentido === "sube" || p.sentido === "baja" ? p.sentido : undefined;
       el = withCursor(from ? { x: from.x, y: from.y, d: from.d } : { x, y, d: 1 }, () => M.placeStairs(map, { sentido: direction }, data));
       if (el && p.suelta) el.suelta = true;
@@ -877,7 +877,7 @@
         st.actual = look;
       }
     }
-    if (!el) return { error: T("mazmorra.no_entra_ahi_algo_ya_dibujado") };
+    if (!el) return { error: T("dungeon.it_doesnt_fit_there_something_already") };
     el.manual = true;
     return { el };
   };
@@ -949,13 +949,13 @@
   // They go on top of the plan; they are not part of what is rolled nor of the «Undo» history. Position `x, y` in squares (the center of
   // square (0, 0) is 0.5 / 0.5), in half-square steps. `n`: number within its color (shown when there is more than one of the same color).
   M.COLORS = [
-    { id: "rojo", nombre: T("mazmorra.rojo"), hex: "#d64545" }, { id: "azul", nombre: T("mazmorra.azul"), hex: "#3f7fd6" },
-    { id: "verde", nombre: T("mazmorra.verde"), hex: "#3fa65b" }, { id: "amarillo", nombre: T("mazmorra.amarillo"), hex: "#e0b83a" },
-    { id: "naranja", nombre: T("mazmorra.naranja"), hex: "#e08a3a" }, { id: "violeta", nombre: T("mazmorra.violeta"), hex: "#8e5bc4" },
-    { id: "celeste", nombre: T("mazmorra.celeste"), hex: "#3fb7c4" }, { id: "rosa", nombre: T("mazmorra.rosa"), hex: "#d65ba0" },
-    { id: "blanco", nombre: T("mazmorra.blanco"), hex: "#eeeeee" }, { id: "negro", nombre: T("mazmorra.negro"), hex: "#2a2a2a" },
+    { id: "rojo", nombre: T("dungeon.red"), hex: "#d64545" }, { id: "azul", nombre: T("dungeon.blue"), hex: "#3f7fd6" },
+    { id: "verde", nombre: T("dungeon.green"), hex: "#3fa65b" }, { id: "amarillo", nombre: T("dungeon.yellow"), hex: "#e0b83a" },
+    { id: "naranja", nombre: T("dungeon.orange"), hex: "#e08a3a" }, { id: "violeta", nombre: T("dungeon.violet"), hex: "#8e5bc4" },
+    { id: "celeste", nombre: T("dungeon.light_blue"), hex: "#3fb7c4" }, { id: "rosa", nombre: T("dungeon.pink"), hex: "#d65ba0" },
+    { id: "blanco", nombre: T("dungeon.white"), hex: "#eeeeee" }, { id: "negro", nombre: T("dungeon.black"), hex: "#2a2a2a" },
   ];
-  M.SIZES = [{ id: 1, nombre: T("mazmorra.pequena"), r: 7 }, { id: 2, nombre: T("mazmorra.mediana"), r: 11 }, { id: 3, nombre: T("mazmorra.grande"), r: 29 }, { id: 4, nombre: T("mazmorra.enorme"), r: 45 }];
+  M.SIZES = [{ id: 1, nombre: T("dungeon.small"), r: 7 }, { id: 2, nombre: T("dungeon.medium"), r: 11 }, { id: 3, nombre: T("dungeon.large"), r: 29 }, { id: 4, nombre: T("dungeon.huge"), r: 45 }];
 
   // `origin` ({ x, y } in squares): where it falls; if not given, the origin of the next roll (`map.cursor`). It is also used for
   // other plans with tokens (that of the settlement: `origin` = the square).
@@ -1341,7 +1341,7 @@
     for (const e of errands) {
       e.extra = {};
       for (const [k, v] of Object.entries(e.res)) if (k !== "nombre" && k !== "notas" && def.campos && def.campos[k] && v !== null && v !== undefined && v !== "") e.extra[k] = v;
-      e.item = { id: newId(), nombre: String(e.res.nombre || T("mazmorra.mazmorra_2")).trim(), notas: e.res.notas || "", campos: Object.assign({}, gm.campos, e.extra), cerrado: e.cerrado, escena: scene };
+      e.item = { id: newId(), nombre: String(e.res.nombre || T("dungeon.dungeon_2")).trim(), notas: e.res.notas || "", campos: Object.assign({}, gm.campos, e.extra), cerrado: e.cerrado, escena: scene };
       if (e.batch !== undefined) e.item.generado = e.batch;
       if (e.oldOne) newFrom.set(e.oldOne.id, e.item);
     }

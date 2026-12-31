@@ -20,8 +20,8 @@ window.Narrador = Narrador;
   // ---- Registry ----
 
   function register(data, origin) {
-    if (!U.isObject(data) || !data.id) throw new Error(T("paquetes.el_paquete_no_tiene_id"));
-    if (data.formato !== FORMAT) throw new Error(T("paquetes.el_paquete_usa_el_formato_este", { id: data.id, formato: data.formato, FORMATO: FORMAT }));
+    if (!U.isObject(data) || !data.id) throw new Error(T("packs.the_pack_has_no_id"));
+    if (data.formato !== FORMAT) throw new Error(T("packs.pack_uses_format_this_engine", { id: data.id, format: data.formato, FORMAT }));
     P.available.set(data.id, { datos: data, origen: origin });
   }
 
@@ -38,7 +38,7 @@ window.Narrador = Narrador;
     const loading = (async () => {
       for (const a of files) {
         try { await P.loadScript(base + a); }
-        catch (e) { P.errors.push(T("paquetes.no_se_pudo_cargar_el_paquete", { a })); }
+        catch (e) { P.errors.push(T("packs.could_not_load_pack", { a })); }
       }
     })();
     P.loads.push(loading);
@@ -49,7 +49,7 @@ window.Narrador = Narrador;
       const s = document.createElement("script");
       s.src = url;
       s.onload = () => ok();
-      s.onerror = () => fail(new Error(T("paquetes.no_se_pudo_cargar", { url })));
+      s.onerror = () => fail(new Error(T("packs.could_not_load", { url })));
       document.head.appendChild(s);
     });
   };
@@ -121,7 +121,7 @@ window.Narrador = Narrador;
       try {
         const reg = P.available.get(id);
         if (reg && reg.origen === "app") {
-          if (!U.isObject(editedOnes[id]) || editedOnes[id].formato !== FORMAT) throw new Error(T("paquetes.la_version_propia_de_no_es", { id }));
+          if (!U.isObject(editedOnes[id]) || editedOnes[id].formato !== FORMAT) throw new Error(T("packs.your_version_of_is_not_valid", { id }));
           P.available.set(id, { datos: editedOnes[id], origen: "app", edited: true, original: reg.datos });
         } else if (!reg) {
           register(editedOnes[id], "importado"); // the original is not in this installation: it stays as the player's own pack
@@ -134,8 +134,8 @@ window.Narrador = Narrador;
 
   // Saves the pack as it was left in the editor (it keeps its id). Fails if the browser does not allow saving.
   P.saveEdit = function (data) {
-    if (!U.isObject(data) || !data.id) throw new Error(T("paquetes.el_paquete_no_tiene_id"));
-    if (data.formato !== FORMAT) throw new Error(T("paquetes.el_formato_tiene_que_ser", { FORMATO: FORMAT }));
+    if (!U.isObject(data) || !data.id) throw new Error(T("packs.the_pack_has_no_id"));
+    if (data.formato !== FORMAT) throw new Error(T("packs.the_format_has_to_be", { FORMAT }));
     const copy = U.clone(data);
     const reg = P.available.get(copy.id);
     if (reg && reg.origen === "app") {
@@ -163,8 +163,8 @@ window.Narrador = Narrador;
   };
 
   P.createNew = function (id, name) {
-    if (!P.validId(id)) throw new Error(T("paquetes.el_id_solo_puede_tener_minusculas"));
-    if (P.available.has(id)) throw new Error(T("paquetes.ya_hay_un_paquete_con_el", { id }));
+    if (!P.validId(id)) throw new Error(T("packs.the_id_can_only_have_lowercase_letters"));
+    if (P.available.has(id)) throw new Error(T("packs.there_is_already_a_pack_with_the", { id }));
     return P.saveEdit({
       formato: FORMAT, id, nombre: name || id, nombre_corto: name || id, version: "1.0.0", idioma: N.language.actual, licencia: "", requiere: [],
       opciones: {}, estado: { valores: {}, listas: {} }, tablas: {}, procedimientos: {}, textos: {}, reformulaciones: {}, interprete: { atajos: [] },
@@ -174,12 +174,12 @@ window.Narrador = Narrador;
   // The player's own copy of a pack (from the app, imported or their own) with another id.
   P.duplicate = function (id, newId, name) {
     const reg = P.available.get(id);
-    if (!reg) throw new Error(T("paquetes.no_existe_el_paquete", { id }));
-    if (!P.validId(newId)) throw new Error(T("paquetes.el_id_solo_puede_tener_minusculas_2"));
-    if (P.available.has(newId)) throw new Error(T("paquetes.ya_hay_un_paquete_con_el_2", { idNuevo: newId }));
+    if (!reg) throw new Error(T("packs.there_is_no_pack", { id }));
+    if (!P.validId(newId)) throw new Error(T("packs.the_id_can_only_have_lowercase_letters_2"));
+    if (P.available.has(newId)) throw new Error(T("packs.there_is_already_a_pack_with_the_2", { newId }));
     const copy = U.clone(reg.datos);
     copy.id = newId;
-    copy.nombre = name || T("paquetes.copia", { nombre: (reg.datos.nombre || id) });
+    copy.nombre = name || T("packs.copy", { name: (reg.datos.nombre || id) });
     copy.reemplaza = reg.datos.reemplaza || id;
     return P.saveEdit(copy);
   };
@@ -187,7 +187,7 @@ window.Narrador = Narrador;
   // The file ready to be placed in paquetes/ or imported in another browser.
   P.exportGame = function (id) {
     const reg = P.available.get(id);
-    if (!reg) throw new Error(T("paquetes.no_existe_el_paquete", { id }));
+    if (!reg) throw new Error(T("packs.there_is_no_pack", { id }));
     return "Narrador.paquete(" + JSON.stringify(reg.datos, null, 1) + ");\n";
   };
 
@@ -247,7 +247,7 @@ window.Narrador = Narrador;
     const list = [], missingOnes = [];
     for (const id of ids) {
       const reg = P.available.get(id);
-      if (reg) list.push(reg.datos); else missingOnes.push(T("paquetes.falta_el_paquete", { id }));
+      if (reg) list.push(reg.datos); else missingOnes.push(T("packs.pack_is_missing", { id }));
     }
     const c = P.combineData(list, ids);
     c.avisos.unshift(...missingOnes);
@@ -272,11 +272,11 @@ window.Narrador = Narrador;
       c.paquetes.push(d);
       for (const r of d.requiere || []) {
         // The player's own copy (`reemplaza`) fulfils what the original pack asked for.
-        if (!ids.includes(r) && !list.some((x) => x.reemplaza === r)) c.avisos.push(T("paquetes.requiere_el_paquete_que_no_esta", { id: d.id, r }));
+        if (!ids.includes(r) && !list.some((x) => x.reemplaza === r)) c.avisos.push(T("packs.requires_pack_which_is_not_active", { id: d.id, r }));
       }
       for (const [k, t] of Object.entries(d.tablas || {})) {
         try { c.tablas[k] = normalizeTable(k, t, d.id, c.avisos); }
-        catch (e) { c.avisos.push(T("paquetes.tabla", { k, id: d.id, message: e.message })); }
+        catch (e) { c.avisos.push(T("packs.table", { k, id: d.id, message: e.message })); }
       }
       for (const [k, v] of Object.entries(d.procedimientos || {})) c.procedimientos[k] = Object.assign({ id: k, paquete: d.id }, v);
       // Procedures that run every time a scene ends (wherever the closing comes from). Those of all the packs are added up.
@@ -376,33 +376,33 @@ window.Narrador = Narrador;
     const hasIt = (id) => list.some((x) => x.id === id), isEnglish = c.idioma === "en";
     if (!hasIt("abierta")) {
       list.push({
-        id: "abierta", texto: T("paquetes.pregunta_abierta_elegis_como"), procedimiento: "pregunta_abierta", peso: 2,
+        id: "abierta", texto: T("packs.open_question_you_choose_how"), procedimiento: "pregunta_abierta", peso: 2,
         patrones: [isEnglish ? "^(?:what|which|how|who|whose|whom|where|when|why)(?:'?s)?\\b" : "^(que|cual|cuales|como|cuanto|cuanta|cuantos|cuantas|quien|quienes|donde|adonde|cuando|por que|para que)\\b"],
       });
     }
     if (!hasIt("tabla")) {
       list.push({
-        id: "tabla", texto: T("paquetes.tirar_en_una_tabla_por_nombre"), procedimiento: "{tabla}", peso: 3, oculta: true,
+        id: "tabla", texto: T("packs.roll_on_a_table_by_name"), procedimiento: "{tabla}", peso: 3, oculta: true,
         patrones: [isEnglish ? "^(?:(?:i|we) )?(?:roll|consult)\\b" : "^(tira|tirar|tiro|tirame|consulta|consultar)\\b"],
-        parametros: { tabla: { texto: T("paquetes.tabla_2"), catalogo: true } },
+        parametros: { tabla: { texto: T("packs.table_2"), catalogo: true } },
       });
     }
     if (!c.procedimientos.pregunta_abierta) {
       const offered = list.filter((i) => i.ofrecer_en_abierta && i.procedimiento && !i.shadow).map((i) => ({ id: i.procedimiento, texto: i.texto, aprender: { intencion: i.id } }));
       c.procedimientos.pregunta_abierta = {
-        id: "pregunta_abierta", nombre: T("paquetes.pregunta_abierta"),
+        id: "pregunta_abierta", nombre: T("packs.open_question"),
         pasos: [
           { preguntar: "abierta.como", guardar: "op",
             proponer: { texto: "entrada.texto", cantidad: 3, tablas: { intencion: "tabla", parametro: "tabla" } },
-            otra: { texto: T("paquetes.otra"), ayuda: T("paquetes.elegi_de_la_lista_como_resolverlo"), intencion: "tabla", parametro: "tabla", intenciones: true },
+            otra: { texto: T("packs.another"), ayuda: T("packs.pick_from_the_list_how_to_resolve"), intencion: "tabla", parametro: "tabla", intenciones: true },
             opciones: offered },
           { si: "vacio(op)", entonces: [{ decir: "abierta.reformular", tipo: "ayuda" }] },
           { si: "!vacio(op)", entonces: [{ llamar: "{op}" }] },
         ],
       };
     }
-    if (!c.textos["abierta.como"]) c.textos["abierta.como"] = [T("paquetes.no_estoy_seguro_de_como_responder")];
-    if (!c.textos["abierta.reformular"]) c.textos["abierta.reformular"] = [T("paquetes.proba_reformularla_como_una_pregunta_de")];
+    if (!c.textos["abierta.como"]) c.textos["abierta.como"] = [T("packs.im_not_sure_how_to_answer_this")];
+    if (!c.textos["abierta.reformular"]) c.textos["abierta.reformular"] = [T("packs.try_rewording_it_as_a_yes_or")];
   }
 
   // Field of a list (e.g. the relationship of an NPC). `valores` accepts texts or { id, texto }.
@@ -431,7 +431,7 @@ window.Narrador = Narrador;
   function normalizeSimple(def, die) {
     if (Array.isArray(def.lista)) return def.lista.map((t, i) => ({ id: String(i + 1), texto: t, rango: [i + 1, i + 1] }));
     if (Array.isArray(def.entradas)) return def.entradas.map(normalizeEntry);
-    throw new Error(T("paquetes.le_faltan_entradas_o_lista"));
+    throw new Error(T("packs.it_needs_entradas_or_lista"));
   }
 
   function normalizeAxis(axis) {
@@ -453,41 +453,41 @@ window.Narrador = Narrador;
     for (const e of entries) {
       if (!e.rango) continue;
       for (let n = e.rango[0]; n <= e.rango[1]; n++) {
-        if (usedSoFar.has(n)) notices.push(T("paquetes.el_aparece_en_y_en", { nombre: name, n, get: usedSoFar.get(n), texto: e.texto }));
+        if (usedSoFar.has(n)) notices.push(T("packs.appears_in_and_in", { name, n, get: usedSoFar.get(n), text: e.texto }));
         usedSoFar.set(n, e.texto);
       }
     }
     const missingOnes = [];
     for (let n = ext[0]; n <= ext[1]; n++) if (!usedSoFar.has(n)) missingOnes.push(n);
-    if (missingOnes.length) notices.push(T("paquetes.no_hay_resultado_para", { nombre: name, faltan: missingOnes.slice(0, 10).join(", "), x: (missingOnes.length > 10 ? "…" : "") }));
+    if (missingOnes.length) notices.push(T("packs.there_is_no_result_for", { name, missing: missingOnes.slice(0, 10).join(", "), x: (missingOnes.length > 10 ? "…" : "") }));
   }
 
   // What the result of a table talks about, to interpret it with AI (`tipo_interpretacion`, optional). A new type is
   // added here: the editor offers it and js/query.js sends it.
   P.INTERPRETATION_TYPES = [
-    { id: "persona", texto: T("paquetes.persona") }, { id: "gancho", texto: T("paquetes.gancho") }, { id: "lugar", texto: T("paquetes.lugar") },
-    { id: "objeto", texto: T("paquetes.objeto") }, { id: "conversacion", texto: T("paquetes.conversacion") },
+    { id: "persona", texto: T("packs.person") }, { id: "gancho", texto: T("packs.hook") }, { id: "lugar", texto: T("packs.place") },
+    { id: "objeto", texto: T("packs.object") }, { id: "conversacion", texto: T("packs.conversation") },
   ];
 
   function normalizeTable(id, def, pack, notices) {
     const t = Object.assign({}, def, { id, paquete: pack, nombre: def.nombre || id });
     if (t.tipo_interpretacion && !P.INTERPRETATION_TYPES.some((x) => x.id === t.tipo_interpretacion)) {
-      notices.push(T("paquetes.tabla_el_tipo_de_interpretacion_no", { nombre: t.nombre, paquete: pack, tipo_interpretacion: t.tipo_interpretacion, TIPOS_INTERPRETACION: P.INTERPRETATION_TYPES.map((x) => x.id).join(", ") }));
+      notices.push(T("packs.table_the_interpretation_type_does_not", { name: t.nombre, pack, interpretation_type: t.tipo_interpretacion, INTERPRETATION_TYPES: P.INTERPRETATION_TYPES.map((x) => x.id).join(", ") }));
       delete t.tipo_interpretacion;
     }
     t.dado = def.dado || "d100";
-    if (t.dado !== "pesos" && !U.readDie(t.dado)) throw new Error(T("paquetes.dado_invalido", { dado: t.dado }));
-    const tag = T("paquetes.tabla_3", { nombre: t.nombre, paquete: pack });
+    if (t.dado !== "pesos" && !U.readDie(t.dado)) throw new Error(T("packs.invalid_die", { die: t.dado }));
+    const tag = T("packs.table_3", { name: t.nombre, pack });
 
     if (def.tipo === "simple") {
       t.entradas = normalizeSimple(def, t.dado);
       if (t.dado !== "pesos") reviewCoverage(tag, t.entradas, t.dado, notices);
       return t;
     }
-    if (def.tipo !== "cruzada") throw new Error(T("paquetes.tipo_desconocido", { tipo: def.tipo }));
+    if (def.tipo !== "cruzada") throw new Error(T("packs.unknown_type", { type: def.tipo }));
 
     t.ejes = (def.ejes || []).map(normalizeAxis);
-    if (!t.ejes.length) throw new Error(T("paquetes.una_tabla_cruzada_necesita_ejes"));
+    if (!t.ejes.length) throw new Error(T("packs.a_crossed_table_needs_ejes"));
     t.resultados = (def.resultados || []).map(normalizeEntry);
     t.cellsN = {};
 
@@ -523,7 +523,7 @@ window.Narrador = Narrador;
         reviewCoverage(cellName, entries, t.dado, notices);
         t.cellsN[key] = { modo: "rangos", entradas: entries };
       } else {
-        notices.push(T("paquetes.falta_la_celda", { nombreCelda: cellName }));
+        notices.push(T("packs.the_cell_is_missing", { cellName }));
       }
     }
     return t;
@@ -540,21 +540,21 @@ window.Narrador = Narrador;
   function validateHelp(c) {
     const ay = c.ayuda;
     for (const [id, t] of Object.entries(ay.tutoriales)) {
-      const where = T("paquetes.ayuda_tutorial", { id });
-      if (!Array.isArray(t.pasos) || !t.pasos.length) { c.avisos.push(T("paquetes.no_tiene_pasos", { donde: where })); continue; }
+      const where = T("packs.help_tutorial", { id });
+      if (!Array.isArray(t.pasos) || !t.pasos.length) { c.avisos.push(T("packs.it_has_no_steps", { where })); continue; }
       t.pasos.forEach((p, i) => {
-        const en = T("paquetes.paso", { donde: where, x: (i + 1) });
-        if (!p || (!p.texto && !p.titulo)) c.avisos.push(T("paquetes.no_tiene_texto", { en }));
+        const en = T("packs.step", { where, x: (i + 1) });
+        if (!p || (!p.texto && !p.titulo)) c.avisos.push(T("packs.it_has_no_text", { at: en }));
         const [type, ...rest] = String((p && p.donde) || "").split(":");
         const value = rest.join(":");
-        if (p && p.donde && !WHERE_FIXED.includes(type) && !(WHERE_WITH_VALUE.includes(type) && value)) c.avisos.push(T("paquetes.donde_no_se_entiende", { en, donde: p.donde, DONDE_FIJOS: WHERE_FIXED.concat(WHERE_WITH_VALUE.map((x) => x + ":…")).join(", ") }));
-        if (p && p.donde && type === "seccion" && value && !/^(escena|contexto|conexiones)$/.test(value) && !/^(lista|valores):/.test(value)) c.avisos.push(T("paquetes.la_seccion_tiene_que_ser_lista", { en, valor: value }) + "<id>" + T("paquetes.valores") + "<paquete>" + T("paquetes.escena_contexto_o_conexiones"));
-        if (p && p.donde && type === "seccion" && /^lista:/.test(value) && !c.estado.listas[value.slice(6)]) c.avisos.push(T("paquetes.la_lista_no_existe", { en, valor: value.slice(6) }));
-        if (p && p.donde && type === "atajo" && !c.interprete.atajos.some((a) => a.texto === value)) c.avisos.push(T("paquetes.no_hay_un_atajo_llamado", { en, valor: value }));
+        if (p && p.donde && !WHERE_FIXED.includes(type) && !(WHERE_WITH_VALUE.includes(type) && value)) c.avisos.push(T("packs.donde_is_not_understood", { at: en, where: p.donde, WHERE_FIXED: WHERE_FIXED.concat(WHERE_WITH_VALUE.map((x) => x + ":…")).join(", ") }));
+        if (p && p.donde && type === "seccion" && value && !/^(escena|contexto|conexiones)$/.test(value) && !/^(lista|valores):/.test(value)) c.avisos.push(T("packs.section_has_to_be_lista", { at: en, value }) + "<id>" + T("packs.valores") + "<paquete>" + T("packs.escena_contexto_or_conexiones"));
+        if (p && p.donde && type === "seccion" && /^lista:/.test(value) && !c.estado.listas[value.slice(6)]) c.avisos.push(T("packs.list_does_not_exist", { at: en, value: value.slice(6) }));
+        if (p && p.donde && type === "atajo" && !c.interprete.atajos.some((a) => a.texto === value)) c.avisos.push(T("packs.there_is_no_shortcut_called", { at: en, value }));
         if (p && p.abrir) {
           const [ta, ...ra] = String(p.abrir).split(":");
-          if (!OPEN_FIXED.includes(ta) && !(OPEN_WITH_VALUE.includes(ta) && ra.join(":"))) c.avisos.push(T("paquetes.abrir_no_se_entiende", { en, abrir: p.abrir }));
-          if (OPEN_WITH_VALUE.includes(ta) && ra.length && !c.estado.listas[ra.join(":")]) c.avisos.push(T("paquetes.la_lista_no_existe_2", { en, ra: ra.join(":") }));
+          if (!OPEN_FIXED.includes(ta) && !(OPEN_WITH_VALUE.includes(ta) && ra.join(":"))) c.avisos.push(T("packs.abrir_is_not_understood", { at: en, open: p.abrir }));
+          if (OPEN_WITH_VALUE.includes(ta) && ra.length && !c.estado.listas[ra.join(":")]) c.avisos.push(T("packs.list_does_not_exist_2", { at: en, ra: ra.join(":") }));
         }
       });
     }
@@ -569,23 +569,23 @@ window.Narrador = Narrador;
     };
     find(c.procedimientos);
     ay.sugerencias.forEach((s, i) => {
-      const en = T("paquetes.ayuda_aviso", { x: (i + 1) }) + (s.id ? " ('" + s.id + "')" : "");
+      const en = T("packs.help_tip", { x: (i + 1) }) + (s.id ? " ('" + s.id + "')" : "");
       const w = s.cuando || {};
-      if (!s.texto) c.avisos.push(T("paquetes.no_tiene_texto", { en }));
-      if (!w.procedimiento && !w.intencion && !w.evento) c.avisos.push(T("paquetes.cuando_tiene_que_decir_un_procedimiento", { en }));
-      if (w.procedimiento && !c.procedimientos[w.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe", { en, procedimiento: w.procedimiento }));
-      if (w.intencion && !c.interprete.intenciones.some((x) => x.id === w.intencion)) c.avisos.push(T("paquetes.la_intencion_no_existe", { en, intencion: w.intencion }));
+      if (!s.texto) c.avisos.push(T("packs.it_has_no_text", { at: en }));
+      if (!w.procedimiento && !w.intencion && !w.evento) c.avisos.push(T("packs.cuando_has_to_name_a_procedure_an", { at: en }));
+      if (w.procedimiento && !c.procedimientos[w.procedimiento]) c.avisos.push(T("packs.procedure_does_not_exist", { at: en, procedure: w.procedimiento }));
+      if (w.intencion && !c.interprete.intenciones.some((x) => x.id === w.intencion)) c.avisos.push(T("packs.intent_does_not_exist", { at: en, intent: w.intencion }));
       // If some procedure builds the name of the event with {expressions}, it cannot be known which ones exist: there is no warning.
       const computed = [...owned].some((x) => x.includes("{"));
-      if (w.evento && !HELP_EVENTS.includes(w.evento) && !owned.has(w.evento) && !computed) c.avisos.push(T("paquetes.el_evento_no_existe", { en, evento: w.evento, EVENTOS_AYUDA: HELP_EVENTS.concat([...owned]).join(", ") }));
-      if (s.lista_vacia && !c.estado.listas[s.lista_vacia]) c.avisos.push(T("paquetes.la_lista_no_existe_3", { en, lista_vacia: s.lista_vacia }));
-      if (s.tutorial && !ay.tutoriales[s.tutorial]) c.avisos.push(T("paquetes.el_tutorial_no_existe", { en, tutorial: s.tutorial }));
+      if (w.evento && !HELP_EVENTS.includes(w.evento) && !owned.has(w.evento) && !computed) c.avisos.push(T("packs.event_does_not_exist", { at: en, event: w.evento, HELP_EVENTS: HELP_EVENTS.concat([...owned]).join(", ") }));
+      if (s.lista_vacia && !c.estado.listas[s.lista_vacia]) c.avisos.push(T("packs.list_does_not_exist_3", { at: en, empty_list: s.lista_vacia }));
+      if (s.tutorial && !ay.tutoriales[s.tutorial]) c.avisos.push(T("packs.tutorial_does_not_exist", { at: en, tutorial: s.tutorial }));
       const g = ay.guias[s.paquete];
-      if (s.guia && !(g && (g.secciones || []).some((x) => x && x.id === s.guia))) c.avisos.push(T("paquetes.la_guia_de_su_paquete_no", { en, guia: s.guia }));
+      if (s.guia && !(g && (g.secciones || []).some((x) => x && x.id === s.guia))) c.avisos.push(T("packs.the_guide_of_its_pack_has_no", { at: en, guide: s.guia }));
     });
     for (const [pid, g] of Object.entries(ay.guias)) {
       (g.secciones || []).forEach((s, i) => {
-        if (s && s.tutorial && !ay.tutoriales[s.tutorial]) c.avisos.push(T("paquetes.ayuda_guia_de_seccion_el_tutorial", { pid, x: (i + 1), tutorial: s.tutorial }));
+        if (s && s.tutorial && !ay.tutoriales[s.tutorial]) c.avisos.push(T("packs.help_guide_of_section_tutorial_does", { pid, x: (i + 1), tutorial: s.tutorial }));
       });
     }
   }
@@ -594,29 +594,29 @@ window.Narrador = Narrador;
   function validateHints(c) {
     const list = (x) => (x === undefined || x === null ? [] : [].concat(x).map(String));
     c.interpretacion.guias.forEach((g, i) => {
-      const en = T("paquetes.interpretacion_guia", { x: (i + 1) }) + (g.id ? " ('" + g.id + "')" : "");
+      const en = T("packs.interpretation_guide", { x: (i + 1) }) + (g.id ? " ('" + g.id + "')" : "");
       const w = g.cuando || {};
-      if (!Array.isArray(g.preguntas) || !g.preguntas.length) c.avisos.push(T("paquetes.no_tiene_preguntas", { en }));
-      for (const t of list(w.tabla)) if (!c.tablas[t]) c.avisos.push(T("paquetes.la_tabla_no_existe", { en, t }));
-      for (const l of list(w.lista)) if (!c.estado.listas[l]) c.avisos.push(T("paquetes.la_lista_no_existe_4", { en, l }));
-      for (const x of list(w.intencion)) if (!c.interprete.intenciones.some((y) => y.id === x)) c.avisos.push(T("paquetes.la_intencion_no_existe_2", { en, x }));
+      if (!Array.isArray(g.preguntas) || !g.preguntas.length) c.avisos.push(T("packs.it_has_no_questions", { at: en }));
+      for (const t of list(w.tabla)) if (!c.tablas[t]) c.avisos.push(T("packs.table_does_not_exist", { at: en, t }));
+      for (const l of list(w.lista)) if (!c.estado.listas[l]) c.avisos.push(T("packs.list_does_not_exist_4", { at: en, l }));
+      for (const x of list(w.intencion)) if (!c.interprete.intenciones.some((y) => y.id === x)) c.avisos.push(T("packs.intent_does_not_exist_2", { at: en, x }));
       // The result is looked for among the entries of the named tables (if there is a single way to know it).
       for (const t of list(w.tabla)) {
         const tb = c.tablas[t];
         const ids = tb && Array.isArray(tb.entradas) ? tb.entradas.map((x) => x.id) : tb && Array.isArray(tb.resultados) ? tb.resultados.map((x) => x.id) : null;
-        if (ids) for (const r of list(w.resultado)) if (!ids.includes(r)) c.avisos.push(T("paquetes.la_tabla_no_tiene_un_resultado", { en, t, r }));
+        if (ids) for (const r of list(w.resultado)) if (!ids.includes(r)) c.avisos.push(T("packs.table_has_no_result", { at: en, t, r }));
       }
     });
     const RELATIONS = ["principal", "involucrado", "conexion", "escena"];
     c.interpretacion.ganchos.forEach((g, i) => {
-      const en = T("paquetes.interpretacion_gancho", { x: (i + 1) }) + (g.id ? " ('" + g.id + "')" : "");
+      const en = T("packs.interpretation_hook", { x: (i + 1) }) + (g.id ? " ('" + g.id + "')" : "");
       const w = g.cuando || {};
-      if (!Array.isArray(g.plantillas) || !g.plantillas.length) c.avisos.push(T("paquetes.no_tiene_plantillas", { en }));
-      for (const l of list(w.lista)) if (!c.estado.listas[l]) c.avisos.push(T("paquetes.la_lista_no_existe_4", { en, l }));
-      for (const r of list(w.relacion)) if (!RELATIONS.includes(r)) c.avisos.push(T("paquetes.la_relacion_no_existe", { en, r, RELACIONES: RELATIONS.join(", ") }));
+      if (!Array.isArray(g.plantillas) || !g.plantillas.length) c.avisos.push(T("packs.it_has_no_templates", { at: en }));
+      for (const l of list(w.lista)) if (!c.estado.listas[l]) c.avisos.push(T("packs.list_does_not_exist_4", { at: en, l }));
+      for (const r of list(w.relacion)) if (!RELATIONS.includes(r)) c.avisos.push(T("packs.relation_does_not_exist", { at: en, r, RELATIONS: RELATIONS.join(", ") }));
     });
     for (const t of c.interpretacion.inspiracion) {
-      if (!c.interprete.atajos.some((a) => a.texto === t)) c.avisos.push(T("paquetes.interpretacion_no_hay_un_atajo_llamado", { t }));
+      if (!c.interprete.atajos.some((a) => a.texto === t)) c.avisos.push(T("packs.interpretation_there_is_no_shortcut", { t }));
     }
   }
 
@@ -627,187 +627,187 @@ window.Narrador = Narrador;
     // `principal` of an action (button in orange): true/false or a condition.
     const reviewMain = (a, where) => {
       if (a.principal === undefined || typeof a.principal === "boolean") return;
-      if (typeof a.principal !== "string") { c.avisos.push(T("paquetes.principal_tiene_que_ser_true_false", { donde: where })); return; }
+      if (typeof a.principal !== "string") { c.avisos.push(T("packs.principal_has_to_be_true_false_or", { where })); return; }
       const err = E.validate(a.principal);
-      if (err) c.avisos.push(T("paquetes.la_condicion_principal_no_se_entiende", { donde: where, err }));
+      if (err) c.avisos.push(T("packs.the_principal_condition_is_not", { where, err }));
     };
     for (const [lk, l] of Object.entries(c.estado.listas)) {
       const gen = l.mapa && l.mapa.generador;
       if (gen) {
-        if (!c.procedimientos[gen.procedimiento]) c.avisos.push(T("paquetes.lista_generador_de_mapas_el", { lk, procedimiento: (gen.procedimiento || "") }));
-        if (gen.rio && gen.rio.procedimiento && !c.procedimientos[gen.rio.procedimiento]) c.avisos.push(T("paquetes.lista_generador_de_mapas_el_2", { lk, procedimiento: gen.rio.procedimiento }));
+        if (!c.procedimientos[gen.procedimiento]) c.avisos.push(T("packs.list_map_generator_procedure_does_not", { lk, procedure: (gen.procedimiento || "") }));
+        if (gen.rio && gen.rio.procedimiento && !c.procedimientos[gen.rio.procedimiento]) c.avisos.push(T("packs.list_map_generator_the_river_procedure", { lk, procedure: gen.rio.procedimiento }));
         const vt = ((l.campos || {})[gen.campo_terreno] || {}).valores || [];
-        if (gen.mar && gen.mar.sigue !== undefined && !(typeof gen.mar.sigue === "number" && gen.mar.sigue >= 0 && gen.mar.sigue <= 1)) c.avisos.push(T("paquetes.lista_generador_de_mapas_mar_sigue", { lk }));
-        if (gen.mar && gen.mar.costa && !vt.some((v) => v.id === gen.mar.costa)) c.avisos.push(T("paquetes.lista_generador_de_mapas_la_costa", { lk, costa: gen.mar.costa }));
-        if (!(l.campos || {})[gen.campo_terreno]) c.avisos.push(T("paquetes.lista_generador_de_mapas_el_campo", { lk, campo_terreno: (gen.campo_terreno || "") }));
+        if (gen.mar && gen.mar.sigue !== undefined && !(typeof gen.mar.sigue === "number" && gen.mar.sigue >= 0 && gen.mar.sigue <= 1)) c.avisos.push(T("packs.list_map_generator_mar_sigue_has_to", { lk }));
+        if (gen.mar && gen.mar.costa && !vt.some((v) => v.id === gen.mar.costa)) c.avisos.push(T("packs.list_map_generator_the_coast_is_not", { lk, coast: gen.mar.costa }));
+        if (!(l.campos || {})[gen.campo_terreno]) c.avisos.push(T("packs.list_map_generator_the_terrain_field", { lk, terrain_field: (gen.campo_terreno || "") }));
       }
       // Discovering when traveling and actions on arrival.
       const desc = l.mapa && l.mapa.descubrir;
       if (desc) {
-        for (const k of ["al_llegar", "vecinas"]) if (desc[k] && ["terreno", "todo"].indexOf(desc[k]) < 0) c.avisos.push(T("paquetes.lista_mapa_descubrir_tiene_que_ser", { lk, k }));
+        for (const k of ["al_llegar", "vecinas"]) if (desc[k] && ["terreno", "todo"].indexOf(desc[k]) < 0) c.avisos.push(T("packs.list_map_descubrir_has_to_be_terreno", { lk, k }));
         const ct = desc.campo_terreno || (gen && gen.campo_terreno);
-        if (!ct || !(l.campos || {})[ct]) c.avisos.push(T("paquetes.lista_mapa_descubrir_necesita_un_campo", { lk }));
+        if (!ct || !(l.campos || {})[ct]) c.avisos.push(T("packs.list_map_descubrir_needs_a_terrain", { lk }));
       }
       for (const a of (l.mapa && l.mapa.al_llegar_acciones) || []) {
         if (a.intencion && !a.procedimiento) {
-          if (!(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_la", { lk, texto: (a.texto || ""), intencion: a.intencion }));
-        } else if (!c.procedimientos[a.procedimiento]) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_el", { lk, texto: (a.texto || ""), procedimiento: (a.procedimiento || "") }));
-        if (a.donde !== undefined && !["aqui", "todas"].includes(a.donde)) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_donde", { lk, texto: (a.texto || "") }));
-        if (a.si) { const err = N.expressions.validate(a.si); if (err) c.avisos.push(T("paquetes.lista_mapa_accion_al_llegar_la_2", { lk, texto: (a.texto || ""), err })); }
-        reviewMain(a, T("paquetes.lista_mapa_accion_al_llegar", { lk, texto: (a.texto || "") }));
+          if (!(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(T("packs.list_map_arrival_action_intent_does", { lk, text: (a.texto || ""), intent: a.intencion }));
+        } else if (!c.procedimientos[a.procedimiento]) c.avisos.push(T("packs.list_map_arrival_action_procedure_does", { lk, text: (a.texto || ""), procedure: (a.procedimiento || "") }));
+        if (a.donde !== undefined && !["aqui", "todas"].includes(a.donde)) c.avisos.push(T("packs.list_map_arrival_action_donde_has_to", { lk, text: (a.texto || "") }));
+        if (a.si) { const err = N.expressions.validate(a.si); if (err) c.avisos.push(T("packs.list_map_arrival_action_the_si", { lk, text: (a.texto || ""), err })); }
+        reviewMain(a, T("packs.list_map_arrival_action", { lk, text: (a.texto || "") }));
       }
-      if (l.mapa && U.isObject(l.mapa.mazmorra)) reviewMain(l.mapa.mazmorra, T("paquetes.lista_mapa_mazmorra_entrar_en_la", { lk }));
+      if (l.mapa && U.isObject(l.mapa.mazmorra)) reviewMain(l.mapa.mazmorra, T("packs.list_mapa_mazmorra_enter_the_dungeon", { lk }));
       const gz = l.mapa && U.isObject(l.mapa.mazmorra) && l.mapa.mazmorra.generar;
       if (gz) {
-        const d = T("paquetes.lista_mapa_mazmorra_generar", { lk });
-        if (!U.isObject(gz) || !c.procedimientos[gz.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_2", { d, x: ((gz && gz.procedimiento) || "") }));
-        else for (const [t, pr] of Object.entries(gz.desde || {})) if (!c.procedimientos[pr]) c.avisos.push(T("paquetes.desde_el_procedimiento_no_existe", { d, t, pr }));
-        if (U.isObject(gz) && !Object.keys(gz.desde || {}).length) c.avisos.push(T("paquetes.falta_desde_que_procedimiento_se_corre", { d }));
+        const d = T("packs.list_mapa_mazmorra_generar", { lk });
+        if (!U.isObject(gz) || !c.procedimientos[gz.procedimiento]) c.avisos.push(T("packs.procedure_does_not_exist_2", { d, x: ((gz && gz.procedimiento) || "") }));
+        else for (const [t, pr] of Object.entries(gz.desde || {})) if (!c.procedimientos[pr]) c.avisos.push(T("packs.from_procedure_does_not_exist", { d, t, pr }));
+        if (U.isObject(gz) && !Object.keys(gz.desde || {}).length) c.avisos.push(T("packs.desde_is_missing_which_procedure_runs", { d }));
       }
       const pz = l.mapa && U.isObject(l.mapa.mazmorra) && l.mapa.mazmorra.puntos;
       if (pz) {
-        const d = T("paquetes.lista_mapa_mazmorra_puntos", { lk });
-        if (!U.isObject(pz)) c.avisos.push(T("paquetes.tiene_que_ser_un_objeto", { d }));
+        const d = T("packs.list_mapa_mazmorra_puntos", { lk });
+        if (!U.isObject(pz)) c.avisos.push(T("packs.it_has_to_be_an_object_campos", { d }));
         else {
-          for (const k of Object.keys(U.isObject(pz.campos) ? pz.campos : {})) if (!(l.campos || {})[k]) c.avisos.push(T("paquetes.el_campo_no_existe", { d, k }));
-          if (pz.campos !== undefined && !U.isObject(pz.campos)) c.avisos.push(T("paquetes.campos_tiene_que_ser_un_objeto", { d }));
-          if (pz.dentro && !(l.campos || {})[pz.dentro]) c.avisos.push(T("paquetes.el_campo_dentro_no_existe", { d, dentro: pz.dentro }));
+          for (const k of Object.keys(U.isObject(pz.campos) ? pz.campos : {})) if (!(l.campos || {})[k]) c.avisos.push(T("packs.field_does_not_exist", { d, k }));
+          if (pz.campos !== undefined && !U.isObject(pz.campos)) c.avisos.push(T("packs.campos_has_to_be_an_object_field", { d }));
+          if (pz.dentro && !(l.campos || {})[pz.dentro]) c.avisos.push(T("packs.field_dentro_does_not_exist", { d, inside: pz.dentro }));
         }
       }
       for (const m of (l.mapa && Array.isArray(l.mapa.marcas) ? l.mapa.marcas : [])) {
-        const d = T("paquetes.lista_mapa_marca", { lk, x: ((m && (m.texto || m.icono)) || "") });
-        if (!U.isObject(m) || !m.icono) { c.avisos.push(T("paquetes.falta_icono", { d })); continue; }
-        if (!(l.campos || {})[m.campo]) c.avisos.push(T("paquetes.el_campo_no_existe_2", { d, campo: (m.campo || "") }));
-        if (!Array.isArray(m.valores) || !m.valores.length) c.avisos.push(T("paquetes.falta_valores_una_lista_de_valores", { d }));
+        const d = T("packs.list_map_marker", { lk, x: ((m && (m.texto || m.icono)) || "") });
+        if (!U.isObject(m) || !m.icono) { c.avisos.push(T("packs.icono_is_missing", { d })); continue; }
+        if (!(l.campos || {})[m.campo]) c.avisos.push(T("packs.field_does_not_exist_2", { d, field: (m.campo || "") }));
+        if (!Array.isArray(m.valores) || !m.valores.length) c.avisos.push(T("packs.valores_is_missing_a_list_of_values", { d }));
       }
       const gm = l.mapa && l.mapa.generador && l.mapa.generador.mazmorras;
       if (gm) {
-        const d = T("paquetes.lista_mapa_generador_mazmorras", { lk });
-        if (!c.procedimientos[gm.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_3", { d, procedimiento: (gm.procedimiento || "") }));
-        if (gm.entrada && !c.procedimientos[gm.entrada]) c.avisos.push(T("paquetes.el_procedimiento_de_entrada_no_existe", { d, entrada: gm.entrada }));
-        if (!Array.isArray(gm.opciones) || !gm.opciones.length || gm.opciones.some((x) => !U.isObject(x) || typeof x.prob !== "number" || !x.texto)) c.avisos.push(T("paquetes.opciones_tiene_que_ser_una_lista", { d }));
-        if (gm.si) { const err = N.expressions.validate(gm.si); if (err) c.avisos.push(T("paquetes.la_condicion_si_no_se_entiende", { d, err })); }
+        const d = T("packs.list_map_generador_mazmorras", { lk });
+        if (!c.procedimientos[gm.procedimiento]) c.avisos.push(T("packs.procedure_does_not_exist_3", { d, procedure: (gm.procedimiento || "") }));
+        if (gm.entrada && !c.procedimientos[gm.entrada]) c.avisos.push(T("packs.the_entrance_procedure_does_not_exist", { d, entry: gm.entrada }));
+        if (!Array.isArray(gm.opciones) || !gm.opciones.length || gm.opciones.some((x) => !U.isObject(x) || typeof x.prob !== "number" || !x.texto)) c.avisos.push(T("packs.opciones_has_to_be_a_list_of", { d }));
+        if (gm.si) { const err = N.expressions.validate(gm.si); if (err) c.avisos.push(T("packs.the_si_condition_is_not_understood", { d, err })); }
       }
       const gr = l.mapa && l.mapa.guia_rapida;
-      if (gr && !gr.texto) c.avisos.push(T("paquetes.lista_mapa_guia_rapida_necesita_un", { lk }));
+      if (gr && !gr.texto) c.avisos.push(T("packs.list_map_guia_rapida_needs_a_text", { lk }));
       // Capacity (e.g. points of interest by settlement size): the field the maximum comes from and the one that says «inside of» have to exist.
       const cap = l.capacidad;
       if (cap) {
-        if (!(l.campos || {})[cap.campo]) c.avisos.push(T("paquetes.lista_capacidad_el_campo_no_existe", { lk, campo: (cap.campo || "") }));
+        if (!(l.campos || {})[cap.campo]) c.avisos.push(T("packs.list_capacity_field_does_not_exist", { lk, field: (cap.campo || "") }));
         const cd = (l.campos || {})[cap.dentro];
-        if (!cd || cd.tipo !== "lista" || cd.lista !== lk) c.avisos.push(T("paquetes.lista_capacidad_dentro_tiene_que_ser", { lk }));
-        if (!U.isObject(cap.valores) || !Object.keys(cap.valores).length) c.avisos.push(T("paquetes.lista_capacidad_falta_valores_maximo", { lk }));
+        if (!cd || cd.tipo !== "lista" || cd.lista !== lk) c.avisos.push(T("packs.list_capacity_dentro_has_to_be_a", { lk }));
+        if (!U.isObject(cap.valores) || !Object.keys(cap.valores).length) c.avisos.push(T("packs.list_capacity_valores_is_missing_the", { lk }));
         else {
           const ids = (((l.campos || {})[cap.campo] || {}).valores || []).map((v) => v.id);
           for (const [vk, vv] of Object.entries(cap.valores)) {
-            if (ids.length && !ids.includes(vk)) c.avisos.push(T("paquetes.lista_capacidad_no_es_un_valor", { lk, vk, campo: cap.campo }));
-            if (typeof vv !== "number" || vv < 0) c.avisos.push(T("paquetes.lista_capacidad_el_maximo_de_tiene", { lk, vk }));
+            if (ids.length && !ids.includes(vk)) c.avisos.push(T("packs.list_capacity_is_not_a_value_of", { lk, vk, field: cap.campo }));
+            if (typeof vv !== "number" || vv < 0) c.avisos.push(T("packs.list_capacity_the_maximum_of_has_to", { lk, vk }));
           }
         }
       }
       // Fields that depend on others (`mostrar`, `inferir`, `orden`): everything they name has to exist.
       const exists = (ck) => !!(l.campos || {})[ck];
       for (const [ck, m] of Object.entries(l.mostrar || {})) {
-        if (!exists(ck)) c.avisos.push(T("paquetes.lista_mostrar_el_campo_no_existe", { lk, ck }));
+        if (!exists(ck)) c.avisos.push(T("packs.list_mostrar_field_does_not_exist", { lk, ck }));
         // A condition `{ "alguna": [ … ] }` is met if any of the ones inside is met.
         for (const cond of [].concat(m || []).flatMap((x) => x && Array.isArray(x.alguna) ? x.alguna : [x])) {
-          if (!exists((cond || {}).campo)) c.avisos.push(T("paquetes.lista_mostrar_depende_del_campo_que", { lk, ck, x: ((cond || {}).campo || "") }));
+          if (!exists((cond || {}).campo)) c.avisos.push(T("packs.list_mostrar_it_depends_on_field_which", { lk, ck, x: ((cond || {}).campo || "") }));
         }
       }
       for (const [ck, rules] of Object.entries(l.inferir || {})) {
-        if (!exists(ck)) c.avisos.push(T("paquetes.lista_inferir_el_campo_no_existe", { lk, ck }));
-        for (const r of rules || []) if (!exists(r.campo)) c.avisos.push(T("paquetes.lista_inferir_usa_el_campo_que", { lk, ck, campo: (r.campo || "") }));
+        if (!exists(ck)) c.avisos.push(T("packs.list_inferir_field_does_not_exist", { lk, ck }));
+        for (const r of rules || []) if (!exists(r.campo)) c.avisos.push(T("packs.list_inferir_it_uses_field_which_does", { lk, ck, field: (r.campo || "") }));
       }
-      if (l.agrupar && !exists(l.agrupar)) c.avisos.push(T("paquetes.lista_agrupar_el_campo_no_existe", { lk, agrupar: l.agrupar }));
+      if (l.agrupar && !exists(l.agrupar)) c.avisos.push(T("packs.list_agrupar_field_does_not_exist", { lk, grouping: l.agrupar }));
       for (const a of [].concat(l.absorbe || [])) {
-        if (!a || !a.lista) c.avisos.push(T("paquetes.lista_absorbe_falta_lista", { lk }));
+        if (!a || !a.lista) c.avisos.push(T("packs.list_absorbe_lista_is_missing", { lk }));
         for (const [ck, ex] of Object.entries((a && a.campos) || {})) {
-          if (!exists(ck)) c.avisos.push(T("paquetes.lista_absorbe_el_campo_no_existe", { lk, lista: a.lista, ck }));
+          if (!exists(ck)) c.avisos.push(T("packs.list_absorbe_field_does_not_exist", { lk, list: a.lista, ck }));
           const err = N.expressions.validate(String(ex));
-          if (err) c.avisos.push(T("paquetes.lista_absorbe_campo_la_expresion_no", { lk, lista: a.lista, ck, err }));
+          if (err) c.avisos.push(T("packs.list_absorbe_field_the_expression_is", { lk, list: a.lista, ck, err }));
         }
       }
       if (l.al_agregar !== undefined) {
         const aa = l.al_agregar;
-        if (!U.isObject(aa) || !c.procedimientos[aa.procedimiento]) c.avisos.push(T("paquetes.lista_el_procedimiento_al_agregar_no", { lk, x: ((aa && aa.procedimiento) || "") }));
-        else if (aa.si) { const err = N.expressions.validate(String(aa.si)); if (err) c.avisos.push(T("paquetes.lista_al_agregar_la_condicion_si", { lk, err })); }
+        if (!U.isObject(aa) || !c.procedimientos[aa.procedimiento]) c.avisos.push(T("packs.list_procedure_al_agregar_does_not", { lk, x: ((aa && aa.procedimiento) || "") }));
+        else if (aa.si) { const err = N.expressions.validate(String(aa.si)); if (err) c.avisos.push(T("packs.list_al_agregar_the_si_condition_is", { lk, err })); }
       }
-      if (typeof l.diario_en_escena === "string") { const err = N.expressions.validate(l.diario_en_escena); if (err) c.avisos.push(T("paquetes.lista_diario_en_escena_la_condicion", { lk, err })); }
+      if (typeof l.diario_en_escena === "string") { const err = N.expressions.validate(l.diario_en_escena); if (err) c.avisos.push(T("packs.list_diario_en_escena_the_condition_is", { lk, err })); }
       // `orden` does not warn: it can name fields of a pack that is not active (e.g. another one's relationship).
       for (const [ck, cd] of Object.entries(l.campos || {})) {
-        if (cd.tipo && !["texto", "lista", "varios", "relaciones", "valores", "barra"].includes(cd.tipo)) c.avisos.push(T("paquetes.lista_campo_el_tipo_no_existe", { lk, ck, tipo: cd.tipo }));
+        if (cd.tipo && !["texto", "lista", "varios", "relaciones", "valores", "barra"].includes(cd.tipo)) c.avisos.push(T("packs.list_field_type_does_not_exist_texto", { lk, ck, type: cd.tipo }));
         if (cd.tipo === "relaciones") {
-          for (const lx of cd.listas || []) if (!c.estado.listas[lx]) c.avisos.push(T("paquetes.lista_campo_apunta_a_la_lista", { lk, ck, lx }));
-          if (!Array.isArray(cd.listas) || !cd.listas.length) c.avisos.push(T("paquetes.lista_campo_un_campo_de_relaciones", { lk, ck }));
+          for (const lx of cd.listas || []) if (!c.estado.listas[lx]) c.avisos.push(T("packs.list_field_it_points_to_list_which", { lk, ck, lx }));
+          if (!Array.isArray(cd.listas) || !cd.listas.length) c.avisos.push(T("packs.list_field_a_relaciones_field_needs", { lk, ck }));
           const nv = (cd.niveles || []).map((v) => v.id);
-          if (!nv.length) c.avisos.push(T("paquetes.lista_campo_un_campo_de_relaciones_2", { lk, ck }));
-          if (cd.defecto && nv.length && !nv.includes(String(cd.defecto))) c.avisos.push(T("paquetes.lista_campo_el_defecto_no_es", { lk, ck, defecto: cd.defecto }));
-          if (cd.panel_con && !(cd.listas || []).includes(cd.panel_con)) c.avisos.push(T("paquetes.lista_campo_panel_con_tiene_que", { lk, ck, panel_con: cd.panel_con }));
+          if (!nv.length) c.avisos.push(T("packs.list_field_a_relaciones_field_needs_2", { lk, ck }));
+          if (cd.defecto && nv.length && !nv.includes(String(cd.defecto))) c.avisos.push(T("packs.list_field_the_default_is_not_one", { lk, ck, default: cd.defecto }));
+          if (cd.panel_con && !(cd.listas || []).includes(cd.panel_con)) c.avisos.push(T("packs.list_field_panel_con_has_to_be", { lk, ck, panel_with: cd.panel_con }));
           for (const j of [].concat(cd.junta || [])) {
-            if (!U.isObject(j) || !j.campo) { c.avisos.push(T("paquetes.lista_campo_junta_falta_campo", { lk, ck })); continue; }
-            if (j.con && !c.estado.listas[j.con]) c.avisos.push(T("paquetes.lista_campo_junta_la_lista_no", { lk, ck, campo: j.campo, con: j.con }));
-            if (!j.con && !j.valor) c.avisos.push(T("paquetes.lista_campo_junta_necesita_con_una", { lk, ck, campo: j.campo }));
-            if (j.valor && nv.length && !nv.includes(String(j.valor))) c.avisos.push(T("paquetes.lista_campo_junta_no_es_uno", { lk, ck, campo: j.campo, valor: j.valor }));
+            if (!U.isObject(j) || !j.campo) { c.avisos.push(T("packs.list_field_junta_campo_is_missing", { lk, ck })); continue; }
+            if (j.con && !c.estado.listas[j.con]) c.avisos.push(T("packs.list_field_junta_list_does_not_exist", { lk, ck, field: j.campo, with: j.con }));
+            if (!j.con && !j.valor) c.avisos.push(T("packs.list_field_junta_it_needs_con_a", { lk, ck, field: j.campo }));
+            if (j.valor && nv.length && !nv.includes(String(j.valor))) c.avisos.push(T("packs.list_field_junta_is_not_one_of", { lk, ck, field: j.campo, value: j.valor }));
           }
         }
         if (cd.tipo === "barra") {
-          if (cd.max_campo && !exists(cd.max_campo)) c.avisos.push(T("paquetes.lista_campo_el_maximo_sale_del", { lk, ck, max_campo: cd.max_campo }));
-          if (cd.rotulo_campo && !exists(cd.rotulo_campo)) c.avisos.push(T("paquetes.lista_campo_el_rotulo_sale_del", { lk, ck, rotulo_campo: cd.rotulo_campo }));
-          if (!cd.max_campo && !(Number(cd.max) > 0)) c.avisos.push(T("paquetes.lista_campo_una_barra_necesita_max", { lk, ck }));
-          if (cd.al_llenarse && !c.procedimientos[cd.al_llenarse]) c.avisos.push(T("paquetes.lista_campo_el_procedimiento_al", { lk, ck, al_llenarse: cd.al_llenarse }));
-          if (cd.al_mover && !c.procedimientos[cd.al_mover.procedimiento]) c.avisos.push(T("paquetes.lista_campo_el_procedimiento_al_mover", { lk, ck, procedimiento: (cd.al_mover.procedimiento || "") }));
+          if (cd.max_campo && !exists(cd.max_campo)) c.avisos.push(T("packs.list_field_the_maximum_comes_from", { lk, ck, max_field: cd.max_campo }));
+          if (cd.rotulo_campo && !exists(cd.rotulo_campo)) c.avisos.push(T("packs.list_field_the_label_comes_from_field", { lk, ck, caption_field: cd.rotulo_campo }));
+          if (!cd.max_campo && !(Number(cd.max) > 0)) c.avisos.push(T("packs.list_field_a_bar_needs_max_a", { lk, ck }));
+          if (cd.al_llenarse && !c.procedimientos[cd.al_llenarse]) c.avisos.push(T("packs.list_field_procedure_al_llenarse_does", { lk, ck, when_full: cd.al_llenarse }));
+          if (cd.al_mover && !c.procedimientos[cd.al_mover.procedimiento]) c.avisos.push(T("packs.list_field_procedure_al_mover_does_not", { lk, ck, procedure: (cd.al_mover.procedimiento || "") }));
         }
-        if (cd.tipo === "varios") for (const lx of cd.listas || []) if (!c.estado.listas[lx]) c.avisos.push(T("paquetes.lista_campo_apunta_a_la_lista", { lk, ck, lx }));
-        if (cd.tipo === "lista" && !c.estado.listas[cd.lista]) c.avisos.push(T("paquetes.lista_campo_apunta_a_la_lista_2", { lk, ck, lista: (cd.lista || "") }));
+        if (cd.tipo === "varios") for (const lx of cd.listas || []) if (!c.estado.listas[lx]) c.avisos.push(T("packs.list_field_it_points_to_list_which", { lk, ck, lx }));
+        if (cd.tipo === "lista" && !c.estado.listas[cd.lista]) c.avisos.push(T("packs.list_field_it_points_to_list_which_2", { lk, ck, list: (cd.lista || "") }));
       }
     }
     // Suggested rolls on the sheets (`acciones` of each list).
     for (const [lk, l] of Object.entries(c.estado.listas)) {
       for (const [i, a] of (l.acciones || []).entries()) {
-        const where = T("paquetes.lista_accion", { lk, x: (i + 1) }) + (a && a.texto ? " (" + N.language.quotes(a.texto) + ")" : "");
-        if (!U.isObject(a) || !a.texto) { c.avisos.push(T("paquetes.falta_texto", { donde: where })); continue; }
-        if (!a.intencion && !a.procedimiento) c.avisos.push(T("paquetes.necesita_intencion_o_procedimiento", { donde: where }));
-        if (a.procedimiento && !/[{]/.test(a.procedimiento) && !c.procedimientos[a.procedimiento] && !c.tablas[a.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_4", { donde: where, procedimiento: a.procedimiento }));
-        if (a.intencion && !(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(T("paquetes.la_intencion_no_existe_3", { donde: where, intencion: a.intencion }));
-        if (a.si) { const err = N.expressions.validate(a.si); if (err) c.avisos.push(T("paquetes.la_condicion_si_no_se_entiende_2", { donde: where, err })); }
+        const where = T("packs.list_action", { lk, x: (i + 1) }) + (a && a.texto ? " (" + N.language.quotes(a.texto) + ")" : "");
+        if (!U.isObject(a) || !a.texto) { c.avisos.push(T("packs.texto_is_missing", { where })); continue; }
+        if (!a.intencion && !a.procedimiento) c.avisos.push(T("packs.it_needs_intencion_or_procedimiento", { where }));
+        if (a.procedimiento && !/[{]/.test(a.procedimiento) && !c.procedimientos[a.procedimiento] && !c.tablas[a.procedimiento]) c.avisos.push(T("packs.procedure_does_not_exist_4", { where, procedure: a.procedimiento }));
+        if (a.intencion && !(c.interprete.intenciones || []).some((x) => x.id === a.intencion)) c.avisos.push(T("packs.intent_does_not_exist_3", { where, intent: a.intencion }));
+        if (a.si) { const err = N.expressions.validate(a.si); if (err) c.avisos.push(T("packs.the_si_condition_is_not_understood_2", { where, err })); }
         reviewMain(a, where);
       }
     }
     const reviewSteps = (steps, where) => {
       for (const p of steps || []) {
-        if (p.tirar && !/[{]/.test(p.tirar) && !c.tablas[p.tirar]) c.avisos.push(T("paquetes.la_tabla_no_existe_2", { donde: where, tirar: p.tirar }));
+        if (p.tirar && !/[{]/.test(p.tirar) && !c.tablas[p.tirar]) c.avisos.push(T("packs.table_does_not_exist_2", { where, roll: p.tirar }));
         // `llamar` also accepts a table (its own procedure is run, e.g. the Words by theme ones).
-        if (p.llamar && !/[{]/.test(p.llamar) && !c.procedimientos[p.llamar] && !c.tablas[p.llamar]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_5", { donde: where, llamar: p.llamar }));
-        if (typeof p.dado === "string" && !/[{]/.test(p.dado) && !U.readDiceExpression(p.dado)) c.avisos.push(T("paquetes.la_tirada_no_se_entiende_ej", { donde: where, dado: p.dado }));
-        if (p.elegir && !c.estado.listas[p.elegir]) c.avisos.push(T("paquetes.la_lista_no_existe_5", { donde: where, elegir: p.elegir }));
-        if (p.elegir && p.filtro !== undefined) { const err = N.expressions.validate(String(p.filtro)); if (err) c.avisos.push(T("paquetes.el_filtro_de_elegir_no_se", { donde: where, err })); }
-        if (p.sugerir && !c.estado.listas[p.sugerir]) c.avisos.push(T("paquetes.la_lista_no_existe_6", { donde: where, sugerir: p.sugerir }));
-        if (p.sugerir_nota && !c.estado.listas[p.sugerir_nota]) c.avisos.push(T("paquetes.la_lista_no_existe_7", { donde: where, sugerir_nota: p.sugerir_nota }));
-        if (p.buscar && !/[{]/.test(p.buscar) && !c.estado.listas[p.buscar]) c.avisos.push(T("paquetes.la_lista_no_existe_8", { donde: where, buscar: p.buscar }));
-        if (p.capacidad && !/[{]/.test(p.capacidad) && !c.estado.listas[p.capacidad]) c.avisos.push(T("paquetes.la_lista_no_existe_9", { donde: where, capacidad: p.capacidad }));
-        if (p.capacidad && !(c.estado.listas[p.capacidad] || {}).capacidad) c.avisos.push(T("paquetes.la_lista_no_declara_capacidad", { donde: where, capacidad: p.capacidad }));
-        if (p.actualizar && !/[{]/.test(p.actualizar) && !c.estado.listas[p.actualizar]) c.avisos.push(T("paquetes.la_lista_no_existe_10", { donde: where, actualizar: p.actualizar }));
+        if (p.llamar && !/[{]/.test(p.llamar) && !c.procedimientos[p.llamar] && !c.tablas[p.llamar]) c.avisos.push(T("packs.procedure_does_not_exist_5", { where, call: p.llamar }));
+        if (typeof p.dado === "string" && !/[{]/.test(p.dado) && !U.readDiceExpression(p.dado)) c.avisos.push(T("packs.the_roll_is_not_understood_e_g", { where, die: p.dado }));
+        if (p.elegir && !c.estado.listas[p.elegir]) c.avisos.push(T("packs.list_does_not_exist_5", { where, choose: p.elegir }));
+        if (p.elegir && p.filtro !== undefined) { const err = N.expressions.validate(String(p.filtro)); if (err) c.avisos.push(T("packs.the_elegir_filter_is_not_understood", { where, err })); }
+        if (p.sugerir && !c.estado.listas[p.sugerir]) c.avisos.push(T("packs.list_does_not_exist_6", { where, suggest: p.sugerir }));
+        if (p.sugerir_nota && !c.estado.listas[p.sugerir_nota]) c.avisos.push(T("packs.list_does_not_exist_7", { where, suggest_note: p.sugerir_nota }));
+        if (p.buscar && !/[{]/.test(p.buscar) && !c.estado.listas[p.buscar]) c.avisos.push(T("packs.list_does_not_exist_8", { where, find: p.buscar }));
+        if (p.capacidad && !/[{]/.test(p.capacidad) && !c.estado.listas[p.capacidad]) c.avisos.push(T("packs.list_does_not_exist_9", { where, capacity: p.capacidad }));
+        if (p.capacidad && !(c.estado.listas[p.capacidad] || {}).capacidad) c.avisos.push(T("packs.list_does_not_declare_capacidad", { where, capacity: p.capacidad }));
+        if (p.actualizar && !/[{]/.test(p.actualizar) && !c.estado.listas[p.actualizar]) c.avisos.push(T("packs.list_does_not_exist_10", { where, update: p.actualizar }));
         if (p.avanzar && !/[{]/.test(p.avanzar)) {
           const la = c.estado.listas[p.avanzar];
-          if (!la) c.avisos.push(T("paquetes.la_lista_no_existe_11", { donde: where, avanzar: p.avanzar }));
-          else if (p.campo && !/[{]/.test(p.campo) ? ((la.campos || {})[p.campo] || {}).tipo !== "barra" : !Object.values(la.campos || {}).some((x) => x.tipo === "barra")) c.avisos.push(T("paquetes.avanzar_necesita_un_campo_barra_en", { donde: where, avanzar: p.avanzar, x: (p.campo ? " " + T("paquetes.el_campo_no_lo_es", { campo: p.campo }) : "") }));
+          if (!la) c.avisos.push(T("packs.list_does_not_exist_11", { where, advance: p.avanzar }));
+          else if (p.campo && !/[{]/.test(p.campo) ? ((la.campos || {})[p.campo] || {}).tipo !== "barra" : !Object.values(la.campos || {}).some((x) => x.tipo === "barra")) c.avisos.push(T("packs.avanzar_needs_a_barra_field_in_list", { where, advance: p.avanzar, x: (p.campo ? " " + T("packs.field_is_not_one", { field: p.campo }) : "") }));
         }
-        if (p.avanzar !== undefined && !p.elemento) c.avisos.push(T("paquetes.avanzar_necesita_elemento", { donde: where }));
+        if (p.avanzar !== undefined && !p.elemento) c.avisos.push(T("packs.avanzar_needs_elemento", { where }));
         // `acciones` of a `sugerir_nota` (e.g. «Write down and advance»): the procedure can belong to another pack (if it is not there, the button does not appear).
         for (const a of p.sugerir_nota !== undefined && Array.isArray(p.acciones) ? p.acciones : []) {
-          if (!U.isObject(a) || !a.procedimiento) { c.avisos.push(T("paquetes.acciones_cada_una_necesita", { donde: where })); continue; }
-          if (a.si !== undefined) { const err = E.validate(String(a.si)); if (err) c.avisos.push(T("paquetes.accion_la_condicion_si_no_se", { donde: where, texto: (a.texto || a.procedimiento), err })); }
+          if (!U.isObject(a) || !a.procedimiento) { c.avisos.push(T("packs.acciones_each_one_needs_procedimiento", { where })); continue; }
+          if (a.si !== undefined) { const err = E.validate(String(a.si)); if (err) c.avisos.push(T("packs.action_the_si_condition_is_not", { where, text: (a.texto || a.procedimiento), err })); }
         }
-        if (p.para_cada && !/[{]/.test(p.para_cada) && !c.estado.listas[p.para_cada]) c.avisos.push(T("paquetes.la_lista_no_existe_12", { donde: where, para_cada: p.para_cada }));
+        if (p.para_cada && !/[{]/.test(p.para_cada) && !c.estado.listas[p.para_cada]) c.avisos.push(T("packs.list_does_not_exist_12", { where, for_each: p.para_cada }));
         for (const b of Array.isArray(p.botones) ? p.botones : []) {
-          if (b && b.para_cada && !/[{]/.test(b.para_cada) && !c.estado.listas[b.para_cada]) c.avisos.push(T("paquetes.botones_la_lista_no_existe", { donde: where, para_cada: b.para_cada }));
-          if (b && b.procedimiento && !/[{]/.test(b.procedimiento) && !c.procedimientos[b.procedimiento] && !c.tablas[b.procedimiento]) c.avisos.push(T("paquetes.botones_el_procedimiento_no_existe", { donde: where, procedimiento: b.procedimiento }));
+          if (b && b.para_cada && !/[{]/.test(b.para_cada) && !c.estado.listas[b.para_cada]) c.avisos.push(T("packs.botones_list_does_not_exist", { where, for_each: b.para_cada }));
+          if (b && b.procedimiento && !/[{]/.test(b.procedimiento) && !c.procedimientos[b.procedimiento] && !c.tablas[b.procedimiento]) c.avisos.push(T("packs.botones_procedure_does_not_exist", { where, procedure: b.procedimiento }));
         }
-        if (p.ubicar && !/[{]/.test(p.ubicar) && !(c.estado.listas[p.ubicar] || {}).mapa) c.avisos.push(T("paquetes.la_lista_no_existe_o_no", { donde: where, ubicar: p.ubicar }));
-        if (p.ubicar !== undefined && !p.de) c.avisos.push(T("paquetes.ubicar_necesita_de_el_elemento_donde", { donde: where }));
-        if (p.buscar && (!!p.subir !== !!p.hasta)) c.avisos.push(T("paquetes.buscar_con_subir_necesita_tambien_hasta", { donde: where }));
+        if (p.ubicar && !/[{]/.test(p.ubicar) && !(c.estado.listas[p.ubicar] || {}).mapa) c.avisos.push(T("packs.list_does_not_exist_or_has_no", { where, locate: p.ubicar }));
+        if (p.ubicar !== undefined && !p.de) c.avisos.push(T("packs.ubicar_needs_de_the_element_where_it", { where }));
+        if (p.buscar && (!!p.subir !== !!p.hasta)) c.avisos.push(T("packs.buscar_with_subir_also_needs_hasta_and", { where }));
         for (const r of p.reformular !== undefined ? p.reglas || [] : []) {
-          if (!c.reformulaciones[r]) c.avisos.push(T("paquetes.la_reformulacion_no_existe", { donde: where, r }));
+          if (!c.reformulaciones[r]) c.avisos.push(T("packs.rewording_rule_does_not_exist", { where, r }));
         }
         const expressions = [p.si, p.valor, p.reformular, p.repetir_si, p.repetir, p.de, p.elemento, p.opciones_de, p.cerrado, p.cuanto, p.filtro];
         if (p.buscar !== undefined && typeof p.id === "string") expressions.push(p.id);
@@ -828,37 +828,37 @@ window.Narrador = Narrador;
         reviewSteps(p.pasos, where);
       }
     };
-    for (const pr of Object.values(c.procedimientos)) reviewSteps(pr.pasos, T("paquetes.procedimiento", { id: pr.id }));
-    for (const id of c.al_cerrar_escena) if (!c.procedimientos[id]) c.avisos.push(T("paquetes.al_cerrar_escena_el_procedimiento_no", { id }));
+    for (const pr of Object.values(c.procedimientos)) reviewSteps(pr.pasos, T("packs.procedure", { id: pr.id }));
+    for (const id of c.al_cerrar_escena) if (!c.procedimientos[id]) c.avisos.push(T("packs.on_closing_a_scene_procedure_does_not", { id }));
     for (const t of Object.values(c.tablas)) {
-      if (t.procedimiento && !c.procedimientos[t.procedimiento]) c.avisos.push(T("paquetes.tabla_el_procedimiento_no_existe", { id: t.id, procedimiento: t.procedimiento }));
+      if (t.procedimiento && !c.procedimientos[t.procedimiento]) c.avisos.push(T("packs.table_procedure_does_not_exist", { id: t.id, procedure: t.procedimiento }));
       for (const pat of t.temas || []) {
-        try { new RegExp(pat); } catch (e) { c.avisos.push(T("paquetes.tabla_tema_invalido", { id: t.id, pat })); }
+        try { new RegExp(pat); } catch (e) { c.avisos.push(T("packs.table_invalid_topic", { id: t.id, pat })); }
       }
-      for (const e of t.entradas || []) reviewSteps(e.luego, T("paquetes.tabla_4", { id: t.id }));
+      for (const e of t.entradas || []) reviewSteps(e.luego, T("packs.table_4", { id: t.id }));
       for (const r of t.resultados || []) {
-        reviewSteps(r.luego, T("paquetes.tabla_4", { id: t.id }));
-        if (r.si) { const err = E.validate(r.si); if (err) c.avisos.push(T("paquetes.tabla_5", { id: t.id, err })); }
+        reviewSteps(r.luego, T("packs.table_4", { id: t.id }));
+        if (r.si) { const err = E.validate(r.si); if (err) c.avisos.push(T("packs.table_5", { id: t.id, err })); }
       }
     }
     for (const rf of Object.values(c.reformulaciones)) {
       for (const r of rf.reglas || []) {
         if (r.de === undefined) continue;
-        try { new RegExp(r.de, "iu"); } catch (e) { c.avisos.push(T("paquetes.reformulacion_patron_invalido", { id: rf.id, de: r.de })); }
+        try { new RegExp(r.de, "iu"); } catch (e) { c.avisos.push(T("packs.rewording_rule_invalid_pattern", { id: rf.id, of: r.de })); }
       }
     }
     for (const it of c.interprete.intenciones) {
       for (const pat of it.patrones || []) {
-        try { new RegExp(pat); } catch (e) { c.avisos.push(T("paquetes.intencion_patron_invalido", { id: it.id, pat })); }
+        try { new RegExp(pat); } catch (e) { c.avisos.push(T("packs.intent_invalid_pattern", { id: it.id, pat })); }
       }
     }
     if (c.interprete.fichas) {
       const [t, e] = String(c.interprete.fichas).split(".");
-      if (!c.tablas[t] || !(c.tablas[t].ejes || []).some((x) => x.id === e)) c.avisos.push(T("paquetes.interprete_el_eje_de_las_fichas", { fichas: c.interprete.fichas }));
+      if (!c.tablas[t] || !(c.tablas[t].ejes || []).some((x) => x.id === e)) c.avisos.push(T("packs.interpreter_the_axis_for_the_chips", { sheets: c.interprete.fichas }));
     }
     for (const s of c.interprete.sugerencias) {
-      if (!c.estado.listas[s.lista]) c.avisos.push(T("paquetes.sugerencia_la_lista_no_existe", { lista: s.lista }));
-      try { new RegExp(s.patron, "u"); } catch (e) { c.avisos.push(T("paquetes.sugerencia_patron_invalido", { patron: s.patron })); }
+      if (!c.estado.listas[s.lista]) c.avisos.push(T("packs.suggestion_list_does_not_exist", { list: s.lista }));
+      try { new RegExp(s.patron, "u"); } catch (e) { c.avisos.push(T("packs.suggestion_invalid_pattern", { pattern: s.patron })); }
     }
   }
 

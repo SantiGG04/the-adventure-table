@@ -1,5 +1,5 @@
 // The interface language. The texts are in js/languages/ (one file per language, with the same keys) and the code
-// asks for them by key: T("app.guardar") or T("app.escena", { numero: 3 }).
+// asks for them by key: T("app.save") or T("app.scene", { scene: 3 }).
 //
 // Inside a text, {name} is replaced with that value; {n|one|many} puts the first if n is 1 and the second otherwise;
 // {{ is a literal brace.
@@ -76,7 +76,7 @@ window.Narrador = Narrador;
   L.everyone = (key, data) => L.AVAILABLE.map((x) => L.at(x.id, key, data));
 
   // A name or a phrase between the quotes of that language.
-  L.quotes = (text) => L.t("idioma.comillas", { texto: text });
+  L.quotes = (text) => L.t("language.quoted", { text });
 
   // How decimals and short dates are written. `region`: undefined is the browser's own.
   L.decimal = (n) => (L.actual === "es" ? String(n).replace(".", ",") : String(n));

@@ -15,15 +15,15 @@
   C.MIN_STRENGTH = 1;
   C.MAX_STRENGTH = 5;
   C.DEFAULT_STRENGTH = 3;
-  C.STRENGTH_NAMES = { 1: T("conexiones.muy_debil"), 2: T("conexiones.debil"), 3: T("conexiones.media"), 4: T("conexiones.fuerte"), 5: T("conexiones.muy_fuerte") };
+  C.STRENGTH_NAMES = { 1: T("connections.very_weak"), 2: T("connections.weak"), 3: T("connections.medium"), 4: T("connections.strong"), 5: T("connections.very_strong") };
 
   // Types suggested when creating one by hand (the type is free text) and their color on the map.
   C.TYPES = [
-    { id: "aliado", texto: T("conexiones.aliado"), color: "#2e8b57" },
-    { id: "enemigo", texto: T("conexiones.enemigo"), color: "#c0392b" },
-    { id: "familia", texto: T("conexiones.familia"), color: "#8e5bb5" },
-    { id: "trabajo", texto: T("conexiones.trabajo"), color: "#2874a6" },
-    { id: "otro", texto: T("conexiones.otro"), color: "#7f8c8d" },
+    { id: "aliado", texto: T("connections.ally"), color: "#2e8b57" },
+    { id: "enemigo", texto: T("connections.enemy"), color: "#c0392b" },
+    { id: "familia", texto: T("connections.family"), color: "#8e5bb5" },
+    { id: "trabajo", texto: T("connections.work"), color: "#2874a6" },
+    { id: "otro", texto: T("connections.other"), color: "#7f8c8d" },
   ];
 
   C.limitStrength = function (f) {

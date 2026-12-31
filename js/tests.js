@@ -4273,7 +4273,7 @@
       for (const m of pagina.matchAll(/<script src="(js\/[\w-]+\.js)"/g)) fuentes.push(await (await fetch(m[1])).text());
     } catch (e) { saltar("Claves de texto que usa el código: hay que servir la carpeta"); }
     if (fuentes) {
-      const usadas = new Set(fuentes.flatMap((f) => Array.from(f.matchAll(/(?:\bT\(|idioma\.(?:t|todos)\(|data-t(?:-[\w-]+)?=|idioma\.en\([\w".]+, )"([\w-]+\.[\w.]+)"/g), (m) => m[1])));
+      const usadas = new Set(fuentes.flatMap((f) => Array.from(f.matchAll(/(?:\bT\(|language\.(?:t|everyone)\(|data-t(?:-[\w-]+)?=|language\.at\([\w".]+, )"([\w-]+\.[\w.]+)"/g), (m) => m[1])));
       igual([usadas.size > 1000, [...usadas].filter((k) => !claves.includes(k))], [true, []], "todas las claves que usa el código existen");
     }
 

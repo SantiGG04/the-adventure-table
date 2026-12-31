@@ -57,7 +57,7 @@ window.Narrador = Narrador;
       r.onupgradeneeded = () => { r.result.createObjectStore(TABLE); r.result.createObjectStore(META); };
       r.onsuccess = () => ok(r.result);
       r.onerror = () => fail(r.error);
-      r.onblocked = () => fail(new Error(T("almacen.la_base_de_datos_del_navegador")));
+      r.onblocked = () => fail(new Error(T("storage.the_browser_database_is_being_used_by")));
     });
   }
 
@@ -69,7 +69,7 @@ window.Narrador = Narrador;
       res = fn(t.objectStore(table));
       t.oncomplete = () => ok(res && "result" in res ? res.result : res);
       t.onerror = () => fail(t.error);
-      t.onabort = () => fail(t.error || new Error(T("almacen.no_se_pudo_guardar_en_el")));
+      t.onabort = () => fail(t.error || new Error(T("storage.could_not_save_in_the_browser")));
     });
   }
 
@@ -371,14 +371,14 @@ window.Narrador = Narrador;
         folder = createFolder(dir);
         folderReady = false;
         try { await writeTable(db, META, [["carpeta", dir]]); } catch (e) { /* (in the tests, a fake folder cannot be saved) */ }
-        if (!(await folder.permission(true))) throw new Error(T("almacen.sin_permiso_para_usar_la_carpeta"));
+        if (!(await folder.permission(true))) throw new Error(T("storage.no_permission_to_use_the_folder"));
         return connect();
       },
 
       // Stops using the folder (only if there are no games left in it; its files stay where they are).
       async forgetFolder() {
         await A.ready();
-        if (Object.keys(places).length) throw new Error(T("almacen.todavia_hay_partidas_en_la_carpeta"));
+        if (Object.keys(places).length) throw new Error(T("storage.there_are_still_games_in_the_folder"));
         folder = null; folderReady = false;
         await writeTable(db, META, [["carpeta", undefined]]);
         setError("carpeta", null);
@@ -399,14 +399,14 @@ window.Narrador = Narrador;
       async move(id, target) {
         await A.ready();
         if (A.placeOf(id) === target) return;
-        if (target === "carpeta" && !folderReady) throw new Error(T("almacen.la_carpeta_no_esta_disponible"));
-        if (target === "chrome" && !folderReady) throw new Error(T("almacen.la_carpeta_no_esta_disponible_no"));
+        if (target === "carpeta" && !folderReady) throw new Error(T("storage.the_folder_is_not_available"));
+        if (target === "chrome" && !folderReady) throw new Error(T("storage.the_folder_is_not_available_the_game"));
         const keys = keysOf(id).filter((k) => mem.has(k));
         const copy = new Map(keys.map((k) => [k, mem.get(k)]));
         if (target === "carpeta") {
           for (const k of keys) {
             await folder.write(k, copy.get(k));
-            if ((await folder.read(k)) !== copy.get(k)) throw new Error(T("almacen.no_se_pudo_comprobar_la_copia"));
+            if ((await folder.read(k)) !== copy.get(k)) throw new Error(T("storage.could_not_verify_the_copy_in_the"));
           }
           places[id] = "carpeta";
           await writeTable(db, META, [["lugares", Object.assign({}, places)]]);
@@ -414,7 +414,7 @@ window.Narrador = Narrador;
         } else {
           await writeTable(db, TABLE, keys.map((k) => [k, copy.get(k)]));
           const lap = await readTable(db, TABLE);
-          if (keys.some((k) => lap.get(k) !== copy.get(k))) throw new Error(T("almacen.no_se_pudo_comprobar_la_copia_2"));
+          if (keys.some((k) => lap.get(k) !== copy.get(k))) throw new Error(T("storage.could_not_verify_the_copy_in_the_2"));
           delete places[id];
           await writeTable(db, META, [["lugares", Object.assign({}, places)]]);
           for (const k of keys) await folder.write(k, null);
@@ -492,7 +492,7 @@ window.Narrador = Narrador;
       }
       if (toFolder.length || (data && folder)) {
         try {
-          if (!folderReady) { const e = new Error(T("almacen.falta_el_permiso_para_usar_la")); e.name = "NotAllowedError"; throw e; }
+          if (!folderReady) { const e = new Error(T("storage.permission_to_use_the_folder_is")); e.name = "NotAllowedError"; throw e; }
           for (const k of toFolder) await folder.write(k, mem.has(k) ? mem.get(k) : null);
           if (data) await folder.writeData(dataUpdated, sharedEntries());
           setError("carpeta", null);

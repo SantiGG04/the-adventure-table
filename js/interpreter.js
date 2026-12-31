@@ -11,7 +11,7 @@ window.Narrador = Narrador;
   const U = N.utils;
 
   // Intent that is always available: write in the journal without rolling anything.
-  const NOTE = { id: "nota", texto: T("interprete.nota_sin_tirar"), procedimiento: null, patrones: [], repetible: false };
+  const NOTE = { id: "nota", texto: T("interpreter.note_no_roll"), procedimiento: null, patrones: [], repetible: false };
 
   // Characters that separate a shortcut from the rest of the text.
   const EDGE = "\\s¿?¡!.,;:()";

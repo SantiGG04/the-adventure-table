@@ -65,7 +65,7 @@ window.Narrador = Narrador;
           if (src[j] === "\\" && j + 1 < src.length) { s += src[j + 1]; j += 2; continue; }
           s += src[j]; j++;
         }
-        if (j >= src.length) throw new Error(T("expresiones.texto_sin_cerrar_en", { src }));
+        if (j >= src.length) throw new Error(T("expressions.unclosed_text_in", { src }));
         t.push({ t: "str", v: s });
         i = j + 1; continue;
       }
@@ -78,7 +78,7 @@ window.Narrador = Narrador;
       const two = src.slice(i, i + 2);
       if (["==", "!=", "<=", ">=", "&&", "||"].includes(two)) { t.push({ t: "op", v: two }); i += 2; continue; }
       if ("+-*/%<>!?:.()[],".includes(c)) { t.push({ t: "op", v: c }); i++; continue; }
-      throw new Error(T("expresiones.caracter_inesperado_en", { c, src }));
+      throw new Error(T("expressions.unexpected_character_in", { c, src }));
     }
     t.push({ t: "fin" });
     return t;
@@ -91,7 +91,7 @@ window.Narrador = Narrador;
     const look = () => tk[p];
     const isOp = (v) => tk[p].t === "op" && tk[p].v === v;
     const takeToken = (v) => {
-      if (!isOp(v)) throw new Error(T("expresiones.se_esperaba_en", { v, src }));
+      if (!isOp(v)) throw new Error(T("expressions.expected_in", { v, src }));
       p++;
     };
 
@@ -129,7 +129,7 @@ window.Narrador = Narrador;
         if (isOp(".")) {
           p++;
           const n = look();
-          if (n.t !== "id") throw new Error(T("expresiones.se_esperaba_un_nombre_despues_de", { src }));
+          if (n.t !== "id") throw new Error(T("expressions.expected_a_name_after_in", { src }));
           p++;
           x = { k: "prop", obj: x, nombre: { k: "lit", v: n.v } };
         } else if (isOp("[")) {
@@ -138,7 +138,7 @@ window.Narrador = Narrador;
           takeToken("]");
           x = { k: "prop", obj: x, nombre: i };
         } else if (isOp("(")) {
-          if (x.k !== "var") throw new Error(T("expresiones.solo_se_pueden_llamar_funciones_por", { src }));
+          if (x.k !== "var") throw new Error(T("expressions.functions_can_only_be_called_by_name", { src }));
           p++;
           const args = [];
           if (!isOp(")")) {
@@ -162,11 +162,11 @@ window.Narrador = Narrador;
         return { k: "var", nombre: a.v };
       }
       if (isOp("(")) { p++; const x = expr(); takeToken(")"); return x; }
-      throw new Error(T("expresiones.expresion_incompleta", { src }));
+      throw new Error(T("expressions.incomplete_expression", { src }));
     }
 
     const tree = expr();
-    if (look().t !== "fin") throw new Error(T("expresiones.sobra_texto_en_la_expresion", { src }));
+    if (look().t !== "fin") throw new Error(T("expressions.extra_text_in_the_expression", { src }));
     return tree;
   }
 
@@ -198,7 +198,7 @@ window.Narrador = Narrador;
       case "llamada": {
         // First the usual ones; then those the context brings (e.g. the engine: the ones that look at the game).
         const f = FUNCTIONS[n.nombre] || (ctx && ctx.__functions && ctx.__functions[n.nombre]);
-        if (!f) throw new Error(T("expresiones.funcion_desconocida", { nombre: n.nombre }));
+        if (!f) throw new Error(T("expressions.unknown_function", { name: n.nombre }));
         return f.apply(null, n.args.map((a) => evaluate(a, ctx)));
       }
       case "bin": {
@@ -222,7 +222,7 @@ window.Narrador = Narrador;
         }
       }
     }
-    throw new Error(T("expresiones.nodo_desconocido"));
+    throw new Error(T("expressions.unknown_node"));
   }
 
   // An object with `texto` (e.g. what a roll returns) is shown by its text.

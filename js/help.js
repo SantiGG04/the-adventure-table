@@ -37,15 +37,15 @@ window.Narrador = Narrador;
   // What is seen while the journal is empty. The questions are rolled on click (see `askExample`, in app.js), so
   // they have to be understood on their own, without the app asking for anything else (a test takes care of it).
   A.welcome = {
-    texto: T("ayuda.the_adventure_table_te_ayuda_a"),
-    invites: T("ayuda.proba_con_una_de_estas"),
-    preguntas: [T("ayuda.que_quiere_la_mensajera"), T("ayuda.como_es_la_cripta"), T("ayuda.hay_alguien_en_la_taberna_probable")],
+    texto: T("help.the_adventure_table_helps_you_create"),
+    invites: T("help.try_one_of_these"),
+    preguntas: [T("help.what_does_the_messenger_want"), T("help.what_is_the_crypt_like"), T("help.is_there_anyone_in_the_tavern_likely")],
   };
   // `withQuestions`: false when there is no active pack (there would be nothing to answer them with).
   A.welcomeHtml = function (withQuestions) {
     const b = A.welcome;
     return '<div class="bienvenida"><p>' + esc(b.texto) + "</p>" + (withQuestions ? "<p>" + esc(b.invites) + '</p><div class="bienvenida-preguntas">' +
-      b.preguntas.map((t, i) => '<button type="button" data-bienvenida="' + i + '" title="' + T("ayuda.hacer_esta_pregunta_y_tirar") + '">' + esc(t) + "</button>").join("") + "</div>" : "") + "</div>";
+      b.preguntas.map((t, i) => '<button type="button" data-bienvenida="' + i + '" title="' + T("help.ask_this_question_and_roll") + '">' + esc(t) + "</button>").join("") + "</div>" : "") + "</div>";
   };
 
   // ---------- Text with minimal formatting ----------
@@ -64,7 +64,7 @@ window.Narrador = Narrador;
     if (!c) {
       c = document.createElement("div");
       c.id = "capa-ayuda";
-      c.innerHTML = '<div class="ayuda-avisos" aria-live="polite"></div><div class="ayuda-tarjeta" role="dialog" aria-label="' + T("ayuda.tutorial") + '" hidden></div>';
+      c.innerHTML = '<div class="ayuda-avisos" aria-live="polite"></div><div class="ayuda-tarjeta" role="dialog" aria-label="' + T("help.tutorial") + '" hidden></div>';
     }
     const dlg = document.getElementById("dialogo");
     const target = dlg && dlg.open ? dlg : document.body;
@@ -82,7 +82,7 @@ window.Narrador = Narrador;
     const el = document.createElement("div");
     el.className = "ayuda-aviso" + (o.cls ? " " + o.cls : "");
     if (o.clave) el.dataset.clave = o.clave;
-    el.innerHTML = '<button type="button" class="ayuda-x" data-ayuda-op="cerrar-aviso" aria-label="' + T("ayuda.cerrar") + '">×</button>' + (o.titulo ? '<b class="ayuda-titulo">' + esc(o.titulo) + "</b>" : "") +
+    el.innerHTML = '<button type="button" class="ayuda-x" data-ayuda-op="cerrar-aviso" aria-label="' + T("help.close") + '">×</button>' + (o.titulo ? '<b class="ayuda-titulo">' + esc(o.titulo) + "</b>" : "") +
       '<div class="ayuda-texto">' + o.html + "</div>" + buttons(o.botones || []);
     el.desde = Date.now();
     cont.appendChild(el);
@@ -105,14 +105,14 @@ window.Narrador = Narrador;
     const id = r.join(":");
     if (type === "lista") { const l = c.estado.listas[id]; return l && l.ayuda ? { titulo: l.texto || id, texto: l.ayuda } : null; }
     if (type === "mapa") { const l = c.estado.listas[id]; const t = l && ((l.mapa && l.mapa.ayuda) || l.ayuda); return t ? { titulo: (l.mapa && l.mapa.texto) || l.texto || id, texto: t } : null; }
-    if (type === "mapa-guia") { const l = c.estado.listas[id]; const g = l && l.mapa && l.mapa.guia_rapida; return g && g.texto ? { titulo: g.titulo || g.boton || T("ayuda.como_se_usa"), texto: g.texto } : null; }
-    if (type === "generador") { const l = c.estado.listas[id]; const g = l && l.mapa && l.mapa.generador; return g && g.ayuda ? { titulo: T("ayuda.generar_un_mapa"), texto: g.ayuda } : null; }
+    if (type === "mapa-guia") { const l = c.estado.listas[id]; const g = l && l.mapa && l.mapa.guia_rapida; return g && g.texto ? { titulo: g.titulo || g.boton || T("help.how_it_works"), texto: g.texto } : null; }
+    if (type === "generador") { const l = c.estado.listas[id]; const g = l && l.mapa && l.mapa.generador; return g && g.ayuda ? { titulo: T("help.generate_a_map"), texto: g.ayuda } : null; }
     if (type === "valor") { const v = c.estado.valores[id]; return v && v.ayuda ? { titulo: v.texto || id, texto: v.ayuda } : null; }
     return null;
   };
 
   A.button = function (key) {
-    return A.textOf(key) ? ' <button type="button" class="ayuda-i" data-ayuda-op="nota" data-ayuda-v="' + esc(key) + '" title="' + T("ayuda.que_es_esto") + '" aria-label="' + T("ayuda.ayuda") + '">?</button>' : "";
+    return A.textOf(key) ? ' <button type="button" class="ayuda-i" data-ayuda-op="nota" data-ayuda-v="' + esc(key) + '" title="' + T("help.what_is_this") + '" aria-label="' + T("help.help") + '">?</button>' : "";
   };
 
   A.note = function (key) {
@@ -197,12 +197,12 @@ window.Narrador = Narrador;
         if (layer().querySelector('.ayuda-aviso[data-clave="' + key.replace(/"/g, "") + '"]')) return;
         if (s.una_vez !== false) { p.vistos[key] = true; save(); }
         const bs = [];
-        if (s.ejemplo) bs.push({ texto: T("ayuda.probar", { ejemplo: s.ejemplo }), op: "ejemplo", v: s.ejemplo });
-        if (s.tutorial && cont().tutoriales[s.tutorial]) bs.push({ texto: T("ayuda.ver_el_tutorial"), op: "tutorial", v: s.tutorial });
-        if (s.guia && guideSection(s.paquete, s.guia)) bs.push({ texto: T("ayuda.ver_la_guia"), op: "guia-seccion", v: s.paquete + "|" + s.guia, primary: true });
-        bs.push({ texto: T("ayuda.no_mostrar_mas_avisos"), op: "sin-avisos" });
+        if (s.ejemplo) bs.push({ texto: T("help.try", { example: s.ejemplo }), op: "ejemplo", v: s.ejemplo });
+        if (s.tutorial && cont().tutoriales[s.tutorial]) bs.push({ texto: T("help.see_the_tutorial"), op: "tutorial", v: s.tutorial });
+        if (s.guia && guideSection(s.paquete, s.guia)) bs.push({ texto: T("help.see_the_guide"), op: "guia-seccion", v: s.paquete + "|" + s.guia, primary: true });
+        bs.push({ texto: T("help.stop_showing_tips"), op: "sin-avisos" });
         const game = App().partida;
-        return nonBlockingNotice({ cls: "ayuda-sugerencia", titulo: s.titulo || T("ayuda.para_seguir"), html: A.format(s.texto), botones: bs, clave: key, lasts: NOTICE_DURATION },
+        return nonBlockingNotice({ cls: "ayuda-sugerencia", titulo: s.titulo || T("help.what_next"), html: A.format(s.texto), botones: bs, clave: key, lasts: NOTICE_DURATION },
           () => { if (s.una_vez !== false) { delete p.vistos[key]; save(); } },
           () => App().partida === game && A.event(type, d));   // one per event; if another game was opened, it no longer applies
       }
@@ -224,8 +224,8 @@ window.Narrador = Narrador;
     if (!t) return false;
     p.vistos["ofrecido:" + t.id] = true;
     save();
-    return nonBlockingNotice({ cls: "ayuda-sugerencia", titulo: T("ayuda.tutorial_disponible"), html: A.format("**" + (t.titulo || t.id) + "**" + (t.descripcion ? "\n\n" + t.descripcion : "")),
-      botones: [{ texto: T("ayuda.empezar"), op: "tutorial", v: t.id, primary: true }, { texto: T("ayuda.mas_tarde"), op: "cerrar-aviso" }, { texto: T("ayuda.no_mostrar_mas_avisos"), op: "sin-avisos" }], lasts: NOTICE_DURATION },
+    return nonBlockingNotice({ cls: "ayuda-sugerencia", titulo: T("help.tutorial_available"), html: A.format("**" + (t.titulo || t.id) + "**" + (t.descripcion ? "\n\n" + t.descripcion : "")),
+      botones: [{ texto: T("help.start"), op: "tutorial", v: t.id, primary: true }, { texto: T("help.later"), op: "cerrar-aviso" }, { texto: T("help.stop_showing_tips"), op: "sin-avisos" }], lasts: NOTICE_DURATION },
       () => { delete p.vistos["ofrecido:" + t.id]; save(); }, offerTutorial);
   }
 
@@ -294,11 +294,11 @@ window.Narrador = Narrador;
       }
       const n = tut.t.pasos.length, lastOne = tut.i === n - 1;
       const t = c.querySelector(".ayuda-tarjeta");
-      t.innerHTML = '<div class="ayuda-progreso">' + T("ayuda.paso_de", { titulo: esc(tut.t.titulo || tut.id), x: (tut.i + 1), n }) + "</div>" +
+      t.innerHTML = '<div class="ayuda-progreso">' + T("help.step_of", { title: esc(tut.t.titulo || tut.id), x: (tut.i + 1), n }) + "</div>" +
         (step.titulo ? '<b class="ayuda-titulo">' + esc(step.titulo) + "</b>" : "") + '<div class="ayuda-texto">' + A.format(step.texto) + "</div>" +
-        (step.donde && !el ? '<p class="ayuda-nota-chica">' + T("ayuda.no_encuentro_eso_en_pantalla_ahora") + "</p>" : "") +
-        buttons([{ texto: T("ayuda.anterior"), op: "tut-ant", off: tut.i === 0 }].concat(step.ejemplo ? [{ texto: T("ayuda.probar", { ejemplo: step.ejemplo }), op: "ejemplo", v: step.ejemplo }] : [],
-          [{ texto: lastOne ? T("ayuda.terminar") : T("ayuda.siguiente"), op: "tut-sig", primary: true }, { texto: T("ayuda.salir"), op: "tut-salir" }]));
+        (step.donde && !el ? '<p class="ayuda-nota-chica">' + T("help.i_cant_find_that_on_screen_right") + "</p>" : "") +
+        buttons([{ texto: T("help.previous"), op: "tut-ant", off: tut.i === 0 }].concat(step.ejemplo ? [{ texto: T("help.try", { example: step.ejemplo }), op: "ejemplo", v: step.ejemplo }] : [],
+          [{ texto: lastOne ? T("help.finish") : T("help.next"), op: "tut-sig", primary: true }, { texto: T("help.exit"), op: "tut-salir" }]));
       t.hidden = false;
       // The card goes on the side opposite to the highlighted element, so as not to cover it.
       let below = true;
@@ -360,27 +360,27 @@ window.Narrador = Narrador;
     if (g.intro) h += '<div class="ayuda-texto">' + A.format(g.intro) + "</div>";
     for (const s of g.secciones || []) {
       h += "<section class=\"ayuda-seccion\"" + (s.id ? ' data-seccion="' + esc(s.id) + '"' : "") + ">" + (s.titulo ? "<h4>" + esc(s.titulo) + "</h4>" : "") + '<div class="ayuda-texto">' + A.format(s.texto) + "</div>";
-      if ((s.ejemplos || []).length) h += '<div class="ayuda-ejemplos"><small>' + T("ayuda.para_escribir_un_clic_lo_pone") + "</small>" + s.ejemplos.map((e) => '<button type="button" class="ayuda-ejemplo" data-ayuda-op="ejemplo" data-ayuda-v="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>";
-      if (s.tutorial && ay.tutoriales[s.tutorial]) h += '<p><button type="button" data-ayuda-op="tutorial" data-ayuda-v="' + esc(s.tutorial) + '">' + T("ayuda.tutorial_2", { x: esc(ay.tutoriales[s.tutorial].titulo || s.tutorial) }) + "</button></p>";
+      if ((s.ejemplos || []).length) h += '<div class="ayuda-ejemplos"><small>' + T("help.to_type_a_click_puts_it_in") + "</small>" + s.ejemplos.map((e) => '<button type="button" class="ayuda-ejemplo" data-ayuda-op="ejemplo" data-ayuda-v="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>";
+      if (s.tutorial && ay.tutoriales[s.tutorial]) h += '<p><button type="button" data-ayuda-op="tutorial" data-ayuda-v="' + esc(s.tutorial) + '">' + T("help.tutorial_2", { x: esc(ay.tutoriales[s.tutorial].titulo || s.tutorial) }) + "</button></p>";
       h += "</section>";
     }
     const tuts = Object.values(ay.tutoriales).filter((t) => t.paquete === d.id);
     if (tuts.length) {
-      h += '<section class="ayuda-seccion"><h4>' + T("ayuda.tutoriales") + '</h4><ul class="ayuda-tuts">' + tuts.map((t) => "<li><div><b>" + esc(t.titulo || t.id) + "</b>" + (seenSoFar["tut:" + t.id] ? ' <span class="insignia">' + T("ayuda.hecho") + "</span>" : "") +
-        (t.descripcion ? "<br><small>" + esc(t.descripcion) + "</small>" : "") + '</div><button type="button" class="primario" data-ayuda-op="tutorial" data-ayuda-v="' + esc(t.id) + '">' + (seenSoFar["tut:" + t.id] ? T("ayuda.repetir") : T("ayuda.empezar")) + "</button></li>").join("") + "</ul></section>";
+      h += '<section class="ayuda-seccion"><h4>' + T("help.tutorials") + '</h4><ul class="ayuda-tuts">' + tuts.map((t) => "<li><div><b>" + esc(t.titulo || t.id) + "</b>" + (seenSoFar["tut:" + t.id] ? ' <span class="insignia">' + T("help.done") + "</span>" : "") +
+        (t.descripcion ? "<br><small>" + esc(t.descripcion) + "</small>" : "") + '</div><button type="button" class="primario" data-ayuda-op="tutorial" data-ayuda-v="' + esc(t.id) + '">' + (seenSoFar["tut:" + t.id] ? T("help.repeat") : T("help.start")) + "</button></li>").join("") + "</ul></section>";
     }
     return h + "</details>";
   }
 
   A.dialog = function (openPid) {
     const list = A.packsWithHelp();
-    let h = "<h2>" + T("ayuda.guias_y_tutoriales") + "</h2>";
-    h += '<p class="ayuda-intro">' + T("ayuda.cada_herramienta_paquete_activo_puede") + " " +
-      '<button type="button" data-accion="ayuda">' + T("ayuda.atajos_y_convenciones_del_cuadro_de") + "</button></p>";
-    if (!list.length) h += '<p class="vacio">' + T("ayuda.los_paquetes_activos_no_traen_guias") + "</p>";
+    let h = "<h2>" + T("help.guides_and_tutorials") + "</h2>";
+    h += '<p class="ayuda-intro">' + T("help.each_tool_active_pack_can_bring_its") + " " +
+      '<button type="button" data-accion="ayuda">' + T("help.text_box_shortcuts_and_conventions") + "</button></p>";
+    if (!list.length) h += '<p class="vacio">' + T("help.the_active_packs_have_no_guides_or") + "</p>";
     for (const d of list) h += guideHtml(d, d.id === openPid || (!openPid && list.length === 1));
-    h += "<h3>" + T("ayuda.avisos") + '</h3><label class="ayuda-opcion"><input type="checkbox" data-ayuda-op="avisos"' + (pref().avisos === false ? "" : " checked") + "> " + T("ayuda.mostrar_avisos_de_que_probar_ahora") + "</label>" +
-      '<p><button type="button" data-ayuda-op="reiniciar" title="' + T("ayuda.los_avisos_salen_una_sola_vez") + '">' + T("ayuda.volver_a_mostrar_los_avisos_y") + "</button></p>";
+    h += "<h3>" + T("help.tips") + '</h3><label class="ayuda-opcion"><input type="checkbox" data-ayuda-op="avisos"' + (pref().avisos === false ? "" : " checked") + "> " + T("help.show_what_to_try_now_tips_while") + "</label>" +
+      '<p><button type="button" data-ayuda-op="reiniciar" title="' + T("help.tips_appear_only_once_this_makes_them") + '">' + T("help.show_the_tips_and_tutorials_i_have") + "</button></p>";
     App().openDialog(h);
   };
 
@@ -408,8 +408,8 @@ window.Narrador = Narrador;
         case "nota": A.note(v); break;
         case "tirar": App().launchProcedure(v, b.dataset.ayudaT); break;
         case "cerrar-aviso": { const a = b.closest(".ayuda-aviso"); if (a) a.remove(); break; }
-        case "sin-avisos": { pref().avisos = false; save(); layer().querySelector(".ayuda-avisos").innerHTML = ""; notice({ html: A.format(T("ayuda.listo_no_hay_mas_avisos_los")), lasts: 6000 }); break; }
-        case "reiniciar": { pref().vistos = {}; pref().avisos = true; save(); A.dialog(); notice({ html: A.format(T("ayuda.listo_los_avisos_y_la_oferta")), lasts: 7000 }); break; }
+        case "sin-avisos": { pref().avisos = false; save(); layer().querySelector(".ayuda-avisos").innerHTML = ""; notice({ html: A.format(T("help.done_no_more_tips_you_can_turn")), lasts: 6000 }); break; }
+        case "reiniciar": { pref().vistos = {}; pref().avisos = true; save(); A.dialog(); notice({ html: A.format(T("help.done_the_tips_and_the_first_steps")), lasts: 7000 }); break; }
         case "tut-ant": goToStep(-1); break;
         case "tut-sig": goToStep(1); break;
         case "tut-salir": A.leaveTutorial(false); break;

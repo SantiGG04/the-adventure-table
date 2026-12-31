@@ -26,7 +26,7 @@ window.Narrador = Narrador;
       return new Game({
         formato: FORMAT,
         id: U.newId(),
-        nombre: name || T("partida.partida_sin_nombre"),
+        nombre: name || T("game.untitled_game"),
         creada: now,
         actualizada: now,
         paquetes: packs || [],
@@ -44,7 +44,7 @@ window.Narrador = Narrador;
 
     static fromJson(text) {
       const d = typeof text === "string" ? JSON.parse(text) : text;
-      if (!d || d.formato !== FORMAT || !d.id) throw new Error(T("partida.el_archivo_no_es_una_partida"));
+      if (!d || d.formato !== FORMAT || !d.id) throw new Error(T("game.this_file_is_not_a_the_adventure"));
       for (const k of ["opciones", "valores", "listas"]) d[k] = d[k] || {};
       for (const k of ["escenas", "diario", "preguntas", "paquetes", "contexto"]) d[k] = d[k] || [];
       const p = new Game(d);
@@ -129,7 +129,7 @@ window.Narrador = Narrador;
     // the folder: build the id first, set its place with N.storage.setPlace(id, "carpeta") and pass it here.
     static saveAsNew(text, name, id) {
       const d = JSON.parse(text);
-      if (!d || d.formato !== FORMAT || !d.id) throw new Error(T("partida.no_es_una_partida_de_the"));
+      if (!d || d.formato !== FORMAT || !d.id) throw new Error(T("game.this_is_not_a_the_adventure_table"));
       d.id = id || U.newId();
       d.nombre = name || d.nombre;
       delete d.enPapelera;
@@ -702,7 +702,7 @@ window.Narrador = Narrador;
       if (earlier && earlier.abierta) earlier.abierta = false;
       const e = { numero: (earlier ? earlier.numero : 0) + 1, expectativa: premise || "", tipo: type || "", abierta: true, inicio: new Date().toISOString() };
       this.datos.escenas.push(e);
-      this.annotate({ tipo: "escena", texto: T("partida.escena", { numero: e.numero }) + (e.tipo ? " · " + e.tipo : ""), expectativa: e.expectativa });
+      this.annotate({ tipo: "escena", texto: T("game.scene", { number: e.numero }) + (e.tipo ? " · " + e.tipo : ""), expectativa: e.expectativa });
       this.sceneNote(e.numero, true);
       return e;
     }
@@ -713,7 +713,7 @@ window.Narrador = Narrador;
     sceneNote(number, create) {
       const n = this.contextNotes().find((x) => x.escena === number);
       if (n || !create || !this.datos.escenas.some((s) => s.numero === number)) return n || null;
-      return this.addContext({ titulo: T("partida.escena", { numero: number }), texto: "", escena: number });
+      return this.addContext({ titulo: T("game.scene", { number }), texto: "", escena: number });
     }
 
     // The «> text» notes of a scene (journal entries), without the discarded ones.
@@ -732,11 +732,11 @@ window.Narrador = Narrador;
         const earlier = this.sceneNote(s.numero);
         if (!earlier) {
           const now = new Date().toISOString();
-          this.contextNotes().push({ id: U.newId(), titulo: T("partida.escena", { numero: s.numero }), texto: "", creada: now, actualizada: now, escena: s.numero });
+          this.contextNotes().push({ id: U.newId(), titulo: T("game.scene", { number: s.numero }), texto: "", creada: now, actualizada: now, escena: s.numero });
           continue;
         }
         if (!clean) continue;
-        if (U.normalizeText(earlier.titulo) === U.normalizeText(N.language.at("es", "partida.resumen_de_la_escena", { numero: s.numero }))) { earlier.titulo = T("partida.escena", { numero: s.numero }); cleaned = true; }
+        if (U.normalizeText(earlier.titulo) === U.normalizeText(N.language.at("es", "game.summary_of_scene", { number: s.numero }))) { earlier.titulo = T("game.scene", { number: s.numero }); cleaned = true; }
         const repeatedOnes = new Set(this.sceneNotes(s.numero).map((e) => "• " + String(e.texto || "").trim()));
         const lines = String(earlier.texto || "").split("\n"), remaining = lines.filter((l) => !repeatedOnes.has(l.trim()));
         if (remaining.length !== lines.length) { earlier.texto = remaining.join("\n"); cleaned = true; }

@@ -50,11 +50,11 @@ window.Narrador = Narrador;
 
   function sheetText(f) {
     const parts = Object.values(f.campos).map((c) => cleaned(c.texto + ": " + c.valor));
-    if (f.notas) parts.push(T("consulta.notas", { corto: short(f.notas, C.LIMITS.notas) }));
-    if (f.registro.length) parts.push(T("consulta.ultimos_registros") + " " + short(f.registro.join("; "), C.LIMITS.notas));
+    if (f.notas) parts.push(T("query.notes", { short: short(f.notas, C.LIMITS.notas) }));
+    if (f.registro.length) parts.push(T("query.latest_log_entries") + " " + short(f.registro.join("; "), C.LIMITS.notas));
     const cx = f.conexiones.filter((c) => !c.cerrado);
-    if (cx.length) parts.push(T("consulta.conexiones") + " " + cx.map((c) => c.nombre + (c.tipo ? " (" + c.tipo + ")" : "") + (c.nota ? ", " + short(c.nota, C.LIMITS.pregunta) : "")).join("; "));
-    return phrases([f.nombre + " (" + f.textList + (f.cerrado ? T("consulta.tachado") : "") + ")"].concat(parts));
+    if (cx.length) parts.push(T("query.connections") + " " + cx.map((c) => c.nombre + (c.tipo ? " (" + c.tipo + ")" : "") + (c.nota ? ", " + short(c.nota, C.LIMITS.pregunta) : "")).join("; "));
+    return phrases([f.nombre + " (" + f.textList + (f.cerrado ? T("query.crossed_out") : "") + ")"].concat(parts));
   }
 
   // The whole text of a Context note, with its lines. The one of a scene has no Text: it is its premise and its «> text» notes.
@@ -72,23 +72,23 @@ window.Narrador = Narrador;
     const noteList = game.contextNotes().map((n) => ({ n, texto: wholeText(game, n) })).filter((x) => x.texto);
     let van = noteList.filter((x) => x.n.siempre);
     if (!van.length) van = noteList.filter((x) => !x.n.escena).sort((a, b) => String(a.n.creada || "").localeCompare(String(b.n.creada || ""))).slice(0, 1);
-    return van.map(({ n, texto: text }) => ({ id: n.id, texto: T("consulta.nota", { x: (cleaned(n.titulo) ? " " + N.language.quotes(cleaned(n.titulo)) : ""), texto: text }) }));
+    return van.map(({ n, texto: text }) => ({ id: n.id, texto: T("query.note", { x: (cleaned(n.titulo) ? " " + N.language.quotes(cleaned(n.titulo)) : ""), text }) }));
   }
 
   // From the most important to the least: the general notes and the result, whole; what the Hints place
   // on top (with the full sheet of those involved) and, at the end, the names of the rest that is still open. If it does not fit, the end is cut.
   function contextOf(d, general, outcome, words) {
     const blocks = general.map((g) => g.texto), alreadyThere = new Set(general.map((g) => g.id));
-    if (saysMore(outcome, words)) blocks.push(T("consulta.resultado_completo", { recortar: cropText(outcome, C.LIMITS.resultado) }));
+    if (saysMore(outcome, words)) blocks.push(T("query.full_result", { excerpted: cropText(outcome, C.LIMITS.resultado) }));
     const inv = new Map(d.involucrados.map((f) => [f.lista + ":" + f.id, f]));
     for (const x of d.relevant) {
       if (x.tipo === "nota" && alreadyThere.has(x.id)) continue;
       const f = x.tipo === "elemento" && inv.get(x.lista + ":" + x.id);
       if (f) blocks.push(sheetText(f));
-      else if (x.tipo === "nota") blocks.push(T("consulta.nota_2", { nombre: cleaned(x.nombre), fragmento: cleaned(x.excerpt) }));
+      else if (x.tipo === "nota") blocks.push(T("query.note_2", { name: cleaned(x.nombre), excerpt: cleaned(x.excerpt) }));
       else blocks.push(phrases([x.nombre + " (" + x.textList + ")"].concat(cleaned(x.excerpt) || [])));
     }
-    if (d.otros.length) blocks.push(cropText(T("consulta.tambien_en_la_partida") + " " + d.otros.map((g) => g.textList + ": " + g.names.join(", ")).join("; "), C.LIMITS.otros));
+    if (d.otros.length) blocks.push(cropText(T("query.also_in_the_game") + " " + d.otros.map((g) => g.textList + ": " + g.names.join(", ")).join("; "), C.LIMITS.otros));
     return cropText(blocks.join("\n"), C.LIMITS.contexto);
   }
 
@@ -152,9 +152,9 @@ window.Narrador = Narrador;
         try {
           const r = await N.interpretation.interpret(data, { direccion: options.direccion, modelo: options.modelo, abortSignal: cut.signal });
           text = typeof r === "string" ? r.trim() : "";
-          if (!text) failure = T("consulta.la_ia_no_devolvio_ningun_texto");
+          if (!text) failure = T("query.the_ai_returned_no_text_try_again");
         } catch (err) {
-          failure = (err && err.message) || T("consulta.no_se_pudo_pedir_la_interpretacion");
+          failure = (err && err.message) || T("query.could_not_request_the_interpretation");
         }
         if (myTurn !== turnId) return;
         cut = null;

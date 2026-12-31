@@ -22,7 +22,7 @@ window.Narrador = Narrador;
 
   // Words that do not count when looking for similarities (without accents), in the game's language.
   const STOPS = {};   // language → Set
-  const stops = (id) => STOPS[id] || (STOPS[id] = new Set(N.language.at(id, "pistas.para_como_pero_porque_cuando_donde").split(" ")));
+  const stops = (id) => STOPS[id] || (STOPS[id] = new Set(N.language.at(id, "hints.the_and_for_with_from_into_onto").split(" ")));
 
   // ---------- Words and similarities ----------
 
@@ -114,15 +114,15 @@ window.Narrador = Narrador;
   // something was named (0.8 = the previous one weighs 80 %, the one before 64 %…). `cantidad`: how many pieces of data are shown as «most relevant».
   P.WEIGHTS = { principal: 100, involucrado: 60, conexion: 6, escena: 20, decaimiento: 0.8, palabra: 0, nota: 10, cantidad: 6, ganchos: 4 };
   P.WEIGHT_TEXTS = {
-    principal: T("pistas.involucrado_principal_el_que_sorteo_la"),
-    involucrado: T("pistas.otro_involucrado"),
-    conexion: T("pistas.por_cada_punto_de_intensidad_1"),
-    escena: T("pistas.nombrado_en_el_ultimo_mensaje_de"),
-    decaimiento: T("pistas.cuanto_se_conserva_por_cada_mensaje"),
-    palabra: T("pistas.por_cada_palabra_de_la_tirada"),
-    nota: T("pistas.nota_de_contexto_que_nombra_a"),
-    cantidad: T("pistas.cuantos_datos_mostrar_como_lo_mas"),
-    ganchos: T("pistas.cuantos_ganchos_mostrar_0_ninguno"),
+    principal: T("hints.main_one_involved_the_one_that_caused"),
+    involucrado: T("hints.another_one_involved"),
+    conexion: T("hints.for_each_point_of_intensity_1_to"),
+    escena: T("hints.named_in_the_last_message_of_the"),
+    decaimiento: T("hints.how_much_is_kept_for_each_message"),
+    palabra: T("hints.for_each_word_of_the_roll_that"),
+    nota: T("hints.context_note_that_names_someone"),
+    cantidad: T("hints.how_many_facts_to_show_as_the"),
+    ganchos: T("hints.how_many_hooks_to_show_0_none"),
   };
 
   function weightsOf(o) {
@@ -176,7 +176,7 @@ window.Narrador = Narrador;
         continue;
       }
       for (const [k, def] of Object.entries(content.estado.listas)) {
-        if (def.texto && txt.startsWith(T("pistas.al_azar", { texto: def.texto }))) res.elegidos.push({ lista: k, id: null, nombre: exit });
+        if (def.texto && txt.startsWith(T("hints.at_random", { text: def.texto }))) res.elegidos.push({ lista: k, id: null, nombre: exit });
       }
     }
     return res;
@@ -215,7 +215,7 @@ window.Narrador = Narrador;
   function messageOf(game, x, withContext) {
     if (x.tipo === "escena") {
       const esc = game.datos.escenas.find((s) => s.numero === x.escena);
-      return { id: x.id, tipo: "escena", texto: T("pistas.escena", { escena: x.escena }) + (esc && esc.tipo ? " (" + esc.tipo + ")" : "") + (x.expectativa ? ": " + x.expectativa : "") };
+      return { id: x.id, tipo: "escena", texto: T("hints.scene", { scene: x.escena }) + (esc && esc.tipo ? " (" + esc.tipo + ")" : "") + (x.expectativa ? ": " + x.expectativa : "") };
     }
     // A system notice («Written down in…»): only what the player wrote, if they wrote something. Those from before the
     // `aviso` mark are recognized by how they start.
@@ -235,7 +235,7 @@ window.Narrador = Narrador;
   }
 
   // A message in one line. A roll: «question → result → interpretation» (whatever there is).
-  const messageText = (m) => (m.tipo === "nota" ? T("pistas.nota", { texto: m.texto }) : m.tipo === "jugada" ? [m.texto, m.respuesta, m.significado].filter(Boolean).join(" → ") : m.texto);
+  const messageText = (m) => (m.tipo === "nota" ? T("hints.note", { text: m.texto }) : m.tipo === "jugada" ? [m.texto, m.respuesta, m.significado].filter(Boolean).join(" → ") : m.texto);
 
   // The text of a journal entry as a note: a note, its text; a roll, «question → answer». "" if there is none.
   // For «Move !X with this note / roll?».
@@ -340,7 +340,7 @@ window.Narrador = Narrador;
     }
     const nameFor = (l, id) => { const x = game.list(l).find((y) => y.id === String(id)); return x ? x.nombre : ""; };
     if (def.tipo === "lista" && def.lista) return nameFor(def.lista, value);
-    if (def.tipo === "barra" && N.bar) { const b = N.bar(content, list, el || { campos: { [k]: value } }, k); return T("pistas.de", { valor: b.valor, max: b.max }); }
+    if (def.tipo === "barra" && N.bar) { const b = N.bar(content, list, el || { campos: { [k]: value } }, k); return T("hints.of", { value: b.valor, max: b.max }); }
     if (def.tipo === "varios" && Array.isArray(value)) {
       const names = [];
       for (const id of value) for (const l of def.listas || []) { const n = nameFor(l, id); if (n) { names.push(n); break; } }
@@ -360,7 +360,7 @@ window.Narrador = Narrador;
     if (d.panel_con) {
       const otherOnes = game.activeItems(d.panel_con).filter((x) => !(d.panel_con === list && x.id === el.id));
       if (otherOnes.length === 1) { const n = level(otherOnes[0].id); return { texto: text(n), ids: [n] }; }
-      if (otherOnes.length > 1) return { texto: otherOnes.map((o) => T("pistas.con", { texto: text(level(o.id)), nombre: o.nombre })).join(", "), ids: otherOnes.map((o) => level(o.id)) };
+      if (otherOnes.length > 1) return { texto: otherOnes.map((o) => T("hints.with", { text: text(level(o.id)), name: o.nombre })).join(", "), ids: otherOnes.map((o) => level(o.id)) };
     }
     const groups = new Map();
     for (const [id, n] of Object.entries(rel)) {
@@ -440,20 +440,20 @@ window.Narrador = Narrador;
       const def = content.estado.listas[list] || {};
       const o = inInvolved.has(list + ":" + el.id) ? 0 : 3;
       const ref = { lista: list, id: el.id, nombre: el.nombre };
-      cp.push({ orden: o, etiqueta: T("pistas.nombre_de", { nombre: el.nombre, texto: (def.texto || list) }), texto: el.nombre, ref, isName: true });
+      cp.push({ orden: o, etiqueta: T("hints.name_of", { name: el.nombre, text: (def.texto || list) }), texto: el.nombre, ref, isName: true });
       const itemNotes = N.Game.notesText(el);
-      if (itemNotes) cp.push({ orden: o, etiqueta: T("pistas.notas_de", { nombre: el.nombre }), texto: itemNotes, ref });
-      for (const r of el.registro || []) cp.push({ orden: o, etiqueta: T("pistas.registro_de", { nombre: el.nombre }), texto: r.texto, ref });
+      if (itemNotes) cp.push({ orden: o, etiqueta: T("hints.notes_of", { name: el.nombre }), texto: itemNotes, ref });
+      for (const r of el.registro || []) cp.push({ orden: o, etiqueta: T("hints.log_of", { name: el.nombre }), texto: r.texto, ref });
     }
     for (const n of game.contextNotes()) {
-      cp.push({ orden: 1, etiqueta: T("pistas.contexto", { x: (n.titulo || T("pistas.sin_titulo")) }), texto: (n.titulo ? n.titulo + ". " : "") + game.noteText(n), nota: n.id });
+      cp.push({ orden: 1, etiqueta: T("hints.context", { x: (n.titulo || T("hints.untitled")) }), texto: (n.titulo ? n.titulo + ". " : "") + game.noteText(n), nota: n.id });
     }
     for (const c of (N.connections ? N.connections.manualOnes(game) : [])) {
       if (!c.nota) continue;
       const a = N.connections.item(game, c.a), b = N.connections.item(game, c.b);
-      if (a && b) cp.push({ orden: 2, etiqueta: T("pistas.conexion", { nombre: a.nombre, nombre2: b.nombre }), texto: c.nota });
+      if (a && b) cp.push({ orden: 2, etiqueta: T("hints.connection", { name: a.nombre, name2: b.nombre }), texto: c.nota });
     }
-    for (const m of messages) cp.push({ orden: 4, etiqueta: m.tipo === "nota" ? T("pistas.nota_de_la_escena") : T("pistas.escena_2"), texto: messageText(m), message: m.id });
+    for (const m of messages) cp.push({ orden: 4, etiqueta: m.tipo === "nota" ? T("hints.scene_note") : T("hints.scene_2"), texto: messageText(m), message: m.id });
     return cp;
   }
 
@@ -613,9 +613,9 @@ window.Narrador = Narrador;
       if (!rel.has(k)) rel.set(k, { lista: list, textList: listName(content, list), id, nombre: name, reasons: [] });
       if (!rel.get(k).reasons.includes(reason)) rel.get(k).reasons.push(reason);
     };
-    for (const f of inv) for (const c of f.conexiones) addRel(c.lista, c.id, c.nombre, T("pistas.conectado_con", { nombre: f.nombre }));
-    for (const n of sceneNamed) addRel(n.lista, n.id, n.nombre, T("pistas.nombrado_en_la_escena"));
-    for (const c of crossings) if (c.ref) addRel(c.ref.lista, c.ref.id, c.ref.nombre, T("pistas.coincide_con_las_palabras"));
+    for (const f of inv) for (const c of f.conexiones) addRel(c.lista, c.id, c.nombre, T("hints.connected_to", { name: f.nombre }));
+    for (const n of sceneNamed) addRel(n.lista, n.id, n.nombre, T("hints.named_in_the_scene"));
+    for (const c of crossings) if (c.ref) addRel(c.ref.lista, c.ref.id, c.ref.nombre, T("hints.matches_the_words"));
     const related = Array.from(rel.values());
     const markedOnes = new Set(related.map((r) => itemKey(r.lista, r.id)));
     const otherOnes = [];
@@ -647,24 +647,24 @@ window.Narrador = Narrador;
       return c;
     };
     for (const f of inv) {
-      const c = give(f.lista, f.id, f.nombre, f === main ? W.principal : W.involucrado, f === main ? T("pistas.involucrado_principal") : "involucrado", { cerrado: f.cerrado }, { tipo: f === main ? "principal" : "involucrado" });
+      const c = give(f.lista, f.id, f.nombre, f === main ? W.principal : W.involucrado, f === main ? T("hints.main_one_involved") : "involucrado", { cerrado: f.cerrado }, { tipo: f === main ? "principal" : "involucrado" });
       c.campos = Object.values(f.campos).map((x) => x.texto + ": " + x.valor);
     }
     for (const f of inv) {
       for (const cx of f.conexiones) {
         if (cx.cerrado) continue;
-        give(cx.lista, cx.id, cx.nombre, W.conexion * cx.fuerza, (cx.tipo ? T("pistas.de_2", { tipo: cx.tipo }) + " " : T("pistas.conectado_con_2") + " ") + f.nombre + " (" + cx.fuerza + "/5)", null, { tipo: "conexion", con: f.nombre, withType: cx.tipo || "", fuerza: cx.fuerza });
+        give(cx.lista, cx.id, cx.nombre, W.conexion * cx.fuerza, (cx.tipo ? T("hints.of_2", { type: cx.tipo }) + " " : T("hints.connected_to_2") + " ") + f.nombre + " (" + cx.fuerza + "/5)", null, { tipo: "conexion", con: f.nombre, withType: cx.tipo || "", fuerza: cx.fuerza });
       }
     }
     for (const m of mentions.values()) {
       if (m.cerrado) continue;
       const cap = Math.max(W.escena, W.escena * 1.6);
-      const wasLeft = m.ultimo === 0 ? T("pistas.nombrado_en_el_mensaje_anterior") : T("pistas.nombrado_hace_mensajes", { x: (m.ultimo + 1) });
-      give(m.lista, m.id, m.nombre, Math.min(m.puntos, cap), wasLeft + (m.times > 1 ? " " + T("pistas.veces_en_la_escena", { veces: m.times }) : ""), null, { tipo: "escena", distance: m.ultimo });
+      const wasLeft = m.ultimo === 0 ? T("hints.named_in_the_previous_message") : T("hints.named_messages_ago", { x: (m.ultimo + 1) });
+      give(m.lista, m.id, m.nombre, Math.min(m.puntos, cap), wasLeft + (m.times > 1 ? " " + T("hints.times_in_the_scene", { times: m.times }) : ""), null, { tipo: "escena", distance: m.ultimo });
     }
     for (const c of crossings) {
       if (!c.ref) continue;
-      const x = give(c.ref.lista, c.ref.id, c.ref.nombre, Math.min(c.findings.length, 2) * W.palabra, T("pistas.coincide_con") + " " + c.findings.map((h) => N.language.quotes(h.clave)).join(", "));
+      const x = give(c.ref.lista, c.ref.id, c.ref.nombre, Math.min(c.findings.length, 2) * W.palabra, T("hints.matches") + " " + c.findings.map((h) => N.language.quotes(h.clave)).join(", "));
       if (!x.excerpt && !c.isName) x.excerpt = c.findings[0].excerpt;
     }
     const now = Array.from(cand.values());
@@ -690,17 +690,17 @@ window.Narrador = Narrador;
       const named = P.namedIn(game, content, complete).filter((x) => matter.has(itemKey(x.lista, x.el.id)));
       const hit = withCrossing.get(n.id);
       const namesInvolved = named.filter((x) => alreadyInv.has(itemKey(x.lista, x.el.id)));
-      if (!named.length && !hit) { otherCtx.push({ id: n.id, titulo: n.titulo || T("pistas.sin_titulo") }); continue; }
+      if (!named.length && !hit) { otherCtx.push({ id: n.id, titulo: n.titulo || T("hints.untitled") }); continue; }
       const pts = namesInvolved.length * W.nota + named.length * (W.nota / 2) + (hit ? hit.findings.length * W.palabra : 0);
       const reasons = [];
-      if (namesInvolved.length) reasons.push(T("pistas.nombra_a", { nombraInv: namesInvolved.map((x) => x.el.nombre).join(", ") }));
-      else if (named.length) reasons.push(T("pistas.nombra_a_2", { nombrados: named.map((x) => x.el.nombre).join(", ") }));
-      if (hit) reasons.push(T("pistas.coincide_con") + " " + hit.findings.map((h) => N.language.quotes(h.clave)).join(", "));
+      if (namesInvolved.length) reasons.push(T("hints.names", { namesInvolved: namesInvolved.map((x) => x.el.nombre).join(", ") }));
+      else if (named.length) reasons.push(T("hints.names_2", { named: named.map((x) => x.el.nombre).join(", ") }));
+      if (hit) reasons.push(T("hints.matches") + " " + hit.findings.map((h) => N.language.quotes(h.clave)).join(", "));
       const frag = excerptsOf(game.noteText(n), searchedFor.concat(words.keys.map((c) => c.texto)));
-      ctxRel.push({ id: n.id, titulo: n.titulo || T("pistas.sin_titulo"), texto: game.noteText(n), excerpt: frag, motivo: reasons.join(" · "), score: pts });
+      ctxRel.push({ id: n.id, titulo: n.titulo || T("hints.untitled"), texto: game.noteText(n), excerpt: frag, motivo: reasons.join(" · "), score: pts });
     }
     ctxRel.sort((a, b) => b.score - a.score);
-    for (const n of ctxRel) cand.set("nota:" + n.id, { tipo: "nota", id: n.id, nombre: n.titulo, textList: T("pistas.contexto_2"), score: n.score, reasons: [n.motivo], excerpt: n.excerpt });
+    for (const n of ctxRel) cand.set("nota:" + n.id, { tipo: "nota", id: n.id, nombre: n.titulo, textList: T("hints.context_2"), score: n.score, reasons: [n.motivo], excerpt: n.excerpt });
 
     const everyone = Array.from(cand.values()).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
     const relevant = everyone.slice(0, W.cantidad).map((c) => Object.assign({}, c, { score: Math.round(c.score) }));
@@ -739,56 +739,56 @@ window.Narrador = Narrador;
   P.toText = function (d) {
     const L = [];
     const r = (n, c) => (n ? "" : c);
-    L.push(T("pistas.pistas_para_interpretar"));
+    L.push(T("hints.hints_for_interpreting"));
     L.push("");
-    L.push(T("pistas.lo_que_salio"));
-    if (d.rolled.player) L.push(T("pistas.jugador", { jugador: d.rolled.player }));
-    if (d.rolled.etiqueta) L.push(T("pistas.tirada", { etiqueta: d.rolled.etiqueta }));
-    for (const l of d.rolled.lineas) L.push((l.tipo === "mecanico" ? "· " + T("pistas.dados") + " " : l.tipo === "ayuda" ? "· " + T("pistas.nota_2") + " " : "· ") + l.texto);
-    for (const n of d.rolled.tableNotes) if (!d.rolled.lineas.some((l) => l.texto === n)) L.push("· " + T("pistas.nota_3", { n }));
-    if (d.rolled.palabras.length) L.push(T("pistas.palabras_para_interpretar", { palabras: d.rolled.palabras.join(" / ") }));
-    if (d.rolled.significado) L.push(T("pistas.interpretacion_del_jugador", { significado: d.rolled.significado.replace(/\s+/g, " ") }));
+    L.push(T("hints.what_came_up"));
+    if (d.rolled.player) L.push(T("hints.player", { player: d.rolled.player }));
+    if (d.rolled.etiqueta) L.push(T("hints.roll", { label: d.rolled.etiqueta }));
+    for (const l of d.rolled.lineas) L.push((l.tipo === "mecanico" ? "· " + T("hints.dice") + " " : l.tipo === "ayuda" ? "· " + T("hints.note_2") + " " : "· ") + l.texto);
+    for (const n of d.rolled.tableNotes) if (!d.rolled.lineas.some((l) => l.texto === n)) L.push("· " + T("hints.note_3", { n }));
+    if (d.rolled.palabras.length) L.push(T("hints.words_to_interpret", { words: d.rolled.palabras.join(" / ") }));
+    if (d.rolled.significado) L.push(T("hints.players_interpretation", { meaning: d.rolled.significado.replace(/\s+/g, " ") }));
     L.push("");
-    L.push(T("pistas.lo_mas_relevante_de_mas_a") + r(d.relevant.length, T("pistas.nada_en_particular")));
+    L.push(T("hints.most_relevant_from_most_to_least") + r(d.relevant.length, T("hints.nothing_in_particular")));
     d.relevant.forEach((x, i) => {
       L.push((i + 1) + ". " + x.nombre + " (" + x.textList + ") — " + x.reasons.join("; "));
       if (x.excerpt) L.push("    " + x.excerpt.replace(/\s+/g, " "));
     });
     L.push("");
     if (d.ganchos.length) {
-      L.push(T("pistas.ganchos_puntos_de_partida_no_respuestas"));
+      L.push(T("hints.hooks_starting_points_not_answers"));
       for (const g of d.ganchos) L.push("· " + g.texto);
       L.push("");
     }
-    L.push(T("pistas.involucrados", { r: r(d.involucrados.length, T("pistas.ninguno")) }));
+    L.push(T("hints.involved", { r: r(d.involucrados.length, T("hints.none")) }));
     for (const f of d.involucrados) {
       const cs = Object.values(f.campos).map((c) => c.texto + ": " + c.valor);
-      L.push("· " + f.nombre + " (" + f.textList + (f.cerrado ? T("pistas.tachado") : "") + ")" + (cs.length ? " — " + cs.join("; ") : ""));
-      if (f.notas) L.push("    " + T("pistas.notas", { notas: f.notas.replace(/\s+/g, " ") }));
-      if (f.registro.length) L.push("    " + T("pistas.registro", { x: (f.logTotal > f.registro.length ? " " + T("pistas.ultimas_de", { nRegistro: f.registro.length, registroTotal: f.logTotal }) : "") }) + " " + f.registro.map((x) => x.replace(/\s+/g, " ")).join(" | "));
-      for (const c of f.conexiones) L.push("    " + T("pistas.conexion_intensidad_5", { nombre: c.nombre, listaTexto: c.textList, x: (c.cerrado ? T("pistas.tachado") : ""), x2: (c.tipo ? " · " + c.tipo : ""), fuerza: c.fuerza }) + (c.nota ? " · " + c.nota : ""));
+      L.push("· " + f.nombre + " (" + f.textList + (f.cerrado ? T("hints.crossed_out") : "") + ")" + (cs.length ? " — " + cs.join("; ") : ""));
+      if (f.notas) L.push("    " + T("hints.notes", { notes: f.notas.replace(/\s+/g, " ") }));
+      if (f.registro.length) L.push("    " + T("hints.log", { x: (f.logTotal > f.registro.length ? " " + T("hints.last_of", { nLog: f.registro.length, logTotal: f.logTotal }) : "") }) + " " + f.registro.map((x) => x.replace(/\s+/g, " ")).join(" | "));
+      for (const c of f.conexiones) L.push("    " + T("hints.connection_intensity_5", { name: c.nombre, listText: c.textList, x: (c.cerrado ? T("hints.crossed_out") : ""), x2: (c.tipo ? " · " + c.tipo : ""), strength: c.fuerza }) + (c.nota ? " · " + c.nota : ""));
     }
     L.push("");
-    L.push(T("pistas.escena_mensajes_hasta_aca", { x: (d.escena.numero || T("pistas.sin_escena")), nMensajes: d.escena.messages.length }));
+    L.push(T("hints.scene_messages_so_far", { x: (d.escena.numero || T("hints.no_scene")), nMessages: d.escena.messages.length }));
     for (const m of d.escena.messages) L.push("· " + messageText(m).replace(/\s+/g, " "));
     L.push("");
     if (d.related.length) {
-      L.push(T("pistas.abiertos_relacionados"));
+      L.push(T("hints.related_loose_ends"));
       for (const x of d.related) L.push("· " + x.nombre + " (" + x.textList + ") — " + x.reasons.join(", "));
       L.push("");
     }
-    L.push(T("pistas.contexto_3"));
+    L.push(T("hints.context_3"));
     for (const n of d.contexto.relatedOnes) L.push("· " + n.titulo + " (" + n.motivo + "): " + (n.excerpt || n.texto).replace(/\s+/g, " "));
-    if (d.contexto.others.length) L.push(T("pistas.otras_notas_solo_titulo") + " " + d.contexto.others.map((n) => n.titulo).join(", "));
-    if (!d.contexto.relatedOnes.length && !d.contexto.others.length) L.push(T("pistas.sin_notas"));
+    if (d.contexto.others.length) L.push(T("hints.other_notes_title_only") + " " + d.contexto.others.map((n) => n.titulo).join(", "));
+    if (!d.contexto.relatedOnes.length && !d.contexto.others.length) L.push(T("hints.no_notes"));
     if (d.otros.length) {
       L.push("");
-      L.push(T("pistas.otros_abiertos"));
+      L.push(T("hints.other_loose_ends"));
       for (const g of d.otros) L.push(g.textList + ": " + g.names.join(", "));
     }
     if (d.preguntas.length) {
       L.push("");
-      L.push(T("pistas.preguntas_guia"));
+      L.push(T("hints.guiding_questions"));
       for (const q of d.preguntas) L.push("· " + q);
     }
     return L.join("\n");

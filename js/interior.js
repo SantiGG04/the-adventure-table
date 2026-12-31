@@ -248,7 +248,7 @@
       mp.base = root.id;
       mp.nivel = p.nivel;
       maps[p.nivel] = mp;
-      const tagText = T("mazmorra.letras")[2] + stairs.length;
+      const tagText = T("dungeon.rcs")[2] + stairs.length;
       const below = { id: root.sig++, tipo: "escalera", celdas: [[e.x, e.y]], d: e.d, etiqueta: tagText, superpone: false, suelta: true };
       if (e.r.el.g) below.g = e.r.el.g;
       root.elementos.push(below);
@@ -277,7 +277,7 @@
   };
 
   I.floorName = function (n) {
-    return n === 0 ? T("interior.planta_baja") : n === 1 ? T("interior.planta_alta") : n > 1 ? T("interior.piso", { n }) : n === -1 ? T("interior.sotano") : T("interior.sotano_2", { x: -n });
+    return n === 0 ? T("interior.ground_floor") : n === 1 ? T("interior.upper_floor") : n > 1 ? T("interior.floor", { n }) : n === -1 ? T("interior.basement") : T("interior.basement_2", { x: -n });
   };
 
   // Is the plan (or its ground floor) the interior of a place?
