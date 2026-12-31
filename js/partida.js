@@ -412,6 +412,32 @@ window.Narrador = Narrador;
       } catch (e) { return false; }
     }
 
+    // ---- Paquetes en dos idiomas ----
+    // La partida no guarda quién activó cada paquete, así que no se sabe si alguien los quiso juntos: se pregunta al abrirla,
+    // una sola vez. La respuesta queda en `idioma_elegido`: un idioma, o "todos".
+
+    // Los idiomas entre los que falta elegir (vacío: no hay nada que preguntar).
+    idiomasPorElegir() {
+      const idiomas = this.datos.idioma_elegido ? [] : N.paquetes.idiomasDe(this.datos.paquetes);
+      return idiomas.length > 1 ? idiomas : [];
+    }
+
+    // Los paquetes activos que se apagarían al dejar solo ese idioma. Los que no dicen el suyo, o no están instalados, quedan.
+    paquetesDeOtroIdioma(idioma) {
+      return this.datos.paquetes.filter((id) => N.paquetes.disponibles.has(id) && N.paquetes.deOtroIdioma(N.paquetes.disponibles.get(id).datos, idioma));
+    }
+
+    // Deja solo los paquetes de ese idioma, con copia de justo antes; con "todos" no toca la lista. Devuelve los que apagó,
+    // o null si no se pudo guardar la copia: entonces no cambia nada y queda sin contestar.
+    elegirIdioma(idioma) {
+      const fuera = idioma === "todos" ? [] : this.paquetesDeOtroIdioma(idioma);
+      if (fuera.length && !this.guardarRespaldo(true)) return null;
+      this.datos.paquetes = this.datos.paquetes.filter((id) => !fuera.includes(id));
+      this.datos.idioma_elegido = idioma;
+      this.guardar();
+      return fuera;
+    }
+
     aliasDe(k, el) {
       return ((this.aliasCampos || {})[k] || []).map((ck) => String((el.campos || {})[ck] || "").trim()).filter(Boolean);
     }

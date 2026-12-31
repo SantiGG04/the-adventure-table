@@ -4320,6 +4320,46 @@
     igual(["es", "en"].map((i) => N.paquetes.ordenPorDefecto(i).filter((id) => PAQUETES.concat(INGLES).includes(id)).sort()), [PAQUETES.slice().sort(), INGLES.slice().sort()], "una partida nueva arranca solo con los paquetes de su idioma");
     const vieja = ["basico"], nueva = ["basico-en"];
     igual([N.paquetes.sumarNuevos(vieja, []).some((x) => INGLES.includes(x)), N.paquetes.sumarNuevos(nueva, []), nueva], [false, [], ["basico-en"]], "al abrir una partida no se suman paquetes de otro idioma");
+    // Sin saber en qué idioma juega (sin paquetes, con uno que no lo dice o con los dos mezclados), tampoco. Y no se anota: queda para cuando se sepa.
+    {
+      const sinIdioma = "zz-sin-idioma";
+      N.paquetes.disponibles.set(sinIdioma, { datos: { formato: 1, id: sinIdioma, nombre: "Sin idioma" }, origen: "importado" });
+      const probar = (l) => { const s = []; return [N.paquetes.sumarNuevos(l, s).filter((x) => PAQUETES.includes(x)), l, s.filter((x) => PAQUETES.includes(x))]; };
+      igual([[], [sinIdioma], ["no-instalado-en"], ["basico-en", "basico"], ["basico", "basico-en"]].map((l) => probar(l.slice())),
+        [[], [sinIdioma], ["no-instalado-en"], ["basico-en", "basico"], ["basico", "basico-en"]].map((l) => [[], l, []]), "si no se sabe en qué idioma juega una partida, no se le activa nada solo (ej. una en inglés a la que se le destildó todo)");
+      igual(probar(["basico", sinIdioma])[0].sort(), ["aventuras", "exploracion", "palabras", "pnj"], "con un solo idioma a la vista, los nuevos de ese idioma se suman como siempre");
+
+      // Una partida en español a la que después se le tildaron los de inglés: juega en inglés y tiene los diez.
+      const MEZCLA = ["palabras-en", "basico-en", "exploracion-en", "pnj-en", "aventuras-en", "basico", "exploracion", "pnj", "aventuras", "palabras"];
+      const partida = (ids) => {
+        const p = partidaDePrueba(ids.slice());
+        p.datos.paquetes_sumados = ["exploracion", "pnj", "palabras", "aventuras"];
+        p.datos.diario.push({ id: "d1", tipo: "jugada", texto: "¿Quién cuida el faro?", lineas: [{ texto: "Palabras: Acción · d40: 1 → Abrir" }] });
+        return p;
+      };
+      const copiaDe = (p) => JSON.parse(N.almacen.leer("narrador.respaldo." + p.datos.id) || "null");
+      const alAbrir = partida(MEZCLA);
+      igual([N.paquetes.combinar(MEZCLA).idioma, N.paquetes.sumarNuevos(alAbrir.datos.paquetes, alAbrir.datos.paquetes_sumados), alAbrir.datos.paquetes, alAbrir.idiomasPorElegir(), copiaDe(alAbrir)],
+        ["en", [], MEZCLA, ["es", "en"], null], "partida con los dos idiomas: al abrirla no se cambia nada, falta elegir con cuál seguir");
+      igual([PAQUETES, INGLES, [], [sinIdioma, "basico"], ["no-instalado", "basico-en"]].map((l) => partida(l).idiomasPorElegir()), [[], [], [], [], []], "con los paquetes de un solo idioma no hay nada que preguntar");
+      for (const [idioma, quedan] of [["es", MEZCLA.slice(5)], ["en", MEZCLA.slice(0, 5)]]) {
+        const p = partida(MEZCLA.concat(sinIdioma, "no-instalado")), diario = JSON.stringify(p.datos.diario);
+        p.datos.nombre = "vieja"; p.guardarRespaldo(); p.datos.nombre = "de hoy";   // ya había una copia de otro cambio
+        const fuera = p.elegirIdioma(idioma), copia = copiaDe(p), c = N.paquetes.combinar(quedan);
+        igual([p.datos.paquetes, fuera, JSON.stringify(p.datos.diario) === diario, c.idioma, c.avisos], [quedan.concat(sinIdioma, "no-instalado"), MEZCLA.filter((x) => !quedan.includes(x)), true, idioma, []],
+          "elegir «" + idioma + "»: quedan solo esos paquetes, en el mismo orden, más los que no dicen su idioma o no están instalados");
+        igual([copia.nombre, copia.paquetes, copia.idioma_elegido], ["de hoy", MEZCLA.concat(sinIdioma, "no-instalado"), undefined], "…con una copia de justo antes, con los dos («" + idioma + "»)");
+        p.datos.paquetes = MEZCLA.slice();
+        igual(p.idiomasPorElegir(), [], "…y no se vuelve a preguntar, aunque después se tilde otra vez el otro («" + idioma + "»)");
+        N.almacen.quitar("narrador.respaldo." + p.datos.id);
+      }
+      const losDos = partida(MEZCLA), fueraDos = losDos.elegirIdioma("todos");
+      igual([fueraDos, losDos.datos.paquetes, copiaDe(losDos), N.Partida.desdeJson(JSON.stringify(losDos.datos)).idiomasPorElegir()], [[], MEZCLA, null, []], "seguir con los dos: no cambia nada y, al volver a abrirla, no se pregunta más");
+      const sinCopia = partida(MEZCLA);
+      sinCopia.guardarRespaldo = () => false;
+      igual([sinCopia.elegirIdioma("es"), sinCopia.datos.paquetes, sinCopia.idiomasPorElegir()], [null, MEZCLA, ["es", "en"]], "si no se puede guardar la copia, no cambia nada y queda sin contestar");
+      N.paquetes.disponibles.delete(sinIdioma);
+    }
     // Los mismos dados dan la misma jugada en los dos idiomas: igual cantidad de líneas, de la misma clase, y las mismas sugerencias.
     const jugar = async (c, ids, proc, semilla) => {
       const p = partidaDePrueba(ids); let k = 0;

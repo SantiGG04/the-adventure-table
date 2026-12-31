@@ -199,6 +199,8 @@ window.Narrador = Narrador;
   // ¿Está en otro idioma de los que tiene la app? Uno que no dice el suyo, o que dice otro, sirve para cualquiera.
   P.deOtroIdioma = (datos, idioma) => { const id = N.idioma.reconocer(datos.idioma); return !!id && id !== idioma; };
   const datosDe = (ids) => ids.filter((id) => P.disponibles.has(id)).map((id) => P.disponibles.get(id).datos);
+  // Los idiomas de la app que dicen esos paquetes (ids). Más de uno: la partida los tiene mezclados.
+  P.idiomasDe = (ids) => { const l = datosDe(ids).map((d) => N.idioma.reconocer(d.idioma)); return N.idioma.DISPONIBLES.map((x) => x.id).filter((id) => l.includes(id)); };
 
   // Orden por defecto (los paquetes de una partida nueva): todos los disponibles en ese idioma (el de la interfaz, si no se
   // dice otro), cada uno después de los que requiere. Un paquete con `apagado_en_partidas_nuevas` queda afuera, salvo que otro
@@ -223,9 +225,10 @@ window.Narrador = Narrador;
   // Paquetes con `activar_en_partidas_existentes`: se suman solos, una sola vez, a la lista de paquetes de una partida
   // (`lista`, de menor a mayor prioridad) justo antes del primero que los requiere, o al final si ninguno. `sumados` (de la
   // partida) recuerda cuáles ya se vieron, así el que el jugador destilda no vuelve. Devuelve los ids que se sumaron.
-  // Los de otro idioma que el de la partida no se suman.
+  // Los de otro idioma que el de la partida no se suman. Si no se sabe cuál es (ninguno de sus paquetes lo dice, o están
+  // mezclados), no se suma ninguno que diga el suyo, y tampoco se anota: queda para cuando se sepa.
   P.sumarNuevos = function (lista, sumados) {
-    const nuevos = [], idioma = P.idiomaDe(datosDe(lista));
+    const nuevos = [], idiomas = P.idiomasDe(lista), idioma = idiomas.length === 1 ? idiomas[0] : "";
     for (const [id, reg] of P.disponibles) {
       if (reg.datos.activar_en_partidas_existentes !== true || sumados.includes(id) || P.deOtroIdioma(reg.datos, idioma)) continue;
       sumados.push(id);

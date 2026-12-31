@@ -588,6 +588,7 @@ button.peligro:hover { border-color: var(--aviso); color: var(--aviso); }
 .opcion { width: 100%; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .opcion label { width: auto; flex: 1; }
 .opcion small { width: 100%; color: var(--suave); }
+.elegir-idiomas { display: grid; gap: 1rem; margin: 1rem 0; }
 .opcion .pesos { width: 100%; display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
 .opcion .pesos label { flex: 0 0 auto; }
 .opcion .pesos input { width: 4rem; }

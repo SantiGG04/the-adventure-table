@@ -168,6 +168,42 @@ window.Narrador = Narrador;
     p.guardar();
     reconstruir();
     App.copiaAuto = { id: p.datos.id, desde: Date.now(), actualizada: p.datos.actualizada };
+    setTimeout(() => { if (App.partida === p) preguntarIdiomas(p); }, 60);   // después de los avisos de `reconstruir`, y con la ventana Partidas ya cerrada
+  }
+
+  // Una partida con paquetes en dos idiomas: con cuál seguir (ver `idiomasPorElegir` en js/partida.js). No se cierra sin
+  // contestar, así se pregunta una sola vez: seguir con los dos es una respuesta más.
+  function preguntarIdiomas(p) {
+    const idiomas = p.idiomasPorElegir(), d = $("#dialogo");
+    if (!idiomas.length) return;
+    const nombre = (id) => new Intl.DisplayNames([N.idioma.actual], { type: "language" }).of(id);   // «inglés», dicho en el idioma de la interfaz
+    const nombres = (ids) => ids.map(nombreCorto).join(", ");
+    const opcion = (id, texto, nota) => '<div class="opcion"><button type="button" data-idioma-partida="' + id + '">' + texto + "</button><small>" + nota + "</small></div>";
+    const html = "<h2>" + T("app.paquetes_en_dos_idiomas") + "</h2><p>" + T("app.con_que_idioma_seguir", { idioma: nombre(App.contenido.idioma) }) + "</p>" +
+      '<div class="elegir-idiomas">' + idiomas.map((id) => opcion(id, T("app.dejar_solo_un_idioma", { idioma: nombre(id) }), T("app.se_desactivan", { paquetes: esc(nombres(p.paquetesDeOtroIdioma(id))) }))).join("") +
+      opcion("todos", T("app.seguir_con_los_dos_idiomas"), T("app.no_cambia_nada")) + "</div>" +
+      "<p><small>" + T("app.sobre_dejar_un_idioma") + "</small></p>";
+    let contestada = false;
+    const elegir = (idioma) => {
+      contestada = true;
+      cerrarDialogo();
+      const fuera = p.elegirIdioma(idioma);
+      if (!fuera) { alert(T("app.no_se_cambio_el_idioma")); return; }
+      if (!fuera.length) return;
+      const apagados = nombres(fuera);   // antes de `reconstruir`: después ya no están en el contenido
+      reconstruir();
+      alert(T("app.la_partida_sigue_en_un_idioma", { idioma: nombre(idioma), paquetes: apagados }) + "\n\n" + T("app.se_guardo_una_copia_de_la_2"));
+    };
+    const mostrar = () => abrirDialogo(html, (cont) => {
+      cont.querySelector("[data-cerrar-dialogo]").remove();
+      cont.querySelectorAll("[data-idioma-partida]").forEach((b) => b.addEventListener("click", () => elegir(b.dataset.idiomaPartida)));
+    });
+    // Chrome deja frenar Esc una vez; si se aprieta de nuevo, cierra igual: entonces se vuelve a abrir.
+    const enEscape = (ev) => ev.preventDefault();
+    const alCerrar = () => { if (!contestada) { mostrar(); return; } d.removeEventListener("cancel", enEscape); d.removeEventListener("close", alCerrar); };
+    d.addEventListener("cancel", enEscape);
+    d.addEventListener("close", alCerrar);
+    mostrar();
   }
 
   // ---- Copias automáticas (pedido del jugador, por si borra o rompe algo sin querer) ----
