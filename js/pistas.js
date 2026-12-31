@@ -11,7 +11,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const U = N.utiles;
   const E = N.expresiones;
   const P = {};
@@ -22,7 +22,7 @@ window.Narrador = Narrador;
 
   // Palabras que no cuentan para buscar parecidos (sin tildes), en el idioma de la partida.
   const PARADAS = {};   // idioma → Set
-  const paradas = (id) => PARADAS[id] || (PARADAS[id] = new Set(N.idioma.en(id, "pistas.para_como_pero_porque_cuando_donde").split(" ")));
+  const paradas = (id) => PARADAS[id] || (PARADAS[id] = new Set(N.language.at(id, "pistas.para_como_pero_porque_cuando_donde").split(" ")));
 
   // ---------- Palabras y parecidos ----------
 
@@ -30,7 +30,7 @@ window.Narrador = Narrador;
   // Cada una trae su posición en el texto original (la normalización conserva el largo con `lower`).
   function fichas(texto) {
     texto = String(texto || "");
-    const res = [], comunes = paradas(N.idioma.partida);
+    const res = [], comunes = paradas(N.language.partida);
     const re = /[\p{L}\p{N}]+/gu;
     let m;
     while ((m = re.exec(texto))) {
@@ -664,7 +664,7 @@ window.Narrador = Narrador;
     }
     for (const c of cruces) {
       if (!c.ref) continue;
-      const x = dar(c.ref.lista, c.ref.id, c.ref.nombre, Math.min(c.hallazgos.length, 2) * W.palabra, T("pistas.coincide_con") + " " + c.hallazgos.map((h) => N.idioma.comillas(h.clave)).join(", "));
+      const x = dar(c.ref.lista, c.ref.id, c.ref.nombre, Math.min(c.hallazgos.length, 2) * W.palabra, T("pistas.coincide_con") + " " + c.hallazgos.map((h) => N.language.quotes(h.clave)).join(", "));
       if (!x.fragmento && !c.esNombre) x.fragmento = c.hallazgos[0].fragmento;
     }
     const ahora = Array.from(cand.values());
@@ -695,7 +695,7 @@ window.Narrador = Narrador;
       const motivos = [];
       if (nombraInv.length) motivos.push(T("pistas.nombra_a", { nombraInv: nombraInv.map((x) => x.el.nombre).join(", ") }));
       else if (nombrados.length) motivos.push(T("pistas.nombra_a_2", { nombrados: nombrados.map((x) => x.el.nombre).join(", ") }));
-      if (hit) motivos.push(T("pistas.coincide_con") + " " + hit.hallazgos.map((h) => N.idioma.comillas(h.clave)).join(", "));
+      if (hit) motivos.push(T("pistas.coincide_con") + " " + hit.hallazgos.map((h) => N.language.quotes(h.clave)).join(", "));
       const frag = fragmentosDe(partida.textoNota(n), buscados.concat(palabras.claves.map((c) => c.texto)));
       ctxRel.push({ id: n.id, titulo: n.titulo || T("pistas.sin_titulo"), texto: partida.textoNota(n), fragmento: frag, motivo: motivos.join(" · "), puntaje: pts });
     }

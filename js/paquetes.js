@@ -5,7 +5,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const U = N.utiles;
   const CLAVE_IMPORTADOS = "narrador.paquetes.importados";
   const CLAVE_EDITADOS = "narrador.paquetes.editados"; // versiones propias de paquetes que vienen con la app
@@ -166,7 +166,7 @@ window.Narrador = Narrador;
     if (!P.idValido(id)) throw new Error(T("paquetes.el_id_solo_puede_tener_minusculas"));
     if (P.disponibles.has(id)) throw new Error(T("paquetes.ya_hay_un_paquete_con_el", { id }));
     return P.guardarEdicion({
-      formato: FORMATO, id, nombre: nombre || id, nombre_corto: nombre || id, version: "1.0.0", idioma: N.idioma.actual, licencia: "", requiere: [],
+      formato: FORMATO, id, nombre: nombre || id, nombre_corto: nombre || id, version: "1.0.0", idioma: N.language.actual, licencia: "", requiere: [],
       opciones: {}, estado: { valores: {}, listas: {} }, tablas: {}, procedimientos: {}, textos: {}, reformulaciones: {}, interprete: { atajos: [] },
     });
   };
@@ -193,14 +193,14 @@ window.Narrador = Narrador;
 
   // El idioma de unos paquetes: el del primero que diga uno de los que tiene la app. Los de antes no lo decían: castellano.
   P.idiomaDe = function (lista) {
-    for (const d of lista) { const id = N.idioma.reconocer(d.idioma); if (id) return id; }
+    for (const d of lista) { const id = N.language.recognize(d.idioma); if (id) return id; }
     return "es";
   };
   // ¿Está en otro idioma de los que tiene la app? Uno que no dice el suyo, o que dice otro, sirve para cualquiera.
-  P.deOtroIdioma = (datos, idioma) => { const id = N.idioma.reconocer(datos.idioma); return !!id && id !== idioma; };
+  P.deOtroIdioma = (datos, idioma) => { const id = N.language.recognize(datos.idioma); return !!id && id !== idioma; };
   const datosDe = (ids) => ids.filter((id) => P.disponibles.has(id)).map((id) => P.disponibles.get(id).datos);
   // Los idiomas de la app que dicen esos paquetes (ids). Más de uno: la partida los tiene mezclados.
-  P.idiomasDe = (ids) => { const l = datosDe(ids).map((d) => N.idioma.reconocer(d.idioma)); return N.idioma.DISPONIBLES.map((x) => x.id).filter((id) => l.includes(id)); };
+  P.idiomasDe = (ids) => { const l = datosDe(ids).map((d) => N.language.recognize(d.idioma)); return N.language.AVAILABLE.map((x) => x.id).filter((id) => l.includes(id)); };
 
   // Orden por defecto (los paquetes de una partida nueva): todos los disponibles en ese idioma (el de la interfaz, si no se
   // dice otro), cada uno después de los que requiere. Un paquete con `apagado_en_partidas_nuevas` queda afuera, salvo que otro
@@ -208,7 +208,7 @@ window.Narrador = Narrador;
   P.ordenPorDefecto = function (idioma) {
     const ids = Array.from(P.disponibles.keys()).filter((id) => {
       const d = P.disponibles.get(id).datos;
-      return d.apagado_en_partidas_nuevas !== true && !P.deOtroIdioma(d, idioma || N.idioma.actual);
+      return d.apagado_en_partidas_nuevas !== true && !P.deOtroIdioma(d, idioma || N.language.actual);
     });
     const res = [], visto = new Set();
     function visitar(id, pila) {
@@ -764,7 +764,7 @@ window.Narrador = Narrador;
     // Tiradas sugeridas en las fichas (`acciones` de cada lista).
     for (const [lk, l] of Object.entries(c.estado.listas)) {
       for (const [i, a] of (l.acciones || []).entries()) {
-        const donde = T("paquetes.lista_accion", { lk, x: (i + 1) }) + (a && a.texto ? " (" + N.idioma.comillas(a.texto) + ")" : "");
+        const donde = T("paquetes.lista_accion", { lk, x: (i + 1) }) + (a && a.texto ? " (" + N.language.quotes(a.texto) + ")" : "");
         if (!U.esObjeto(a) || !a.texto) { c.avisos.push(T("paquetes.falta_texto", { donde })); continue; }
         if (!a.intencion && !a.procedimiento) c.avisos.push(T("paquetes.necesita_intencion_o_procedimiento", { donde }));
         if (a.procedimiento && !/[{]/.test(a.procedimiento) && !c.procedimientos[a.procedimiento] && !c.tablas[a.procedimiento]) c.avisos.push(T("paquetes.el_procedimiento_no_existe_4", { donde, procedimiento: a.procedimiento }));

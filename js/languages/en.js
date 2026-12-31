@@ -1,5 +1,5 @@
 // Los textos de la interfaz en inglés. Cómo se escriben: js/idioma.js. Cada clave tiene que estar en todos los idiomas.
-Narrador.idioma.agregar("en", {
+Narrador.language.add("en", {
   // index.html
   "pagina.buscar_en_el_diario": "Search the journal",
   "pagina.buscar_en_el_diario_2": "Search the journal…",

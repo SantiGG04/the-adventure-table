@@ -5,7 +5,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const U = {};
 
   // Fuente de azar reemplazable (las pruebas inyectan una secuencia fija).

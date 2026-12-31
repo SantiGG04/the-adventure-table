@@ -8,7 +8,7 @@
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const U = N.utiles;
   const C = {};
 
@@ -129,7 +129,7 @@
   };
 
   // Crea (o actualiza, si ya hay una manual entre los dos) una conexión a mano. Devuelve la conexión.
-  C.guardar = function (partida, { a, b, fuerza, tipo, nota }) {
+  C.save = function (partida, { a, b, fuerza, tipo, nota }) {
     if (!a || !b || mismo(a, b)) return null;
     if (!existe(partida, a) || !existe(partida, b)) return null;
     const k = C.clavePar(a, b);

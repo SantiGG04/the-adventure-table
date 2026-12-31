@@ -5,7 +5,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const U = N.utiles;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = U.escaparHtml;
@@ -127,8 +127,8 @@ window.Narrador = Narrador;
   // ---------- Arranque ----------
 
   async function iniciar() {
-    document.documentElement.lang = N.idioma.actual;
-    N.idioma.aplicar(document);
+    document.documentElement.lang = N.language.actual;
+    N.language.apply(document);
     // Primero, dónde está todo: la base de datos del navegador (y la carpeta, si se eligió una).
     await N.almacen.iniciar();
     N.almacen.alCambiarEstado = () => avisoGuardado();
@@ -165,7 +165,7 @@ window.Narrador = Narrador;
     avisoGuardado();
     // Lo abierto al lado del registro era de la partida anterior.
     if (App.lat) { App.lat.pila.length = 0; if ($("#lateral")) mostrarLateral(false); }
-    p.guardar();
+    p.save();
     reconstruir();
     App.copiaAuto = { id: p.datos.id, desde: Date.now(), actualizada: p.datos.actualizada };
     setTimeout(() => { if (App.partida === p) preguntarIdiomas(p); }, 60);   // después de los avisos de `reconstruir`, y con la ventana Partidas ya cerrada
@@ -176,7 +176,7 @@ window.Narrador = Narrador;
   function preguntarIdiomas(p) {
     const idiomas = p.idiomasPorElegir(), d = $("#dialogo");
     if (!idiomas.length) return;
-    const nombre = (id) => new Intl.DisplayNames([N.idioma.actual], { type: "language" }).of(id);   // «inglés», dicho en el idioma de la interfaz
+    const nombre = (id) => new Intl.DisplayNames([N.language.actual], { type: "language" }).of(id);   // «inglés», dicho en el idioma de la interfaz
     const nombres = (ids) => ids.map(nombreCorto).join(", ");
     const opcion = (id, texto, nota) => '<div class="opcion"><button type="button" data-idioma-partida="' + id + '">' + texto + "</button><small>" + nota + "</small></div>";
     const html = "<h2>" + T("app.paquetes_en_dos_idiomas") + "</h2><p>" + T("app.con_que_idioma_seguir", { idioma: nombre(App.contenido.idioma) }) + "</p>" +
@@ -244,20 +244,20 @@ window.Narrador = Narrador;
         setTimeout(() => alert(T("app.mis_tablas_ya_no_existe_su")), 60);
       }
       App.partida.datos.paquetes_retirados = retirados.concat("exploracion-variantes");
-      App.partida.guardar();
+      App.partida.save();
     }
     // Paquetes nuevos que piden sumarse a las partidas existentes (ej. «Exploración», cuando reemplazó tablas de terceros).
     const yaVistos = App.partida.datos.paquetes_sumados || [];
     const antes = yaVistos.length, sumados = N.paquetes.sumarNuevos(lista, yaVistos);
-    if (yaVistos.length !== antes) { App.partida.datos.paquetes_sumados = yaVistos; App.partida.guardar(); }
+    if (yaVistos.length !== antes) { App.partida.datos.paquetes_sumados = yaVistos; App.partida.save(); }
     if (sumados.length) setTimeout(() => alert(T("app.se_activo_en_esta_partida_un", { sumados: sumados.map((id) => N.paquetes.disponibles.get(id).datos.nombre_corto || id).join(", ") })), 50);
     App.contenido = N.paquetes.combinar(App.partida.datos.paquetes);
-    N.idioma.jugar(App.contenido.idioma);
+    N.language.playGame(App.contenido.idioma);
     alinearTerrenosMapa();
     // Listas que un paquete juntó en otra (ej. Relojes y Conflictos → Marcadores de progreso): se pasan una vez, con copia.
     const abs = App.partida.absorberListas(App.contenido);
     if (abs.movidos) {
-      App.partida.guardar();
+      App.partida.save();
       setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato", { movidos: abs.movidos }) +
         "\n\n" +
         (abs.respaldo ? T("app.se_guardo_una_copia_de_la")
@@ -266,7 +266,7 @@ window.Narrador = Narrador;
     // Valores de campo que un paquete reemplazó (ej. las 7 relaciones de antes → las 5 de ahora): se pasan una vez, con copia.
     const conv = App.partida.convertirValores(App.contenido);
     if (conv.cambiados) {
-      App.partida.guardar();
+      App.partida.save();
       setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato_2", { cambiados: conv.cambiados }) +
         "\n\n" +
         (conv.respaldo ? T("app.se_guardo_una_copia_de_la")
@@ -275,8 +275,8 @@ window.Narrador = Narrador;
     // Campos que un campo «relaciones» juntó (ej. Relación con el PJ, Amigos / aliados y Enemigos → Relaciones): una vez, con copia.
     const rels = App.partida.convertirRelaciones(App.contenido);
     if (rels.cambiados) {
-      App.partida.guardar();
-      setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato_3", { cambiados: rels.cambiados, textos: rels.textos.map((t) => N.idioma.comillas(t)).join(", ") }) +
+      App.partida.save();
+      setTimeout(() => alert(T("app.esta_partida_se_paso_al_formato_3", { cambiados: rels.cambiados, textos: rels.textos.map((t) => N.language.quotes(t)).join(", ") }) +
         "\n\n" +
         (rels.respaldo ? T("app.se_guardo_una_copia_de_la")
           : T("app.no_se_pudo_guardar_una_copia_2"))), 50);
@@ -307,7 +307,7 @@ window.Narrador = Narrador;
         if (x) { el.campos = Object.assign({}, el.campos, { [k]: x }); cambio = true; }
       }
     }
-    if (cambio) p.guardar();
+    if (cambio) p.save();
   }
 
   // Mazmorras que el paquete pide rehacer en las partidas que ya existen (`generador.mazmorras.rehacer`: una marca, ej. la
@@ -335,7 +335,7 @@ window.Narrador = Narrador;
         nuevoId: U.nuevoId,
       });
     }
-    p.guardar();
+    p.save();
     if (!n || App.partida !== p) return;
     pintarTodo();
     alert(T("app.las_mazmorras_de_esta_partida_se", { n }) +
@@ -1131,7 +1131,7 @@ window.Narrador = Narrador;
     e.rastro = rastro.tiradas.length || rastro.elegidos.length ? rastro : undefined;
     e.sugerencias = sugerencias;
     delete e.retenida;
-    App.partida.guardar();
+    App.partida.save();
     pintarDiario();
   }
 
@@ -1824,13 +1824,13 @@ window.Narrador = Narrador;
   function etiquetaEscena(n, corta) {
     if (!n.escena) return "";
     const s = escenaDeNota(n), estado = s ? (s.abierta ? T("app.abierta") : T("app.cerrada")) : "";
-    const yaDice = N.idioma.todos("app.escena", { escena: n.escena }).some((t) => U.normalizar(n.titulo || "") === U.normalizar(t));
+    const yaDice = N.language.everyone("app.escena", { escena: n.escena }).some((t) => U.normalizar(n.titulo || "") === U.normalizar(t));
     return ' <small class="suave">' + (yaDice && estado ? estado : (corta ? T("app.escena_corta", { escena: esc(n.escena) }) : T("app.escena_minuscula", { escena: esc(n.escena) })) + (estado ? " · " + estado : "")) + "</small>";
   }
 
   // Arriba de la nota de una escena: cómo empezó, si está abierta, cuándo y «↩ ver en el diario» al comienzo.
   function pintarCabeceraEscena(s) {
-    const fecha = (iso) => { try { return new Date(iso).toLocaleString(N.idioma.region(), { dateStyle: "short", timeStyle: "short" }); } catch (_) { return ""; } };
+    const fecha = (iso) => { try { return new Date(iso).toLocaleString(N.language.region(), { dateStyle: "short", timeStyle: "short" }); } catch (_) { return ""; } };
     const apertura = App.partida.datos.diario.find((x) => x.tipo === "escena" && x.escena === s.numero);
     return '<p class="ctx-escena"><small class="suave">' + T("app.escena_2", { numero: esc(s.numero) }) + (s.tipo ? " · " + esc(s.tipo) : "") + " · " + (s.abierta ? T("app.abierta") : T("app.cerrada")) +
       (s.inicio ? " · " + T("app.empezo", { fecha: esc(fecha(s.inicio)) }) : "") + (s.fin ? " · " + T("app.termino", { fecha: esc(fecha(s.fin)) }) : "") + "</small>" +
@@ -2829,7 +2829,7 @@ window.Narrador = Narrador;
       const mEsc = /^([^:\n]{1,60}):\s*(\S[\s\S]*)$/.exec(cuerpo);
       const escNum = App.partida.escenaActual();
       const tituloEsc = mEsc ? U.normalizar(mEsc[1].trim()) : "";
-      const comoEscena = [].concat(escNum ? N.idioma.todos("app.escena_2", { numero: escNum.numero }) : [], N.idioma.todos("app.escena_actual"), N.idioma.todos("app.escena_sola"));
+      const comoEscena = [].concat(escNum ? N.language.everyone("app.escena_2", { numero: escNum.numero }) : [], N.language.everyone("app.escena_actual"), N.language.everyone("app.escena_sola"));
       const esEscena = mEsc && comoEscena.some((t) => tituloEsc === U.normalizar(t));
       if (esEscena) cuerpo = mEsc[2].trim();
       if (!esEscena && /^[^:\n]{1,60}:\s*\S/.test(cuerpo)) {
@@ -2870,7 +2870,7 @@ window.Narrador = Narrador;
         // La nota va en un cuadro aparte de la ficha, con «↩ ver en el diario» a este mensaje.
         if (notas) App.partida.anotarEn(listaDbl, existe.id, { texto: notas, diario: ent.id });
       } else {
-        const antes = App.partida.ultimo(listaDbl), nuevo = App.partida.agregar(listaDbl, { nombre, notas }), en = ligarSiEnMazmorra(listaDbl, nuevo, antes);
+        const antes = App.partida.ultimo(listaDbl), nuevo = App.partida.add(listaDbl, { nombre, notas }), en = ligarSiEnMazmorra(listaDbl, nuevo, antes);
         App.partida.anotar(Object.assign({ tipo: "nota", texto: T("app.anotado_en_desde_su_ficha_ver", { rotulo, x: dbl[1], nombre, x2: (en ? T("app.en_2", { en }) : ""), x3: (notas ? " — " + notas : "") }), sobre: null, sugerencias: [], aviso: true }, notas ? { agregado: notas } : {}));
       }
       pintarDiario();
@@ -3464,7 +3464,7 @@ window.Narrador = Narrador;
       App.partida.editar(s.lista, sobre.id, { nombre, campos: nuevos, notas: notas && !notaBase.includes(notas) ? (notaBase ? notaBase + "\n" + notas : notas) : notaBase });
     }
     const antes = App.partida.ultimo(s.lista);
-    const nuevo = !sobre && !previo ? App.partida.agregar(s.lista, { nombre, notas, campos, diario: form.dataset.entrada }) : null;
+    const nuevo = !sobre && !previo ? App.partida.add(s.lista, { nombre, notas, campos, diario: form.dataset.entrada }) : null;
     // Si estás en una mazmorra, el lugar nuevo queda adentro, en la sala donde estás.
     if (nuevo) { const en = ligarSiEnMazmorra(s.lista, nuevo, antes); if (en) s.enSala = en; }
     if (!sobre && previo && notas && !N.Partida.textoNotas(previo).includes(notas)) App.partida.anotarEn(s.lista, previo.id, { texto: notas, diario: form.dataset.entrada });
@@ -3823,7 +3823,7 @@ window.Narrador = Narrador;
   function ponerCopiasAuto(id, si) {
     if (id === App.partida.datos.id) {
       if (si) delete App.partida.datos.copiasAutomaticas; else App.partida.datos.copiasAutomaticas = false;
-      App.partida.guardar();
+      App.partida.save();
     } else N.Partida.ponerCopiasAutomaticas(id, si);
     dialogoCopiasAuto(id);
   }
@@ -3872,7 +3872,7 @@ window.Narrador = Narrador;
     const c = N.almacen.carpeta();
     if (c && c.lista && N.Partida.listarGuardadas().some((p) => p.lugar === "carpeta") &&
       !confirm(T("app.las_partidas_que_estan_en_la", { nombre: c.nombre }))) return;
-    App.partida.guardar();
+    App.partida.save();
     try { await N.almacen.elegirCarpeta(); }
     catch (e) { if (!e || e.name !== "AbortError") alert(T("app.no_se_pudo_usar_esa_carpeta", { x: (e && e.message) })); return; }
     // Con la carpeta nueva pueden cambiar las partidas y los datos compartidos: se vuelve a abrir todo.
@@ -3883,7 +3883,7 @@ window.Narrador = Narrador;
   async function darPermisoCarpeta() {
     let r;
     try { r = await N.almacen.darPermiso(); } catch (e) { alert(T("app.no_se_pudo_abrir_la_carpeta", { x: (e && e.message) })); return; }
-    if (r === "conectada") { App.partida.guardar(); await N.almacen.listo(); location.reload(); }
+    if (r === "conectada") { App.partida.save(); await N.almacen.listo(); location.reload(); }
     else avisoGuardado();
   }
 
@@ -3893,7 +3893,7 @@ window.Narrador = Narrador;
     if (!confirm(a === "carpeta"
       ? T("app.mover_esta_partida_a_la_carpeta", { nombre: c.nombre })
       : T("app.mover_esta_partida_a_chrome_se", { nombre: c.nombre }))) return;
-    if (id === App.partida.datos.id) App.partida.guardar();
+    if (id === App.partida.datos.id) App.partida.save();
     try { await N.almacen.mover(id, a); }
     catch (e) { alert(T("app.no_se_pudo_mover_la_partida", { x: (e && e.message) })); }
     liberado();
@@ -3947,7 +3947,7 @@ window.Narrador = Narrador;
   // ---- Espacio usado (ventana Partidas) ----
   // El navegador da unos 5 MB para todo lo guardado (se cuenta en caracteres). Si se llena, la partida no se puede guardar.
   const LIMITE_ESPACIO = 5 * 1024 * 1024;
-  const tamTexto = (n) => n >= 1024 * 1024 * 1024 ? N.idioma.decimal((n / 1024 / 1024 / 1024).toFixed(1)) + " GB" : n >= 1024 * 1024 ? N.idioma.decimal((n / 1024 / 1024).toFixed(1)) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  const tamTexto = (n) => n >= 1024 * 1024 * 1024 ? N.language.decimal((n / 1024 / 1024 / 1024).toFixed(1)) + " GB" : n >= 1024 * 1024 ? N.language.decimal((n / 1024 / 1024).toFixed(1)) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
   // Lo guardado en el navegador agrupado por qué es, de lo más grande a lo más chico, con botones para liberar lugar.
   function filasEspacio(lista) {
@@ -3973,12 +3973,12 @@ window.Narrador = Narrador;
         let suma = 0;
         for (const [id, v] of Object.entries(d)) {
           const t = JSON.stringify(v).length; suma += t;
-          filas.push({ tam: t, texto: (k.endsWith("importados") ? T("app.paquete_importado_o_creado") : T("app.tu_version_del_paquete")) + " " + N.idioma.comillas((v && v.nombre) || id), nota: T("app.se_maneja_en_la_ventana_paquetes") });
+          filas.push({ tam: t, texto: (k.endsWith("importados") ? T("app.paquete_importado_o_creado") : T("app.tu_version_del_paquete")) + " " + N.language.quotes((v && v.nombre) || id), nota: T("app.se_maneja_en_la_ventana_paquetes") });
         }
         propios += Math.max(0, it.tam - suma);
       } else if (Object.values(N.aprendizaje.CLAVES).includes(k)) {
         const id = Object.keys(N.aprendizaje.CLAVES).find((x) => N.aprendizaje.CLAVES[x] === k);
-        filas.push({ tam: it.tam, texto: T("app.lo_aprendido_de_tus_correcciones") + (id === "es" ? "" : " (" + N.idioma.DISPONIBLES.find((x) => x.id === id).texto + ")"), nota: T("app.sirve_en_todas_las_partidas_si"),
+        filas.push({ tam: it.tam, texto: T("app.lo_aprendido_de_tus_correcciones") + (id === "es" ? "" : " (" + N.language.AVAILABLE.find((x) => x.id === id).texto + ")"), nota: T("app.sirve_en_todas_las_partidas_si"),
           botones: '<button type="button" class="enlace peligro" data-borrar-aprendizaje="' + k + '">' + T("app.borrar_2") + "</button>" });
       } else if (k.startsWith("narrador.")) propios += it.tam;
       else { otros += it.tam; otrasClaves.push(it); }
@@ -4034,7 +4034,7 @@ window.Narrador = Narrador;
   // vuelve a pintar la ventana (con «Espacio usado» abierto si lo estaba).
   function liberado() {
     const abiertos = ["#espacio-usado", "#papelera"].filter((s) => { const e = $(s); return !!(e && e.open); });
-    if (App.partida.sinLugar) App.partida.guardar();
+    if (App.partida.sinLugar) App.partida.save();
     N.almacen.reintentar();
     dialogoPartidas();
     for (const s of abiertos) { const e = $(s); if (e) e.open = true; }
@@ -4050,7 +4050,7 @@ window.Narrador = Narrador;
     if (sinLugar) h = T("app.no_se_esta_guardando_el_navegador") + ' <button type="button" data-ver-espacio>' + T("app.libera_lugar") + "</button>.";
     else if (e.lugar === "carpeta") {
       const c = N.almacen.carpeta();
-      h = T("app.no_se_esta_guardando_en_la", { x: (c ? " " + N.idioma.comillas(esc(c.nombre)) : ""), x2: (e.nombre === "NotAllowedError" ? T("app.falta_el_permiso_para_usarla") : T("app.no_se_pudo_escribir_la_moviste")) }) +
+      h = T("app.no_se_esta_guardando_en_la", { x: (c ? " " + N.language.quotes(esc(c.nombre)) : ""), x2: (e.nombre === "NotAllowedError" ? T("app.falta_el_permiso_para_usarla") : T("app.no_se_pudo_escribir_la_moviste")) }) +
         ' <button type="button" data-permiso-carpeta>' + T("app.volver_a_intentar") + "</button> · " + T("app.por_las_dudas_exporta_la_partida");
     } else h = T("app.no_se_esta_guardando_y_lo", { x: (e.nombre === "QuotaExceededError" ? T("app.chrome_se_quedo_sin_lugar") : T("app.chrome_no_pudo_guardar", { mensaje: esc(e.mensaje) })) }) +
       ' <button type="button" data-reintentar-guardado>' + T("app.volver_a_intentar") + "</button> · " + T("app.por_las_dudas_exporta_la_partida");
@@ -4083,7 +4083,7 @@ window.Narrador = Narrador;
     // Se muestra al revés de como se guarda: arriba el que gana (el último de la lista).
     const ordenados = activos.filter((id) => N.paquetes.disponibles.has(id)).reverse().concat(
       todos.filter((r) => !activos.includes(r.datos.id)).sort((a, b) => N.paquetes.deOtroIdioma(a.datos, App.contenido.idioma) - N.paquetes.deOtroIdioma(b.datos, App.contenido.idioma)).map((r) => r.datos.id));
-    const idiomaDe = (d) => (N.idioma.DISPONIBLES.find((x) => x.id === N.idioma.reconocer(d.idioma)) || { texto: d.idioma || "" }).texto;
+    const idiomaDe = (d) => (N.language.AVAILABLE.find((x) => x.id === N.language.recognize(d.idioma)) || { texto: d.idioma || "" }).texto;
     for (const id of ordenados) {
       const r = N.paquetes.disponibles.get(id), d = r.datos, on = activos.includes(id);
       const origen = r.editado ? T("app.de_la_app_modificado_por_vos") : r.origen === "importado" ? T("app.propio_importado") : T("app.de_la_app");
@@ -4157,7 +4157,7 @@ window.Narrador = Narrador;
       h += '<ul class="paquetes">' + ejemplos.slice().reverse().slice(0, 50).map((e) => {
         const it = intencionDe(e.corregida.intencion);
         const tabla = Object.values(e.corregida.parametros || {}).map((v) => { const t = App.contenido.tablas[v]; return t ? t.nombre : v; }).join(", ");
-        return "<li><span>" + N.idioma.comillas(esc(e.texto)) + " → <b>" + esc(it ? it.texto : e.corregida.intencion) + "</b>" + (tabla ? " · " + esc(tabla) : "") + '</span><button data-olvidar="' + esc(e.clave) + '" title="' + T("app.olvidar") + '">×</button></li>';
+        return "<li><span>" + N.language.quotes(esc(e.texto)) + " → <b>" + esc(it ? it.texto : e.corregida.intencion) + "</b>" + (tabla ? " · " + esc(tabla) : "") + '</span><button data-olvidar="' + esc(e.clave) + '" title="' + T("app.olvidar") + '">×</button></li>';
       }).join("") + "</ul>";
       h += '<p><button data-accion="exportar-aprendizaje">' + T("app.exportar_json") + '</button> <button data-accion="olvidar-todo">' + T("app.olvidar_todas") + "</button></p>";
     }
@@ -4171,16 +4171,16 @@ window.Narrador = Narrador;
 
   // El idioma de la app. El rótulo va en los dos, para encontrarlo aunque haya quedado en uno que no se entiende.
   function htmlIdioma() {
-    const rotulo = Array.from(new Set(N.idioma.todos("app.idioma"))).join(" · ");
+    const rotulo = Array.from(new Set(N.language.everyone("app.idioma"))).join(" · ");
     return '<div class="opcion"><label for="elegir-idioma">' + esc(rotulo) + '</label><select id="elegir-idioma">' +
-      N.idioma.DISPONIBLES.map((x) => '<option value="' + x.id + '"' + (x.id === N.idioma.actual ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") +
+      N.language.AVAILABLE.map((x) => '<option value="' + x.id + '"' + (x.id === N.language.actual ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") +
       "</select><small>" + T("app.el_idioma_cambia_la_interfaz") + "</small></div>";
   }
 
   // Los textos se leen al abrir la página: para cambiarlos todos hay que recargarla, cuando ya quedó escrito lo pendiente.
   async function elegirIdioma(id) {
-    if (!puedeDejarLateral()) { $("#elegir-idioma").value = N.idioma.actual; return; }
-    if (!N.idioma.guardar(id)) { alert(T("app.no_se_pudo_guardar_el_idioma")); return; }
+    if (!puedeDejarLateral()) { $("#elegir-idioma").value = N.language.actual; return; }
+    if (!N.language.save(id)) { alert(T("app.no_se_pudo_guardar_el_idioma")); return; }
     await N.almacen.listo();
     location.reload();
   }
@@ -4416,7 +4416,7 @@ window.Narrador = Narrador;
     if (!plano) return null;
     const pt = puntosDeAsentamiento(lista, el, inf);
     const r = N.asentamiento.sincronizar(plano, pt.vivos.map((x) => x.id), pt.tachados.map((x) => x.id));
-    if (r.cambio) App.partida.guardar();
+    if (r.cambio) App.partida.save();
     return { inf, plano, pt, sinLugar: r.sinLugar };
   }
 
@@ -4428,7 +4428,7 @@ window.Narrador = Narrador;
       const ids = new Set(Object.keys(App.contenido.estado.listas).flatMap((lk) => App.partida.lista(lk).map((x) => x.id)));
       for (const m of mz.mapas.filter((x) => x.interior && !x.base && x.lugar && !ids.has(x.lugar))) N.interior.borrar(App.partida.datos, m.lugar);
       // Los puntos de interés que se borraron dejan su sala.
-      if (N.mazmorra.olvidarPuntos(App.partida.datos, (id) => ids.has(id))) App.partida.guardar();
+      if (N.mazmorra.olvidarPuntos(App.partida.datos, (id) => ids.has(id))) App.partida.save();
     }
     const st = App.partida && App.partida.datos.asentamientos;
     if (!st || !Array.isArray(st.planos) || !st.planos.length || !App.contenido) return;
@@ -4503,9 +4503,9 @@ window.Narrador = Narrador;
       plano.fichas = viejo.fichas.map((q) => Object.assign({}, q, { x: den(q.x), y: den(q.y) }));
       plano.fsig = viejo.fsig;
     }
-    AS.guardar(App.partida.datos, el.id, plano);
+    AS.save(App.partida.datos, el.id, plano);
     espaciosDeAsentamiento(lista, el);   // los puntos de interés que ya estaban anotados se ubican en los espacios nuevos
-    App.partida.guardar();
+    App.partida.save();
     return plano;
   }
 
@@ -4579,7 +4579,7 @@ window.Narrador = Narrador;
       .concat(entrada ? entrada.lineas : []);
     registrar({ tipo: "jugada", texto: "", interpretacion: T("app.entrar_en", { nombreVisible: nombreVisible(lista, el) }), lineas, sugerencias: entrada ? entrada.sugerencias : [], rastro: entrada ? entrada.rastro : undefined, revelado: true,
       mazmorra: { actualAntes: raiz.id, creados: [], pasos: {}, despues: { [raiz.id]: raiz.cambios || 0 }, desde: {} } });
-    App.partida.guardar();
+    App.partida.save();
     return raiz;
   }
 
@@ -4599,7 +4599,7 @@ window.Narrador = Narrador;
     if (abrirInterior(lista, el)) return;
     const np = planoAs.noPreguntar = planoAs.noPreguntar || {};
     if (np[el.id] || !confirm(T("app.generar_el_plano_interior_de_aceptar", { nombreVisible: nombreVisible(lista, el) }))) {
-      if (!np[el.id]) { np[el.id] = true; App.partida.guardar(); }
+      if (!np[el.id]) { np[el.id] = true; App.partida.save(); }
       dialogoEditar(lista, el.id);
       return;
     }
@@ -4708,14 +4708,14 @@ window.Narrador = Narrador;
       const ref = AS.objetoEn(pl, x, y);
       if (!ref) { repintar({ msg: T("app.ahi_no_hay_ninguna_construccion") }); return; }
       const nom = nombreObjetoAs(ref, AS.objeto(pl, ref));
-      pasoAsentamiento(pl); AS.quitarObjeto(pl, ref); App.partida.guardar();
+      pasoAsentamiento(pl); AS.quitarObjeto(pl, ref); App.partida.save();
       repintar({ osel: null, msg: T("app.se_quito", { nom: nom.toLowerCase() }) });
       return;
     }
     pasoAsentamiento(pl);
     const r = AS.colocar(pl, pz.p, x, y);
     if (r.error) { App.asHist[st.id].pop(); repintar({ msg: r.error }); return; }
-    App.partida.guardar();
+    App.partida.save();
     repintar({ pieza: null, osel: r.ref, msg: T("app.listo_con_los_botones_de_arriba", { nombre: pz.nombre.toLowerCase() }) });
   }
 
@@ -5116,7 +5116,7 @@ window.Narrador = Narrador;
     const r = mapa && N.mazmorra.raiz(App.partida.datos, mapa);
     return (r && r.interior && Number(r.interior.escala)) || 3;
   }
-  const metrosMz = (n, esc) => N.idioma.decimal(Math.round(n * esc * 10) / 10);
+  const metrosMz = (n, esc) => N.language.decimal(Math.round(n * esc * 10) / 10);
 
   // `op.compacto`: versión chica para el diario (sin clics ni zoom); `op.desde`: los elementos con id desde ahí se resaltan (lo que puso la tirada).
   let mzSeq = 0;
@@ -5146,7 +5146,7 @@ window.Narrador = Narrador;
       return pl ? { mapa: pl, C: N.asentamiento.C, st: App.as, repintar: (op) => dialogoAsentamiento(App.as.lista, App.as.id, op) } : null;
     }
     if (t ? !t.closest(".mz-lienzo") : !$(".mz-lienzo")) return null;
-    const mp = N.mazmorra.actual(App.partida.datos);
+    const mp = N.mazmorra.current(App.partida.datos);
     return mp ? { mapa: mp, C: MZ_C, st: App.mz = App.mz || {}, repintar: (op) => dialogoMazmorra(op) } : null;
   }
 
@@ -5171,7 +5171,7 @@ window.Narrador = Narrador;
 
   // Tocar el plano con una pieza elegida: la pone en el cuadrado tocado; `lado` es el borde de ese cuadrado más cerca del toque.
   function colocarPiezaMz(ev, svg) {
-    const MZ = N.mazmorra, datos = App.partida.datos, mp = MZ.actual(datos), pz = App.mz.pieza;
+    const MZ = N.mazmorra, datos = App.partida.datos, mp = MZ.current(datos), pz = App.mz.pieza;
     if (!mp || !pz || !svg.getScreenCTM()) return;
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
@@ -5183,7 +5183,7 @@ window.Narrador = Narrador;
     if (sal) { x = sal.x; y = sal.y; }
     const r = MZ.colocarPieza(datos, mp, pz.p, x, y, lado);
     if (r.error) { dialogoMazmorra({ msg: r.error }); return; }
-    App.partida.guardar();
+    App.partida.save();
     App.mz.ajusteMapa = mp.id; App.mz.ajusteCant = MZ.vista(datos, mp).elementos.length;   // sin reajustar el zoom: la vista queda donde estaba
     if (r.el) dialogoMazmorra({ pieza: null, sel: r.el.id, libre: true, msg: T("app.listo_con_los_botones_de_abajo", { nombre: pz.nombre.toLowerCase(), etiqueta: r.el.etiqueta }) + (r.el.aviso ? " " + T("app.se", { aviso: r.el.aviso.replace(/^se /, "") }) : "") });
     else dialogoMazmorra({ pieza: null, msg: T("app.listo_se_puede_deshacer", { nombre: pz.nombre.toLowerCase(), x: (r.salida ? T("app.la_proxima_tirada_sale_de_ahi") : "") }) });
@@ -5563,7 +5563,7 @@ window.Narrador = Narrador;
     if (error) lineas.push({ tipo: "aviso", texto: T("app.error", { message: error.message }) });
     else if (res) lineas.push({ tipo: "mecanico", texto: T("app.mazmorra_generada") + " " + (res.grupos ? res.salas + (res.salas === 1 ? " " + T("app.sala_nueva") : " " + T("app.salas_nuevas")) + (res.niveles > 1 ? " " + T("app.en_niveles", { niveles: res.niveles }) : "") + T("app.ocultas_hasta_que_las_explores_toca") : T("app.no_quedaba_ninguna_salida_sin_explorar")) });
     registrar({ tipo: "jugada", texto: "", interpretacion: T("app.generar", { nombre: raiz.nombre }), lineas, revelado: true });
-    App.partida.guardar();
+    App.partida.save();
     dialogoMazmorra({ sel: null, msg: error ? T("app.no_se_pudo_generar", { message: error.message }) : "" });
     ajustarMazmorra();
   }
@@ -5585,7 +5585,7 @@ window.Narrador = Narrador;
       interpretacion: (info && info.interpretacion) || T("app.explorar", { x: (nombres.join(", ") || T("app.lo_que_sigue")) }),
       lineas: (r.grupo.lineas || []).slice(), sugerencias: (r.grupo.sugerencias || []).slice(), rastro: r.grupo.rastro || undefined,
       mazmorra: { actualAntes, creados: [], pasos: {}, despues, desde: {}, grupo: gid } });
-    App.partida.guardar();
+    App.partida.save();
     if (App.lat && $(".dlg-mazmorra")) dialogoMazmorra({ sel: null });
     return true;
   }
@@ -5615,7 +5615,7 @@ window.Narrador = Narrador;
   function dialogoMazmorra(op) {
     const MZ = N.mazmorra, datos = App.partida.datos, st = MZ.estado(datos);
     App.mz = Object.assign({ sel: null, msg: "", zoom: 1 }, App.mz, { msg: "" }, op || {});
-    const mapa = MZ.actual(datos);
+    const mapa = MZ.current(datos);
     if (!mapa) {
       abrirLateral("mazmorra:", T("app.mapa_de_mazmorra"), '<div class="dlg-mazmorra"><h2>' + T("app.mapa_de_mazmorra") + '</h2><p class="vacio">' + T("app.todavia_no_hay_ninguna_mazmorra") + "</p></div>", () => dialogoMazmorra({}));
       return;
@@ -5815,7 +5815,7 @@ window.Narrador = Narrador;
     if (!ra || !rb) return;
     const actual = todasConexiones().find((c) => CX.clavePar(c.a, c.b) === CX.clavePar(ra, rb));
     if (!actual) return;
-    CX.guardar(App.partida, Object.assign({ a: ra, b: rb, fuerza: actual.fuerza, tipo: actual.tipo }, cambios));
+    CX.save(App.partida, Object.assign({ a: ra, b: rb, fuerza: actual.fuerza, tipo: actual.tipo }, cambios));
   }
 
   // ---------- Mapa de hexágonos ----------
@@ -5927,7 +5927,7 @@ window.Narrador = Narrador;
     l.scrollLeft = cx * W * z - mx; l.scrollTop = cy * H * z - my;
     $("#zoom-txt").textContent = Math.round(z * 100) + "%";
     configMapa(lista).zoom = z;
-    App.partida.guardar();
+    App.partida.save();
   }
 
   function zoomDelMapa(lista) { return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, configMapa(lista).zoom || 1)); }
@@ -6674,7 +6674,7 @@ window.Narrador = Narrador;
     else {
       const [c, f] = k.split(",").map(Number), ancho = Number(($(".dlg-mapa") || { dataset: {} }).dataset.ancho) || 2;
       campos[def.mapa.campo] = codigoCasilla(c, f, ancho);
-      App.partida.agregar(lista, { nombre: titulo, notas, campos });
+      App.partida.add(lista, { nombre: titulo, notas, campos });
     }
     if (a && principal === a.tipo && campos[a.campo_tamano]) msg += " " + T("app.tamano_4", { x: (((def.campos[a.campo_tamano] || {}).valores || []).find((v) => v.id === campos[a.campo_tamano]) || { texto: campos[a.campo_tamano] }).texto.toLowerCase() });
     return msg;
@@ -6723,7 +6723,7 @@ window.Narrador = Narrador;
         if (tv) { it.campos[g.campo_terreno] = tv; n++; }
       }
     }
-    if (n) App.partida.guardar();
+    if (n) App.partida.save();
     return n;
   }
 
@@ -6778,7 +6778,7 @@ window.Narrador = Narrador;
     const cfg = configMapa(lista), costa = g.mar && g.mar.costa;
     if (cfg.costa_revisada) return 0;
     cfg.costa_revisada = true;
-    App.partida.guardar();   // la marca queda guardada aunque no cambie nada (así no se pisa una costa puesta a mano después)
+    App.partida.save();   // la marca queda guardada aunque no cambie nada (así no se pisa una costa puesta a mano después)
     if (!costa || !g.campo_terreno) return 0;
     const ct = g.campo_terreno, cp = g.campo_principal, mar = terrenoMar(def);
     const valores = (def.campos[ct] || {}).valores || [], ids = valores.map((v) => v.id).filter(Boolean);
@@ -6937,7 +6937,7 @@ window.Narrador = Narrador;
       const pmz = def.mapa.mazmorra && def.mapa.mazmorra.principal !== undefined ? def.mapa.mazmorra.principal : "aqui";
       const mzNaranja = esPrincipal({ principal: pmz }, ctxA);
       const entrarMz = ctxA.conocida ? celda.items.flatMap((it) => mazmorrasEn(lista, it)).map((x, _i, todas) =>
-        '<button type="button"' + (mzNaranja ? ' class="primario"' : "") + ' data-entrar-mz="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.abre_la_ficha_de_la_mazmorra") + '">' + T("app.entrar_en_2") + " " + (todas.length > 1 ? N.idioma.comillas(esc(nombreVisible(lista, x))) : T("app.la_mazmorra")) + "</button>") : [];
+        '<button type="button"' + (mzNaranja ? ' class="primario"' : "") + ' data-entrar-mz="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.abre_la_ficha_de_la_mazmorra") + '">' + T("app.entrar_en_2") + " " + (todas.length > 1 ? N.language.quotes(esc(nombreVisible(lista, x))) : T("app.la_mazmorra")) + "</button>") : [];
       const acciones = (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i])
         .filter(([a]) => (aqui || a.donde === "todas") && (!a.si || (() => { try { return !!N.expresiones.evaluar(a.si, ctxA); } catch (e) { return false; } })()));
       const naranja = destacadasCasilla(acciones.map(([a]) => a), ctxA);
@@ -7618,7 +7618,7 @@ window.Narrador = Narrador;
     document.addEventListener("pointermove", (ev) => { if (asPinta) { ev.preventDefault(); pintarAs(ev); } });
     const soltarPinta = () => {
       if (!asPinta) return;
-      if (asPinta.cambio) App.partida.guardar(); else if (App.asHist && App.asHist[App.as.id]) App.asHist[App.as.id].pop();
+      if (asPinta.cambio) App.partida.save(); else if (App.asHist && App.asHist[App.as.id]) App.asHist[App.as.id].pop();
       asPinta = null;
       if (App.as) dialogoAsentamiento(App.as.lista, App.as.id, {});   // (repinta el botón «Deshacer» del panel)
     };
@@ -7650,7 +7650,7 @@ window.Narrador = Narrador;
       if (!a.mov) return;
       App.mzArrastro = true;
       setTimeout(() => { App.mzArrastro = false; }, 50);   // el clic que sigue a soltar no debe seleccionar
-      const MZ = N.mazmorra, mp = MZ.actual(App.partida.datos);
+      const MZ = N.mazmorra, mp = MZ.current(App.partida.datos);
       const cx = Math.round(a.dx / MZ_C), cy = Math.round(a.dy / MZ_C);
       let msg = "", sel = null;
       if (mp && (cx || cy)) {
@@ -7659,7 +7659,7 @@ window.Narrador = Narrador;
           const [px, py, pd] = a.t.dataset.mzPuerta.split(",").map(Number), vert = MZ.DIR[pd][0] !== 0;
           const q = MZ.moverPuerta(mp, px, py, pd, vert ? 0 : cx, vert ? cy : 0);
           msg = q ? T("app.puerta_corrida_se_puede_deshacer") : T("app.la_puerta_tiene_que_seguir_sobre");
-          App.partida.guardar();
+          App.partida.save();
           dialogoMazmorra({ msg, sel: null, psel: q ? q.x + "," + q.y + "," + q.d : a.t.dataset.mzPuerta });
           repintarDiarioQuieto();
           return;
@@ -7668,7 +7668,7 @@ window.Narrador = Narrador;
           const q = mp.salidas.find((z) => z.id === Number(a.t.dataset.mzSalida));
           msg = q && MZ.moverSalida(mp, q.id, q.x + cx, q.y + cy) ? T("app.puerta_corrida") : T("app.la_puerta_tiene_que_quedar_sobre");
         }
-        App.partida.guardar();
+        App.partida.save();
       }
       dialogoMazmorra({ msg, sel });
       repintarDiarioQuieto();
@@ -7713,7 +7713,7 @@ window.Narrador = Narrador;
       if (f) {
         if (ev.type === "pointerup" && sobreTacho(ev)) { MZ.quitarFicha(mp, id); if (fsel === id) fsel = null; msg = T("app.ficha_borrada"); }
         else { MZ.moverFicha(mp, id, f.x + a.dx / tb.C, f.y + a.dy / tb.C); fsel = id; }
-        App.partida.guardar();
+        App.partida.save();
       }
       tb.repintar({ msg, fsel });
       repintarDiarioQuieto();
@@ -7725,7 +7725,7 @@ window.Narrador = Narrador;
       const tb = tableroFichas();
       if (!tb || tb.st.fsel == null) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
-      if (N.mazmorra.quitarFicha(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.partida.guardar(); tb.repintar({ fsel: null, msg: T("app.ficha_borrada") }); repintarDiarioQuieto(); }
+      if (N.mazmorra.quitarFicha(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.partida.save(); tb.repintar({ fsel: null, msg: T("app.ficha_borrada") }); repintarDiarioQuieto(); }
     });
     // Flechas del teclado: mueven la ficha elegida un cuadrado (con Mayús, medio).
     document.addEventListener("keydown", (ev) => {
@@ -7739,7 +7739,7 @@ window.Narrador = Narrador;
       ev.preventDefault();
       const paso = ev.shiftKey ? 0.5 : 1;
       MZ.moverFicha(tb.mapa, f.id, f.x + flecha[0] * paso, f.y + flecha[1] * paso);
-      App.partida.guardar();
+      App.partida.save();
       tb.repintar({});
       repintarDiarioQuieto();
     });
@@ -7819,15 +7819,15 @@ window.Narrador = Narrador;
       if (mzSvg && App.mzArrastro) return;
       if (mzSvg) {
         if (mzSvg.dataset.mzSalida !== undefined) {
-          const mp = N.mazmorra.actual(App.partida.datos), sid = mzSvg.dataset.mzSalida;
+          const mp = N.mazmorra.current(App.partida.datos), sid = mzSvg.dataset.mzSalida;
           if (mp && /^g\d+$/.test(sid)) { if (!App.ocupado) revelarGrupo(mp, Number(sid.slice(1)), null); }
-          else if (mp && N.mazmorra.elegirOrigen(mp, Number(sid))) { App.partida.guardar(); dialogoMazmorra({ msg: T("app.la_proxima_tirada_saldra_de_esa") }); }
+          else if (mp && N.mazmorra.elegirOrigen(mp, Number(sid))) { App.partida.save(); dialogoMazmorra({ msg: T("app.la_proxima_tirada_saldra_de_esa") }); }
         }
         else {
           // En el dibujo (con el candado cerrado), tocar algo ya visto también dice que estás ahí; en la lista, solo lo elige.
-          const MZ = N.mazmorra, mp = MZ.actual(App.partida.datos), id = Number(mzSvg.dataset.mzEl), el = mp && mp.elementos.find((e) => e.id === id);
+          const MZ = N.mazmorra, mp = MZ.current(App.partida.datos), id = Number(mzSvg.dataset.mzEl), el = mp && mp.elementos.find((e) => e.id === id);
           let msg = "";
-          if (el && mzSvg.closest(".mz-lienzo") && !(App.mz && App.mz.libre) && MZ.aqui(App.partida.datos, mp) !== id && MZ.ponerAqui(App.partida.datos, mp, id)) { App.partida.guardar(); msg = T("app.estas_en", { etiqueta: el.etiqueta }); }
+          if (el && mzSvg.closest(".mz-lienzo") && !(App.mz && App.mz.libre) && MZ.aqui(App.partida.datos, mp) !== id && MZ.ponerAqui(App.partida.datos, mp, id)) { App.partida.save(); msg = T("app.estas_en", { etiqueta: el.etiqueta }); }
           dialogoMazmorra(msg ? { sel: id, psel: null, msg } : { sel: id, psel: null });
         }
         return;
@@ -7885,7 +7885,7 @@ window.Narrador = Narrador;
           if (!pl) return;
           const pz = pl.plaza || [Math.floor(pl.lado / 2), Math.floor(pl.lado / 2)];
           const fi = N.mazmorra.agregarFicha(pl, (App.mz && App.mz.fcolor) || "rojo", (App.mz && App.mz.ftam) || 2, { x: pz[0], y: pz[1] });
-          App.partida.guardar();
+          App.partida.save();
           dialogoAsentamiento(App.as.lista, App.as.id, { fsel: fi.id, msg: T("app.ficha_agregada_en_la_plaza_arrastrala") });
           return;
         }
@@ -7900,7 +7900,7 @@ window.Narrador = Narrador;
         if (d.as === "olisto") { asRe({ osel: null }); return; }
         if (d.as === "deshacer") {
           const pila = App.asHist && App.asHist[App.as.id];
-          if (asPl && pila && pila.length) { AS.volverA(asPl, pila.pop()); App.partida.guardar(); asRe({ osel: null, msg: T("app.se_deshizo_el_ultimo_cambio") }); }
+          if (asPl && pila && pila.length) { AS.volverA(asPl, pila.pop()); App.partida.save(); asRe({ osel: null, msg: T("app.se_deshizo_el_ultimo_cambio") }); }
           return;
         }
         if (d.as === "omover" || d.as === "otamano" || d.as === "oquitar") {
@@ -7909,7 +7909,7 @@ window.Narrador = Narrador;
           pasoAsentamiento(asPl);
           const ok = d.as === "omover" ? AS.moverObjeto(asPl, ref, Number(d.dx), Number(d.dy)) : d.as === "otamano" ? AS.redimensionarObjeto(asPl, ref, d.eje, Number(d.cambio)) : AS.quitarObjeto(asPl, ref);
           if (!ok) { App.asHist[App.as.id].pop(); asRe({ msg: d.as === "omover" ? T("app.no_se_puede_salir_del_plano") : T("app.no_se_puede_no_queda_mas") }); return; }
-          App.partida.guardar();
+          App.partida.save();
           asRe(d.as === "oquitar" ? { osel: null, msg: T("app.quitado_se_puede_deshacer_desde_piezas") } : {});
           return;
         }
@@ -7931,39 +7931,39 @@ window.Narrador = Narrador;
       }
       if (d.mz !== undefined) {
         ev.preventDefault();
-        const MZ = N.mazmorra, datos = App.partida.datos, mp = MZ.actual(datos);
+        const MZ = N.mazmorra, datos = App.partida.datos, mp = MZ.current(datos);
         if (d.mz === "abrir") { dialogoMazmorra({ libre: false }); ajustarMazmorra(); }
         else if (d.mz === "plano") { const st = MZ.estado(datos); if (MZ.buscar(datos, d.id)) { st.actual = d.id; dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); } }
         else if (d.mz === "ver-punto") {   // desde la ficha de un punto de interés: el plano con su sala elegida
           const p = MZ.puntoDe(datos, d.id);
-          if (p) { MZ.estado(datos).actual = p.mapa.id; App.partida.guardar(); dialogoMazmorra({ sel: p.el.id, libre: false }); }
+          if (p) { MZ.estado(datos).actual = p.mapa.id; App.partida.save(); dialogoMazmorra({ sel: p.el.id, libre: false }); }
         }
         else if (d.mz === "ficha") {
           const el = App.partida.lista(d.lista).find((x) => x.id === d.id);
-          if (el) { const m = MZ.deLugar(datos, el, true); const st = MZ.estado(datos); st.actual = m.id; st.visto = el.id; App.partida.guardar(); dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
+          if (el) { const m = MZ.deLugar(datos, el, true); const st = MZ.estado(datos); st.actual = m.id; st.visto = el.id; App.partida.save(); dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra(); }
         }
         else if (d.mz === "nivel") {
           const dest = mp && MZ.niveles(datos, mp).find((x) => (x.nivel || 0) === (mp.nivel || 0) + Number(d.dir));
           // Cambiar de nivel no toca el zoom: se marca el nivel como ya ajustado para que no se reajuste solo.
-          if (dest) { MZ.estado(datos).actual = dest.id; App.partida.guardar(); dialogoMazmorra({ sel: null, ajusteMapa: dest.id, ajusteCant: MZ.vista(datos, dest).elementos.length }); }
+          if (dest) { MZ.estado(datos).actual = dest.id; App.partida.save(); dialogoMazmorra({ sel: null, ajusteMapa: dest.id, ajusteCant: MZ.vista(datos, dest).elementos.length }); }
         }
-        else if (d.mz === "deshacer") { const ok = mp && MZ.deshacer(mp); App.partida.guardar(); dialogoMazmorra({ sel: null, msg: ok ? T("app.se_deshizo_la_ultima_colocacion") : T("app.no_hay_nada_que_deshacer") }); repintarDiarioQuieto(); }
+        else if (d.mz === "deshacer") { const ok = mp && MZ.deshacer(mp); App.partida.save(); dialogoMazmorra({ sel: null, msg: ok ? T("app.se_deshizo_la_ultima_colocacion") : T("app.no_hay_nada_que_deshacer") }); repintarDiarioQuieto(); }
         else if (d.mz === "puerta-mover" || d.mz === "puerta-secreta" || d.mz === "puerta-quitar") {
           const [px, py, pd] = String(d.pos).split(",").map(Number);
           if (d.mz === "puerta-mover") {
             const q = mp && MZ.moverPuerta(mp, px, py, pd, Number(d.dx), Number(d.dy));
-            if (q) App.partida.guardar();
+            if (q) App.partida.save();
             dialogoMazmorra(q ? { psel: q.x + "," + q.y + "," + q.d } : { msg: T("app.la_puerta_tiene_que_seguir_sobre") });
-          } else if (d.mz === "puerta-secreta") { if (mp && MZ.puertaSecreta(mp, px, py, pd, !!d.si)) App.partida.guardar(); dialogoMazmorra({}); }
-          else { if (mp && MZ.quitarPuerta(mp, px, py, pd, !!d.abierta)) App.partida.guardar(); dialogoMazmorra({ psel: null, msg: d.abierta ? T("app.quedo_un_paso_abierto_sin_puerta") : T("app.puerta_quitada_se_puede_deshacer") }); }
+          } else if (d.mz === "puerta-secreta") { if (mp && MZ.puertaSecreta(mp, px, py, pd, !!d.si)) App.partida.save(); dialogoMazmorra({}); }
+          else { if (mp && MZ.quitarPuerta(mp, px, py, pd, !!d.abierta)) App.partida.save(); dialogoMazmorra({ psel: null, msg: d.abierta ? T("app.quedo_un_paso_abierto_sin_puerta") : T("app.puerta_quitada_se_puede_deshacer") }); }
           repintarDiarioQuieto();
         }
-        else if (d.mz === "borrar") { if (mp && MZ.borrar(mp, Number(d.id))) App.partida.guardar(); dialogoMazmorra({ sel: null, msg: T("app.quitado_del_mapa_se_puede_deshacer") }); repintarDiarioQuieto(); }
-        else if (d.mz === "mover") { if (mp && MZ.mover(mp, Number(d.id), Number(d.dx), Number(d.dy))) App.partida.guardar(); dialogoMazmorra({}); repintarDiarioQuieto(); }
-        else if (d.mz === "girar") { if (mp && MZ.girar(mp, Number(d.id))) App.partida.guardar(); dialogoMazmorra({}); repintarDiarioQuieto(); }
+        else if (d.mz === "borrar") { if (mp && MZ.borrar(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({ sel: null, msg: T("app.quitado_del_mapa_se_puede_deshacer") }); repintarDiarioQuieto(); }
+        else if (d.mz === "mover") { if (mp && MZ.mover(mp, Number(d.id), Number(d.dx), Number(d.dy))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
+        else if (d.mz === "girar") { if (mp && MZ.girar(mp, Number(d.id))) App.partida.save(); dialogoMazmorra({}); repintarDiarioQuieto(); }
         else if (d.mz === "tamano") {
           const ok = mp && MZ.redimensionar(mp, Number(d.id), d.eje, Number(d.cambio));
-          if (ok) App.partida.guardar();
+          if (ok) App.partida.save();
           dialogoMazmorra({ msg: ok ? "" : T("app.no_se_puede_achicar_mas") });
           repintarDiarioQuieto();
         }
@@ -7972,8 +7972,8 @@ window.Narrador = Narrador;
           dialogoMazmorra({ pieza: pz && !(App.mz.pieza && App.mz.pieza.nombre === pz.nombre) ? pz : null });
         }
         else if (d.mz === "pieza-no") dialogoMazmorra({ pieza: null });
-        else if (d.mz === "ficha-nueva") { if (mp) { const fi = MZ.agregarFicha(mp, App.mz.fcolor || "rojo", App.mz.ftam || 2); App.partida.guardar(); dialogoMazmorra({ fsel: fi.id, msg: T("app.ficha_agregada_arrastrala_adonde") }); repintarDiarioQuieto(); } }
-        else if (d.mz === "nuevo") { MZ.nuevo(datos, ""); App.partida.guardar(); dialogoMazmorra({ sel: null, msg: T("app.mapa_nuevo_vacio_la_proxima_sala") }); }
+        else if (d.mz === "ficha-nueva") { if (mp) { const fi = MZ.agregarFicha(mp, App.mz.fcolor || "rojo", App.mz.ftam || 2); App.partida.save(); dialogoMazmorra({ fsel: fi.id, msg: T("app.ficha_agregada_arrastrala_adonde") }); repintarDiarioQuieto(); } }
+        else if (d.mz === "nuevo") { MZ.nuevo(datos, ""); App.partida.save(); dialogoMazmorra({ sel: null, msg: T("app.mapa_nuevo_vacio_la_proxima_sala") }); }
         else if (d.mz === "zoom" && d.paso === "uno") {
           // 100 % y centrado en «Estás acá» (si este nivel no lo tiene, en el medio del plano).
           dialogoMazmorra({ zoom: 1, zoomManual: true });
@@ -7984,7 +7984,7 @@ window.Narrador = Narrador;
         else if (d.mz === "zoom" && d.paso === "ajustar") { App.mz.zoomManual = false; ajustarMazmorra(); }
         else if (d.mz === "candado") dialogoMazmorra({ libre: !App.mz.libre });
         else if (d.mz === "generar") { if (mp) generarMazmorra(mp); }
-        else if (d.mz === "ver") { const gen = mp && MZ.generada(datos, mp); if (gen) { gen.ver = !gen.ver; App.partida.guardar(); dialogoMazmorra({ sel: null, msg: gen.ver ? T("app.se_ve_toda_la_mazmorra_lo") : T("app.lo_que_no_exploraste_vuelve_a") }); repintarDiarioQuieto(); } }
+        else if (d.mz === "ver") { const gen = mp && MZ.generada(datos, mp); if (gen) { gen.ver = !gen.ver; App.partida.save(); dialogoMazmorra({ sel: null, msg: gen.ver ? T("app.se_ve_toda_la_mazmorra_lo") : T("app.lo_que_no_exploraste_vuelve_a") }); repintarDiarioQuieto(); } }
         else if (d.mz === "zoom") { const z = (App.mz && App.mz.zoom) || 1; dialogoMazmorra({ zoomManual: true, zoom: Math.min(3, Math.max(0.3, d.paso === "mas" ? z * 1.25 : z / 1.25)) }); }
         return;
       }
@@ -8030,7 +8030,7 @@ window.Narrador = Narrador;
         dialogoContexto({ msg: T("app.simbolos_agregados_2") });
       }
       else if (d.ctxMarcarNo !== undefined) { const n = App.partida.notasContexto().find((x) => x.id === d.ctxMarcarNo); App.ctx.ignoradas = Object.assign({}, App.ctx.ignoradas, { [d.ctxMarcarNo]: n ? n.texto : "" }); dialogoContexto(); }
-      else if (d.ctxAnotar !== undefined) { App.partida.agregar(d.ctxAnotar, { nombre: d.nombre }); dialogoContexto(); }
+      else if (d.ctxAnotar !== undefined) { App.partida.add(d.ctxAnotar, { nombre: d.nombre }); dialogoContexto(); }
       else if (d.ctxOmitir !== undefined) { if (App.pedirCtx) App.pedirCtx.fin(null); cerrarDialogo(); }
       else if (d.confirmar !== undefined) confirmar();
       else if (d.cancelar !== undefined) { App.interp = null; pintarInterpretacion(); entrada.focus(); }
@@ -8141,14 +8141,14 @@ window.Narrador = Narrador;
         const n = App.partida.datos.nombre.replace(/[^\p{L}\p{N}_-]+/gu, "-");
         descargar("the-adventure-table-" + n + "-" + new Date().toISOString().slice(0, 10) + ".json", App.partida.exportar());
       }
-      else if (d.accion === "exportar-aprendizaje") descargar("the-adventure-table-correcciones-" + (N.idioma.partida === "es" ? "" : N.idioma.partida + "-") + new Date().toISOString().slice(0, 10) + ".json", N.aprendizaje.exportar());
+      else if (d.accion === "exportar-aprendizaje") descargar("the-adventure-table-correcciones-" + (N.language.partida === "es" ? "" : N.language.partida + "-") + new Date().toISOString().slice(0, 10) + ".json", N.aprendizaje.exportar());
       else if (d.accion === "olvidar-todo") { if (confirm(T("app.olvidar_todas_las_correcciones"))) { N.aprendizaje.borrarTodo(); dialogoOpciones(); } }
       else if (d.olvidar) { N.aprendizaje.borrar(d.olvidar); dialogoOpciones(); }
       else if (d.accion === "importar-partida") elegirArchivo((t) => importarPartida(t));
       else if (d.accion === "importar-paquete") elegirArchivo((t) => {
         const p = N.paquetes.importar(t);
         if (!App.partida.datos.paquetes.includes(p.id)) App.partida.datos.paquetes.push(p.id);
-        App.partida.guardar();
+        App.partida.save();
         reconstruir();
         dialogoPaquetes();
       });
@@ -8197,7 +8197,7 @@ window.Narrador = Narrador;
       }
       else if (d.subir || d.bajar) {
         const l = App.partida.datos.paquetes, id = d.subir || d.bajar, i = l.indexOf(id), j = d.subir ? i + 1 : i - 1; // la lista guardada va al revés de lo que se ve
-        if (i >= 0 && j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; App.partida.guardar(); reconstruir(); dialogoPaquetes(); }
+        if (i >= 0 && j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; App.partida.save(); reconstruir(); dialogoPaquetes(); }
       }
       else if (d.borrarPaquete) {
         if (confirm(T("app.quitar_el_paquete_de_este_navegador", { borrarPaquete: d.borrarPaquete }))) {
@@ -8207,13 +8207,13 @@ window.Narrador = Narrador;
           const l = App.partida.datos.paquetes, i = l.indexOf(d.borrarPaquete);
           if (i >= 0) {
             if (reemplazaba && N.paquetes.disponibles.has(reemplazaba) && !l.includes(reemplazaba)) l[i] = reemplazaba; else l.splice(i, 1);
-            App.partida.guardar();
+            App.partida.save();
           }
           reconstruir();
           dialogoPaquetes();
         }
       }
-      else if (d.restablecer !== undefined) { App.partida.datos.opciones = {}; App.partida.guardar(); dialogoOpciones(); }
+      else if (d.restablecer !== undefined) { App.partida.datos.opciones = {}; App.partida.save(); dialogoOpciones(); }
       else if (d.tirarTabla) { cerrarDialogo(); correr(d.tirarTabla, { texto: "" }, { texto: "", interpretacion: T("app.tirada_en_tabla") }); }
       else if (d.mapa !== undefined) {
         if (d.mapaCab) ev.preventDefault();   // en el título de la sección: que no la pliegue
@@ -8273,7 +8273,7 @@ window.Narrador = Narrador;
       }
       else if (d.accionMz !== undefined) {
         // Desde el plano de una mazmorra: el plano queda abierto al lado y se repinta; el resultado sale en el diario (con el plano chico).
-        const mapa = N.mazmorra.actual(App.partida.datos), l = mapa && lugarDeMazmorra(mapa);
+        const mapa = N.mazmorra.current(App.partida.datos), l = mapa && lugarDeMazmorra(mapa);
         const a = l && (App.contenido.estado.listas[l.lista].acciones || [])[Number(d.accionMz)];
         if (a && !App.ocupado) {
           cerrarDialogo();
@@ -8294,7 +8294,7 @@ window.Narrador = Narrador;
             const pri = raiz.elementos.find((e) => !N.mazmorra.oculto(App.partida.datos, raiz, e, true));
             if (pri) N.mazmorra.ponerAqui(App.partida.datos, raiz, pri.id);
           }
-          App.partida.guardar();
+          App.partida.save();
           dialogoMazmorra({ sel: null, libre: false }); ajustarMazmorra();
         }
       }
@@ -8367,12 +8367,12 @@ window.Narrador = Narrador;
         const l = App.partida.datos.paquetes;
         if (t.checked && !l.includes(t.dataset.paquete)) l.push(t.dataset.paquete);
         if (!t.checked) App.partida.datos.paquetes = l.filter((x) => x !== t.dataset.paquete);
-        App.partida.guardar();
+        App.partida.save();
         reconstruir();
         dialogoPaquetes();
       } else if (t.dataset.mzMapa !== undefined) {
         N.mazmorra.estado(App.partida.datos).actual = t.value;
-        App.partida.guardar();
+        App.partida.save();
         dialogoMazmorra({ sel: null });
       } else if (t.dataset.cxCentro !== undefined) {
         dialogoConexiones({ centro: leerRef(t.value), resultado: null });
@@ -8456,7 +8456,7 @@ window.Narrador = Narrador;
         let nuevoEl = null;
         if (nombre) {
           const antes = App.partida.ultimo(f.dataset.lista);
-          nuevoEl = App.partida.agregar(f.dataset.lista, { nombre, notas: f.notas ? f.notas.value : "", campos: leerCampos(f, f.dataset.lista) });
+          nuevoEl = App.partida.add(f.dataset.lista, { nombre, notas: f.notas ? f.notas.value : "", campos: leerCampos(f, f.dataset.lista) });
           ligarSiEnMazmorra(f.dataset.lista, nuevoEl, antes);   // si estás en una mazmorra, queda en la sala donde estás
           pintarDiario(); // los selectores de PNJ de las etiquetas ofrecen el nuevo
           alAgregar(f.dataset.lista, nuevoEl);
@@ -8517,7 +8517,7 @@ window.Narrador = Narrador;
         ev.preventDefault();
         const con = leerRef(f.con.value);
         if (!con || !App.cx || !App.cx.centro) return;
-        CX.guardar(App.partida, { a: App.cx.centro, b: con, fuerza: Number(f.fuerza.value), tipo: f.tipo.value });
+        CX.save(App.partida, { a: App.cx.centro, b: con, fuerza: Number(f.fuerza.value), tipo: f.tipo.value });
         dialogoConexiones({ resultado: null, msg: T("app.conectado_con", { nombreRef: nombreRef(con) }) });
       } else if (f.id === "form-ctx-pedir") {
         ev.preventDefault();
@@ -8533,7 +8533,7 @@ window.Narrador = Narrador;
       } else if (f.id === "form-renombrar") {
         ev.preventDefault();
         App.partida.datos.nombre = f.nombre.value.trim() || App.partida.datos.nombre;
-        App.partida.guardar();
+        App.partida.save();
         pintarTodo();
         dialogoPartidas();
       } else if (f.id === "form-paquete-nuevo") {
@@ -8545,7 +8545,7 @@ window.Narrador = Narrador;
         // La copia ocupa el lugar del original en esta partida; uno nuevo se agrega al final.
         const l = App.partida.datos.paquetes, i = desde ? l.indexOf(desde) : -1;
         if (i >= 0) l[i] = idNuevo; else l.push(idNuevo);
-        App.partida.guardar();
+        App.partida.save();
         reconstruir();
         dialogoPaquetes();
         abrirEditorPaquete(idNuevo);
@@ -8565,7 +8565,7 @@ window.Narrador = Narrador;
           if (!campo) continue;
           App.partida.datos.opciones[o.id] = o.tipo === "si_no" ? campo.checked : o.tipo === "numero" ? Number(campo.value) : campo.value;
         }
-        App.partida.guardar();
+        App.partida.save();
         cerrarDialogo();
       } else if (f.id === "form-mapa-generar") {
         ev.preventDefault();
@@ -8596,7 +8596,7 @@ window.Narrador = Narrador;
         ev.preventDefault();
         const lista = f.dataset.lista, nombre = f.nombre.value.trim();
         if (nombre) {
-          App.partida.agregar(lista, { nombre, campos: { [App.contenido.estado.listas[lista].mapa.campo]: f.dataset.codigo } });
+          App.partida.add(lista, { nombre, campos: { [App.contenido.estado.listas[lista].mapa.campo]: f.dataset.codigo } });
           const cod = leerCodigo(f.dataset.codigo);
           dialogoMapa(lista, cod.col + "," + cod.fila);
         }

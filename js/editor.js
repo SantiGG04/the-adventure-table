@@ -6,7 +6,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const U = N.utiles, P = N.paquetes;
   const esc = U.escaparHtml;
   const $ = (s) => document.querySelector(s);

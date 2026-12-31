@@ -6,7 +6,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const U = N.utiles;
   const S = () => N.almacen;
 
@@ -147,7 +147,7 @@ window.Narrador = Narrador;
 
     // Sin lugar en el navegador, no corta lo que se estaba haciendo: la partida sigue en memoria, `sinLugar` queda
     // marcado y `alGuardar(false)` avisa; cuando vuelve a guardar bien, `alGuardar(true)`.
-    guardar() {
+    save() {
       this.datos.actualizada = new Date().toISOString();
       try {
         S().escribir(PREFIJO + this.datos.id, JSON.stringify(this.datos));
@@ -163,7 +163,7 @@ window.Narrador = Narrador;
     }
 
     cambio() {
-      this.guardar();
+      this.save();
       if (this.alCambiar) this.alCambiar();
     }
 
@@ -242,7 +242,7 @@ window.Narrador = Narrador;
 
     // `diario`: la entrada de donde salió. Sin dato, la última del diario. Con "proximo", se enlaza a la entrada que se
     // escriba a continuación (algo que crea un procedimiento: la tirada todavía no está en el diario).
-    agregar(k, { nombre, notas, campos, diario }) {
+    add(k, { nombre, notas, campos, diario }) {
       const el = { id: U.nuevoId(), nombre: nombre.trim(), notas: notas || "", campos: campos || {}, cerrado: false, escena: this.numeroEscena() };
       if (diario === "proximo") (this.porEnlazar = this.porEnlazar || []).push(el);
       else if (diario || this.ultimoDiarioId()) el.diario = diario || this.ultimoDiarioId();
@@ -268,7 +268,7 @@ window.Narrador = Narrador;
     pasarValoresAMazmorras() {
       const ks = Object.keys(this.porMazmorra), MZ = N.mazmorra;
       if (!ks.length) return;
-      const st = this.datos.mazmorras, act = st && st.mapas.length ? MZ.raiz(this.datos, MZ.actual(this.datos)) : null;
+      const st = this.datos.mazmorras, act = st && st.mapas.length ? MZ.raiz(this.datos, MZ.current(this.datos)) : null;
       for (const k of ks) {
         const v = this.datos.valores[k], campo = this.porMazmorra[k].mazmorra;
         if (v === undefined) continue;
@@ -434,7 +434,7 @@ window.Narrador = Narrador;
       if (fuera.length && !this.guardarRespaldo(true)) return null;
       this.datos.paquetes = this.datos.paquetes.filter((id) => !fuera.includes(id));
       this.datos.idioma_elegido = idioma;
-      this.guardar();
+      this.save();
       return fuera;
     }
 
@@ -676,7 +676,7 @@ window.Narrador = Narrador;
       const suyo = el && [el.nombre].concat(this.aliasDe(k, el)).some((x) => U.normalizar(x) === n);
       if (el && (id || suyo)) this.datos.ultimosId[k] = el.id;
       else delete this.datos.ultimosId[k];
-      this.guardar();
+      this.save();
     }
 
     quitar(k, id) {
@@ -736,7 +736,7 @@ window.Narrador = Narrador;
           continue;
         }
         if (!limpiar) continue;
-        if (U.normalizar(previa.titulo) === U.normalizar(N.idioma.en("es", "partida.resumen_de_la_escena", { numero: s.numero }))) { previa.titulo = T("partida.escena", { numero: s.numero }); limpio = true; }
+        if (U.normalizar(previa.titulo) === U.normalizar(N.language.at("es", "partida.resumen_de_la_escena", { numero: s.numero }))) { previa.titulo = T("partida.escena", { numero: s.numero }); limpio = true; }
         const repetidas = new Set(this.notasDeEscena(s.numero).map((e) => "• " + String(e.texto || "").trim()));
         const lineas = String(previa.texto || "").split("\n"), quedan = lineas.filter((l) => !repetidas.has(l.trim()));
         if (quedan.length !== lineas.length) { previa.texto = quedan.join("\n"); limpio = true; }

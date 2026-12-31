@@ -15,7 +15,7 @@
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const A = {};
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   A.DIR = DIR;
@@ -35,7 +35,7 @@
     return (st && Array.isArray(st.planos) && st.planos.find((p) => p.lugar === lugarId)) || null;
   };
   // Guarda el plano de un lugar (reemplaza el que tenía).
-  A.guardar = function (datos, lugarId, plano) {
+  A.save = function (datos, lugarId, plano) {
     const st = A.estado(datos);
     st.planos = st.planos.filter((p) => p.lugar !== lugarId);
     plano.lugar = lugarId;

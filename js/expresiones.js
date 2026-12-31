@@ -7,7 +7,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const PROHIBIDAS = new Set(["__proto__", "prototype", "constructor"]);
 
   const FUNCIONES = {

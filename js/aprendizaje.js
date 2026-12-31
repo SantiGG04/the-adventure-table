@@ -9,7 +9,7 @@ window.Narrador = Narrador;
 
   // Cada idioma guarda las suyas: con las frases de uno no se adivina qué se quiso decir en otro. La de español es la de siempre.
   const CLAVES = { es: "narrador.aprendizaje", en: "narrador.aprendizaje.en" };
-  const clave = () => CLAVES[N.idioma.partida] || CLAVES.es;
+  const clave = () => CLAVES[N.language.partida] || CLAVES.es;
   const FORMATO = 1;
   const MAXIMO = 2000;
 
@@ -24,7 +24,7 @@ window.Narrador = Narrador;
     es: new Set("hay describi describime describir contame tipo clase algo tiene tienen hace hacen".split(" ")),
     en: new Set("there theres describe tell kind sort type something anything have has look looks make makes".split(" ")),
   };
-  const relleno = () => RELLENO[N.idioma.partida] || RELLENO.es, genericas = () => GENERICAS[N.idioma.partida] || GENERICAS.es;
+  const relleno = () => RELLENO[N.language.partida] || RELLENO.es, genericas = () => GENERICAS[N.language.partida] || GENERICAS.es;
 
   // Las palabras de una clave que sí dicen de qué se pregunta (sin relleno, sin menciones, de 4 letras o más).
   function palabrasClave(clave) {
@@ -70,7 +70,7 @@ window.Narrador = Narrador;
       return { formato: FORMATO, ejemplos: [] };
     },
 
-    guardar(d) { A.almacen.escribir(JSON.stringify(d)); },
+    save(d) { A.almacen.escribir(JSON.stringify(d)); },
 
     // ejemplo: { texto, clave, propuesta: { intencion, parametros }, corregida: { intencion, parametros }, paquetes }
     // Devuelve { ejemplo, anterior }: lo guardado y la corrección previa de la misma frase (para poder deshacer).
@@ -82,7 +82,7 @@ window.Narrador = Narrador;
       const nuevo = Object.assign({ fecha: new Date().toISOString() }, ejemplo);
       d.ejemplos.push(nuevo);
       if (d.ejemplos.length > MAXIMO) d.ejemplos = d.ejemplos.slice(-MAXIMO);
-      A.guardar(d);
+      A.save(d);
       return { ejemplo: nuevo, anterior };
     },
 
@@ -147,10 +147,10 @@ window.Narrador = Narrador;
     borrar(clave) {
       const d = A.datos();
       d.ejemplos = d.ejemplos.filter((e) => e.clave !== clave);
-      A.guardar(d);
+      A.save(d);
     },
 
-    borrarTodo() { A.guardar({ formato: FORMATO, ejemplos: [] }); },
+    borrarTodo() { A.save({ formato: FORMATO, ejemplos: [] }); },
 
     exportar() { return JSON.stringify(A.datos(), null, 2); },
   };

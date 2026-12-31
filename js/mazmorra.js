@@ -14,7 +14,7 @@
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const M = {};
   M.DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const DIR = M.DIR;
@@ -219,7 +219,7 @@
   };
 
   // El mapa donde se está colocando; si no hay ninguno y `crear`, abre uno.
-  M.actual = function (datos, crear) {
+  M.current = function (datos, crear) {
     const st = M.estado(datos);
     return M.buscar(datos, st.actual) || st.mapas[st.mapas.length - 1] || (crear ? M.nuevo(datos, "") : null);
   };
@@ -376,7 +376,7 @@
   const CON_LETRA = ["sala", "pasillo", "escalera"];
   function letraDe(mapas, tipo) {
     const usa = (letras) => mapas.some((m) => m.elementos.some((e) => { const i = CON_LETRA.indexOf(e.tipo); return i >= 0 && new RegExp("^" + letras[i] + "\\d+$").test(String(e.etiqueta || "")); }));
-    return (N.idioma.todos("mazmorra.letras").find(usa) || T("mazmorra.letras"))[CON_LETRA.indexOf(tipo)];
+    return (N.language.everyone("mazmorra.letras").find(usa) || T("mazmorra.letras"))[CON_LETRA.indexOf(tipo)];
   }
 
   // El número que sigue al mayor de ese tipo (no la cantidad: los tramos de un pasillo comparten nombre y en los planos viejos que

@@ -15,7 +15,7 @@ window.Narrador = Narrador;
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const PARTIDA = "narrador.partida.", RESPALDO = "narrador.respaldo.", PAPELERA = "narrador.papelera.", ULTIMA = "narrador.ultima";
   const ARCHIVO_DATOS = "_datos del Narrador.json", CARPETA_COPIAS = "_copias de antes del cambio", CARPETA_PAPELERA = "_papelera";
   const CARPETA_AUTO = "_copias automáticas";

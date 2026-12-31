@@ -14,7 +14,7 @@
 (function (N) {
   "use strict";
 
-  const T = N.idioma.t;
+  const T = N.language.t;
   const I = {};
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const azar = (n) => N.utiles.azar(n);
@@ -269,7 +269,7 @@
     raiz.gen = { grupos: grupos.map(({ els, ...g }) => g), ver: false };
     MZ.estado(datos).actual = raiz.id;
     raiz.aqui = { mapa: raiz.id, el: rb[0].el.id };
-    const metros = (el) => { const f = (n) => N.idioma.decimal(Math.round(n * escala * 10) / 10); return f(el.ancho) + " × " + f(el.alto) + " m"; };
+    const metros = (el) => { const f = (n) => N.language.decimal(Math.round(n * escala * 10) / 10); return f(el.ancho) + " × " + f(el.alto) + " m"; };
     // Las habitaciones en el orden de sus grupos (la de entrada primero).
     habitaciones.sort((a, b) => a.g - b.g);
     for (const h of habitaciones) h.medidas = metros(h.el);
