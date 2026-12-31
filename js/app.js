@@ -5000,25 +5000,25 @@ window.Narrador = Narrador;
       '<p><button type="button" data-cn="abrir" data-list="' + esc(list) + '" data-id="' + esc(el.id) + '">' + T("app.open_the_relationship_map") + "</button></p>";
   }
 
-  // Posiciones del mapa centrado: el elemento al medio, sus vecinos en un óvalo y, con dos saltos, los vecinos de los vecinos.
-  function disponerCentro(centro, todas, prof) {
+  // Positions of the centered map: the item in the middle, its neighbors in an oval and, with two hops, the neighbors of the neighbors.
+  function arrangeCenter(center, all, depth) {
     const W = 760, H = 560, cx = W / 2, cy = H / 2;
     const pos = new Map();
-    pos.set(refKey(centro), { ref: centro, x: cx, y: cy, centro: true });
-    const v1 = CX.neighbors(todas, centro, refName).slice(0, 18);
+    pos.set(refKey(center), { ref: center, x: cx, y: cy, centro: true });
+    const v1 = CX.neighbors(all, center, refName).slice(0, 18);
     const n = v1.length;
     v1.forEach((v, i) => {
       const ang = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, n);
       pos.set(refKey(v.con), { ref: v.con, x: cx + 190 * Math.cos(ang), y: cy + 130 * Math.sin(ang), ang });
     });
-    if (prof >= 2) {
+    if (depth >= 2) {
       let total = 0;
       for (const p of Array.from(pos.values()).filter((q) => !q.centro)) {
-        const hijos = CX.neighbors(todas, p.ref, refName).filter((v) => !pos.has(refKey(v.con))).slice(0, 5);
-        hijos.forEach((v, j) => {
+        const children = CX.neighbors(all, p.ref, refName).filter((v) => !pos.has(refKey(v.con))).slice(0, 5);
+        children.forEach((v, j) => {
           if (total >= 24 || pos.has(refKey(v.con))) return;
           total++;
-          const ang = p.ang + (j - (hijos.length - 1) / 2) * (0.5 / Math.max(1, Math.sqrt(n / 3)));
+          const ang = p.ang + (j - (children.length - 1) / 2) * (0.5 / Math.max(1, Math.sqrt(n / 3)));
           pos.set(refKey(v.con), { ref: v.con, x: cx + 320 * Math.cos(ang), y: cy + 225 * Math.sin(ang), ang });
         });
       }
@@ -5027,194 +5027,194 @@ window.Narrador = Narrador;
     return { W, H, pos };
   }
 
-  // Todo el mapa: un reparto simple por fuerzas (se atraen los conectados, se rechazan todos). Determinista: sin azar.
-  function disponerTodo(todas) {
+  // The whole map: a simple layout by forces (the connected ones attract each other, all of them repel each other). Deterministic: without randomness.
+  function arrangeAll(all) {
     const W = 760, H = 560;
-    const nodos = new Map();
-    for (const c of todas) for (const r of [c.a, c.b]) if (!nodos.has(refKey(r))) nodos.set(refKey(r), { ref: r });
-    const lista = Array.from(nodos.values());
-    lista.forEach((p, i) => { const ang = (2 * Math.PI * i) / lista.length; p.x = W / 2 + 230 * Math.cos(ang); p.y = H / 2 + 170 * Math.sin(ang); });
+    const nodes = new Map();
+    for (const c of all) for (const r of [c.a, c.b]) if (!nodes.has(refKey(r))) nodes.set(refKey(r), { ref: r });
+    const list = Array.from(nodes.values());
+    list.forEach((p, i) => { const ang = (2 * Math.PI * i) / list.length; p.x = W / 2 + 230 * Math.cos(ang); p.y = H / 2 + 170 * Math.sin(ang); });
     for (let it = 0; it < 220; it++) {
-      for (const p of lista) { p.fx = 0; p.fy = 0; }
-      for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
-        const a = lista[i], b = lista[j];
+      for (const p of list) { p.fx = 0; p.fy = 0; }
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
         let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
         if (d2 < 1) { dx = 1; dy = 0; d2 = 1; }
         const d = Math.sqrt(d2), f = 5200 / d2;
         a.fx += (dx / d) * f; a.fy += (dy / d) * f; b.fx -= (dx / d) * f; b.fy -= (dy / d) * f;
       }
-      for (const c of todas) {
-        const a = nodos.get(refKey(c.a)), b = nodos.get(refKey(c.b));
+      for (const c of all) {
+        const a = nodes.get(refKey(c.a)), b = nodes.get(refKey(c.b));
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
         const f = (d - 110) * 0.012 * c.fuerza;
         a.fx += (dx / d) * f; a.fy += (dy / d) * f; b.fx -= (dx / d) * f; b.fy -= (dy / d) * f;
       }
-      for (const p of lista) {
+      for (const p of list) {
         p.fx += (W / 2 - p.x) * 0.004; p.fy += (H / 2 - p.y) * 0.004;
         p.x = Math.min(W - 70, Math.max(70, p.x + Math.max(-12, Math.min(12, p.fx))));
         p.y = Math.min(H - 25, Math.max(25, p.y + Math.max(-12, Math.min(12, p.fy))));
       }
     }
-    return { W, H, pos: nodos };
+    return { W, H, pos: nodes };
   }
 
-  function recorte(t, n) { t = String(t); return t.length > n ? t.slice(0, n - 1) + "…" : t; }
+  function crop(t, n) { t = String(t); return t.length > n ? t.slice(0, n - 1) + "…" : t; }
 
-  function svgConexiones(dis, todas, centro) {
-    // Se encuadra a lo que hay (con un mínimo), para que pocos elementos no queden chicos en el lienzo.
+  function connectionsSvg(dis, all, center) {
+    // It is framed to what there is (with a minimum), so that few items do not end up small on the canvas.
     const ps = Array.from(dis.pos.values());
     const x0 = Math.min(...ps.map((p) => p.x)) - 90, x1 = Math.max(...ps.map((p) => p.x)) + 90;
     const y0 = Math.min(...ps.map((p) => p.y)) - 40, y1 = Math.max(...ps.map((p) => p.y)) + 40;
     const vw = Math.max(420, x1 - x0), vh = Math.max(300, y1 - y0);
     let s = '<svg class="cn-map" viewBox="' + ((x0 + x1) / 2 - vw / 2).toFixed(0) + " " + ((y0 + y1) / 2 - vh / 2).toFixed(0) + " " + vw.toFixed(0) + " " + vh.toFixed(0) + '" role="img" aria-label="' + T("app.relationship_map") + '">';
-    for (const c of todas) {
+    for (const c of all) {
       const a = dis.pos.get(refKey(c.a)), b = dis.pos.get(refKey(c.b));
       if (!a || !b) continue;
-      const color = CX.colorOfType(c.tipo), grosor = 1 + c.fuerza * 1.6;
+      const color = CX.colorOfType(c.tipo), thickness = 1 + c.fuerza * 1.6;
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       s += '<g class="cn-line"><title>' + esc(T("app.intensity", { refName: refName(c.a), refName2: refName(c.b), type: (c.tipo || T("app.no_type")), strength: c.fuerza, x: CX.STRENGTH_NAMES[c.fuerza] })) + "</title>" +
-        '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + color + '" stroke-width="' + grosor.toFixed(1) + '" stroke-linecap="round" opacity=".8"/>' +
+        '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + color + '" stroke-width="' + thickness.toFixed(1) + '" stroke-linecap="round" opacity=".8"/>' +
         '<text x="' + mx.toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" class="cn-strength" text-anchor="middle">' + c.fuerza + "</text></g>";
     }
     for (const p of dis.pos.values()) {
-      const t = recorte(refName(p.ref), 20), w = Math.max(60, t.length * 7.4 + 18);
-      const es = centro && refKey(centro) === refKey(p.ref);
-      s += '<g class="cn-node' + (es ? " center" : "") + '" data-cn-node="' + esc(refKey(p.ref)) + '" tabindex="0"><title>' + esc(T("app.click_to_center", { listCaption: listText(p.ref.lista), refName: refName(p.ref) })) + "</title>" +
-        '<rect x="' + (p.x - w / 2).toFixed(1) + '" y="' + (p.y - 13).toFixed(1) + '" width="' + w.toFixed(1) + '" height="26" rx="13" stroke="' + listColor(p.ref.lista) + '" stroke-width="' + (es ? 3 : 1.8) + '"/>' +
+      const t = crop(refName(p.ref), 20), w = Math.max(60, t.length * 7.4 + 18);
+      const isCenter = center && refKey(center) === refKey(p.ref);
+      s += '<g class="cn-node' + (isCenter ? " center" : "") + '" data-cn-node="' + esc(refKey(p.ref)) + '" tabindex="0"><title>' + esc(T("app.click_to_center", { listCaption: listText(p.ref.lista), refName: refName(p.ref) })) + "</title>" +
+        '<rect x="' + (p.x - w / 2).toFixed(1) + '" y="' + (p.y - 13).toFixed(1) + '" width="' + w.toFixed(1) + '" height="26" rx="13" stroke="' + listColor(p.ref.lista) + '" stroke-width="' + (isCenter ? 3 : 1.8) + '"/>' +
         '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 4.5).toFixed(1) + '" text-anchor="middle">' + esc(t) + "</text></g>";
     }
     return s + "</svg>";
   }
 
-  function elementoPorDefecto(todas) {
-    const cuenta = new Map();
-    for (const c of todas) for (const r of [c.a, c.b]) cuenta.set(refKey(r), (cuenta.get(refKey(r)) || 0) + 1);
-    let mejor = null;
-    for (const [k, n] of cuenta) if (!mejor || n > mejor.n) mejor = { k, n };
-    if (mejor) return readRef(mejor.k);
+  function defaultItem(all) {
+    const tally = new Map();
+    for (const c of all) for (const r of [c.a, c.b]) tally.set(refKey(r), (tally.get(refKey(r)) || 0) + 1);
+    let best = null;
+    for (const [k, n] of tally) if (!best || n > best.n) best = { k, n };
+    if (best) return readRef(best.k);
     for (const lk of Object.keys(App.content.estado.listas)) { const e = App.game.list(lk).find((x) => !x.cerrado); if (e) return { lista: lk, id: e.id }; }
     return null;
   }
 
-  // ---- Mapa de mazmorra ----
-  // El dibujo y las reglas de colocación están en js/mazmorra.js; acá solo se pinta el plano y se atienden los clics.
-  const MZ_C = 32;   // lado de un cuadrado en el dibujo
+  // ---- Dungeon map ----
+  // The drawing and the placing rules are in js/dungeon.js; here the plan is only rendered and the clicks are handled.
+  const DG_C = 32;   // side of a square in the drawing
 
-  // Estilo del dibujo del plano: «piedra» (paredes de bloques) o «cueva» (borde irregular, rayado por fuera). Lo dice el paquete en
-  // `mapa.mazmorra.estilos: { campo, valores: { valor del campo: estilo }, defecto }`, según la ficha del lugar del plano; sin eso, piedra.
-  function estiloMazmorra(mapa) {
-    if (N.interior && N.interior.is(App.game.datos, mapa)) return "interior";   // el plano interior de un punto de interés
-    const l = lugarDeMazmorra(mapa), def = l && App.content.estado.listas[l.lista];
+  // Drawing style of the plan: «piedra» (walls of blocks) or «cueva» (irregular edge, hatched on the outside). The pack says it in
+  // `mapa.mazmorra.estilos: { campo, valores: { value of the field: style }, defecto }`, according to the sheet of the plan's place; without that, piedra.
+  function dungeonStyle(map) {
+    if (N.interior && N.interior.is(App.game.datos, map)) return "interior";   // the interior plan of a point of interest
+    const l = dungeonPlace(map), def = l && App.content.estado.listas[l.lista];
     const cfg = def && def.mapa && def.mapa.mazmorra && def.mapa.mazmorra.estilos;
     if (!cfg) return "piedra";
     const v = l.el ? String(withEffectiveFields(l.lista, l.el).campos[cfg.campo] || "") : "";
     return ((cfg.valores || {})[v] || cfg.defecto) === "cueva" ? "cueva" : "piedra";
   }
 
-  // Metros por cuadrado: 3 en las mazmorras; en el plano interior de un punto de interés, lo que dice el paquete (ej. 1,5).
-  function escalaMazmorra(mapa) {
-    const r = mapa && N.dungeon.root(App.game.datos, mapa);
+  // Meters per square: 3 in dungeons; in the interior plan of a point of interest, what the pack says (e.g. 1.5).
+  function dungeonScale(map) {
+    const r = map && N.dungeon.root(App.game.datos, map);
     return (r && r.interior && Number(r.interior.escala)) || 3;
   }
-  const metrosMz = (n, esc) => N.language.decimal(Math.round(n * esc * 10) / 10);
+  const dungeonMeters = (n, esc) => N.language.decimal(Math.round(n * esc * 10) / 10);
 
-  // `op.compacto`: versión chica para el diario (sin clics ni zoom); `op.desde`: los elementos con id desde ahí se resaltan (lo que puso la tirada).
-  let mzSeq = 0;
-  // Fichas del jugador sobre un plano (el de la mazmorra o el del asentamiento): `C`, lado de un cuadrado en el dibujo (el tamaño
-  // de la ficha va en proporción al cuadrado de la mazmorra); `fsel`, la elegida; `compacto`, sin poder tocarlas (miniaturas).
-  // Si hay más de una del mismo color, llevan su número.
-  function tokensSvg(fichas, C, fsel, compacto) {
-    const MZ = N.dungeon, f = (n) => n.toFixed(1), k = C / MZ_C;
+  // `op.compact`: small version for the journal (without clicks or zoom); `op.from`: the elements with an id from there on are highlighted (what the roll placed).
+  let dgSeq = 0;
+  // The player's tokens on a plan (that of the dungeon or that of the settlement): `C`, side of a square in the drawing (the size
+  // of the token is in proportion to the dungeon's square); `fsel`, the chosen one; `compact`, without being able to tap them (thumbnails).
+  // If there is more than one of the same color, they carry their number.
+  function tokensSvg(sheets, C, fsel, compact) {
+    const DG = N.dungeon, f = (n) => n.toFixed(1), k = C / DG_C;
     let s = "";
-    for (const fi of fichas || []) {
-      const col = MZ.COLORS.find((c) => c.id === fi.color) || MZ.COLORS[0], tam = MZ.SIZES.find((t) => t.id === fi.tam) || MZ.SIZES[1], r = tam.r * k;
-      const varias = fichas.filter((q) => q.color === fi.color).length > 1, nom = col.nombre + (varias ? " " + (fi.n || 1) : "");
-      const claro = col.id === "blanco" || col.id === "amarillo";
-      s += '<g class="dg-token-g' + (fsel === fi.id && !compacto ? " dg-token-sel" : "") + '"' + (compacto ? "" : ' data-dg-token="' + fi.id + '" tabindex="0"') + '><title>' + esc(T("app.token", { nm2: nom.toLowerCase(), name: tam.nombre.toLowerCase() })) + '</title>' +
+    for (const fi of sheets || []) {
+      const col = DG.COLORS.find((c) => c.id === fi.color) || DG.COLORS[0], size = DG.SIZES.find((t) => t.id === fi.tam) || DG.SIZES[1], r = size.r * k;
+      const several = sheets.filter((q) => q.color === fi.color).length > 1, nm = col.nombre + (several ? " " + (fi.n || 1) : "");
+      const bright = col.id === "blanco" || col.id === "amarillo";
+      s += '<g class="dg-token-g' + (fsel === fi.id && !compact ? " dg-token-sel" : "") + '"' + (compact ? "" : ' data-dg-token="' + fi.id + '" tabindex="0"') + '><title>' + esc(T("app.token", { nm2: nm.toLowerCase(), name: size.nombre.toLowerCase() })) + '</title>' +
         '<circle cx="' + f(fi.x * C) + '" cy="' + f(fi.y * C) + '" r="' + f(r) + '" fill="' + col.hex + '"/>' +
-        (varias ? '<text class="dg-token-n' + (claro ? " dg-token-dark" : "") + '" x="' + f(fi.x * C) + '" y="' + f(fi.y * C) + '" text-anchor="middle" dominant-baseline="central" style="font-size:' + f(Math.max(8 * k, r * 1.1)) + 'px">' + (fi.n || 1) + "</text>" : "") + "</g>";
+        (several ? '<text class="dg-token-n' + (bright ? " dg-token-dark" : "") + '" x="' + f(fi.x * C) + '" y="' + f(fi.y * C) + '" text-anchor="middle" dominant-baseline="central" style="font-size:' + f(Math.max(8 * k, r * 1.1)) + 'px">' + (fi.n || 1) + "</text>" : "") + "</g>";
     }
     return s;
   }
 
-  // El plano con fichas que se está viendo (o el de la ficha `t`): el del asentamiento o el de la mazmorra (también el interior).
-  // Devuelve { mapa (donde están `fichas`), C (lado del cuadrado en el dibujo), st (donde se guarda la elegida, `fsel`), repintar(op) }.
-  function tableroFichas(t) {
-    const enAs = t ? !!t.closest(".st-canvas") : !!$(".st-canvas");
-    if (enAs) {
+  // The plan with tokens being seen (or that of the token `t`): that of the settlement or that of the dungeon (also the interior).
+  // Returns { mapa (where `fichas` are), C (side of the square in the drawing), st (where the chosen one is saved, `fsel`), repaint(op) }.
+  function tokensBoard(t) {
+    const inSettlement = t ? !!t.closest(".st-canvas") : !!$(".st-canvas");
+    if (inSettlement) {
       const pl = App.st && N.settlement.ofPlace(App.game.datos, App.st.id);
       return pl ? { mapa: pl, C: N.settlement.C, st: App.st, repintar: (op) => settlementDialog(App.st.lista, App.st.id, op) } : null;
     }
     if (t ? !t.closest(".dg-canvas") : !$(".dg-canvas")) return null;
     const mp = N.dungeon.current(App.game.datos);
-    return mp ? { mapa: mp, C: MZ_C, st: App.dg = App.dg || {}, repintar: (op) => dungeonDialog(op) } : null;
+    return mp ? { mapa: mp, C: DG_C, st: App.dg = App.dg || {}, repintar: (op) => dungeonDialog(op) } : null;
   }
 
-  // Piezas que el jugador coloca a mano en el plano de la mazmorra (pedido del jugador, 2026-12-13): lo mismo que puede salir en las
-  // tiradas. Las formas de sala son las que sabe dibujar el plano (N.mazmorra.silueta); en un plano interior, solo habitaciones.
-  function piezasMazmorra(interior) {
-    const salas = interior ? [["rectangular", T("app.room_2")]]
+  // Pieces the player places by hand on the dungeon's plan (requested by the player, 2026-12-13): the same that can come up in the
+  // rolls. The room shapes are those the plan can draw (N.dungeon.outline); in an interior plan, only rooms.
+  function dungeonPieces(interior) {
+    const rooms = interior ? [["rectangular", T("app.room_2")]]
       : [["rectangular", T("app.rectangular")], ["circular", T("app.circular")], ["triangular", T("app.triangular")], ["trapezoidal", T("app.trapezoidal")], ["pentagonal", T("app.pentagonal")], ["hexagonal", T("app.hexagonal")], ["octogonal", T("app.octagonal")], ["irregular", T("app.irregular_cave")]];
     return [
-      [T("app.rooms_2"), salas.map(([forma, nombre]) => ({ nombre: interior ? nombre : T("app.room_5", { name: nombre.toLowerCase() }), boton: nombre, p: { tipo: "sala", forma } }))],
-      [T("app.corridors"), [["recto", T("app.straight")], ["izq", T("app.turns_left")], ["der", T("app.turns_right")], ["T", T("app.t_junction")], ["4", T("app.crossroads")], ["ciego", T("app.dead_end")]].map(([forma, nombre]) => ({ nombre: T("app.corridor_2", { name: nombre.toLowerCase() }), boton: nombre, p: { tipo: "pasillo", forma } }))],
-      [T("app.stairs_2"), [["", T("app.stairs_2"), T("app.stairs_2")], ["baja", T("app.going_down"), T("app.stairs_going_down")], ["sube", T("app.going_up"), T("app.stairs_going_up")]].map(([sentido, boton, nombre]) => ({ nombre, boton, p: { tipo: "escalera", sentido, suelta: !!interior } }))],
+      [T("app.rooms_2"), rooms.map(([shape, name]) => ({ nombre: interior ? name : T("app.room_5", { name: name.toLowerCase() }), boton: name, p: { tipo: "sala", forma: shape } }))],
+      [T("app.corridors"), [["recto", T("app.straight")], ["izq", T("app.turns_left")], ["der", T("app.turns_right")], ["T", T("app.t_junction")], ["4", T("app.crossroads")], ["ciego", T("app.dead_end")]].map(([shape, name]) => ({ nombre: T("app.corridor_2", { name: name.toLowerCase() }), boton: name, p: { tipo: "pasillo", forma: shape } }))],
+      [T("app.stairs_2"), [["", T("app.stairs_2"), T("app.stairs_2")], ["baja", T("app.going_down"), T("app.stairs_going_down")], ["sube", T("app.going_up"), T("app.stairs_going_up")]].map(([direction, button, name]) => ({ nombre: name, boton: button, p: { tipo: "escalera", sentido: direction, suelta: !!interior } }))],
       [T("app.doors_and_exits"), [{ nombre: T("app.door"), boton: T("app.door"), p: { tipo: "puerta" } }, { nombre: T("app.unexplored_exit"), boton: T("app.unexplored_exit"), p: { tipo: "salida" } }, { nombre: T("app.secret_passage"), boton: T("app.secret_passage"), p: { tipo: "salida", secreta: true } }]],
     ];
   }
-  function panelPiezasMzHtml(interior) {
-    const arm = App.dg && App.dg.pieza;
-    return '<div class="dg-pieces">' + piezasMazmorra(interior).map(([grupo, ps], g) => '<p class="dg-bar"><b>' + esc(grupo) + "</b> " +
-      ps.map((pz, i) => '<button type="button" data-dg="pieza" data-g="' + g + '" data-i="' + i + '" aria-pressed="' + (arm && arm.nombre === pz.nombre ? "true" : "false") + '">' + esc(pz.boton) + "</button>").join(" ") + "</p>").join("") +
+  function dungeonPiecesPanelHtml(interior) {
+    const armed = App.dg && App.dg.pieza;
+    return '<div class="dg-pieces">' + dungeonPieces(interior).map(([group, ps], g) => '<p class="dg-bar"><b>' + esc(group) + "</b> " +
+      ps.map((pz, i) => '<button type="button" data-dg="pieza" data-g="' + g + '" data-i="' + i + '" aria-pressed="' + (armed && armed.nombre === pz.nombre ? "true" : "false") + '">' + esc(pz.boton) + "</button>").join(" ") + "</p>").join("") +
       '<details class="what-it-does"><summary>' + T("app.how_it_works") + '</summary><p class="help">' + T("app.choose_a_piece_and_tap_the_plan") + "</p></details></div>";
   }
 
-  // Tocar el plano con una pieza elegida: la pone en el cuadrado tocado; `lado` es el borde de ese cuadrado más cerca del toque.
-  function colocarPiezaMz(ev, svg) {
-    const MZ = N.dungeon, datos = App.game.datos, mp = MZ.current(datos), pz = App.dg.pieza;
+  // Tapping the plan with a chosen piece: it places it in the tapped square; `side` is the edge of that square nearest to the tap.
+  function placeDungeonPiece(ev, svg) {
+    const DG = N.dungeon, data = App.game.datos, mp = DG.current(data), pz = App.dg.pieza;
     if (!mp || !pz || !svg.getScreenCTM()) return;
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
-    const q = pt.matrixTransform(svg.getScreenCTM().inverse()), gx = q.x / MZ_C, gy = q.y / MZ_C, fx = gx - Math.floor(gx), fy = gy - Math.floor(gy);
+    const q = pt.matrixTransform(svg.getScreenCTM().inverse()), gx = q.x / DG_C, gy = q.y / DG_C, fx = gx - Math.floor(gx), fy = gy - Math.floor(gy);
     let x = Math.floor(gx), y = Math.floor(gy);
-    const dist = [fy, 1 - fx, 1 - fy, fx], lado = dist.indexOf(Math.min(...dist));
-    // El círculo de una salida está sobre el borde: tocarlo es salir de ahí (para una sala, un pasillo o unas escaleras).
-    const ts = ev.target.closest("[data-dg-exit]"), sal = ts && pz.p.tipo !== "puerta" && pz.p.tipo !== "salida" && mp.salidas.find((z) => String(z.id) === ts.dataset.dgExit);
-    if (sal) { x = sal.x; y = sal.y; }
-    const r = MZ.placePiece(datos, mp, pz.p, x, y, lado);
+    const dist = [fy, 1 - fx, 1 - fy, fx], side = dist.indexOf(Math.min(...dist));
+    // The circle of an exit is over the edge: tapping it is going out from there (for a room, a corridor or stairs).
+    const ts = ev.target.closest("[data-dg-exit]"), wayOut = ts && pz.p.tipo !== "puerta" && pz.p.tipo !== "salida" && mp.salidas.find((z) => String(z.id) === ts.dataset.dgExit);
+    if (wayOut) { x = wayOut.x; y = wayOut.y; }
+    const r = DG.placePiece(data, mp, pz.p, x, y, side);
     if (r.error) { dungeonDialog({ msg: r.error }); return; }
     App.game.save();
-    App.dg.ajusteMapa = mp.id; App.dg.ajusteCant = MZ.view(datos, mp).elementos.length;   // sin reajustar el zoom: la vista queda donde estaba
+    App.dg.ajusteMapa = mp.id; App.dg.ajusteCant = DG.view(data, mp).elementos.length;   // without adjusting the zoom again: the view stays where it was
     if (r.el) dungeonDialog({ pieza: null, sel: r.el.id, libre: true, msg: T("app.done_use_the_buttons_below_to_move", { name: pz.nombre.toLowerCase(), label: r.el.etiqueta }) + (r.el.aviso ? " " + T("app.it", { notice: r.el.aviso.replace(/^se /, "") }) : "") });
     else dungeonDialog({ pieza: null, msg: T("app.done_it_can_be_undone", { name: pz.nombre.toLowerCase(), x: (r.exit ? T("app.the_next_roll_starts_from_there") : "") }) });
     repaintJournalStill();
   }
 
-  // El panel «Fichas» de un plano: color y tamaño de la ficha nueva, el botón para agregarla (`boton`: sus atributos data-) y el tacho.
-  function tokensPanelHtml(boton, donde) {
-    const MZ = N.dungeon, z = App.dg || {};
-    return '<p class="dg-bar dg-tokens"><label>' + T("app.color") + ' <select data-dg-token-color aria-label="' + T("app.color_of_the_new_token") + '">' + MZ.COLORS.map((c) => '<option value="' + c.id + '"' + (c.id === (z.fcolor || "rojo") ? " selected" : "") + ">" + c.nombre + "</option>").join("") + "</select></label> " +
-      "<label>" + T("app.size_2") + ' <select data-dg-token-size aria-label="' + T("app.size_of_the_new_token") + '">' + MZ.SIZES.map((t) => '<option value="' + t.id + '"' + (t.id === (Number(z.ftam) || 2) ? " selected" : "") + ">" + t.nombre + "</option>").join("") + "</select></label> " +
-      '<button type="button" ' + boton + ' title="' + T("app.places_a_token_then_drag_it_wherever", { where: donde }) + '">' + T("app.add_token") + "</button> " +
+  // The «Tokens» panel of a plan: color and size of the new token, the button to add it (`button`: its data- attributes) and the bin.
+  function tokensPanelHtml(button, where) {
+    const DG = N.dungeon, z = App.dg || {};
+    return '<p class="dg-bar dg-tokens"><label>' + T("app.color") + ' <select data-dg-token-color aria-label="' + T("app.color_of_the_new_token") + '">' + DG.COLORS.map((c) => '<option value="' + c.id + '"' + (c.id === (z.fcolor || "rojo") ? " selected" : "") + ">" + c.nombre + "</option>").join("") + "</select></label> " +
+      "<label>" + T("app.size_2") + ' <select data-dg-token-size aria-label="' + T("app.size_of_the_new_token") + '">' + DG.SIZES.map((t) => '<option value="' + t.id + '"' + (t.id === (Number(z.ftam) || 2) ? " selected" : "") + ">" + t.nombre + "</option>").join("") + "</select></label> " +
+      '<button type="button" ' + button + ' title="' + T("app.places_a_token_then_drag_it_wherever", { where: where }) + '">' + T("app.add_token") + "</button> " +
       '<span class="dg-bin" title="' + T("app.drag_a_token_here_to_delete_it") + '">' + T("app.trash_2") + "</span></p>";
   }
 
-  function dungeonSvg(mapa, sel, op) {
+  function dungeonSvg(map, sel, op) {
     op = op || {};
-    const MZ = N.dungeon, DIR = MZ.DIR, C = MZ_C, idGrilla = "dg-grid" + (++mzSeq);
-    const estilo = estiloMazmorra(mapa);   // «piedra», «cueva» (según el tipo de la ficha, lo dice el paquete) o «interior»
-    const escM = escalaMazmorra(mapa);
-    const aqui = op.compacto ? null : MZ.here(App.game.datos, mapa);   // dónde está el jugador (solo en el plano grande)
-    mapa = MZ.view(App.game.datos, mapa);   // en una mazmorra generada, sin lo que todavía no exploraste (o apagado, con «Revelar»)
-    const nuevo = (el) => (op.desde && el.id >= op.desde) || (op.grupo && el.g === op.grupo) ? " dg-new" : "";
-    const apagado = (el) => (el.off ? " dg-dimmed" : "");
-    // Con una pieza elegida para colocar (panel «Piezas»), más margen alrededor: lugar libre donde tocar.
-    const lim = MZ.limits(mapa), m = op.compacto ? 1 : App.dg && App.dg.pieza ? 6 : 2;
+    const DG = N.dungeon, DIR = DG.DIR, C = DG_C, gridId = "dg-grid" + (++dgSeq);
+    const style = dungeonStyle(map);   // «piedra», «cueva» (according to the type of the sheet, the pack says it) or «interior»
+    const escM = dungeonScale(map);
+    const here = op.compacto ? null : DG.here(App.game.datos, map);   // where the player is (only in the large plan)
+    map = DG.view(App.game.datos, map);   // in a generated dungeon, without what you have not explored yet (or dimmed, with «Reveal»)
+    const fresh = (el) => (op.desde && el.id >= op.desde) || (op.grupo && el.g === op.grupo) ? " dg-new" : "";
+    const off = (el) => (el.off ? " dg-dimmed" : "");
+    // With a piece chosen to be placed («Pieces» panel), more margin around: free space to tap on.
+    const lim = DG.limits(map), m = op.compacto ? 1 : App.dg && App.dg.pieza ? 6 : 2;
     const atEl = (id) => (op.compacto ? "" : ' data-dg-el="' + id + '" tabindex="0"');
     const x0 = (lim.x0 - m) * C, y0 = (lim.y0 - m) * C, w = (lim.x1 - lim.x0 + 1 + 2 * m) * C, h = (lim.y1 - lim.y0 + 1 + 2 * m) * C;
     const zoom = (App.dg && App.dg.zoom) || 1;
     const f = (n) => n.toFixed(1);
-    // Convierte coordenadas locales de una sala (u a lo ancho, v hacia el fondo) a puntos del dibujo.
+    // Converts local coordinates of a room (u across, v toward the back) into points of the drawing.
     const local = (el, bx, by, bw, bh) => (u, v) => {
       switch (el.d) {
         case 0: return [bx + u * bw, by + (1 - v) * bh];
@@ -5223,141 +5223,141 @@ window.Narrador = Narrador;
         default: return [bx + (1 - v) * bw, by + (1 - u) * bh];
       }
     };
-    // Dos estilos de dibujo (el paquete dice cuál según el tipo de la ficha, ver estiloMazmorra): «piedra», paredes gruesas de
-    // bloques; «cueva», borde irregular con rayado por fuera. En los dos, el piso lleva la grilla y los pasillos tienen su ancho real.
-    const cueva = estilo === "cueva", WV = cueva ? 4 : estilo === "interior" ? 2 : 3, HV = 13, idRayado = idGrilla + "r";   // WV: mitad del grosor de la pared (en piedra va centrada en el borde del cuadrado);  HV: del rayado
+    // Two drawing styles (the pack says which according to the type of the sheet, see dungeonStyle): «piedra», thick walls of
+    // blocks; «cueva», irregular edge with hatching on the outside. In both, the floor carries the grid and the corridors have their real width.
+    const cave = style === "cueva", WV = cave ? 4 : style === "interior" ? 2 : 3, HV = 13, hatchId = gridId + "r";   // WV: half the thickness of the wall (in stone it goes centered on the edge of the square);  HV: that of the hatching
     const sw = (n) => ' stroke-width="' + f(n) + '"';
     const P = (ps) => ps.map((p) => f(p[0]) + "," + f(p[1])).join(" ");
     const ext = (p, v, n) => [p[0] + v[0] * n, p[1] + v[1] * n];
-    // Ruido fijo según el lugar (el mismo punto siempre se corre igual, así el plano no cambia al redibujarlo), entre -1 y 1.
-    const ruido = (x, y) => {
+    // Fixed noise according to the place (the same point always shifts the same, so the plan does not change when redrawn), between -1 and 1.
+    const noise = (x, y) => {
       let h = Math.imul(Math.round(x * 4) ^ 0x2c1b3c6d, 0x85ebca6b) ^ Math.imul(Math.round(y * 4) + 0x297a2d39, 0xc2b2ae35);
       h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2d); h ^= h >>> 15;
       return ((h >>> 0) % 20001) / 10000 - 1;
     };
-    // Curva suave que pasa por los puntos (abierta o cerrada).
-    const curva = (ps, cerrada) => {
-      const n = ps.length, Q = (i) => (cerrada ? ps[(i + n) % n] : ps[Math.max(0, Math.min(n - 1, i))]);
+    // Smooth curve that goes through the points (open or closed).
+    const curve = (ps, closedOne) => {
+      const n = ps.length, Q = (i) => (closedOne ? ps[(i + n) % n] : ps[Math.max(0, Math.min(n - 1, i))]);
       let d = "M" + f(ps[0][0]) + " " + f(ps[0][1]);
-      for (let i = 0; i < (cerrada ? n : n - 1); i++) {
+      for (let i = 0; i < (closedOne ? n : n - 1); i++) {
         const p0 = Q(i - 1), p1 = Q(i), p2 = Q(i + 1), p3 = Q(i + 2);
         d += " C" + f(p1[0] + (p2[0] - p0[0]) / 6) + " " + f(p1[1] + (p2[1] - p0[1]) / 6) + " " + f(p2[0] - (p3[0] - p1[0]) / 6) + " " + f(p2[1] - (p3[1] - p1[1]) / 6) + " " + f(p2[0]) + " " + f(p2[1]);
       }
-      return d + (cerrada ? " Z" : "");
+      return d + (closedOne ? " Z" : "");
     };
-    // Parte cada lado en tramos de medio cuadrado; `mover(x, y, nx, ny)` corre cada punto intermedio (nx, ny: hacia afuera del lado).
-    const partir = (ps, cerrada, mover) => {
+    // Splits each side into stretches of half a square; `move(x, y, nx, ny)` shifts each point in between (nx, ny: outward from the side).
+    const splitText = (ps, closedOne, move) => {
       const out = [];
-      for (let i = 0; i < (cerrada ? ps.length : ps.length - 1); i++) {
+      for (let i = 0; i < (closedOne ? ps.length : ps.length - 1); i++) {
         const a = ps[i], b = ps[(i + 1) % ps.length], lg = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.max(1, Math.round(lg / (C * 0.5)));
         for (let k = 0; k < n; k++) {
           const x = a[0] + ((b[0] - a[0]) * k) / n, y = a[1] + ((b[1] - a[1]) * k) / n;
-          out.push(cerrada || i > 0 || k > 0 ? mover(x, y, (b[1] - a[1]) / lg, -(b[0] - a[0]) / lg) : [x, y]);
+          out.push(closedOne || i > 0 || k > 0 ? move(x, y, (b[1] - a[1]) / lg, -(b[0] - a[0]) / lg) : [x, y]);
         }
       }
-      if (!cerrada) out.push(ps[ps.length - 1]);
+      if (!closedOne) out.push(ps[ps.length - 1]);
       return out;
     };
-    let s = '<svg class="dg-map dg-' + estilo + (op.compacto ? " dg-small" : "") + '" viewBox="' + [x0, y0, w, h].map(f).join(" ") + '"' + (op.compacto ? "" : ' width="' + Math.round(w * zoom) + '" height="' + Math.round(h * zoom) + '"') + ' role="img" aria-label="' + T("app.plan_of_the_dungeon", { name: esc(mapa.nombre) }) + '">';
-    s += '<defs><pattern id="' + idGrilla + '" width="' + C + '" height="' + C + '" patternUnits="userSpaceOnUse"><rect width="' + C + '" height="' + C + '" class="dg-tile"/><path d="M ' + C + " 0 L 0 0 0 " + C + '" class="dg-line"/></pattern>' +
-      (cueva ? '<pattern id="' + idRayado + '" width="24" height="24" patternUnits="userSpaceOnUse"><path class="dg-stripe" d="M1 8 L8 2 M3 11 L11 4 M6 13 L12 8 M15 1 L17 10 M18 1 L20 9 M21 2 L23 10 M2 17 L11 15 M3 20 L12 18 M4 23 L13 21 M15 14 L22 21 M14 18 L19 23 M18 13 L23 18"/></pattern>' : "") + "</defs>";
+    let s = '<svg class="dg-map dg-' + style + (op.compacto ? " dg-small" : "") + '" viewBox="' + [x0, y0, w, h].map(f).join(" ") + '"' + (op.compacto ? "" : ' width="' + Math.round(w * zoom) + '" height="' + Math.round(h * zoom) + '"') + ' role="img" aria-label="' + T("app.plan_of_the_dungeon", { name: esc(map.nombre) }) + '">';
+    s += '<defs><pattern id="' + gridId + '" width="' + C + '" height="' + C + '" patternUnits="userSpaceOnUse"><rect width="' + C + '" height="' + C + '" class="dg-tile"/><path d="M ' + C + " 0 L 0 0 0 " + C + '" class="dg-line"/></pattern>' +
+      (cave ? '<pattern id="' + hatchId + '" width="24" height="24" patternUnits="userSpaceOnUse"><path class="dg-stripe" d="M1 8 L8 2 M3 11 L11 4 M6 13 L12 8 M15 1 L17 10 M18 1 L20 9 M21 2 L23 10 M2 17 L11 15 M3 20 L12 18 M4 23 L13 21 M15 14 L22 21 M14 18 L19 23 M18 13 L23 18"/></pattern>' : "") + "</defs>";
     s += '<rect class="dg-bg" x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(w) + '" height="' + f(h) + '"/>';
-    const ocupado = {}, salaEn = {}, dentroDe = {};   // qué elemento ocupa cada cuadrado (y qué sala); por sala: ¿este punto cae dentro de su silueta?
-    for (const el of mapa.elementos) for (const [cx, cy] of el.celdas) { ocupado[cx + "," + cy] = el.id; if (el.tipo === "sala") salaEn[cx + "," + cy] = el.id; }
-    const lleno = (px, py) => ocupado[Math.floor(px / C) + "," + Math.floor(py / C)] !== undefined;
-    // Puntos del borde de un cuadrado con una salida o una puerta: ahí un pasillo no se cierra con pared.
-    const abiertos = new Set(), borde = (x, y, d) => { const v = DIR[d]; return [(x + 0.5) * C - (v[0] * C) / 2, (y + 0.5) * C - (v[1] * C) / 2]; };
-    for (const q of mapa.salidas) abiertos.add(P([borde(q.x, q.y, q.d)]));
-    for (const q of mapa.puertas) abiertos.add(P([borde(q.x, q.y, (q.d + 2) % 4)]));
-    // Los puntos de interés ligados (un pasillo de varios tramos los guarda en el primero): en dorado, con sus nombres al pasar el mouse.
-    const puntosCache = new Map(), puntos = (el) => {
+    const busy = {}, roomAt = {}, insideOf = {};   // which element takes up each square (and which room); per room: does this point fall inside its outline?
+    for (const el of map.elementos) for (const [cx, cy] of el.celdas) { busy[cx + "," + cy] = el.id; if (el.tipo === "sala") roomAt[cx + "," + cy] = el.id; }
+    const full = (px, py) => busy[Math.floor(px / C) + "," + Math.floor(py / C)] !== undefined;
+    // Points of the edge of a square with an exit or a door: there a corridor is not closed with a wall.
+    const openItems = new Set(), edge = (x, y, d) => { const v = DIR[d]; return [(x + 0.5) * C - (v[0] * C) / 2, (y + 0.5) * C - (v[1] * C) / 2]; };
+    for (const q of map.salidas) openItems.add(P([edge(q.x, q.y, q.d)]));
+    for (const q of map.puertas) openItems.add(P([edge(q.x, q.y, (q.d + 2) % 4)]));
+    // The linked points of interest (a corridor of several sections keeps them in the first one): in gold, with their names on hover.
+    const pointsCache = new Map(), points = (el) => {
       if (op.compacto) return [];
-      const r = MZ.firstSegment(mapa, el);
-      if (!puntosCache.has(r.id)) puntosCache.set(r.id, itemPoints(r).map((p) => visibleName(p.lista, p.el)));
-      return puntosCache.get(r.id);
+      const r = DG.firstSegment(map, el);
+      if (!pointsCache.has(r.id)) pointsCache.set(r.id, itemPoints(r).map((p) => visibleName(p.lista, p.el)));
+      return pointsCache.get(r.id);
     };
-    const tituloPuntos = (el) => { const n = puntos(el); return n.length ? " · " + T("app.point_of_interest_2", { x: (n.length > 1 ? "s" : ""), n: n.join(", ") }) : ""; };
-    const estados = (el) => (el.superpone ? " dg-clash" : "") + (sel === el.id ? " dg-sel" : "") + nuevo(el) + apagado(el) + (aqui === el.id ? " dg-here" : "") + (puntos(el).length ? " dg-point" : "");
-    // Capas: con piedra, cada elemento entero (pared y piso) en orden, así la pared del que se dibuja después separa los que se tocan;
-    // con cueva, todo el rayado, después toda la roca y después todo el piso, así lo que se toca se une en una sola cueva. Lo no
-    // explorado (con «Revelar») va en sus propias capas, que se apagan juntas (si no, cada pieza se aclararía por separado y se verían encimadas).
-    const capas = { "": { r: "", o: "", p: "", t: "" }, " dg-dimmed": { r: "", o: "", p: "", t: "" } };
-    // Los nombres van arriba de todo (si no, el piso de lo que se dibuja después los tapa); `data-mz-txt`: para moverlos al arrastrar.
-    // `sinNombre`: un tramo de un pasillo que lleva el nombre en otro tramo (solo va «Estás acá», si es ahí).
-    const rotulo = (el, x, y, chico, flecha, sinNombre) => { piso(el).t += (sinNombre ? "" : '<text class="dg-txt' + (chico ? " dg-txt-small" : "") + apagado(el) + '" data-dg-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" dominant-baseline="middle">' + esc(el.etiqueta) + (flecha || "") + "</text>") +
-      (aqui === el.id ? '<text class="dg-here-txt" data-dg-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y + (chico ? 12 : 16)) + '" text-anchor="middle" dominant-baseline="middle">' + T("app.you_are_here") + "</text>" : ""); return ""; };
-    const piso = (el) => capas[apagado(el)];   // dónde va el piso (y el grupo que se toca) de un elemento
-    // Una forma cerrada (sala): `sh(clase, extra)` la dibuja.
+    const pointsTitle = (el) => { const n = points(el); return n.length ? " · " + T("app.point_of_interest_2", { x: (n.length > 1 ? "s" : ""), n: n.join(", ") }) : ""; };
+    const states = (el) => (el.superpone ? " dg-clash" : "") + (sel === el.id ? " dg-sel" : "") + fresh(el) + off(el) + (here === el.id ? " dg-here" : "") + (points(el).length ? " dg-point" : "");
+    // Layers: with stone, each element whole (wall and floor) in order, so the wall of the one drawn later separates those that touch;
+    // with cave, all the hatching, then all the rock and then all the floor, so what touches is joined into a single cave. What is not
+    // explored (with «Reveal») goes in its own layers, which are dimmed together (otherwise, each piece would be lightened separately and they would be seen overlapping).
+    const layers = { "": { r: "", o: "", p: "", t: "" }, " dg-dimmed": { r: "", o: "", p: "", t: "" } };
+    // The names go at the very top (otherwise, the floor of what is drawn later covers them); `data-dg-txt`: to move them when dragging.
+    // `withoutName`: a section of a corridor that carries the name in another section (only «You are here» goes, if it is there).
+    const caption = (el, x, y, small, arrow, withoutName) => { floor(el).t += (withoutName ? "" : '<text class="dg-txt' + (small ? " dg-txt-small" : "") + off(el) + '" data-dg-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" dominant-baseline="middle">' + esc(el.etiqueta) + (arrow || "") + "</text>") +
+      (here === el.id ? '<text class="dg-here-txt" data-dg-txt="' + el.id + '" x="' + f(x) + '" y="' + f(y + (small ? 12 : 16)) + '" text-anchor="middle" dominant-baseline="middle">' + T("app.you_are_here") + "</text>" : ""); return ""; };
+    const floor = (el) => layers[off(el)];   // where the floor of an element goes (and the group that is tapped)
+    // A closed shape (room): `sh(cls, extra)` draws it.
     const area = (sh, ap) => {
-      if (cueva) { capas[ap].r += sh("dg-hatch", sw(2 * (WV + HV)) + ' stroke="url(#' + idRayado + ')"'); capas[ap].o += sh("dg-rock", sw(2 * WV)); return sh("dg-floor", "") + sh("dg-grid", ' fill="url(#' + idGrilla + ')"'); }
-      // Piedra: la pared (fina) va después del piso y centrada en el borde del cuadrado: la mitad queda adentro de la sala, así no tapa a las vecinas.
-      return sh("dg-floor", "") + sh("dg-grid", ' fill="url(#' + idGrilla + ')"') + sh("dg-wall-edge", sw(2 * WV + 2)) + sh("dg-wall", sw(2 * WV)) + sh("dg-joint", sw(2 * WV));
+      if (cave) { layers[ap].r += sh("dg-hatch", sw(2 * (WV + HV)) + ' stroke="url(#' + hatchId + ')"'); layers[ap].o += sh("dg-rock", sw(2 * WV)); return sh("dg-floor", "") + sh("dg-grid", ' fill="url(#' + gridId + ')"'); }
+      // Stone: the wall (thin) goes after the floor and centered on the edge of the square: half of it is left inside the room, so it does not cover the neighboring ones.
+      return sh("dg-floor", "") + sh("dg-grid", ' fill="url(#' + gridId + ')"') + sh("dg-wall-edge", sw(2 * WV + 2)) + sh("dg-wall", sw(2 * WV)) + sh("dg-joint", sw(2 * WV));
     };
-    // Un tramo de ancho `an` por los puntos `pts` (pasillo, escalera, unión con una sala), con las puntas en el borde de un cuadrado;
-    // `v0` / `v1`: hacia afuera en cada punta. Si del otro lado de una punta hay algo, el piso se estira para tapar su pared (quedan
-    // unidos); si no hay nada ni una salida, la pared la cierra. `cierra`: [inicio, fin], la punta da contra algo pero no está unida
-    // a eso (ver unidos): va con pared. Unida, el piso se estira un poco más que lo que sobresale el borde de la pared (WV + 1,5): si
-    // no, en un pasillo que dobla justo después de otro tramo asomaba una raya de pared sobre el piso. Devuelve el piso; con
-    // `marca`, también la marca de selección.
-    const tramo = (pts, v0, v1, an, ap, marca, cierra) => {
-      const punta = (p, v, k) => (lleno(p[0] + (v[0] * C) / 2, p[1] + (v[1] * C) / 2) ? (k && !abiertos.has(P([p])) ? "cerrada" : "unida") : abiertos.has(P([p])) ? "abierta" : "cerrada");
-      const a = punta(pts[0], v0, cierra && cierra[0]), z = punta(pts[pts.length - 1], v1, cierra && cierra[1]), largo = (k) => (k === "unida" ? (cueva ? C * 0.3 : WV + 2.5) : 0);
+    // A stretch of width `an` through the points `pts` (corridor, stairs, joint with a room), with the ends on the edge of a square;
+    // `v0` / `v1`: outward at each end. If there is something on the other side of an end, the floor is stretched to cover its wall (they are left
+    // joined); if there is nothing and no exit, the wall closes it. `closes`: [start, end], the end runs into something but is not joined
+    // to it (see joined): it goes with a wall. Joined, the floor is stretched a little more than the edge of the wall sticks out (WV + 1.5):
+    // otherwise, in a corridor that turns right after another section a line of wall showed over the floor. Returns the floor; with
+    // `mark`, also the selection mark.
+    const segment = (pts, v0, v1, an, ap, mark, closes) => {
+      const tip = (p, v, k) => (full(p[0] + (v[0] * C) / 2, p[1] + (v[1] * C) / 2) ? (k && !openItems.has(P([p])) ? "cerrada" : "unida") : openItems.has(P([p])) ? "abierta" : "cerrada");
+      const a = tip(pts[0], v0, closes && closes[0]), z = tip(pts[pts.length - 1], v1, closes && closes[1]), len = (k) => (k === "unida" ? (cave ? C * 0.3 : WV + 2.5) : 0);
       const pp = pts.slice(), n = pts.length - 1;
-      pp[0] = ext(pts[0], v0, largo(a)); pp[n] = ext(pts[n], v1, largo(z));
-      if (cueva) {
-        // Línea del centro un poco corrida y, en cada punto, un ensanche de tamaño variable: un pasillo de cueva, de ancho desparejo.
-        const ps = partir(pp, false, (x, y, nx, ny) => { const r = ruido(x, y) * C * 0.13; return [x + nx * r, y + ny * r]; });
-        const d = curva(ps, false), bultos = ps.slice(1, -1).map(([x, y]) => [x, y, an / 2 + ruido(y + 3, x + 5) * C * 0.1]);
-        const linea = (cls, ancho, extra) => '<path class="' + cls + '" d="' + d + '"' + sw(ancho) + (extra || "") + "/>";
-        const bulto = (cls, mas, extra) => bultos.map(([x, y, r]) => '<circle class="' + cls + '" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r + mas) + '"' + (extra || "") + "/>").join("");
-        capas[ap].r += linea("dg-hatch", an + 2 * (WV + HV), ' stroke="url(#' + idRayado + ')"') + bulto("dg-hatch-c", WV + HV, ' fill="url(#' + idRayado + ')"');
-        capas[ap].o += linea("dg-rock", an + 2 * WV) + bulto("dg-rock-c", WV);
-        return linea("dg-floor-l", an) + bulto("dg-floor", 0) + linea("dg-grid-l", an, ' stroke="url(#' + idGrilla + ')"') + bulto("dg-grid", 0, ' fill="url(#' + idGrilla + ')"') + (marca ? linea("dg-mark dg-mark-line", an - 4) : "");
+      pp[0] = ext(pts[0], v0, len(a)); pp[n] = ext(pts[n], v1, len(z));
+      if (cave) {
+        // Center line slightly shifted and, at each point, a widening of variable size: a cave corridor, of uneven width.
+        const ps = splitText(pp, false, (x, y, nx, ny) => { const r = noise(x, y) * C * 0.13; return [x + nx * r, y + ny * r]; });
+        const d = curve(ps, false), bulks = ps.slice(1, -1).map(([x, y]) => [x, y, an / 2 + noise(y + 3, x + 5) * C * 0.1]);
+        const line = (cls, width, extra) => '<path class="' + cls + '" d="' + d + '"' + sw(width) + (extra || "") + "/>";
+        const bulk = (cls, more, extra) => bulks.map(([x, y, r]) => '<circle class="' + cls + '" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r + more) + '"' + (extra || "") + "/>").join("");
+        layers[ap].r += line("dg-hatch", an + 2 * (WV + HV), ' stroke="url(#' + hatchId + ')"') + bulk("dg-hatch-c", WV + HV, ' fill="url(#' + hatchId + ')"');
+        layers[ap].o += line("dg-rock", an + 2 * WV) + bulk("dg-rock-c", WV);
+        return line("dg-floor-l", an) + bulk("dg-floor", 0) + line("dg-grid-l", an, ' stroke="url(#' + gridId + ')"') + bulk("dg-grid", 0, ' fill="url(#' + gridId + ')"') + (mark ? line("dg-mark dg-mark-line", an - 4) : "");
       }
-      // Pared centrada en el borde del piso: el piso es más angosto (2 * WV) y, donde la punta se cierra, más corto (WV).
+      // Wall centered on the edge of the floor: the floor is narrower (2 * WV) and, where the end is closed, shorter (WV).
       const ps = pts.slice(), ang = Math.max(2, an - 2 * WV);
       if (a === "cerrada") { ps[0] = ext(pts[0], v0, WV); pp[0] = ext(pts[0], v0, -WV); }
       if (z === "cerrada") { ps[n] = ext(pts[n], v1, WV); pp[n] = ext(pts[n], v1, -WV); }
       const lin = (q, cls, extra) => '<polyline class="' + cls + '" points="' + P(q) + '"' + extra + "/>";
       return lin(ps, "dg-wall-edge", sw(an + 2 * WV + 2)) + lin(ps, "dg-wall", sw(an + 2 * WV)) + lin(ps, "dg-joint", sw(an + 2 * WV)) +
-        lin(pp, "dg-floor-l", sw(ang)) + lin(pp, "dg-grid-l", sw(ang) + ' stroke="url(#' + idGrilla + ')"') + (marca ? lin(pts, "dg-mark dg-mark-line", sw(an - 4)) : "");
+        lin(pp, "dg-floor-l", sw(ang)) + lin(pp, "dg-grid-l", sw(ang) + ' stroke="url(#' + gridId + ')"') + (mark ? lin(pts, "dg-mark dg-mark-line", sw(an - 4)) : "");
     };
-    // Las puertas de una sala: en cada borde de sus cuadrados que da afuera, si ahí hay una puerta o una salida, o si de ahí sale un
-    // pasillo o unas escaleras. Para cada una: el punto del medio del borde y hacia dónde corre la pared ([x, y, px, py]).
-    const puertasDe = (el) => {
-      const suyas = new Set(el.celdas.map(([x, y]) => x + "," + y)), out = [];
+    // The doors of a room: on each edge of its squares that faces outside, if there is a door or an exit there, or if a
+    // corridor or stairs go out from there. For each one: the middle point of the edge and which way the wall runs ([x, y, px, py]).
+    const doorsOf = (el) => {
+      const theirs = new Set(el.celdas.map(([x, y]) => x + "," + y)), out = [];
       for (const [x, y] of el.celdas) for (let d = 0; d < 4; d++) {
         const v = DIR[d], nx = x + v[0], ny = y + v[1];
-        if (suyas.has(nx + "," + ny)) continue;
+        if (theirs.has(nx + "," + ny)) continue;
         const pt = [(x + 0.5) * C + (v[0] * C) / 2, (y + 0.5) * C + (v[1] * C) / 2];
-        const sale = mapa.elementos.some((o) => o.celdas[0][0] === nx && o.celdas[0][1] === ny && ((o.tipo === "pasillo" && o.d0 === d) || (o.tipo === "escalera" && !o.llegada && o.d === d)));
-        if (abiertos.has(P([pt])) || sale) out.push([pt[0], pt[1], -v[1], v[0]]);
+        const comesOut = map.elementos.some((o) => o.celdas[0][0] === nx && o.celdas[0][1] === ny && ((o.tipo === "pasillo" && o.d0 === d) || (o.tipo === "escalera" && !o.llegada && o.d === d)));
+        if (openItems.has(P([pt])) || comesOut) out.push([pt[0], pt[1], -v[1], v[0]]);
       }
       return out;
     };
-    // Una sala irregular (cueva) es más chica que su caja: su silueta se estira hasta cada puerta (el punto más cercano pasa a ser
-    // el borde entero de la puerta). Si no, desde la puerta salía un tramo largo que unía, y se veía como un pasillo más (al lado
-    // de otros pasillos, como si corriera pegado a ellos).
-    const hastaLasPuertas = (poly, puertas) => {
-      const tomado = new Map();
-      for (const [x, y, px, py] of puertas) {
-        let mejor = -1, dm = Infinity;
-        poly.forEach(([a, b], i) => { const dd = (a - x) ** 2 + (b - y) ** 2; if (!tomado.has(i) && dd < dm) { dm = dd; mejor = i; } });
-        if (mejor < 0) break;
-        const h = C / 2, p1 = [x - px * h, y - py * h], p2 = [x + px * h, y + py * h], ant = poly[(mejor + poly.length - 1) % poly.length];
-        const d1 = (p1[0] - ant[0]) ** 2 + (p1[1] - ant[1]) ** 2, d2 = (p2[0] - ant[0]) ** 2 + (p2[1] - ant[1]) ** 2;
-        tomado.set(mejor, d1 <= d2 ? [p1, p2] : [p2, p1]);
+    // An irregular room (cave) is smaller than its box: its outline is stretched to each door (the nearest point becomes
+    // the whole edge of the door). Otherwise, a long joining stretch came out of the door, and it looked like one more corridor (next
+    // to other corridors, as if it ran right along them).
+    const upToDoors = (poly, doors) => {
+      const taken = new Map();
+      for (const [x, y, px, py] of doors) {
+        let best = -1, dm = Infinity;
+        poly.forEach(([a, b], i) => { const dd = (a - x) ** 2 + (b - y) ** 2; if (!taken.has(i) && dd < dm) { dm = dd; best = i; } });
+        if (best < 0) break;
+        const h = C / 2, p1 = [x - px * h, y - py * h], p2 = [x + px * h, y + py * h], prev = poly[(best + poly.length - 1) % poly.length];
+        const d1 = (p1[0] - prev[0]) ** 2 + (p1[1] - prev[1]) ** 2, d2 = (p2[0] - prev[0]) ** 2 + (p2[1] - prev[1]) ** 2;
+        taken.set(best, d1 <= d2 ? [p1, p2] : [p2, p1]);
       }
-      return poly.flatMap((q, i) => tomado.get(i) || [q]);
+      return poly.flatMap((q, i) => taken.get(i) || [q]);
     };
-    // Salas
-    for (const el of mapa.elementos.filter((e) => e.tipo === "sala")) {
-      const b = MZ.box(el), bx = b.x * C, by = b.y * C, bw = b.w * C, bh = b.h * C, L = local(el, bx, by, bw, bh), sil = MZ.silhouette(el.forma, el.id);
+    // Rooms
+    for (const el of map.elementos.filter((e) => e.tipo === "sala")) {
+      const b = DG.box(el), bx = b.x * C, by = b.y * C, bw = b.w * C, bh = b.h * C, L = local(el, bx, by, bw, bh), outline = DG.silhouette(el.forma, el.id);
       const ecx = bx + bw / 2, ecy = by + bh / 2;
-      const poly = sil.ellipse ? null : sil.irregular ? hastaLasPuertas(sil.puntos.map(([u, v]) => L(u, v)), puertasDe(el)) : sil.puntos.map(([u, v]) => L(u, v));
-      if (sil.ellipse) dentroDe[el.id] = (px, py) => ((px - ecx) / (bw / 2)) ** 2 + ((py - ecy) / (bh / 2)) ** 2 <= 1;
+      const poly = outline.ellipse ? null : outline.irregular ? upToDoors(outline.puntos.map(([u, v]) => L(u, v)), doorsOf(el)) : outline.puntos.map(([u, v]) => L(u, v));
+      if (outline.ellipse) insideOf[el.id] = (px, py) => ((px - ecx) / (bw / 2)) ** 2 + ((py - ecy) / (bh / 2)) ** 2 <= 1;
       else {
-        dentroDe[el.id] = (px, py) => {
+        insideOf[el.id] = (px, py) => {
           let d = false;
           for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
             const [xi, yi] = poly[i], [xj, yj] = poly[j];
@@ -5367,245 +5367,245 @@ window.Narrador = Narrador;
         };
       }
       let sh;
-      if (cueva) {
-        const pc = sil.ellipse ? Array.from({ length: 20 }, (_, i) => [ecx + (bw / 2) * Math.cos((i * Math.PI) / 10), ecy + (bh / 2) * Math.sin((i * Math.PI) / 10)]) : poly;
-        const d = curva(partir(pc, true, (x, y, nx, ny) => { const r = ruido(x, y) * C * 0.15; return [x + nx * r, y + ny * r]; }), true);
+      if (cave) {
+        const pc = outline.ellipse ? Array.from({ length: 20 }, (_, i) => [ecx + (bw / 2) * Math.cos((i * Math.PI) / 10), ecy + (bh / 2) * Math.sin((i * Math.PI) / 10)]) : poly;
+        const d = curve(splitText(pc, true, (x, y, nx, ny) => { const r = noise(x, y) * C * 0.15; return [x + nx * r, y + ny * r]; }), true);
         sh = (cls, extra) => '<path class="' + cls + '" d="' + d + '"' + extra + "/>";
-      } else if (sil.ellipse) sh = (cls, extra) => '<ellipse class="' + cls + '" cx="' + f(ecx) + '" cy="' + f(ecy) + '" rx="' + f(bw / 2) + '" ry="' + f(bh / 2) + '"' + extra + "/>";
+      } else if (outline.ellipse) sh = (cls, extra) => '<ellipse class="' + cls + '" cx="' + f(ecx) + '" cy="' + f(ecy) + '" rx="' + f(bw / 2) + '" ry="' + f(bh / 2) + '"' + extra + "/>";
       else { const pts = P(poly); sh = (cls, extra) => '<polygon class="' + cls + '" points="' + pts + '"' + extra + "/>"; }
-      const medida = (el.ancho === el.alto ? metrosMz(el.ancho, escM) + " m" : metrosMz(el.ancho, escM) + "×" + metrosMz(el.alto, escM) + " m");
-      piso(el).p += '<g class="dg-el dg-room' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(el.etiqueta + ": " + el.forma + ", " + medida + (el.superpone ? " " + T("app.overlaps") : "") + tituloPuntos(el)) + "</title>" +
-        area(sh, apagado(el)) + sh("dg-mark dg-mark-area", "") + rotulo(el, ecx, ecy) + "</g>";
+      const measure = (el.ancho === el.alto ? dungeonMeters(el.ancho, escM) + " m" : dungeonMeters(el.ancho, escM) + "×" + dungeonMeters(el.alto, escM) + " m");
+      floor(el).p += '<g class="dg-el dg-room' + states(el) + '"' + atEl(el.id) + '><title>' + esc(el.etiqueta + ": " + el.forma + ", " + measure + (el.superpone ? " " + T("app.overlaps") : "") + pointsTitle(el)) + "</title>" +
+        area(sh, off(el)) + sh("dg-mark dg-mark-area", "") + caption(el, ecx, ecy) + "</g>";
     }
-    // Si la silueta de una sala (triángulo, pentágono, cueva…) no llega hasta donde está la puerta, se dibuja un tramo corto de pasillo
-    // que las une. `px, py`: punto en el borde del cuadrado; `v`: hacia dónde se entra a la sala.
-    const conector = (px, py, v, ap) => {
-      const id = salaEn[Math.floor((px + (v[0] * C) / 2) / C) + "," + Math.floor((py + (v[1] * C) / 2) / C)], dentro = dentroDe[id];
-      if (!dentro) return;
+    // If the outline of a room (triangle, pentagon, cave…) does not reach where the door is, a short stretch of corridor is drawn
+    // to join them. `px, py`: point on the edge of the square; `v`: which way the room is entered.
+    const connector = (px, py, v, ap) => {
+      const id = roomAt[Math.floor((px + (v[0] * C) / 2) / C) + "," + Math.floor((py + (v[1] * C) / 2) / C)], inner = insideOf[id];
+      if (!inner) return;
       for (let t = 0; t <= C * 8; t += 1) {
-        if (!dentro(px + v[0] * (t + 0.5), py + v[1] * (t + 0.5))) continue;
+        if (!inner(px + v[0] * (t + 0.5), py + v[1] * (t + 0.5))) continue;
         if (t < 2) return;
-        const pz = tramo([[px, py], ext([px, py], v, t)], [-v[0], -v[1]], v, C * (cueva ? 0.55 : 0.6), ap);
-        capas[ap].p += cueva ? pz : '<g class="dg-connector">' + pz + "</g>";
+        const pz = segment([[px, py], ext([px, py], v, t)], [-v[0], -v[1]], v, C * (cave ? 0.55 : 0.6), ap);
+        layers[ap].p += cave ? pz : '<g class="dg-connector">' + pz + "</g>";
         return;
       }
     };
-    for (const q of mapa.salidas) { const v = DIR[q.d]; conector((q.x + 0.5) * C - (v[0] * C) / 2, (q.y + 0.5) * C - (v[1] * C) / 2, [-v[0], -v[1]], ""); }
-    for (const q of mapa.puertas) {
+    for (const q of map.salidas) { const v = DIR[q.d]; connector((q.x + 0.5) * C - (v[0] * C) / 2, (q.y + 0.5) * C - (v[1] * C) / 2, [-v[0], -v[1]], ""); }
+    for (const q of map.puertas) {
       const v = DIR[(q.d + 2) % 4], px = (q.x + 0.5) * C - (v[0] * C) / 2, py = (q.y + 0.5) * C - (v[1] * C) / 2;
-      conector(px, py, [-v[0], -v[1]], apagado(q));
-      conector(px, py, v, apagado(q));
+      connector(px, py, [-v[0], -v[1]], off(q));
+      connector(px, py, v, off(q));
     }
-    // ¿Están unidos de verdad el elemento `el` (en su cuadrado `[x, y]`) y lo que hay del otro lado de su borde hacia `d`? Sí si lo de
-    // allá se colocó saliendo por ese borde (un pasillo o unas escaleras que empiezan ahí), si uno de los dos es un pasillo que se cortó
-    // justo contra el otro, o si alguno se acomodó a mano. Una puerta o una salida en ese borde también los une (eso lo mira `tramo`).
-    // Si no, solo se tocan: un pasillo sin salida que termina contra una sala no se dibuja como si entrara en ella.
-    const porId = new Map(mapa.elementos.map((e) => [e.id, e]));
-    const unidos = (el, [x, y], d, choca) => {
-      const v = DIR[d], gx = x + v[0], gy = y + v[1], o = porId.get(ocupado[gx + "," + gy]);
-      if (!o || choca || el.movido || o.movido) return true;
-      const empieza = o.celdas[0][0] === gx && o.celdas[0][1] === gy;
-      if (empieza && ((o.tipo === "pasillo" && o.d0 === d) || (o.tipo === "escalera" && !o.llegada && o.d === d))) return true;
+    // Are the element `el` (in its square `[x, y]`) and what is on the other side of its edge toward `d` really joined? Yes if what is
+    // there was placed going out through that edge (a corridor or stairs that start there), if one of the two is a corridor that was cut
+    // right against the other, or if either was arranged by hand. A door or an exit on that edge also joins them (`segment` looks at that).
+    // Otherwise, they only touch: a dead-end corridor that ends against a room is not drawn as if it went into it.
+    const byId = new Map(map.elementos.map((e) => [e.id, e]));
+    const joined = (el, [x, y], d, collides) => {
+      const v = DIR[d], gx = x + v[0], gy = y + v[1], o = byId.get(busy[gx + "," + gy]);
+      if (!o || collides || el.movido || o.movido) return true;
+      const starts = o.celdas[0][0] === gx && o.celdas[0][1] === gy;
+      if (starts && ((o.tipo === "pasillo" && o.d0 === d) || (o.tipo === "escalera" && !o.llegada && o.d === d))) return true;
       const u = o.celdas[o.celdas.length - 1];
       return !!o.choca && o.tipo === "pasillo" && u[0] === gx && u[1] === gy && o.d1 === (d + 2) % 4;
     };
-    // Los tramos de un mismo pasillo (ver N.mazmorra.primerTramo) llevan el nombre una sola vez, en el cuadrado del medio de lo
-    // que se ve de todo el pasillo, y su largo es el de todo el pasillo.
-    const tramos = new Map();
-    for (const el of mapa.elementos.filter((e) => e.tipo === "pasillo")) {
-      const r = MZ.firstSegment(mapa, el).id;
-      if (!tramos.has(r)) tramos.set(r, []);
-      tramos.get(r).push(el);
+    // The sections of the same corridor (see N.dungeon.firstSection) carry the name only once, in the middle square of what
+    // is seen of the whole corridor, and its length is that of the whole corridor.
+    const segments = new Map();
+    for (const el of map.elementos.filter((e) => e.tipo === "pasillo")) {
+      const r = DG.firstSegment(map, el).id;
+      if (!segments.has(r)) segments.set(r, []);
+      segments.get(r).push(el);
     }
-    const nombreEn = new Map(), largoDe = new Map();
-    for (const els of tramos.values()) {
-      const todas = els.flatMap((e) => e.celdas.map((c) => [e, c])), [dueno, celda] = todas[Math.floor((todas.length - 1) / 2)];
-      nombreEn.set(dueno.id, celda);
-      for (const e of els) largoDe.set(e.id, todas.length);
+    const nameIn = new Map(), lengthOf = new Map();
+    for (const els of segments.values()) {
+      const all = els.flatMap((e) => e.celdas.map((c) => [e, c])), [owner, cell] = all[Math.floor((all.length - 1) / 2)];
+      nameIn.set(owner.id, cell);
+      for (const e of els) lengthOf.set(e.id, all.length);
     }
-    // Pasillos: de borde a borde por los centros de sus cuadrados
-    for (const el of mapa.elementos.filter((e) => e.tipo === "pasillo")) {
+    // Corridors: from edge to edge through the centers of their squares
+    for (const el of map.elementos.filter((e) => e.tipo === "pasillo")) {
       const cs = el.celdas.map(([x, y]) => [(x + 0.5) * C, (y + 0.5) * C]), a = DIR[el.d0], z = DIR[el.d1];
-      const m = nombreEn.get(el.id) || el.celdas[Math.floor((el.celdas.length - 1) / 2)];
-      const pts = [ext(cs[0], a, -C / 2), ...cs, ext(cs[cs.length - 1], z, C / 2)];   // con los centros, así un pasillo de un cuadrado que dobla no sale en diagonal
-      const cierra = [false, !unidos(el, el.celdas[el.celdas.length - 1], el.d1, el.choca || /acort|shorten/.test(el.aviso || ""))];
-      piso(el).p += '<g class="dg-el dg-corridor' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(T("app.m_corridor", { label: el.etiqueta, x: (largoDe.get(el.id) || el.celdas.length) * 3, x2: (el.superpone ? " " + T("app.overlaps") : ""), pointsTitle: tituloPuntos(el) })) + "</title>" +
-        tramo(pts, [-a[0], -a[1]], z, C * (cueva ? 0.78 : 1), apagado(el), true, cierra) + rotulo(el, (m[0] + 0.5) * C, (m[1] + 0.5) * C, true, "", !nombreEn.has(el.id)) + "</g>";
+      const m = nameIn.get(el.id) || el.celdas[Math.floor((el.celdas.length - 1) / 2)];
+      const pts = [ext(cs[0], a, -C / 2), ...cs, ext(cs[cs.length - 1], z, C / 2)];   // with the centers, so a one-square corridor that turns does not come out diagonal
+      const closes = [false, !joined(el, el.celdas[el.celdas.length - 1], el.d1, el.choca || /acort|shorten/.test(el.aviso || ""))];
+      floor(el).p += '<g class="dg-el dg-corridor' + states(el) + '"' + atEl(el.id) + '><title>' + esc(T("app.m_corridor", { label: el.etiqueta, x: (lengthOf.get(el.id) || el.celdas.length) * 3, x2: (el.superpone ? " " + T("app.overlaps") : ""), pointsTitle: pointsTitle(el) })) + "</title>" +
+        segment(pts, [-a[0], -a[1]], z, C * (cave ? 0.78 : 1), off(el), true, closes) + caption(el, (m[0] + 0.5) * C, (m[1] + 0.5) * C, true, "", !nameIn.has(el.id)) + "</g>";
     }
-    // Escaleras: un tramo derecho con peldaños de lado a lado
-    // ↑ si sube de nivel, ↓ si baja (la de llegada, al revés de la que se cruzó); sin flecha si no cambia de nivel.
-    const flechaEscalera = (el) => {
-      const s = el.sentido || (el.conecta && (() => { const o = MZ.find(App.game.datos, el.conecta.mapa); return o ? ((o.nivel || 0) < (mapa.nivel || 0) ? "baja" : "sube") : null; })());
+    // Stairs: a straight stretch with steps from side to side
+    // ↑ if it goes up a level, ↓ if it goes down (the arrival one, the reverse of the one that was crossed); without an arrow if the level does not change.
+    const stairsArrow = (el) => {
+      const s = el.sentido || (el.conecta && (() => { const o = DG.find(App.game.datos, el.conecta.mapa); return o ? ((o.nivel || 0) < (map.nivel || 0) ? "baja" : "sube") : null; })());
       return s === "sube" ? " ↑" : s === "baja" ? " ↓" : "";
     };
-    for (const el of mapa.elementos.filter((e) => e.tipo === "escalera")) {
-      const [x, y] = el.celdas[0], cx = (x + 0.5) * C, cy = (y + 0.5) * C, v = DIR[el.d], p = DIR[(el.d + 1) % 4], an = C * (cueva ? 0.78 : 1);
-      let peldanos = "";
-      for (let k = -3; k <= 3; k++) { const ox = cx + (v[0] * k * C) / 7, oy = cy + (v[1] * k * C) / 7; peldanos += '<line class="dg-tread" x1="' + f(ox - p[0] * an * 0.46) + '" y1="' + f(oy - p[1] * an * 0.46) + '" x2="' + f(ox + p[0] * an * 0.46) + '" y2="' + f(oy + p[1] * an * 0.46) + '"/>'; }
-      piso(el).p += '<g class="dg-el dg-stairs' + estados(el) + '"' + atEl(el.id) + '><title>' + esc(T("app.stairs_3", { label: el.etiqueta, pointsTitle: tituloPuntos(el) })) + "</title>" +
-        // `suelta` (en un plano interior): en el rincón de una habitación, sin paredes; solo el fondo y los peldaños.
+    for (const el of map.elementos.filter((e) => e.tipo === "escalera")) {
+      const [x, y] = el.celdas[0], cx = (x + 0.5) * C, cy = (y + 0.5) * C, v = DIR[el.d], p = DIR[(el.d + 1) % 4], an = C * (cave ? 0.78 : 1);
+      let treads = "";
+      for (let k = -3; k <= 3; k++) { const ox = cx + (v[0] * k * C) / 7, oy = cy + (v[1] * k * C) / 7; treads += '<line class="dg-tread" x1="' + f(ox - p[0] * an * 0.46) + '" y1="' + f(oy - p[1] * an * 0.46) + '" x2="' + f(ox + p[0] * an * 0.46) + '" y2="' + f(oy + p[1] * an * 0.46) + '"/>'; }
+      floor(el).p += '<g class="dg-el dg-stairs' + states(el) + '"' + atEl(el.id) + '><title>' + esc(T("app.stairs_3", { label: el.etiqueta, pointsTitle: pointsTitle(el) })) + "</title>" +
+        // `suelta` (in an interior plan): in the corner of a room, without walls; only the background and the steps.
         (el.suelta ? '<rect class="dg-step-bg" x="' + f(x * C + 2) + '" y="' + f(y * C + 2) + '" width="' + f(C - 4) + '" height="' + f(C - 4) + '" rx="2"/><rect class="dg-mark" x="' + f(x * C) + '" y="' + f(y * C) + '" width="' + f(C) + '" height="' + f(C) + '"/>'
-          : tramo([ext([cx, cy], v, -C / 2), ext([cx, cy], v, C / 2)], [-v[0], -v[1]], v, an, apagado(el), true, [!!el.llegada && !unidos(el, el.celdas[0], (el.d + 2) % 4), !unidos(el, el.celdas[0], el.d)])) + peldanos + rotulo(el, cx, cy, true, flechaEscalera(el)) + "</g>";
+          : segment([ext([cx, cy], v, -C / 2), ext([cx, cy], v, C / 2)], [-v[0], -v[1]], v, an, off(el), true, [!!el.llegada && !joined(el, el.celdas[0], (el.d + 2) % 4), !joined(el, el.celdas[0], el.d)])) + treads + caption(el, cx, cy, true, stairsArrow(el)) + "</g>";
     }
-    const V = capas[""], A = capas[" dg-dimmed"];
+    const V = layers[""], A = layers[" dg-dimmed"];
     s += V.r + V.o + V.p + (A.p ? '<g class="dg-dimmed">' + A.r + A.o + A.p + A.t + "</g>" : "") + V.t;
-    // Puertas: una hoja atravesada en el borde por donde se entra al cuadrado
-    const marca = (x, y, d, clase) => {
-      const [cx, cy] = borde(x, y, d), lg = C * (cueva ? 0.4 : 0.5), gr = C * 0.2, horiz = DIR[d][1] !== 0;
+    // Doors: a leaf across the edge through which the square is entered
+    const mark = (x, y, d, className) => {
+      const [cx, cy] = edge(x, y, d), lg = C * (cave ? 0.4 : 0.5), gr = C * 0.2, horiz = DIR[d][1] !== 0;
       const ww = horiz ? lg : gr, hh = horiz ? gr : lg;
-      return '<rect class="' + clase + '" x="' + f(cx - ww / 2) + '" y="' + f(cy - hh / 2) + '" width="' + f(ww) + '" height="' + f(hh) + '" rx="1.5"/>';
+      return '<rect class="' + className + '" x="' + f(cx - ww / 2) + '" y="' + f(cy - hh / 2) + '" width="' + f(ww) + '" height="' + f(hh) + '" rx="1.5"/>';
     };
-    // Cada puerta se puede elegir (pedido del jugador, 2026-12-13): un recuadro invisible más grande que la hoja, para tocarla fácil.
+    // Each door can be chosen (requested by the player, 2026-12-13): an invisible box larger than the leaf, so it is easy to tap.
     const psel = !op.compacto && App.dg && App.dg.psel;
-    for (const q of mapa.puertas) {
-      if (q.abertura) continue;   // (una abertura es un paso sin puerta)
-      const hoja = marca(q.x, q.y, (q.d + 2) % 4, "dg-door" + (q.secreta ? " dg-secret" : "") + apagado(q));
-      if (op.compacto) { s += hoja; continue; }
-      const k = q.x + "," + q.y + "," + q.d, [bx, by] = borde(q.x, q.y, (q.d + 2) % 4), horiz = DIR[q.d][1] !== 0, tw = horiz ? C * 0.8 : C * 0.5, th = horiz ? C * 0.5 : C * 0.8;
-      s += '<g data-dg-door="' + k + '" tabindex="0" class="dg-door-g' + (psel === k ? " dg-sel" : "") + '"><title>' + (q.secreta ? T("app.secret_door") : T("app.door")) + " " + T("app.tap_to_select_it") + "</title>" + hoja +
+    for (const q of map.puertas) {
+      if (q.abertura) continue;   // (an opening is a way through without a door)
+      const leaf = mark(q.x, q.y, (q.d + 2) % 4, "dg-door" + (q.secreta ? " dg-secret" : "") + off(q));
+      if (op.compacto) { s += leaf; continue; }
+      const k = q.x + "," + q.y + "," + q.d, [bx, by] = edge(q.x, q.y, (q.d + 2) % 4), horiz = DIR[q.d][1] !== 0, tw = horiz ? C * 0.8 : C * 0.5, th = horiz ? C * 0.5 : C * 0.8;
+      s += '<g data-dg-door="' + k + '" tabindex="0" class="dg-door-g' + (psel === k ? " dg-sel" : "") + '"><title>' + (q.secreta ? T("app.secret_door") : T("app.door")) + " " + T("app.tap_to_select_it") + "</title>" + leaf +
         '<rect class="dg-door-touch" x="' + f(bx - tw / 2) + '" y="' + f(by - th / 2) + '" width="' + f(tw) + '" height="' + f(th) + '"/></g>';
     }
-    // Salidas sin usar (clic = la próxima tirada sale de ahí); la elegida lleva un círculo más grande
-    for (const q of mapa.salidas) {
-      const actual = q.x === mapa.cursor.x && q.y === mapa.cursor.y;
+    // Unused exits (click = the next roll goes out from there); the chosen one carries a larger circle
+    for (const q of map.salidas) {
+      const current = q.x === map.cursor.x && q.y === map.cursor.y;
       const v = DIR[q.d], cx = (q.x + 0.5) * C - v[0] * C / 2, cy = (q.y + 0.5) * C - v[1] * C / 2;
-      const tt = (q.secreta ? T("app.secret_passage_2") + " " : "") + (q.grupo ? T("app.unexplored_tap_to_see_what_is_there") + (actual ? " " + T("app.the_next_one_the_buttons_will_use") : "") : actual ? T("app.the_next_roll_carries_on_through_here") : T("app.unexplored_exit_click_so_that_the_next"));
-      s += '<g' + (op.compacto ? "" : ' data-dg-exit="' + q.id + '" tabindex="0"') + ' class="dg-exit' + (actual ? " dg-current" : "") + (q.secreta ? " dg-secret" : "") + '"><title>' + esc(tt) + "</title>" +
-        '<circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + (actual ? 10 : 8) + '"/>' +
+      const tt = (q.secreta ? T("app.secret_passage_2") + " " : "") + (q.grupo ? T("app.unexplored_tap_to_see_what_is_there") + (current ? " " + T("app.the_next_one_the_buttons_will_use") : "") : current ? T("app.the_next_roll_carries_on_through_here") : T("app.unexplored_exit_click_so_that_the_next"));
+      s += '<g' + (op.compacto ? "" : ' data-dg-exit="' + q.id + '" tabindex="0"') + ' class="dg-exit' + (current ? " dg-current" : "") + (q.secreta ? " dg-secret" : "") + '"><title>' + esc(tt) + "</title>" +
+        '<circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + (current ? 10 : 8) + '"/>' +
         '<text x="' + f(cx) + '" y="' + f(cy) + '" text-anchor="middle" dominant-baseline="central">' + ["▲", "▶", "▼", "◀"][q.d] + "</text></g>";
     }
-    // Fichas del jugador (encima de todo).
-    s += tokensSvg(mapa.fichas, C, App.dg && App.dg.fsel, op.compacto);
-    const calle = estilo === "interior" && mapa.puertas.find((q) => q.calle);   // en un plano interior, la entrada es la puerta de la calle
-    if (calle) { const v = DIR[calle.d], [ex, ey] = borde(calle.x, calle.y, (calle.d + 2) % 4); s += '<text class="dg-entry" x="' + f(ex + v[0] * C * 0.9) + '" y="' + f(ey + v[1] * C * 0.7 + 4) + '" text-anchor="middle">' + T("app.entrance") + "</text>"; }
-    else if (!mapa.base && estilo !== "interior") s += '<text class="dg-entry" x="' + f(0.5 * C) + '" y="' + f(-0.12 * C - WV - (cueva ? HV : 0) - 3) + '" text-anchor="middle">' + T("app.entrance") + "</text>";
+    // The player's tokens (on top of everything).
+    s += tokensSvg(map.fichas, C, App.dg && App.dg.fsel, op.compacto);
+    const street = style === "interior" && map.puertas.find((q) => q.calle);   // in an interior plan, the entrance is the street door
+    if (street) { const v = DIR[street.d], [ex, ey] = edge(street.x, street.y, (street.d + 2) % 4); s += '<text class="dg-entry" x="' + f(ex + v[0] * C * 0.9) + '" y="' + f(ey + v[1] * C * 0.7 + 4) + '" text-anchor="middle">' + T("app.entrance") + "</text>"; }
+    else if (!map.base && style !== "interior") s += '<text class="dg-entry" x="' + f(0.5 * C) + '" y="' + f(-0.12 * C - WV - (cave ? HV : 0) - 3) + '" text-anchor="middle">' + T("app.entrance") + "</text>";
     return s + "</svg>";
   }
 
-  // Ajusta el zoom para que se vea todo el plano en la ventana (sin pasar de 1,5 veces el tamaño normal).
-  function ajustarMazmorra() {
+  // Adjusts the zoom so that the whole plan is seen in the window (without going over 1.5 times the normal size).
+  function fitDungeon() {
     const l = $(".dg-canvas"), sv = l && l.querySelector("svg");
     if (!sv) return;
     const vb = sv.viewBox.baseVal, z = (App.dg && App.dg.zoom) || 1;
-    const ajustado = Math.min(1.5, Math.max(0.3, Math.min((l.clientWidth - 4) / vb.width, (l.clientHeight - 4) / vb.height)));
-    if (Math.abs(ajustado - z) > 0.01) dungeonDialog({ zoom: ajustado });
+    const adjusted = Math.min(1.5, Math.max(0.3, Math.min((l.clientWidth - 4) / vb.width, (l.clientHeight - 4) / vb.height)));
+    if (Math.abs(adjusted - z) > 0.01) dungeonDialog({ zoom: adjusted });
   }
 
-  // El lugar de una lista con `mapa.mazmorra` al que pertenece este plano (sin atarlo: solo mira). Si el plano no está atado
-  // a ninguno (ej. «Mapa nuevo»), `el` es null y las condiciones de los botones ven un lugar de mentira de ese tipo.
-  function lugarDeMazmorra(mapa) {
-    mapa = N.dungeon.root(App.game.datos, mapa);   // los otros niveles usan el lugar del plano de entrada
-    for (const [lista, def] of Object.entries(App.content.estado.listas)) {
+  // The place of a list with `mapa.mazmorra` that this plan belongs to (without tying it: it only looks). If the plan is not tied
+  // to any (e.g. «New map»), `el` is null and the conditions of the buttons see a pretend place of that type.
+  function dungeonPlace(map) {
+    map = N.dungeon.root(App.game.datos, map);   // the other levels use the place of the entrance plan
+    for (const [list, def] of Object.entries(App.content.estado.listas)) {
       const cond = def.mapa && def.mapa.mazmorra;
       if (!cond || !(cond.valores || []).length) continue;
-      const esMz = (x) => (cond.valores || []).includes(String(withEffectiveFields(lista, x).campos[cond.campo] || ""));
-      const els = App.game.list(lista);
-      const el = mapa.lugar ? els.find((x) => x.id === mapa.lugar) : els.find((x) => esMz(x) && U.normalizeText(x.nombre) === U.normalizeText(mapa.nombre));
-      return { lista, el: el || null, filtro: el || { id: "", nombre: mapa.nombre, campos: { [cond.campo]: cond.valores[0] } } };
+      const isDungeonItem = (x) => (cond.valores || []).includes(String(withEffectiveFields(list, x).campos[cond.campo] || ""));
+      const els = App.game.list(list);
+      const el = map.lugar ? els.find((x) => x.id === map.lugar) : els.find((x) => isDungeonItem(x) && U.normalizeText(x.nombre) === U.normalizeText(map.nombre));
+      return { lista: list, el: el || null, filtro: el || { id: "", nombre: map.nombre, campos: { [cond.campo]: cond.valores[0] } } };
     }
     return null;
   }
-  // Línea bajo el nombre del plano: tipo y tamaño de la mazmorra, de la ficha de su lugar (campo del tipo y notas «Mazmorra: tipo. Tamaño»).
-  function resumenMazmorra(mapa) {
-    const raiz = N.dungeon.root(App.game.datos, mapa);
-    if (raiz && raiz.resumen) return '<p class="dg-summary muted">' + esc(raiz.resumen) + "</p>";
-    const l = lugarDeMazmorra(mapa), el = l && l.el;
+  // Line below the name of the plan: type and size of the dungeon, from the sheet of its place (field of the type and notes «Mazmorra: type. Size»).
+  function dungeonSummary(map) {
+    const root = N.dungeon.root(App.game.datos, map);
+    if (root && root.resumen) return '<p class="dg-summary muted">' + esc(root.resumen) + "</p>";
+    const l = dungeonPlace(map), el = l && l.el;
     if (!el) return "";
-    const def = App.content.estado.listas[l.lista], campos = withEffectiveFields(l.lista, el).campos || {};
-    const cd = def && def.campos && def.campos.mz_tipo, id = String(campos.mz_tipo || "");
+    const def = App.content.estado.listas[l.lista], fields = withEffectiveFields(l.lista, el).campos || {};
+    const cd = def && def.campos && def.campos.mz_tipo, id = String(fields.mz_tipo || "");
     const v = cd && (cd.valores || []).find((x) => x.id === id);
-    const tipo = id && v ? v.texto : "";
+    const type = id && v ? v.texto : "";
     const m = /^(?:Mazmorra|Dungeon): [^.]*\.\s*(.+)$/s.exec(String(el.notas || ""));
-    const tam = m ? m[1].trim().split("\n")[0] : "";
-    const partes = [tipo && T("app.type_3", { type: tipo }), tam && T("app.size_3", { size: tam })].filter(Boolean);
-    return partes.length ? '<p class="dg-summary muted">' + esc(partes.join(" · ")) + "</p>" : "";
+    const size = m ? m[1].trim().split("\n")[0] : "";
+    const parts = [type && T("app.type_3", { type: type }), size && T("app.size_3", { size: size })].filter(Boolean);
+    return parts.length ? '<p class="dg-summary muted">' + esc(parts.join(" · ")) + "</p>" : "";
   }
-  // ---- Mazmorra generada entera (ver N.mazmorra.generar) ----
-  // Qué dice el paquete para generar la mazmorra de este plano (`mapa.mazmorra.generar` de su lista), o null.
-  function configGenerar(mapa) {
-    if (N.interior && N.interior.is(App.game.datos, mapa)) return null;   // un plano interior ya nace generado
-    const l = mapa && lugarDeMazmorra(mapa), def = l && App.content.estado.listas[l.lista];
+  // ---- Dungeon generated whole (see N.dungeon.generate) ----
+  // What the pack says to generate the dungeon of this plan (`mapa.mazmorra.generar` of its list), or null.
+  function generateConfig(map) {
+    if (N.interior && N.interior.is(App.game.datos, map)) return null;   // an interior plan is already born generated
+    const l = map && dungeonPlace(map), def = l && App.content.estado.listas[l.lista];
     const g = def && def.mapa && def.mapa.mazmorra && def.mapa.mazmorra.generar;
     return g && g.procedimiento && App.content.procedimientos[g.procedimiento] ? g : null;
   }
 
-  // «Generar»: corre el procedimiento del paquete (el tamaño: cuántas salas) y arma todo lo que falta, oculto. Desde cada salida
-  // se corre el procedimiento que dice `desde` según de qué sale (sala, pasillo, escalera). Al diario va solo el tamaño.
-  async function generarMazmorra(mapa) {
-    const MZ = N.dungeon, datos = App.game.datos, cfg = configGenerar(mapa), st = MZ.state(datos);
-    if (!cfg || App.busy || MZ.generatedOne(datos, mapa)) return;
-    const raiz = MZ.root(datos, mapa), estabaEn = st.actual, ui = App.engine.ui;
+  // «Generate»: it runs the pack's procedure (the size: how many rooms) and builds everything that is missing, hidden. From each exit
+  // the procedure given by `desde` is run according to what it goes out from (room, corridor, stairs). Only the size goes to the journal.
+  async function generateDungeon(map) {
+    const DG = N.dungeon, data = App.game.datos, cfg = generateConfig(map), st = DG.state(data);
+    if (!cfg || App.busy || DG.generatedOne(data, map)) return;
+    const root = DG.root(data, map), wasIn = st.actual, ui = App.engine.ui;
     App.busy = true;
     App.engine.currentPlan = true;
-    // Mientras se genera no se le pregunta nada al jugador (las tiradas de mazmorra no preguntan; si alguna lo hiciera, no sale).
+    // While it is being generated the player is asked nothing (the dungeon rolls do not ask; if one did, it does not come up).
     App.engine.ui = Object.assign({}, ui, { question: async () => null, context: async () => null });
     dungeonDialog({ msg: T("app.generating_the_dungeon") });
-    let ini = null, res = null, error = null;
+    let startAt = null, res = null, error = null;
     try {
-      st.actual = raiz.id;
-      ini = await App.engine.execute(cfg.procedimiento, {});
-      const r0 = ini.resultado || {}, tipo = r0.mz_tipo || "";
-      const desde = cfg.desde || {}, porDefecto = desde.sala || Object.values(desde)[0];
-      res = await MZ.generate(datos, raiz, {
+      st.actual = root.id;
+      startAt = await App.engine.execute(cfg.procedimiento, {});
+      const r0 = startAt.resultado || {}, type = r0.mz_tipo || "";
+      const from = cfg.desde || {}, byDefault = from.sala || Object.values(from)[0];
+      res = await DG.generate(data, root, {
         salas: Number(r0.salas) || 0, tope: cfg.tope,
-        snapshot: () => JSON.stringify(datos.valores || {}),
-        restore: (f) => { datos.valores = JSON.parse(f); },
-        run: async (m, salida) => {
-          const de = m.elementos.find((e) => e.id === salida.de);
-          const r = await App.engine.execute((de && desde[de.tipo]) || porDefecto, tipo ? { mz_tipo: tipo } : {});
+        snapshot: () => JSON.stringify(data.valores || {}),
+        restore: (f) => { data.valores = JSON.parse(f); },
+        run: async (m, exit) => {
+          const de = m.elementos.find((e) => e.id === exit.de);
+          const r = await App.engine.execute((de && from[de.tipo]) || byDefault, type ? { mz_tipo: type } : {});
           return { lineas: r.lineas, rastro: { tiradas: r.tiradas || [], elegidos: r.elegidos || [] }, sugerencias: r.sugerencias || [], ofertas: r.ofertas || [] };
         },
       });
     } catch (e) { error = e; }
     finally { App.engine.currentPlan = false; App.engine.ui = ui; App.busy = false; }
-    if (MZ.find(datos, estabaEn) && MZ.root(datos, MZ.find(datos, estabaEn)) === MZ.root(datos, MZ.find(datos, raiz.id))) st.actual = estabaEn;
-    const lineas = (ini ? ini.lineas : []).slice();
-    if (error) lineas.push({ tipo: "aviso", texto: T("app.error", { message: error.message }) });
-    else if (res) lineas.push({ tipo: "mecanico", texto: T("app.dungeon_generated") + " " + (res.grupos ? res.salas + (res.salas === 1 ? " " + T("app.new_room") : " " + T("app.new_rooms")) + (res.niveles > 1 ? " " + T("app.on_levels", { levels: res.niveles }) : "") + T("app.hidden_until_you_explore_them_tap_an") : T("app.there_were_no_unexplored_exits_left")) });
-    register({ tipo: "jugada", texto: "", interpretacion: T("app.generate", { name: raiz.nombre }), lineas, revelado: true });
+    if (DG.find(data, wasIn) && DG.root(data, DG.find(data, wasIn)) === DG.root(data, DG.find(data, root.id))) st.actual = wasIn;
+    const lines = (startAt ? startAt.lineas : []).slice();
+    if (error) lines.push({ tipo: "aviso", texto: T("app.error", { message: error.message }) });
+    else if (res) lines.push({ tipo: "mecanico", texto: T("app.dungeon_generated") + " " + (res.grupos ? res.salas + (res.salas === 1 ? " " + T("app.new_room") : " " + T("app.new_rooms")) + (res.niveles > 1 ? " " + T("app.on_levels", { levels: res.niveles }) : "") + T("app.hidden_until_you_explore_them_tap_an") : T("app.there_were_no_unexplored_exits_left")) });
+    register({ tipo: "jugada", texto: "", interpretacion: T("app.generate", { name: root.nombre }), lineas: lines, revelado: true });
     App.game.save();
     dungeonDialog({ sel: null, msg: error ? T("app.could_not_generate", { message: error.message }) : "" });
-    ajustarMazmorra();
+    fitDungeon();
   }
 
-  // Avanzar en una mazmorra generada: se revela lo que había en esa salida y al diario va lo que hubiera dado la tirada
-  // (con el plano chico, lo revelado resaltado). `info`: la jugada que lo pidió (texto, interpretación), si la hay.
-  function revealGroup(mapa, gid, info) {
-    const MZ = N.dungeon, datos = App.game.datos, actualAntes = MZ.state(datos).actual;
-    const r = MZ.reveal(datos, mapa, gid);
+  // Advancing in a generated dungeon: what there was at that exit is revealed and what the roll would have given goes to the journal
+  // (with the small plan, what was revealed highlighted). `info`: the move that asked for it (text, interpretation), if there is one.
+  function revealGroup(map, gid, info) {
+    const DG = N.dungeon, data = App.game.datos, currentBefore = DG.state(data).actual;
+    const r = DG.reveal(data, map, gid);
     if (!r) return false;
-    const despues = {};
-    for (const m of MZ.levels(datos, mapa)) if (m.elementos.some((e) => e.g === gid)) despues[m.id] = m.cambios || 0;
-    const els = MZ.levels(datos, mapa).flatMap((m) => m.elementos.filter((e) => e.g === gid && !e.auto));
-    const nombres = els.some((e) => e.tipo !== "escalera") ? els.filter((e) => e.tipo !== "escalera").map((e) => e.etiqueta) : [T("app.stairs")];
-    // Lo que la tirada hubiera dejado para elegir (ej. «¿Pasa algo?» al entrar): se elige ahora, al llegar, y recién ahí se ve todo.
-    const ofertas = r.grupo.ofertas && r.grupo.ofertas.length ? r.grupo.ofertas : null;
-    if (ofertas) releaseEarlierHeld();
-    register({ tipo: "jugada", revelado: true, retenida: ofertas ? { ofertas } : undefined, texto: (info && info.texto) || "", interp: (info && info.interp) || null,
-      interpretacion: (info && info.interpretacion) || T("app.explore", { x: (nombres.join(", ") || T("app.what_comes_next")) }),
+    const after = {};
+    for (const m of DG.levels(data, map)) if (m.elementos.some((e) => e.g === gid)) after[m.id] = m.cambios || 0;
+    const els = DG.levels(data, map).flatMap((m) => m.elementos.filter((e) => e.g === gid && !e.auto));
+    const names = els.some((e) => e.tipo !== "escalera") ? els.filter((e) => e.tipo !== "escalera").map((e) => e.etiqueta) : [T("app.stairs")];
+    // What the roll would have left to choose (e.g. «Does anything happen?» on entering): it is chosen now, on arriving, and only then is everything seen.
+    const offers = r.grupo.ofertas && r.grupo.ofertas.length ? r.grupo.ofertas : null;
+    if (offers) releaseEarlierHeld();
+    register({ tipo: "jugada", revelado: true, retenida: offers ? { ofertas: offers } : undefined, texto: (info && info.texto) || "", interp: (info && info.interp) || null,
+      interpretacion: (info && info.interpretacion) || T("app.explore", { x: (names.join(", ") || T("app.what_comes_next")) }),
       lineas: (r.grupo.lineas || []).slice(), sugerencias: (r.grupo.sugerencias || []).slice(), rastro: r.grupo.rastro || undefined,
-      mazmorra: { actualAntes, creados: [], pasos: {}, despues, desde: {}, grupo: gid } });
+      mazmorra: { actualAntes: currentBefore, creados: [], pasos: {}, despues: after, desde: {}, grupo: gid } });
     App.game.save();
     if (App.side && $(".dlg-dungeon")) dungeonDialog({ sel: null });
     return true;
   }
 
-  // ¿Esta tirada avanza en una mazmorra generada? (los procedimientos de `generar.desde`, más los de `generar.avanzar`).
-  // Devuelve el plano y el grupo que hay que revelar en vez de tirar, o null.
+  // Does this roll advance in a generated dungeon? (the procedures of `generar.desde`, plus those of `generar.avanzar`).
+  // Returns the plan and the group to be revealed instead of rolling, or null.
   function generatedProgress(proc) {
-    const MZ = N.dungeon;
-    if (!MZ || !proc || !App.engine) return null;
-    const mp = App.engine.dungeonMap(false), cfg = mp && configGenerar(mp);
-    if (!cfg || !MZ.generatedOne(App.game.datos, mp)) return null;
+    const DG = N.dungeon;
+    if (!DG || !proc || !App.engine) return null;
+    const mp = App.engine.dungeonMap(false), cfg = mp && generateConfig(mp);
+    if (!cfg || !DG.generatedOne(App.game.datos, mp)) return null;
     const procs = Object.values(cfg.desde || {}).concat(cfg.avanzar || []);
     if (!procs.includes(proc)) return null;
-    const gr = MZ.groupToAdvance(App.game.datos, mp);
+    const gr = DG.groupToAdvance(App.game.datos, mp);
     return gr ? { mapa: mp, grupo: gr } : null;
   }
 
-  // En la ventana del plano, las mismas tiradas sugeridas que la ficha de la mazmorra (Sala, Pasillo, Puerta…).
-  function pintarAccionesMazmorra(mapa) {
-    const l = lugarDeMazmorra(mapa), acc = l ? sheetActions(l.lista, l.filtro) : [];
+  // In the plan's window, the same suggested rolls as the dungeon's sheet (Room, Corridor, Door…).
+  function renderDungeonActions(map) {
+    const l = dungeonPlace(map), acc = l ? sheetActions(l.lista, l.filtro) : [];
     if (!acc.length) return "";
     return '<div class="dg-actions"><p class="map-actions">' + acc.map(([a, i, pr]) =>
       '<button type="button"' + (pr ? ' class="primary"' : "") + ' data-dg-action="' + i + '"' + titleAttribute(a.descripcion || "") + ">" + esc(a.texto) + "</button>").join(" ") + "</p>" +
@@ -5613,181 +5613,181 @@ window.Narrador = Narrador;
   }
 
   function dungeonDialog(op) {
-    const MZ = N.dungeon, datos = App.game.datos, st = MZ.state(datos);
+    const DG = N.dungeon, data = App.game.datos, st = DG.state(data);
     App.dg = Object.assign({ sel: null, msg: "", zoom: 1 }, App.dg, { msg: "" }, op || {});
-    const mapa = MZ.current(datos);
-    if (!mapa) {
+    const map = DG.current(data);
+    if (!map) {
       openSidePanel("mazmorra:", T("app.dungeon_map"), '<div class="dlg-dungeon"><h2>' + T("app.dungeon_map") + '</h2><p class="empty">' + T("app.no_dungeon_has_been_drawn_yet_roll") + "</p></div>", () => dungeonDialog({}));
       return;
     }
-    // Al lado del registro. Al repintarse muestra el plano actual (una tirada puede dibujar en otro); con «Atrás», vuelve a este.
-    const mapaId = mapa.id;
-    const reabrir = () => {
-      if (App.side.volviendo) { if (!MZ.find(datos, mapaId)) return false; MZ.state(datos).actual = mapaId; }
+    // Next to the journal. When repainted it shows the current plan (a roll can draw on another one); with «Back», it returns to this one.
+    const mapId = map.id;
+    const reopen = () => {
+      if (App.side.volviendo) { if (!DG.find(data, mapId)) return false; DG.state(data).actual = mapId; }
       dungeonDialog({});
     };
-    const vis = MZ.view(datos, mapa), gen = MZ.generatedOne(datos, mapa), cfgGen = !gen && configGenerar(mapa);
+    const vis = DG.view(data, map), gen = DG.generatedOne(data, map), genCfg = !gen && generateConfig(map);
     const sel = vis.elementos.some((e) => e.id === App.dg.sel) ? App.dg.sel : null;
-    const aquiId = MZ.here(datos, mapa);
+    const hereId = DG.here(data, map);
     const el = sel ? vis.elementos.find((e) => e.id === sel) : null;
-    // Una puerta elegida en el plano (App.mz.psel = "x,y,d"): qué une y, con el candado abierto, correrla, hacerla secreta o quitarla.
+    // A door chosen on the plan (App.dg.psel = "x,y,d"): what it joins and, with the padlock open, shift it, make it secret or remove it.
     const pq = !el && App.dg.psel ? (() => { const [x, y, d] = App.dg.psel.split(",").map(Number); return vis.puertas.find((q) => !q.abertura && q.x === x && q.y === y && q.d === d) || null; })() : null;
-    const fichaPuerta = () => {
-      const lados = MZ.doorSides(vis, pq).filter(Boolean), k = 'data-pos="' + App.dg.psel + '"';
-      const une = lados.length === 2 ? " " + T("app.between_and", { x: lados[0].etiqueta, x2: lados[1].etiqueta }) : lados.length ? " " + T("app.of_5", { x: lados[0].etiqueta }) + (pq.calle ? T("app.to_the_street") : T("app.to_the_outside")) : "";
-      const flechas = MZ.DIR[pq.d][0] !== 0 ? [["▲", 0, -1, T("app.up")], ["▼", 0, 1, T("app.down")]] : [["◀", -1, 0, T("app.to_the_left")], ["▶", 1, 0, T("app.to_the_right")]];
-      return '<div class="dg-token"><b>' + (pq.secreta ? T("app.secret_door") : T("app.door")) + "</b>" + esc(une) + "." +
+    const doorToken = () => {
+      const sides = DG.doorSides(vis, pq).filter(Boolean), k = 'data-pos="' + App.dg.psel + '"';
+      const joins = sides.length === 2 ? " " + T("app.between_and", { x: sides[0].etiqueta, x2: sides[1].etiqueta }) : sides.length ? " " + T("app.of_5", { x: sides[0].etiqueta }) + (pq.calle ? T("app.to_the_street") : T("app.to_the_outside")) : "";
+      const arrows = DG.DIR[pq.d][0] !== 0 ? [["▲", 0, -1, T("app.up")], ["▼", 0, 1, T("app.down")]] : [["◀", -1, 0, T("app.to_the_left")], ["▶", 1, 0, T("app.to_the_right")]];
+      return '<div class="dg-token"><b>' + (pq.secreta ? T("app.secret_door") : T("app.door")) + "</b>" + esc(joins) + "." +
         (!App.dg.libre ? ' <small class="muted">' + T("app.open_the_padlock_to_slide_it_change") + "</small>"
-          : '<p class="dg-move">' + T("app.slide") + " " + flechas.map(([t, dx, dy, tt]) => '<button type="button" data-dg="puerta-mover" ' + k + ' data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.one_square_along_the_same_wall", { tt }) + '" aria-label="' + T("app.slide_the_door", { tt }) + '">' + t + "</button>").join("") +
+          : '<p class="dg-move">' + T("app.slide") + " " + arrows.map(([t, dx, dy, tt]) => '<button type="button" data-dg="puerta-mover" ' + k + ' data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.one_square_along_the_same_wall", { tt }) + '" aria-label="' + T("app.slide_the_door", { tt }) + '">' + t + "</button>").join("") +
             ' <button type="button" data-dg="puerta-secreta" ' + k + ' data-yes="' + (pq.secreta ? "" : "1") + '">' + (pq.secreta ? T("app.stop_it_being_secret") : T("app.make_it_secret")) + "</button>" +
-            (lados.length === 2 ? ' <button type="button" data-dg="puerta-quitar" ' + k + ' data-open="1" title="' + T("app.leaves_an_open_passage_without_a_door") + '">' + T("app.no_door_open_passage") + "</button>" : "") +
+            (sides.length === 2 ? ' <button type="button" data-dg="puerta-quitar" ' + k + ' data-open="1" title="' + T("app.leaves_an_open_passage_without_a_door") + '">' + T("app.no_door_open_passage") + "</button>" : "") +
             (pq.calle ? "" : ' <button type="button" data-dg="puerta-quitar" ' + k + ' title="' + T("app.a_wall_is_left_where_it_was") + '">' + T("app.remove_from_the_map") + "</button>") + "</p>") + "</div>";
     };
-    const nombreTipo ={ sala: T("app.room_3"), pasillo: T("app.corridor_3"), escalera: T("app.stairs_2") };
-    // Un pasillo hecho de varios tramos (ver N.mazmorra.primerTramo) sale una vez en la lista, con el largo de lo que se ve de todo él.
-    const primero = (e) => e.tipo === "pasillo" ? MZ.firstSegment(vis, e) : e;
-    const aquiRaiz = (() => { const a = vis.elementos.find((x) => x.id === aquiId); return a ? primero(a) : null; })();
-    const largoPasillo = (e) => { const r = primero(e); return vis.elementos.filter((x) => x.tipo === "pasillo" && primero(x) === r).reduce((n, x) => n + x.celdas.length, 0); };
-    const escM = escalaMazmorra(mapa), mt = (n) => metrosMz(n, escM), interior = N.interior && N.interior.is(datos, mapa);
-    const detalle = (e) => e.tipo === "sala" ? (interior ? "" : e.forma + ", ") + (e.ancho === e.alto ? mt(e.ancho) + " m" : mt(e.ancho) + " × " + mt(e.alto) + " m") + (e.salidas ? T("app.exit_s", { exits: e.salidas }) : "")
-      : e.tipo === "pasillo" ? mt(largoPasillo(e)) + " m"
-      : e.tipo === "escalera" && e.conecta ? (() => { const o = MZ.find(datos, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? T("app.they_come_from", { name: o.nombre }) : T("app.they_lead_to", { name: o.nombre })) + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
-    // Lo que salió al dibujarlo (contenido de la sala, detalles…); un pasillo de varios tramos lo guarda en alguno de ellos.
-    const notasDe = (e) => {
-      const grupo = e.tipo === "pasillo" ? vis.elementos.filter((x) => x.tipo === "pasillo" && primero(x) === primero(e)) : [e];
-      const g = grupo.find((x) => x.notas && x.notas.length);
-      const propias = g ? g.notas : [];
-      // Lo de «Entrada de la mazmorra» va con lo primero que se dibujó (lo que está en la entrada), en el plano de entrada.
-      const primeroMapa = !mapa.base && mapa.elementos[0], enEntrada = primeroMapa && (e === primeroMapa || (e.tipo === "pasillo" && primero(e) === primero(primeroMapa)));
-      const ent = enEntrada && mapa.notas && mapa.notas.length ? [T("app.entrance_2", { notes: mapa.notas.join(" ") })] : [];
-      return ent.concat(propias).map((t) => " · " + esc(t)).join("");
+    const typeName ={ sala: T("app.room_3"), pasillo: T("app.corridor_3"), escalera: T("app.stairs_2") };
+    // A corridor made of several sections (see N.dungeon.firstSection) appears once in the list, with the length of what is seen of all of it.
+    const firstItem = (e) => e.tipo === "pasillo" ? DG.firstSegment(vis, e) : e;
+    const hereRoot = (() => { const a = vis.elementos.find((x) => x.id === hereId); return a ? firstItem(a) : null; })();
+    const corridorLength = (e) => { const r = firstItem(e); return vis.elementos.filter((x) => x.tipo === "pasillo" && firstItem(x) === r).reduce((n, x) => n + x.celdas.length, 0); };
+    const escM = dungeonScale(map), mt = (n) => dungeonMeters(n, escM), interior = N.interior && N.interior.is(data, map);
+    const detail = (e) => e.tipo === "sala" ? (interior ? "" : e.forma + ", ") + (e.ancho === e.alto ? mt(e.ancho) + " m" : mt(e.ancho) + " × " + mt(e.alto) + " m") + (e.salidas ? T("app.exit_s", { exits: e.salidas }) : "")
+      : e.tipo === "pasillo" ? mt(corridorLength(e)) + " m"
+      : e.tipo === "escalera" && e.conecta ? (() => { const o = DG.find(data, e.conecta.mapa), oe = o && o.elementos.find((x) => x.id === e.conecta.el); return o ? (e.llegada ? T("app.they_come_from", { name: o.nombre }) : T("app.they_lead_to", { name: o.nombre })) + (oe ? " (" + oe.etiqueta + ")" : "") : ""; })() : "";
+    // What came up when it was drawn (contents of the room, details…); a corridor of several sections keeps it in one of them.
+    const notesOf = (e) => {
+      const group = e.tipo === "pasillo" ? vis.elementos.filter((x) => x.tipo === "pasillo" && firstItem(x) === firstItem(e)) : [e];
+      const g = group.find((x) => x.notas && x.notas.length);
+      const ownOnes = g ? g.notas : [];
+      // That of «Dungeon entrance» goes with the first thing that was drawn (what is at the entrance), on the entrance plan.
+      const mapFirst = !map.base && map.elementos[0], inEntry = mapFirst && (e === mapFirst || (e.tipo === "pasillo" && firstItem(e) === firstItem(mapFirst)));
+      const ent = inEntry && map.notas && map.notas.length ? [T("app.entrance_2", { notes: map.notas.join(" ") })] : [];
+      return ent.concat(ownOnes).map((t) => " · " + esc(t)).join("");
     };
-    // Los puntos de interés de esa sala, pasillo o escalera, con su ficha.
-    const puntosHtml = (e) => {
-      const ps = itemPoints(mapa.elementos.find((x) => x.id === primero(e).id) || primero(e));
+    // The points of interest of that room, corridor or stairs, with their sheet.
+    const pointsHtml = (e) => {
+      const ps = itemPoints(map.elementos.find((x) => x.id === firstItem(e).id) || firstItem(e));
       return ps.length ? '<p class="dg-points">' + (ps.length > 1 ? T("app.points_of_interest") + " " : T("app.point_of_interest_3") + " ") + ps.map((p) => "<b>" + esc(visibleName(p.lista, p.el)) + '</b> <button type="button" data-edit="' + esc(p.lista) + '" data-id="' + esc(p.el.id) + '">' + T("app.open_sheet") + "</button>").join(" · ") + "</p>" : "";
     };
-    // Un espacio para las notas del jugador en cada sala, pasillo o escalera (un pasillo de varios tramos tiene una sola).
-    const cajaNota = (e) => {
-      const r = primero(e), real = mapa.elementos.find((x) => x.id === r.id) || r;
-      return '<textarea class="dg-player-note" rows="2" data-dg-note="' + esc(real.id) + '" data-map="' + esc(mapa.id) + '" aria-label="' + T("app.your_notes_on", { label: esc(e.etiqueta) }) + '" placeholder="' + T("app.your_notes_on_2", { label: esc(e.etiqueta) }) + '">' + esc(real.nota || "") + "</textarea>";
+    // A space for the player's notes in each room, corridor or stairs (a corridor of several sections has only one).
+    const noteBox = (e) => {
+      const r = firstItem(e), real = map.elementos.find((x) => x.id === r.id) || r;
+      return '<textarea class="dg-player-note" rows="2" data-dg-note="' + esc(real.id) + '" data-map="' + esc(map.id) + '" aria-label="' + T("app.your_notes_on", { label: esc(e.etiqueta) }) + '" placeholder="' + T("app.your_notes_on_2", { label: esc(e.etiqueta) }) + '">' + esc(real.nota || "") + "</textarea>";
     };
-    // Con el candado abierto: agrandar o achicar lo elegido de a un cuadrado (pedido del jugador, 2026-12-13). Una sala crece por la
-    // derecha (x) o por abajo (y); un pasillo, por su punta, solo en el eje en el que va. Las escaleras no cambian de tamaño.
-    const botonesTamano = (e) => {
+    // With the padlock open: enlarge or shrink what is chosen one square at a time (requested by the player, 2026-12-13). A room grows to the
+    // right (x) or downward (y); a corridor, at its end, only along the axis it runs on. Stairs do not change size.
+    const sizeButtons = (e) => {
       if (e.tipo === "escalera") return "";
-      const ejeX = e.tipo === "pasillo" ? N.dungeon.DIR[e.d0][0] !== 0 : null;
+      const axisX = e.tipo === "pasillo" ? N.dungeon.DIR[e.d0][0] !== 0 : null;
       return ' <span class="dg-size">' + T("app.size") + " " + [["+x", "x", 1, T("app.one_square_wider_grows_to_the_right")], ["−x", "x", -1, T("app.one_square_narrower_shrinks_from_the")], ["+y", "y", 1, T("app.one_square_taller_grows_downwards")], ["−y", "y", -1, T("app.one_square_shorter_shrinks_from_the")]]
-        .map(([t, eje, k, tt]) => {
-          const no = ejeX !== null && (eje === "x") !== ejeX;
-          return '<button type="button" data-dg="tamano" data-id="' + e.id + '" data-axis="' + eje + '" data-change="' + k + '"' + (no ? ' disabled title="' + T("app.this_corridor_runs_along_the_make_it", { x: (ejeX ? T("app.width") : T("app.height")) }) + " " + (ejeX ? "+x / −x" : "+y / −y") + '"' : ' title="' + (e.tipo === "pasillo" ? (k > 0 ? T("app.one_square_longer_at_the_end") : T("app.one_square_shorter_at_the_end")) : tt) + '"') + ">" + t + "</button>";
+        .map(([t, axis, k, tt]) => {
+          const no = axisX !== null && (axis === "x") !== axisX;
+          return '<button type="button" data-dg="tamano" data-id="' + e.id + '" data-axis="' + axis + '" data-change="' + k + '"' + (no ? ' disabled title="' + T("app.this_corridor_runs_along_the_make_it", { x: (axisX ? T("app.width") : T("app.height")) }) + " " + (axisX ? "+x / −x" : "+y / −y") + '"' : ' title="' + (e.tipo === "pasillo" ? (k > 0 ? T("app.one_square_longer_at_the_end") : T("app.one_square_shorter_at_the_end")) : tt) + '"') + ">" + t + "</button>";
         }).join("") + "</span>";
     };
-    const lista = vis.elementos.length
-      ? '<ul class="dg-list">' + vis.elementos.filter((e) => primero(e) === e || e.id === sel).map((e) => '<li><button type="button" class="link' + (e.id === sel ? " selected" : "") + '" data-dg-el="' + e.id + '">' + esc(e.etiqueta) + "</button> " + esc(nombreTipo[e.tipo] + (detalle(e) ? ": " + detalle(e) : "")) + (e.id === aquiId || e === aquiRaiz ? ' <span class="dg-here-list">· ' + T("app.you_are_here_2") + "</span>" : "") + (e.superpone ? ' <span class="dg-notice">' + T("app.overlaps_2") + "</span>" : "") + "</li>").join("") + "</ul>"
+    const list = vis.elementos.length
+      ? '<ul class="dg-list">' + vis.elementos.filter((e) => firstItem(e) === e || e.id === sel).map((e) => '<li><button type="button" class="link' + (e.id === sel ? " selected" : "") + '" data-dg-el="' + e.id + '">' + esc(e.etiqueta) + "</button> " + esc(typeName[e.tipo] + (detail(e) ? ": " + detail(e) : "")) + (e.id === hereId || e === hereRoot ? ' <span class="dg-here-list">· ' + T("app.you_are_here_2") + "</span>" : "") + (e.superpone ? ' <span class="dg-notice">' + T("app.overlaps_2") + "</span>" : "") + "</li>").join("") + "</ul>"
       : '<p class="empty">' + T("app.nothing_has_been_drawn_yet_roll_a") + "</p>";
-    const niveles = MZ.levels(datos, mapa).filter((x) => x === mapa || MZ.view(datos, x).elementos.length), hayNivel = (dir) => niveles.some((x) => (x.nivel || 0) === (mapa.nivel || 0) + dir);
+    const levels = DG.levels(data, map).filter((x) => x === map || DG.view(data, x).elementos.length), hasLevel = (dir) => levels.some((x) => (x.nivel || 0) === (map.nivel || 0) + dir);
     const P = App.dg.paneles = App.dg.paneles || {};
-    const panel = (cual, html) => '<div class="map-panel" data-dg-box="' + cual + '"' + (P[cual] ? "" : " hidden") + ">" + html + "</div>";
-    const nombreNivel = (n) => interior ? N.interior.floorName(n) : MZ.levelName(n);
-    const cfgInt = interior ? interiorsConfig() : null;
+    const panel = (which, html) => '<div class="map-panel" data-dg-box="' + which + '"' + (P[which] ? "" : " hidden") + ">" + html + "</div>";
+    const levelName = (n) => interior ? N.interior.floorName(n) : DG.levelName(n);
+    const interiorCfg = interior ? interiorsConfig() : null;
     const h = '<div class="dlg-dungeon with-canvas"><div class="map-head"><h2>' + (interior ? T("app.floor_plan") : T("app.dungeon_map")) + '</h2>' +
-      '<label class="dg-sel-map">' + T("app.dungeon") + ' <select data-dg-map aria-label="' + T("app.which_dungeon_to_see") + '">' + st.mapas.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === mapa.id ? " selected" : "") + ">" + esc(x.nombre) + "</option>").join("") + "</select></label>" +
-      (niveles.length > 1 ? '<span class="dg-group dg-level" title="' + T("app.levels_of_this_dungeon_already") + '"><button type="button" data-dg="nivel" data-dir="1" title="' + T("app.go_up_to_the_level_above") + '" aria-label="' + T("app.go_up_a_level") + '"' + (hayNivel(1) ? "" : " disabled") + '>＋</button> <span class="dg-level-txt">' + esc(nombreNivel(mapa.nivel || 0).replace(/^./, (c) => c.toUpperCase())) + '</span> <button type="button" data-dg="nivel" data-dir="-1" title="' + T("app.go_down_to_the_level_below") + '" aria-label="' + T("app.go_down_a_level") + '"' + (hayNivel(-1) ? "" : " disabled") + '>－</button></span>' : "") +
+      '<label class="dg-sel-map">' + T("app.dungeon") + ' <select data-dg-map aria-label="' + T("app.which_dungeon_to_see") + '">' + st.mapas.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === map.id ? " selected" : "") + ">" + esc(x.nombre) + "</option>").join("") + "</select></label>" +
+      (levels.length > 1 ? '<span class="dg-group dg-level" title="' + T("app.levels_of_this_dungeon_already") + '"><button type="button" data-dg="nivel" data-dir="1" title="' + T("app.go_up_to_the_level_above") + '" aria-label="' + T("app.go_up_a_level") + '"' + (hasLevel(1) ? "" : " disabled") + '>＋</button> <span class="dg-level-txt">' + esc(levelName(map.nivel || 0).replace(/^./, (c) => c.toUpperCase())) + '</span> <button type="button" data-dg="nivel" data-dir="-1" title="' + T("app.go_down_to_the_level_below") + '" aria-label="' + T("app.go_down_a_level") + '"' + (hasLevel(-1) ? "" : " disabled") + '>－</button></span>' : "") +
       (gen ? '<span class="dg-group"><button type="button" data-dg="ver" aria-pressed="' + (gen.ver ? "true" : "false") + '" title="' + (gen.ver ? T("app.hides_again_what_you_havent_explored") : T("app.shows_the_whole_dungeon_even_what_you")) + '">' + (gen.ver ? T("app.hide") : T("app.reveal")) + "</button></span>"
-        : cfgGen ? '<span class="dg-group"><button type="button" data-dg="generar" title="' + T("app.builds_the_whole_dungeon_at_once") + '">' + T("app.generate_2") + "</button></span>" : "") +
-      '<span class="dg-group"><button type="button" data-dg="deshacer" title="' + T("app.removes_the_last_thing_placed_and") + '"' + (mapa.historial.length ? "" : " disabled") + ">" + T("app.undo") + "</button> " +
+        : genCfg ? '<span class="dg-group"><button type="button" data-dg="generar" title="' + T("app.builds_the_whole_dungeon_at_once") + '">' + T("app.generate_2") + "</button></span>" : "") +
+      '<span class="dg-group"><button type="button" data-dg="deshacer" title="' + T("app.removes_the_last_thing_placed_and") + '"' + (map.historial.length ? "" : " disabled") + ">" + T("app.undo") + "</button> " +
       '<button type="button" data-dg="candado" aria-pressed="' + (App.dg.libre ? "true" : "false") + '" title="' + (App.dg.libre ? T("app.rooms_and_doors_can_be_dragged_tap") : T("app.rooms_and_doors_are_locked_dragging")) + '">' + (App.dg.libre ? T("app.move_4") : T("app.locked")) + "</button></span>" +
       '<span class="dg-group map-zoom"><button type="button" data-dg="zoom" data-step="menos" title="' + T("app.zoom_out") + '" aria-label="' + T("app.zoom_out") + '">−</button> <button type="button" class="dg-zoom-txt" data-dg="zoom" data-step="uno" title="' + T("app.normal_size_100_centered_on_where_you") + '" aria-label="' + T("app.normal_size_centered_on_where_you_are") + '">' + Math.round(((App.dg.zoom) || 1) * 100) + '%</button> <button type="button" data-dg="zoom" data-step="mas" title="' + T("app.zoom_in") + '" aria-label="' + T("app.zoom_in") + '">+</button> <button type="button" data-dg="zoom" data-step="ajustar" title="' + T("app.show_the_whole_plan") + '">' + T("app.fit") + "</button></span></div>" +
       panel("fichas", tokensPanelHtml('data-dg="ficha-nueva"', T("app.at_the_starting_point"))) +
-      panel("piezas", panelPiezasMzHtml(interior)) +
-      panel("elementos", lista) +
+      panel("piezas", dungeonPiecesPanelHtml(interior)) +
+      panel("elementos", list) +
       panel("opciones", '<p><button type="button" data-dg="nuevo" title="' + T("app.starts_an_empty_map_for_example_for") + '">' + T("app.new_map") + '</button> <small class="muted">' + T("app.starts_an_empty_plan_for_another") + "</small></p>") +
-      panel("ayuda", interior ? '<p class="help">' + esc((cfgInt && cfgInt.cfg.ayuda) || T("app.each_square_is_m", { mt: mt(1) })) + "</p>" : '<p class="help">' + T("app.each_square_is_3_m_generate_builds", { SHEETS_HELP: SHEET_HELP }) + '</p>') +
+      panel("ayuda", interior ? '<p class="help">' + esc((interiorCfg && interiorCfg.cfg.ayuda) || T("app.each_square_is_m", { mt: mt(1) })) + "</p>" : '<p class="help">' + T("app.each_square_is_3_m_generate_builds", { SHEETS_HELP: SHEET_HELP }) + '</p>') +
       (App.dg.pieza ? '<p class="dg-msg dg-place" role="status">' + T("app.tap_the_plan_where_this_goes_2", { name: esc(App.dg.pieza.nombre) }) + ' <button type="button" data-dg="pieza-no">' + T("app.cancel") + "</button></p>" : "") +
       (App.dg.msg ? '<p class="dg-msg" role="status">' + esc(App.dg.msg) + "</p>" : "") +
-      '<div class="dg-canvas' + (App.dg.libre ? " dg-free" : "") + (App.dg.pieza ? " dg-placing" : "") + '">' + dungeonSvg(mapa, sel) + '</div><div class="dg-side map-info"><h3>' + esc(mapa.nombre) + "</h3>" + resumenMazmorra(mapa) + pintarAccionesMazmorra(mapa) +
-      // Sin nada elegido se muestra lo de donde estás (así se ve el contenido apenas entrás a una sala o un pasillo).
-      (pq ? fichaPuerta() : "") +
-      (!el && !pq && aquiRaiz ? '<div class="dg-token"><b>' + esc(aquiRaiz.etiqueta) + "</b> " + esc(nombreTipo[aquiRaiz.tipo] + (detalle(aquiRaiz) ? ": " + detalle(aquiRaiz) : "")) + notasDe(aquiRaiz) + puntosHtml(aquiRaiz) + cajaNota(aquiRaiz) + "</div>" : "") +
-      (el ? '<div class="dg-token"><b>' + esc(el.etiqueta) + "</b> " + esc(nombreTipo[el.tipo] + (detalle(el) ? ": " + detalle(el) : "")) + notasDe(el) + puntosHtml(el) + cajaNota(el) + (!App.dg.libre ? "" : '<p class="dg-move">' + T("app.move_5") + " " + [["◀", -1, 0, T("app.to_the_left")], ["▲", 0, -1, T("app.up")], ["▼", 0, 1, T("app.down")], ["▶", 1, 0, T("app.to_the_right")]].map(([t, dx, dy, tt]) => '<button type="button" data-dg="mover" data-id="' + el.id + '" data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.one_square_with_its_exits", { tt }) + '" aria-label="' + T("app.move_3", { tt }) + '">' + t + "</button>").join("") + ' <button type="button" data-dg="girar" data-id="' + el.id + '" title="' + T("app.turn_90_to_the_right") + '">' + T("app.turn") + "</button>" + botonesTamano(el) + ' <button type="button" data-dg="borrar" data-id="' + el.id + '">' + T("app.remove_from_the_map") + "</button></p>") +
+      '<div class="dg-canvas' + (App.dg.libre ? " dg-free" : "") + (App.dg.pieza ? " dg-placing" : "") + '">' + dungeonSvg(map, sel) + '</div><div class="dg-side map-info"><h3>' + esc(map.nombre) + "</h3>" + dungeonSummary(map) + renderDungeonActions(map) +
+      // With nothing chosen, that of where you are is shown (so the contents are seen as soon as you enter a room or a corridor).
+      (pq ? doorToken() : "") +
+      (!el && !pq && hereRoot ? '<div class="dg-token"><b>' + esc(hereRoot.etiqueta) + "</b> " + esc(typeName[hereRoot.tipo] + (detail(hereRoot) ? ": " + detail(hereRoot) : "")) + notesOf(hereRoot) + pointsHtml(hereRoot) + noteBox(hereRoot) + "</div>" : "") +
+      (el ? '<div class="dg-token"><b>' + esc(el.etiqueta) + "</b> " + esc(typeName[el.tipo] + (detail(el) ? ": " + detail(el) : "")) + notesOf(el) + pointsHtml(el) + noteBox(el) + (!App.dg.libre ? "" : '<p class="dg-move">' + T("app.move_5") + " " + [["◀", -1, 0, T("app.to_the_left")], ["▲", 0, -1, T("app.up")], ["▼", 0, 1, T("app.down")], ["▶", 1, 0, T("app.to_the_right")]].map(([t, dx, dy, tt]) => '<button type="button" data-dg="mover" data-id="' + el.id + '" data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.one_square_with_its_exits", { tt }) + '" aria-label="' + T("app.move_3", { tt }) + '">' + t + "</button>").join("") + ' <button type="button" data-dg="girar" data-id="' + el.id + '" title="' + T("app.turn_90_to_the_right") + '">' + T("app.turn") + "</button>" + sizeButtons(el) + ' <button type="button" data-dg="borrar" data-id="' + el.id + '">' + T("app.remove_from_the_map") + "</button></p>") +
 "</div>" : "") +
       "</div></div>";
-    // Al redibujar, lo que se veía queda en el mismo lugar aunque el dibujo crezca hacia arriba o a la izquierda (otro margen, algo nuevo).
-    const previo = $(".dg-canvas"), svA = previo && previo.querySelector("svg"), vbA = svA && svA.viewBox.baseVal;
-    const pos = previo ? [previo.scrollLeft, previo.scrollTop, vbA ? vbA.x : null, vbA ? vbA.y : null, Number(previo.dataset.zoom) || null, previo.dataset.map] : null;
-    openSidePanel("mazmorra:" + mapa.id, T("app.plan_2", { name: mapa.nombre }), h, reabrir, () => {
-      // En la barra de «Atrás»: los botones que abren cada panel (como en el mapa de casillas).
+    // On redrawing, what was seen stays in the same place even if the drawing grows upward or to the left (another margin, something new).
+    const prior = $(".dg-canvas"), svA = prior && prior.querySelector("svg"), vbA = svA && svA.viewBox.baseVal;
+    const pos = prior ? [prior.scrollLeft, prior.scrollTop, vbA ? vbA.x : null, vbA ? vbA.y : null, Number(prior.dataset.zoom) || null, prior.dataset.map] : null;
+    openSidePanel("mazmorra:" + map.id, T("app.plan_2", { name: map.nombre }), h, reopen, () => {
+      // In the «Back» bar: the buttons that open each panel (as on the hex map).
       $("#side-extra").innerHTML = [["fichas", T("app.tokens"), T("app.add_and_delete_player_tokens")], ["piezas", T("app.pieces"), T("app.place_rooms_corridors_stairs_doors_and")], ["elementos", T("app.elements", { nItems: vis.elementos.length }), T("app.list_of_rooms_corridors_and_stairs")], ["opciones", T("app.options"), T("app.new_map")], ["ayuda", T("app.help"), T("app.how_to_use_the_plan")]]
         .map(([c, t, tt]) => '<button type="button" data-dg-panel="' + c + '" aria-pressed="' + (P[c] ? "true" : "false") + '" title="' + tt + '">' + t + "</button>").join("");
     });
-    const nuevo = $(".dg-canvas"), svN = nuevo && nuevo.querySelector("svg"), vbN = svN && svN.viewBox.baseVal, zN = App.dg.zoom || 1;
-    if (nuevo) { nuevo.dataset.zoom = zN; nuevo.dataset.map = mapa.id; }
-    if (nuevo && pos) {
-      const corre = vbN && pos[2] !== null && pos[4] === zN && pos[5] === mapa.id;
-      nuevo.scrollLeft = pos[0] + (corre ? (pos[2] - vbN.x) * zN : 0);
-      nuevo.scrollTop = pos[1] + (corre ? (pos[3] - vbN.y) * zN : 0);
+    const fresh = $(".dg-canvas"), svN = fresh && fresh.querySelector("svg"), vbN = svN && svN.viewBox.baseVal, zN = App.dg.zoom || 1;
+    if (fresh) { fresh.dataset.zoom = zN; fresh.dataset.map = map.id; }
+    if (fresh && pos) {
+      const runs = vbN && pos[2] !== null && pos[4] === zN && pos[5] === map.id;
+      fresh.scrollLeft = pos[0] + (runs ? (pos[2] - vbN.x) * zN : 0);
+      fresh.scrollTop = pos[1] + (runs ? (pos[3] - vbN.y) * zN : 0);
     }
-    // Al abrir un plano (o cuando le salen más salas) se ajusta solo para que se vea entero, salvo que hayas puesto el zoom a mano.
-    const cant = vis.elementos.length;
-    if (!App.dg.zoomManual && (App.dg.ajusteMapa !== mapa.id || App.dg.ajusteCant !== cant)) { App.dg.ajusteMapa = mapa.id; App.dg.ajusteCant = cant; ajustarMazmorra(); }
+    // When a plan is opened (or when it gets more rooms) it is adjusted on its own so that it is seen whole, unless you set the zoom by hand.
+    const count = vis.elementos.length;
+    if (!App.dg.zoomManual && (App.dg.ajusteMapa !== map.id || App.dg.ajusteCant !== count)) { App.dg.ajusteMapa = map.id; App.dg.ajusteCant = count; fitDungeon(); }
   }
 
   function connectionsDialog(op) {
     const st = App.cx = Object.assign({ centro: null, modo: "centro", depth: 1, filtroLista: "", filtroTipo: "", resultado: null, msg: "" }, App.cx, op || {});
-    const todas = allConnections();
-    if (!st.centro || !CX.item(App.game, st.centro)) st.centro = elementoPorDefecto(todas);
+    const all = allConnections();
+    if (!st.centro || !CX.item(App.game, st.centro)) st.centro = defaultItem(all);
     if (!st.centro) {
       openSidePanel("relaciones:", T("app.relationship_map"), '<div class="dlg-connections"><h2>' + T("app.relationship_map") + '</h2><p class="empty">' + T("app.there_are_no_npcs_places_threads_or") + "</p></div>", () => connectionsDialog());
       return;
     }
-    const centro = st.centro;
-    const vec = CX.neighbors(todas, centro, refName);
-    const dis = st.modo === "todo" && todas.length ? disponerTodo(todas) : disponerCentro(centro, todas, st.depth);
-    const tiposUsados = Array.from(new Set(vec.map((v) => v.conexion.tipo).filter(Boolean)));
-    const listasUsadas = Array.from(new Set(vec.map((v) => v.con.lista)));
-    if (st.filtroLista && !listasUsadas.includes(st.filtroLista)) st.filtroLista = "";
-    if (st.filtroTipo && !tiposUsados.includes(st.filtroTipo)) st.filtroTipo = "";
-    const filtrados = vec.filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
-    const sel = (valor, actual) => (valor === actual ? " selected" : "");
-    const opcionesFuerza = (f) => [1, 2, 3, 4, 5].map((x) => '<option value="' + x + '"' + (x === f ? " selected" : "") + ">" + x + " · " + CX.STRENGTH_NAMES[x] + "</option>").join("");
+    const center = st.centro;
+    const neighb = CX.neighbors(all, center, refName);
+    const dis = st.modo === "todo" && all.length ? arrangeAll(all) : arrangeCenter(center, all, st.depth);
+    const usedTypes = Array.from(new Set(neighb.map((v) => v.conexion.tipo).filter(Boolean)));
+    const usedLists = Array.from(new Set(neighb.map((v) => v.con.lista)));
+    if (st.filtroLista && !usedLists.includes(st.filtroLista)) st.filtroLista = "";
+    if (st.filtroTipo && !usedTypes.includes(st.filtroTipo)) st.filtroTipo = "";
+    const filtered = neighb.filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
+    const sel = (value, current) => (value === current ? " selected" : "");
+    const strengthOptions = (f) => [1, 2, 3, 4, 5].map((x) => '<option value="' + x + '"' + (x === f ? " selected" : "") + ">" + x + " · " + CX.STRENGTH_NAMES[x] + "</option>").join("");
 
     let h = '<div class="dlg-connections"><h2>' + T("app.relationship_map") + "</h2>" +
-      '<p class="cn-bar"><label>' + T("app.element") + ' <select data-cn-center aria-label="' + T("app.element_in_the_center") + '">' + itemOptions(refKey(centro)) + "</select></label> " +
+      '<p class="cn-bar"><label>' + T("app.element") + ' <select data-cn-center aria-label="' + T("app.element_in_the_center") + '">' + itemOptions(refKey(center)) + "</select></label> " +
       "<label>" + T("app.see") + ' <select data-cn-mode aria-label="' + T("app.what_to_show") + '"><option value="centro"' + sel("centro", st.modo) + ">" + T("app.around_this_element") + '</option><option value="todo"' + sel("todo", st.modo) + ">" + T("app.the_whole_map") + "</option></select></label> " +
       (st.modo === "centro" ? "<label>" + T("app.up_to") + ' <select data-cn-depth aria-label="' + T("app.up_to_how_many_steps_away") + '"><option value="1"' + (st.depth === 1 ? " selected" : "") + ">" + T("app.its_direct_connections") + '</option><option value="2"' + (st.depth === 2 ? " selected" : "") + ">" + T("app.two_steps") + "</option></select></label> " : "") +
       '<button type="button" data-cn="ficha" title="' + T("app.open_the_sheet_of_the_element") + '">' + T("app.open_sheet") + "</button></p>" +
-      '<div class="cn-body"><div class="cn-canvas">' + (todas.length ? svgConexiones(dis, todas, centro) : '<p class="empty">' + T("app.there_are_no_connections_yet_use") + "</p>") +
+      '<div class="cn-body"><div class="cn-canvas">' + (all.length ? connectionsSvg(dis, all, center) : '<p class="empty">' + T("app.there_are_no_connections_yet_use") + "</p>") +
       '<p class="cn-legend"><small class="muted">' + T("app.the_thicker_the_line_and_the_higher", { TYPES: CX.TYPES.map((t) => '<span class="cn-type" style="--c:' + t.color + '">' + esc(t.texto) + "</span>").join(" ") }) +
       "</small></p></div>" +
-      '<div class="cn-side"><h3>' + esc(refName(centro)) + ' <small class="muted">' + esc(listText(centro.lista)) + "</small></h3>";
+      '<div class="cn-side"><h3>' + esc(refName(center)) + ' <small class="muted">' + esc(listText(center.lista)) + "</small></h3>";
 
-    // Vecinos ordenados por intensidad.
-    if (vec.length) {
-      h += '<p class="cn-filters"><label>' + T("app.list") + ' <select data-cn-filter-list><option value="">' + T("app.all") + "</option>" + listasUsadas.map((l) => '<option value="' + esc(l) + '"' + sel(l, st.filtroLista) + ">" + esc(listText(l)) + "</option>").join("") + "</select></label> " +
-        "<label>" + T("app.type_2") + ' <select data-cn-filter-type><option value="">' + T("app.all_2") + "</option>" + tiposUsados.map((t) => '<option value="' + esc(t) + '"' + sel(t, st.filtroTipo) + ">" + esc(t) + "</option>").join("") + "</select></label></p>";
-      h += '<ul class="cn-neighbors">' + filtrados.map((v) => {
+    // Neighbors ordered by strength.
+    if (neighb.length) {
+      h += '<p class="cn-filters"><label>' + T("app.list") + ' <select data-cn-filter-list><option value="">' + T("app.all") + "</option>" + usedLists.map((l) => '<option value="' + esc(l) + '"' + sel(l, st.filtroLista) + ">" + esc(listText(l)) + "</option>").join("") + "</select></label> " +
+        "<label>" + T("app.type_2") + ' <select data-cn-filter-type><option value="">' + T("app.all_2") + "</option>" + usedTypes.map((t) => '<option value="' + esc(t) + '"' + sel(t, st.filtroTipo) + ">" + esc(t) + "</option>").join("") + "</select></label></p>";
+      h += '<ul class="cn-neighbors">' + filtered.map((v) => {
         const c = v.conexion;
         const par = ' data-to="' + esc(refKey(c.a)) + '" data-b="' + esc(refKey(c.b)) + '"';
         return '<li><button type="button" class="link" data-cn="centrar" data-list="' + esc(v.con.lista) + '" data-id="' + esc(v.con.id) + '" title="' + T("app.center_the_map_on_this_element") + '">' + esc(refName(v.con)) + "</button> " +
           '<small class="muted">' + esc(listText(v.con.lista)) + "</small><br>" +
-          '<select class="cn-strength-sel" data-cn-strength' + par + ' aria-label="' + T("app.intensity_2") + '">' + opcionesFuerza(c.fuerza) + "</select> " +
+          '<select class="cn-strength-sel" data-cn-strength' + par + ' aria-label="' + T("app.intensity_2") + '">' + strengthOptions(c.fuerza) + "</select> " +
           '<input class="cn-type-in" list="cn-types" data-cn-type' + par + ' value="' + esc(c.tipo || "") + '" placeholder="tipo" aria-label="' + T("app.type_of_connection") + '"> ' +
           (c.derived
             ? '<small class="muted" title="' + T("app.it_comes_from_a_field_on_the") + '">' + T("app.from_the_sheet", { of: esc(c.de) }) + "</small>"
             : '<button type="button" data-cn="borrar" data-id="' + esc(c.id) + '" title="' + T("app.remove_this_connection") + '" aria-label="' + T("app.remove_connection") + '">×</button>') + "</li>";
-      }).join("") + (filtrados.length ? "" : '<li class="empty">' + T("app.none_with_that_filter") + "</li>") + "</ul>";
+      }).join("") + (filtered.length ? "" : '<li class="empty">' + T("app.none_with_that_filter") + "</li>") + "</ul>";
     } else h += '<p class="empty">' + T("app.this_element_has_no_connections_yet") + "</p>";
 
-    // Conectar con otro.
-    h += '<form id="connection-form" class="cn-new"><h4>' + T("app.connect_with") + "</h4><label>" + T("app.with_2") + ' <select name="con" required><option value="">' + T("app.choose") + "</option>" + itemOptions("", centro) + "</select></label> " +
-      "<label>" + T("app.intensity_2") + ' <select name="fuerza">' + opcionesFuerza(CX.DEFAULT_STRENGTH) + "</select></label> " +
+    // Connect with another one.
+    h += '<form id="connection-form" class="cn-new"><h4>' + T("app.connect_with") + "</h4><label>" + T("app.with_2") + ' <select name="con" required><option value="">' + T("app.choose") + "</option>" + itemOptions("", center) + "</select></label> " +
+      "<label>" + T("app.intensity_2") + ' <select name="fuerza">' + strengthOptions(CX.DEFAULT_STRENGTH) + "</select></label> " +
       "<label>" + T("app.type_2") + ' <input name="tipo" list="cn-types" placeholder="' + T("app.ally_enemy_family") + '"></label> <button class="primary">' + T("app.connect") + "</button></form>" +
       '<datalist id="cn-types">' + CX.TYPES.map((t) => '<option value="' + esc(t.id) + '">').join("") + "</datalist>";
 
-    // Elegir uno con un dado ponderado por la intensidad.
+    // Choose one with a die weighted by the strength.
     h += '<div class="cn-choose"><h4>' + T("app.pick_one") + '</h4><p class="help">' + T("app.rolls_a_die_among_the_ones_above") + "</p>" +
-      '<button type="button" class="primary" data-cn="elegir"' + (filtrados.length ? "" : " disabled") + ">" + T("app.pick_one_of", { nFiltered: filtrados.length }) + "</button>";
+      '<button type="button" class="primary" data-cn="elegir"' + (filtered.length ? "" : " disabled") + ">" + T("app.pick_one_of", { nFiltered: filtered.length }) + "</button>";
     if (st.resultado) {
       const r = st.resultado;
       h += '<div class="cn-result"><p><b>' + esc(r.nombre) + '</b> <small class="muted">' + T("app.roll_of", { roll: r.tirada, total: r.total }) + '</small></p><table class="table"><tbody>' +
@@ -5795,348 +5795,348 @@ window.Narrador = Narrador;
     }
     h += "</div>" + (st.msg ? '<p class="learned">' + esc(st.msg) + "</p>" : "") + "</div></div></div>";
     st.msg = "";
-    const centroVista = Object.assign({}, centro);
-    openSidePanel("relaciones:" + refKey(centro), T("app.relationships", { refName: refName(centro) }), h, () => connectionsDialog({ centro: centroVista }));
+    const viewCenter = Object.assign({}, center);
+    openSidePanel("relaciones:" + refKey(center), T("app.relationships", { refName: refName(center) }), h, () => connectionsDialog({ centro: viewCenter }));
   }
 
-  function elegirPorConexion() {
+  function chooseByConnection() {
     const st = App.cx;
-    const vec = CX.neighbors(allConnections(), st.centro, refName).filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
-    const r = CX.choose(vec);
+    const neighb = CX.neighbors(allConnections(), st.centro, refName).filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
+    const r = CX.choose(neighb);
     if (!r) return;
-    const nombre = refName(r.elegido.con);
-    st.resultado = { nombre, tirada: r.tirada, total: r.total, candidates: r.candidates.map((c) => ({ nombre: refName(c.neighbor.con), desde: c.desde, hasta: c.hasta, prob: c.probabilidad, elegido: c === r.candidates.find((x) => x.neighbor === r.elegido) })) };
-    App.game.annotate({ tipo: "sistema", texto: T("app.connections_of_was_picked_roll_of_by", { refName: refName(st.centro), name: nombre, roll: r.tirada, total: r.total }) });
+    const name = refName(r.elegido.con);
+    st.resultado = { nombre: name, tirada: r.tirada, total: r.total, candidates: r.candidates.map((c) => ({ nombre: refName(c.neighbor.con), desde: c.desde, hasta: c.hasta, prob: c.probabilidad, elegido: c === r.candidates.find((x) => x.neighbor === r.elegido) })) };
+    App.game.annotate({ tipo: "sistema", texto: T("app.connections_of_was_picked_roll_of_by", { refName: refName(st.centro), name: name, roll: r.tirada, total: r.total }) });
   }
 
-  // Cambia la intensidad o el tipo de una conexión (la deriva de una ficha queda fijada a mano).
-  function cambiarConexion(a, b, cambios) {
+  // Changes the strength or the type of a connection (the one derived from a sheet is left set by hand).
+  function changeConnection(a, b, changes) {
     const ra = readRef(a), rb = readRef(b);
     if (!ra || !rb) return;
-    const actual = allConnections().find((c) => CX.pairKey(c.a, c.b) === CX.pairKey(ra, rb));
-    if (!actual) return;
-    CX.save(App.game, Object.assign({ a: ra, b: rb, fuerza: actual.fuerza, tipo: actual.tipo }, cambios));
+    const current = allConnections().find((c) => CX.pairKey(c.a, c.b) === CX.pairKey(ra, rb));
+    if (!current) return;
+    CX.save(App.game, Object.assign({ a: ra, b: rb, fuerza: current.fuerza, tipo: current.tipo }, changes));
   }
 
-  // ---------- Mapa de hexágonos ----------
-  // Una lista con `mapa: { campo, color_por }` dibuja sus elementos en una grilla de hexágonos según el código del campo
-  // (columna + fila, ej. 1307 = columna 13, fila 07). No guarda nada aparte: sale de los códigos.
+  // ---------- Hex map ----------
+  // A list with `mapa: { campo, color_por }` draws its items on a hex grid according to the code of the field
+  // (column + row, e.g. 1307 = column 13, row 07). It saves nothing separately: it comes from the codes.
 
   const HEX = 30;
 
-  // Códigos de casilla (en utiles.js): admiten negativos, ej. -01-05 (el mapa crece más allá del 00).
-  const leerCodigo = U.readCode, codigoCasilla = U.hexCode, cifras = U.digits;
-  // Columnas o filas que bajan medio hexágono (también con números negativos: −1 es impar).
-  function bajaHex(n, cfg) { const impar = Math.abs(n % 2) === 1; return cfg.desplazadas === "pares" ? !impar : impar; }
+  // Hex codes (in utils.js): they allow negatives, e.g. -01-05 (the map grows beyond 00).
+  const readCode = U.readCode, hexCode = U.hexCode, digits = U.digits;
+  // Columns or rows that drop half a hex (also with negative numbers: −1 is odd).
+  function lowerHex(n, cfg) { const odd = Math.abs(n % 2) === 1; return cfg.desplazadas === "pares" ? !odd : odd; }
 
-  function configMapa(lista) {
-    const todos = App.game.datos.mapas = App.game.datos.mapas || {};
-    // Siempre el mismo objeto: quien lo guardó (ej. al generar, que espera y mientras tanto el mapa se repinta) sigue escribiendo en el de la partida.
-    const cfg = todos[lista] = todos[lista] || {};
+  function mapConfig(list) {
+    const everyone = App.game.datos.mapas = App.game.datos.mapas || {};
+    // Always the same object: whoever kept it (e.g. when generating, which waits and meanwhile the map is repainted) goes on writing to that of the game.
+    const cfg = everyone[list] = everyone[list] || {};
     if (!cfg.orientacion) cfg.orientacion = "plano";
     if (!cfg.desplazadas) cfg.desplazadas = "impares";
     return cfg;
   }
 
-  // Centro de un hexágono. `col` y `fila` son los números reales del código (de ellos depende cuáles bajan);
-  // `o` ({ c0, f0 }) es la esquina visible, para no dejar espacio vacío a la izquierda y arriba.
-  function centroHex(col, fila, cfg, o) {
+  // Center of a hex. `col` and `row` are the real numbers of the code (which ones drop depends on them);
+  // `o` ({ c0, f0 }) is the visible corner, so as not to leave empty space at the left and at the top.
+  function hexCenter(col, row, cfg, o) {
     o = o || { c0: 0, f0: 0 };
-    const alto = Math.sqrt(3) * HEX;
-    const baja = (n) => bajaHex(n, cfg);
-    const dc = col - o.c0, df = fila - o.f0;
-    if (cfg.orientacion === "punta") return { x: alto / 2 + dc * alto + (baja(fila) ? alto / 2 : 0), y: HEX + df * 1.5 * HEX };
-    return { x: HEX + dc * 1.5 * HEX, y: alto / 2 + df * alto + (baja(col) ? alto / 2 : 0) };
+    const height = Math.sqrt(3) * HEX;
+    const lowered = (n) => lowerHex(n, cfg);
+    const dc = col - o.c0, df = row - o.f0;
+    if (cfg.orientacion === "punta") return { x: height / 2 + dc * height + (lowered(row) ? height / 2 : 0), y: HEX + df * 1.5 * HEX };
+    return { x: HEX + dc * 1.5 * HEX, y: height / 2 + df * height + (lowered(col) ? height / 2 : 0) };
   }
 
-  function puntosHex(cx, cy, punta, radio) {
-    const p = [], r = radio || HEX;
+  function hexPoints(cx, cy, tip, radius) {
+    const p = [], r = radius || HEX;
     for (let k = 0; k < 6; k++) {
-      const a = (Math.PI / 180) * (60 * k + (punta ? 30 : 0));
+      const a = (Math.PI / 180) * (60 * k + (tip ? 30 : 0));
       p.push((cx + r * Math.cos(a)).toFixed(1) + "," + (cy + r * Math.sin(a)).toFixed(1));
     }
     return p.join(" ");
   }
 
-  // Lugares con código: Map "col,fila" → { col, fila, ancho, items }. `sinLeer` = los que tienen un código que no se entiende.
-  function celdasMapa(lista) {
-    const campo = App.content.estado.listas[lista].mapa.campo;
-    const celdas = new Map(), sinLeer = [];
-    for (const it of App.game.list(lista)) {
-      const bruto = (it.campos || {})[campo];
-      if (it.cerrado || !bruto) continue;
-      const cod = leerCodigo(bruto);
-      if (!cod) { sinLeer.push(it); continue; }
-      const k = cod.col + "," + cod.row;
-      if (!celdas.has(k)) celdas.set(k, Object.assign(cod, { items: [] }));
-      celdas.get(k).items.push(it);
+  // Places with a code: Map "col,row" → { col, fila, ancho, items }. `unread` = those that have a code that is not understood.
+  function mapCells(list) {
+    const field = App.content.estado.listas[list].mapa.campo;
+    const cells = new Map(), unread = [];
+    for (const it of App.game.list(list)) {
+      const raw = (it.campos || {})[field];
+      if (it.cerrado || !raw) continue;
+      const code = readCode(raw);
+      if (!code) { unread.push(it); continue; }
+      const k = code.col + "," + code.row;
+      if (!cells.has(k)) cells.set(k, Object.assign(code, { items: [] }));
+      cells.get(k).items.push(it);
     }
-    return { celdas, sinLeer };
+    return { celdas: cells, sinLeer: unread };
   }
 
-  // ¿Se sabe algo de esta casilla? Con «lo que sé» (color_por) vacío hay niebla: la casilla se ve gris y sin título.
-  function seSabe(def, it) {
+  // Is anything known about this hex? With «what I know» (color_por) empty there is fog: the hex looks gray and without a title.
+  function isKnown(def, it) {
     const k = def.mapa.color_por;
     return !k || !!String((it.campos || {})[k] || "");
   }
 
-  // Color según el rasgo principal (paleta del paquete).
-  function colorCasilla(def, it) {
+  // Color according to the main feature (palette of the pack).
+  function hexColor(def, it) {
     const col = def.mapa.colores;
     if (!col) return "var(--accent)";
     return col.paleta[String((it.campos || {})[col.campo] || "")] || col.defecto || "var(--accent)";
   }
 
-  // Descubrir al recorrer (`mapa.descubrir`): qué se sabe de cada casilla se guarda en el mapa de la partida
-  // (`datos.mapas.<lista>.conocidas`), no en la ficha. "todo" = se ve como siempre; "terreno" = solo su terreno; nada = niebla.
-  const NIVELES_VISTO = ["", "terreno", "todo"];
-  function hayNieblaMapa(def, cfg) { return !!cfg.niebla && !!(def.mapa.color_por || def.mapa.descubrir); }
-  function campoTerrenoMapa(def) { return (def.mapa.descubrir || {}).campo_terreno || (def.mapa.generador || {}).campo_terreno || ""; }
-  function nivelVisto(def, cfg, k, it) {
+  // Discovering while traveling (`mapa.descubrir`): what is known of each hex is saved in the game's map
+  // (`datos.mapas.<lista>.conocidas`), not on the sheet. "todo" = it looks as always; "terreno" = only its terrain; nothing = fog.
+  const SEEN_LEVELS = ["", "terreno", "todo"];
+  function hasMapFog(def, cfg) { return !!cfg.niebla && !!(def.mapa.color_por || def.mapa.descubrir); }
+  function mapTerrainField(def) { return (def.mapa.descubrir || {}).campo_terreno || (def.mapa.generador || {}).campo_terreno || ""; }
+  function seenLevel(def, cfg, k, it) {
     if (def.mapa.descubrir) return cfg.aqui === k ? "todo" : String((cfg.conocidas || {})[k] || "");
-    return seSabe(def, it) ? "todo" : "";
+    return isKnown(def, it) ? "todo" : "";
   }
-  function subirVisto(cfg, k, nivel) {
-    if (NIVELES_VISTO.indexOf(nivel) < 1) return;
+  function raiseSeen(cfg, k, level) {
+    if (SEEN_LEVELS.indexOf(level) < 1) return;
     cfg.conocidas = cfg.conocidas || {};
-    if (NIVELES_VISTO.indexOf(nivel) > NIVELES_VISTO.indexOf(String(cfg.conocidas[k] || ""))) cfg.conocidas[k] = nivel;
+    if (SEEN_LEVELS.indexOf(level) > SEEN_LEVELS.indexOf(String(cfg.conocidas[k] || ""))) cfg.conocidas[k] = level;
   }
-  function terrenoDe(def, it) {
-    const campo = campoTerrenoMapa(def), id = String(((it && it.campos) || {})[campo] || "");
-    const v = ((def.campos[campo] || {}).valores || []).find((x) => x.id === id);
+  function terrainOf(def, it) {
+    const field = mapTerrainField(def), id = String(((it && it.campos) || {})[field] || "");
+    const v = ((def.campos[field] || {}).valores || []).find((x) => x.id === id);
     return { id, texto: v ? v.texto : id, color: (def.mapa.colores && def.mapa.colores.paleta[id]) || "var(--muted)" };
   }
 
-  // Dónde está el jugador: lo que guardó o, por defecto, el centro del mapa.
-  function posicionActual(cfg, c0, c1, f0, f1) {
+  // Where the player is: what they saved or, by default, the center of the map.
+  function currentPosition(cfg, c0, c1, f0, f1) {
     if (cfg.aqui) { const [c, f] = cfg.aqui.split(",").map(Number); return { c, f }; }
     return { c: Math.round((c0 + c1) / 2), f: Math.round((f0 + f1) / 2) };
   }
 
   const ZOOM_MIN = 0.1, ZOOM_MAX = 3;
 
-  function aplicarZoom(lista, z, punto) {
+  function applyZoom(list, z, point) {
     const l = $(".map-canvas"), s = l && l.querySelector("svg");
     if (!s) return;
     z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
     const W = Number(s.dataset.w), H = Number(s.dataset.h);
-    // El zoom se centra en la vista, o en el punto (px dentro del lienzo) donde está el puntero.
-    const mx = punto ? punto.x : l.clientWidth / 2, my = punto ? punto.y : l.clientHeight / 2;
+    // The zoom is centered on the view, or on the point (px inside the canvas) where the pointer is.
+    const mx = point ? point.x : l.clientWidth / 2, my = point ? point.y : l.clientHeight / 2;
     const cx = (l.scrollLeft + mx) / (s.clientWidth || 1), cy = (l.scrollTop + my) / (s.clientHeight || 1);
     s.setAttribute("width", Math.ceil(W * z)); s.setAttribute("height", Math.ceil(H * z));
     l.scrollLeft = cx * W * z - mx; l.scrollTop = cy * H * z - my;
     $("#zoom-txt").textContent = Math.round(z * 100) + "%";
-    configMapa(lista).zoom = z;
+    mapConfig(list).zoom = z;
     App.game.save();
   }
 
-  function zoomDelMapa(lista) { return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, configMapa(lista).zoom || 1)); }
+  function mapZoom(list) { return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, mapConfig(list).zoom || 1)); }
 
-  function cambiarZoom(lista, orden) {
+  function changeZoom(list, order) {
     const l = $(".map-canvas"), s = l && l.querySelector("svg");
     if (!s) return;
-    const z = zoomDelMapa(lista);
-    if (orden === "+") aplicarZoom(lista, z * 1.25);
-    else if (orden === "-") aplicarZoom(lista, z / 1.25);
-    else if (orden === "ajustar") aplicarZoom(lista, Math.min(l.clientWidth / Number(s.dataset.w), l.clientHeight / Number(s.dataset.h)) * 0.98);
-    else aplicarZoom(lista, Number(orden) || 1);
+    const z = mapZoom(list);
+    if (order === "+") applyZoom(list, z * 1.25);
+    else if (order === "-") applyZoom(list, z / 1.25);
+    else if (order === "ajustar") applyZoom(list, Math.min(l.clientWidth / Number(s.dataset.w), l.clientHeight / Number(s.dataset.h)) * 0.98);
+    else applyZoom(list, Number(order) || 1);
   }
 
-  function centrarEnAqui(lista) {
+  function centerOnHere(list) {
     const l = $(".map-canvas"), s = l && l.querySelector("svg");
     if (!s) return;
-    const z = zoomDelMapa(lista);
+    const z = mapZoom(list);
     l.scrollLeft = Number(s.dataset.ax) * z - l.clientWidth / 2;
     l.scrollTop = Number(s.dataset.ay) * z - l.clientHeight / 2;
   }
 
-  // Paneles del mapa que se abren desde la barra (opciones, leyenda): se recuerdan al repintar.
-  function pintarPanelesMapa(m, paneles) {
+  // Map panels opened from the bar (options, legend): they are remembered on repainting.
+  function renderMapPanels(m, panels) {
     if (!m) return;
-    for (const p of m.querySelectorAll(".map-panel")) p.hidden = !paneles[p.dataset.panel];
-    for (const b of document.querySelectorAll("#side-extra [data-map-panel]")) b.setAttribute("aria-pressed", paneles[b.dataset.mapPanel] ? "true" : "false");
+    for (const p of m.querySelectorAll(".map-panel")) p.hidden = !panels[p.dataset.panel];
+    for (const b of document.querySelectorAll("#side-extra [data-map-panel]")) b.setAttribute("aria-pressed", panels[b.dataset.mapPanel] ? "true" : "false");
   }
 
-  function alternarPanelMapa(cual) {
+  function toggleMapPanel(which) {
     const m = $("#side-content .dlg-map");
     if (!m) return;
-    const recuerdo = (App.side.mapas || {})[m.dataset.list];
-    if (!recuerdo) return;
-    const paneles = recuerdo.paneles = recuerdo.paneles || {};
-    paneles[cual] = !paneles[cual];
-    pintarPanelesMapa(m, paneles);
+    const remembered = (App.side.mapas || {})[m.dataset.list];
+    if (!remembered) return;
+    const panels = remembered.paneles = remembered.paneles || {};
+    panels[which] = !panels[which];
+    renderMapPanels(m, panels);
   }
 
-  function dialogoMapa(lista, sel, mensaje) {
-    const def = App.content.estado.listas[lista];
+  function mapDialog(list, sel, message) {
+    const def = App.content.estado.listas[list];
     if (!def || !def.mapa || !def.mapa.campo) return false;
-    // Al lado del registro: al repintarse (cambió la partida, o «Atrás») conserva la casilla elegida y el desplazamiento.
-    const claveVista = "mapa:" + lista, tituloVista = def.mapa.texto || T("app.map");
-    // (Si se vuelve con «Atrás» desde otra vista, lo recuerda `App.lat.mapas`.)
+    // Next to the journal: when repainted (the game changed, or «Back») it keeps the chosen hex and the scroll.
+    const viewKey = "mapa:" + list, viewTitle = def.mapa.texto || T("app.map");
+    // (If it comes back with «Back» from another view, `App.side.maps` remembers it.)
     App.side.mapas = App.side.mapas || {};
-    const recuerdo = App.side.mapas[lista] = App.side.mapas[lista] || {};
-    const previo = $("#side-content .dlg-map[data-list='" + CSS.escape(lista) + "']");
-    if (sel === undefined && App.side.refrescando) sel = (previo && previo.dataset.sel) || recuerdo.sel;
-    const lienzoPrevio = App.side.refrescando && previo && previo.querySelector(".map-canvas");
-    const scrollPrevio = lienzoPrevio ? [lienzoPrevio.scrollLeft, lienzoPrevio.scrollTop] : App.side.refrescando ? recuerdo.scroll : null;
-    const reabrir = () => dialogoMapa(lista);
-    const cfg = configMapa(lista), punta = cfg.orientacion === "punta";
-    const { celdas, sinLeer } = celdasMapa(lista);
-    const niebla = hayNieblaMapa(def, cfg), zoom = zoomDelMapa(lista);
-    const guia = def.mapa.guia_rapida;
-    const titulo = '<h2>' + esc(def.mapa.texto || T("app.map")) + N.help.button("mapa:" + lista) +
-      (guia && guia.texto ? ' <button type="button" class="map-guide" data-help-op="nota" data-help-v="mapa-guia:' + esc(lista) + '" title="' + T("app.opens_or_closes_a_summary_of_how") + '">' + esc(guia.boton || T("app.how_it_works_2")) + "</button>" : "") + "</h2>";
-    // Cómo se numera, generar y deshacer: con el mapa ya dibujado van en un panel que se abre desde la barra de arriba.
-    const opciones = '<p class="map-config">' + T("app.hexes") + ' <select data-map-cfg="orientacion" aria-label="' + T("app.orientation") + '"><option value="plano"' + (punta ? "" : " selected") + ">" + T("app.flat_side_up") + '</option><option value="punta"' + (punta ? " selected" : "") + ">" + T("app.point_up") + "</option></select> " +
-      "<select data-map-cfg=\"desplazadas\" aria-label=\"" + T("app.which_ones_sit_half_a_hex_lower") + "\"><option value=\"impares\"" + (cfg.desplazadas === "impares" ? " selected" : "") + ">" + (punta ? T("app.odd_rows") : T("app.odd_columns")) + " " + T("app.sit_lower") + "</option><option value=\"pares\"" + (cfg.desplazadas === "pares" ? " selected" : "") + ">" + (punta ? T("app.even_rows") : T("app.even_columns")) + " " + T("app.sit_lower") + "</option></select> " +
+    const remembered = App.side.mapas[list] = App.side.mapas[list] || {};
+    const prior = $("#side-content .dlg-map[data-list='" + CSS.escape(list) + "']");
+    if (sel === undefined && App.side.refrescando) sel = (prior && prior.dataset.sel) || remembered.sel;
+    const previousCanvas = App.side.refrescando && prior && prior.querySelector(".map-canvas");
+    const previousScroll = previousCanvas ? [previousCanvas.scrollLeft, previousCanvas.scrollTop] : App.side.refrescando ? remembered.scroll : null;
+    const reopen = () => mapDialog(list);
+    const cfg = mapConfig(list), tip = cfg.orientacion === "punta";
+    const { celdas: cells, sinLeer: unread } = mapCells(list);
+    const fog = hasMapFog(def, cfg), zoom = mapZoom(list);
+    const guide = def.mapa.guia_rapida;
+    const title = '<h2>' + esc(def.mapa.texto || T("app.map")) + N.help.button("mapa:" + list) +
+      (guide && guide.texto ? ' <button type="button" class="map-guide" data-help-op="nota" data-help-v="mapa-guia:' + esc(list) + '" title="' + T("app.opens_or_closes_a_summary_of_how") + '">' + esc(guide.boton || T("app.how_it_works_2")) + "</button>" : "") + "</h2>";
+    // How it is numbered, generate and undo: with the map already drawn they go in a panel opened from the bar above.
+    const options = '<p class="map-config">' + T("app.hexes") + ' <select data-map-cfg="orientacion" aria-label="' + T("app.orientation") + '"><option value="plano"' + (tip ? "" : " selected") + ">" + T("app.flat_side_up") + '</option><option value="punta"' + (tip ? " selected" : "") + ">" + T("app.point_up") + "</option></select> " +
+      "<select data-map-cfg=\"desplazadas\" aria-label=\"" + T("app.which_ones_sit_half_a_hex_lower") + "\"><option value=\"impares\"" + (cfg.desplazadas === "impares" ? " selected" : "") + ">" + (tip ? T("app.odd_rows") : T("app.odd_columns")) + " " + T("app.sit_lower") + "</option><option value=\"pares\"" + (cfg.desplazadas === "pares" ? " selected" : "") + ">" + (tip ? T("app.even_rows") : T("app.even_columns")) + " " + T("app.sit_lower") + "</option></select> " +
       "<small>" + T("app.as_your_map_numbers_them_remembered_in") + "</small> " +
-      (def.mapa.generador ? '<button type="button" class="primary" data-generate-map="' + esc(lista) + '" title="' + T("app.create_a_new_map_with_random_terrain") + '">' + T("app.generate_a_map") + "</button>" : "") + "</p>" +
-      pintarLote(lista, cfg);
-    const barraZoom = '<p class="map-config"><span class="map-zoom"><button type="button" data-zoom="-" title="' + T("app.zoom_out_the_mouse_wheel_works_too") + '" aria-label="' + T("app.zoom_out") + '">−</button> <span id="zoom-txt">' + Math.round(zoom * 100) + '%</span> ' +
+      (def.mapa.generador ? '<button type="button" class="primary" data-generate-map="' + esc(list) + '" title="' + T("app.create_a_new_map_with_random_terrain") + '">' + T("app.generate_a_map") + "</button>" : "") + "</p>" +
+      renderBatch(list, cfg);
+    const zoomBar = '<p class="map-config"><span class="map-zoom"><button type="button" data-zoom="-" title="' + T("app.zoom_out_the_mouse_wheel_works_too") + '" aria-label="' + T("app.zoom_out") + '">−</button> <span id="zoom-txt">' + Math.round(zoom * 100) + '%</span> ' +
       '<button type="button" data-zoom="+" title="' + T("app.zoom_in_the_mouse_wheel_works_too") + '" aria-label="' + T("app.zoom_in") + '">+</button> <button type="button" data-zoom="ajustar" title="' + T("app.fit_the_whole_map_in_the_window") + '">' + T("app.fit") + '</button> <button type="button" data-zoom="1" title="' + T("app.normal_size") + '">100 %</button> ' +
       '<button type="button" data-go-here title="' + T("app.center_the_map_on_your_location") + '">' + T("app.my_location") + "</button></span> " +
       (def.mapa.color_por || def.mapa.descubrir ? '<label class="map-view" title="' + (def.mapa.descubrir ? T("app.hexes_you_havent_visited_yet_look_grey") : T("app.hexes_you_know_nothing_about_yet_what")) + " " + T("app.fog_hide_what_i_dont_know") + '"><input type="checkbox" data-map-cfg="niebla"' + (cfg.niebla ? " checked" : "") + "> " + T("app.fog") + "</label>" : "") + "</p>";
-    const tam = cfg.tam;
-    if (!celdas.size && !tam) {
-      openSidePanel(claveVista, tituloVista, '<div class="dlg-map" data-list="' + esc(lista) + '">' + titulo + opciones + '<p class="empty">' + T("app.there_are_no_places_yet_with_a") + "</p>" +
-        (sinLeer.length ? "<p><small>" + T("app.not_understood", { unread: sinLeer.map((x) => esc(x.nombre)).join(", ") }) + "</small></p>" : "") + "</div>", reabrir);
+    const size = cfg.tam;
+    if (!cells.size && !size) {
+      openSidePanel(viewKey, viewTitle, '<div class="dlg-map" data-list="' + esc(list) + '">' + title + options + '<p class="empty">' + T("app.there_are_no_places_yet_with_a") + "</p>" +
+        (unread.length ? "<p><small>" + T("app.not_understood", { unread: unread.map((x) => esc(x.nombre)).join(", ") }) + "</small></p>" : "") + "</div>", reopen);
       return;
     }
-    let c0 = Infinity, c1 = -Infinity, f0 = Infinity, f1 = -Infinity, ancho = 2;
-    for (const c of celdas.values()) { c0 = Math.min(c0, c.col); c1 = Math.max(c1, c.col); f0 = Math.min(f0, c.row); f1 = Math.max(f1, c.row); ancho = Math.max(ancho, c.ancho); }
-    // Sin mapa generado se deja una casilla de margen (sin pasar del 00 si tus códigos no son negativos: un mapa de papel empieza en 00 o 01).
-    if (celdas.size && !tam) { c0 = c0 === 0 ? 0 : c0 - 1; f0 = f0 === 0 ? 0 : f0 - 1; c1 += 1; f1 += 1; }
-    if (tam) { c0 = Math.min(c0, tam.c0); f0 = Math.min(f0, tam.f0); c1 = Math.max(c1, tam.c0 + tam.cols - 1); f1 = Math.max(f1, tam.f0 + tam.filas - 1); ancho = Math.max(ancho, cifras(c0, c1, f0, f1)); }
+    let c0 = Infinity, c1 = -Infinity, f0 = Infinity, f1 = -Infinity, width = 2;
+    for (const c of cells.values()) { c0 = Math.min(c0, c.col); c1 = Math.max(c1, c.col); f0 = Math.min(f0, c.row); f1 = Math.max(f1, c.row); width = Math.max(width, c.ancho); }
+    // Without a generated map a margin of one hex is left (without going past 00 if your codes are not negative: a paper map starts at 00 or 01).
+    if (cells.size && !size) { c0 = c0 === 0 ? 0 : c0 - 1; f0 = f0 === 0 ? 0 : f0 - 1; c1 += 1; f1 += 1; }
+    if (size) { c0 = Math.min(c0, size.c0); f0 = Math.min(f0, size.f0); c1 = Math.max(c1, size.c0 + size.cols - 1); f1 = Math.max(f1, size.f0 + size.filas - 1); width = Math.max(width, digits(c0, c1, f0, f1)); }
     c1 = Math.min(c1, c0 + 79); f1 = Math.min(f1, f0 + 79);
-    const aqui = posicionActual(cfg, c0, c1, f0, f1), aquiK = aqui.c + "," + aqui.f;
-    // La intensidad dice cuánto se sabe (campo `color_por`): del más tenue al más fuerte.
+    const here = currentPosition(cfg, c0, c1, f0, f1), hereK = here.c + "," + here.f;
+    // The strength of the color says how much is known (field `color_por`): from the faintest to the strongest.
     const cc = def.campos && def.campos[def.mapa.color_por];
-    const estados = ((cc && cc.valores) || []).filter((v) => v.id !== "");
-    const intensidad = (it) => {
-      if (!estados.length) return 0.85;
-      const i = estados.findIndex((v) => v.id === String(((it.campos || {})[def.mapa.color_por]) || ""));
-      return i < 0 ? 0.6 : 0.45 + 0.55 * (estados.length > 1 ? i / (estados.length - 1) : 1);
+    const states = ((cc && cc.valores) || []).filter((v) => v.id !== "");
+    const intensity = (it) => {
+      if (!states.length) return 0.85;
+      const i = states.findIndex((v) => v.id === String(((it.campos || {})[def.mapa.color_por]) || ""));
+      return i < 0 ? 0.6 : 0.45 + 0.55 * (states.length > 1 ? i / (states.length - 1) : 1);
     };
-    const colores = def.mapa.colores, presentes = new Map();
-    // Marcas (`mapa.marcas`, ej. 💀 en las casillas con una mazmorra): lo que hay en la casilla o dentro de ella (no tachado)
-    // con ese valor en ese campo. Se ven solo en las casillas que conocés del todo.
-    const marcas = Array.isArray(def.mapa.marcas) ? def.mapa.marcas : [], marcasVistas = new Map();
-    const marcasDe = (celda) => {
-      if (!marcas.length || !celda) return [];
-      const todos = new Set();
-      for (const it of celda.items) for (const id of withDescendants(lista, it.id)) todos.add(id);
-      const els = App.game.list(lista).filter((x) => todos.has(x.id) && !x.cerrado);
-      return marcas.map((m) => ({ m, els: els.filter((x) => (m.valores || []).includes(String((x.campos || {})[m.campo] || ""))) })).filter((x) => x.els.length);
+    const colors = def.mapa.colores, present = new Map();
+    // Marks (`mapa.marcas`, e.g. 💀 in the hexes with a dungeon): what is in the hex or inside it (not crossed out)
+    // with that value in that field. They are seen only in the hexes you know completely.
+    const marks = Array.isArray(def.mapa.marcas) ? def.mapa.marcas : [], seenMarks = new Map();
+    const marksOf = (cell) => {
+      if (!marks.length || !cell) return [];
+      const everyone = new Set();
+      for (const it of cell.items) for (const id of withDescendants(list, it.id)) everyone.add(id);
+      const els = App.game.list(list).filter((x) => everyone.has(x.id) && !x.cerrado);
+      return marks.map((m) => ({ m, els: els.filter((x) => (m.valores || []).includes(String((x.campos || {})[m.campo] || ""))) })).filter((x) => x.els.length);
     };
-    // Dibujo de una marca (`marca.svg`: lista de { d, c } = trazo en una grilla de 24×24 y su color), con contorno oscuro para que se lea.
-    const trazosMarca = (m) => Array.isArray(m.svg) ? m.svg.filter((p) => p && typeof p.d === "string").map((p) =>
+    // Drawing of a mark (`marca.svg`: list of { d, c } = path on a 24×24 grid and its color), with a dark outline so that it can be read.
+    const markStrokes = (m) => Array.isArray(m.svg) ? m.svg.filter((p) => p && typeof p.d === "string").map((p) =>
       '<path d="' + esc(p.d) + '" fill="' + esc(String(p.c || "#ccc")) + '" stroke="#15151a" stroke-width="1.3" stroke-linejoin="round"/>').join("") : "";
-    let svg = "", pin = "", anchoSvg = 0, altoSvg = 0, ax = 0, ay = 0, hayNiebla = false;
+    let svg = "", pin = "", svgWidth = 0, svgHeight = 0, ax = 0, ay = 0, hasFog = false;
     for (let f = f0; f <= f1; f++) {
       for (let c = c0; c <= c1; c++) {
-        const { x, y } = centroHex(c, f, cfg, { c0, f0 });
-        anchoSvg = Math.max(anchoSvg, x + HEX); altoSvg = Math.max(altoSvg, y + HEX);
-        const k = c + "," + f, celda = celdas.get(k);
-        const codigo = codigoCasilla(c, f, ancho);
-        const it = celda && celda.items[0];
-        const visto = !celda ? "" : niebla ? nivelVisto(def, cfg, k, it) : "todo";
-        const sabe = visto === "todo", soloTerreno = visto === "terreno";
-        const terr = soloTerreno ? terrenoDe(def, it) : null;
-        let estilo = "", interior = "", terreno2 = "";
-        if (celda && sabe) {
-          // Borde (el anillo de afuera): el color del terreno. Interior: el del rasgo principal. Si son el mismo, se ve
-          // de un solo color. Sin terreno anotado, todo del color del rasgo.
-          const tc = terrenoDe(def, it), op = intensidad(it).toFixed(2), rasgo = String((it.campos || {})[colores ? colores.campo : ""] || "");
-          estilo = "fill:" + (tc.id ? tc.color : colorCasilla(def, it)) + ";fill-opacity:" + op;
-          interior = "fill:" + colorCasilla(def, it) + ";fill-opacity:" + op;
-          if (colores) presentes.set(rasgo, colorCasilla(def, it));
-          if (colores && tc.id) presentes.set(tc.id, tc.color);
-          if (tc.id && rasgo && rasgo !== tc.id) terreno2 = tc.texto.split(" / ")[0];   // «Bosque / jungla» → «Bosque»
-        } else if (soloTerreno) {
-          estilo = "fill:" + terr.color + ";fill-opacity:.5";
-          if (colores && terr.id) presentes.set(terr.id, terr.color);
-        } else if (celda) { estilo = "fill:var(--muted);fill-opacity:.22"; hayNiebla = true; }
-        const nombre = sabe ? it.nombre : soloTerreno ? terr.texto : "";
-        const esAqui = k === aquiK;
-        if (esAqui) { ax = x; ay = y; }
-        const mc = sabe ? marcasDe(celda) : [];
-        for (const { m } of mc) marcasVistas.set(m.icono, { t: m.texto || "", c: m.color || "", m });
-        svg += '<g class="hx' + (celda ? " filled" : "") + (celda && !sabe && !soloTerreno ? " fog" : "") + (soloTerreno ? " terrain-only" : "") + (esAqui ? " here" : "") + (k === sel ? " sel" : "") + '" data-hx="' + k + '"><title>' +
-          esc(codigo + (sabe ? " · " + celda.items.map((z) => z.nombre).join(" / ") : soloTerreno ? " · " + T("app.you_only_know_the_terrain", { text: terr.texto }) : celda ? " · " + T("app.unknown") : " " + T("app.not_written_down")) + (esAqui ? " · " + T("app.you_are_here_2") : "") + mc.map(({ m, els }) => " · " + (m.texto || m.icono) + ": " + els.map((z) => z.nombre).join(", ")).join("")) + "</title>" +
-          '<polygon points="' + puntosHex(x, y, punta) + '"' + (estilo ? ' style="' + estilo + '"' : "") + "/>" +
-          (interior ? '<polygon class="hx-interior" points="' + puntosHex(x, y, punta, HEX - 6) + '" style="' + interior + '"/>' : "") +
-          '<text x="' + x.toFixed(1) + '" y="' + (y + (mc.length ? 3 : 0) - (terreno2 ? 9 : nombre ? 5 : 0)).toFixed(1) + '" class="hx-code">' + codigo + "</text>" +
-          (nombre ? '<text x="' + x.toFixed(1) + '" y="' + (y + (mc.length ? 3 : 0) + (terreno2 ? 2 : 8)).toFixed(1) + '" class="hx-name">' + esc(nombre.length > 11 ? nombre.slice(0, 10) + "…" : nombre) + (sabe && celda.items.length > 1 ? " +" + (celda.items.length - 1) : "") + "</text>" : "") +
-          // Si el rasgo no es el terreno, debajo va el terreno: «<Ártico>».
-          (terreno2 ? '<text x="' + x.toFixed(1) + '" y="' + (y + (mc.length ? 3 : 0) + 11).toFixed(1) + '" class="hx-ter">' + esc("<" + (terreno2.length > 10 ? terreno2.slice(0, 9) + "…" : terreno2) + ">") + "</text>" : "") +
-          // Cada marca va en una insignia redonda oscura con borde claro, para que se lea sobre cualquier color de casilla.
+        const { x, y } = hexCenter(c, f, cfg, { c0, f0 });
+        svgWidth = Math.max(svgWidth, x + HEX); svgHeight = Math.max(svgHeight, y + HEX);
+        const k = c + "," + f, cell = cells.get(k);
+        const code = hexCode(c, f, width);
+        const it = cell && cell.items[0];
+        const seen = !cell ? "" : fog ? seenLevel(def, cfg, k, it) : "todo";
+        const knows = seen === "todo", onlyTerrain = seen === "terreno";
+        const terr = onlyTerrain ? terrainOf(def, it) : null;
+        let style = "", interior = "", terrain2 = "";
+        if (cell && knows) {
+          // Edge (the outer ring): the color of the terrain. Inside: that of the main feature. If they are the same, it is seen
+          // in a single color. Without a terrain written down, all in the color of the feature.
+          const tc = terrainOf(def, it), op = intensity(it).toFixed(2), feature = String((it.campos || {})[colors ? colors.campo : ""] || "");
+          style = "fill:" + (tc.id ? tc.color : hexColor(def, it)) + ";fill-opacity:" + op;
+          interior = "fill:" + hexColor(def, it) + ";fill-opacity:" + op;
+          if (colors) present.set(feature, hexColor(def, it));
+          if (colors && tc.id) present.set(tc.id, tc.color);
+          if (tc.id && feature && feature !== tc.id) terrain2 = tc.texto.split(" / ")[0];   // «Bosque / jungla» → «Bosque»
+        } else if (onlyTerrain) {
+          style = "fill:" + terr.color + ";fill-opacity:.5";
+          if (colors && terr.id) present.set(terr.id, terr.color);
+        } else if (cell) { style = "fill:var(--muted);fill-opacity:.22"; hasFog = true; }
+        const name = knows ? it.nombre : onlyTerrain ? terr.texto : "";
+        const isHere = k === hereK;
+        if (isHere) { ax = x; ay = y; }
+        const mc = knows ? marksOf(cell) : [];
+        for (const { m } of mc) seenMarks.set(m.icono, { t: m.texto || "", c: m.color || "", m });
+        svg += '<g class="hx' + (cell ? " filled" : "") + (cell && !knows && !onlyTerrain ? " fog" : "") + (onlyTerrain ? " terrain-only" : "") + (isHere ? " here" : "") + (k === sel ? " sel" : "") + '" data-hx="' + k + '"><title>' +
+          esc(code + (knows ? " · " + cell.items.map((z) => z.nombre).join(" / ") : onlyTerrain ? " · " + T("app.you_only_know_the_terrain", { text: terr.texto }) : cell ? " · " + T("app.unknown") : " " + T("app.not_written_down")) + (isHere ? " · " + T("app.you_are_here_2") : "") + mc.map(({ m, els }) => " · " + (m.texto || m.icono) + ": " + els.map((z) => z.nombre).join(", ")).join("")) + "</title>" +
+          '<polygon points="' + hexPoints(x, y, tip) + '"' + (style ? ' style="' + style + '"' : "") + "/>" +
+          (interior ? '<polygon class="hx-interior" points="' + hexPoints(x, y, tip, HEX - 6) + '" style="' + interior + '"/>' : "") +
+          '<text x="' + x.toFixed(1) + '" y="' + (y + (mc.length ? 3 : 0) - (terrain2 ? 9 : name ? 5 : 0)).toFixed(1) + '" class="hx-code">' + code + "</text>" +
+          (name ? '<text x="' + x.toFixed(1) + '" y="' + (y + (mc.length ? 3 : 0) + (terrain2 ? 2 : 8)).toFixed(1) + '" class="hx-name">' + esc(name.length > 11 ? name.slice(0, 10) + "…" : name) + (knows && cell.items.length > 1 ? " +" + (cell.items.length - 1) : "") + "</text>" : "") +
+          // If the feature is not the terrain, the terrain goes below: «<Arctic>».
+          (terrain2 ? '<text x="' + x.toFixed(1) + '" y="' + (y + (mc.length ? 3 : 0) + 11).toFixed(1) + '" class="hx-ter">' + esc("<" + (terrain2.length > 10 ? terrain2.slice(0, 9) + "…" : terrain2) + ">") + "</text>" : "") +
+          // Each mark goes in a dark round badge with a light edge, so that it can be read over any hex color.
           mc.map(({ m }, i) => {
-            const bx = x + (i - (mc.length - 1) / 2) * 21, by = y - (terreno2 ? 21 : 19);
-            // Con dibujo propio (`svg` en la marca): ícono a color, sin insignia.
-            if (trazosMarca(m)) return '<g transform="translate(' + (bx - 11).toFixed(1) + " " + (by - 11).toFixed(1) + ') scale(.9167)" pointer-events="none">' + trazosMarca(m) + "</g>";
+            const bx = x + (i - (mc.length - 1) / 2) * 21, by = y - (terrain2 ? 21 : 19);
+            // With its own drawing (`svg` in the mark): color icon, without a badge.
+            if (markStrokes(m)) return '<g transform="translate(' + (bx - 11).toFixed(1) + " " + (by - 11).toFixed(1) + ') scale(.9167)" pointer-events="none">' + markStrokes(m) + "</g>";
             return '<circle class="hx-mark-bg"' + (m.color ? ' style="fill:' + esc(m.color) + ';fill-opacity:1"' : "") + ' cx="' + bx.toFixed(1) + '" cy="' + by.toFixed(1) + '" r="9"/><text x="' + bx.toFixed(1) + '" y="' + (by + 4.2).toFixed(1) + '" class="hx-mark">' + esc(m.icono) + "</text>";
           }).join("") +
           "</g>";
-        // «Estás acá»: el 📍 pegado a la derecha del número de la casilla, un poco inclinado, para que no se confunda con la de abajo.
-        // Se dibuja al final (arriba de todo): si no, las casillas que se dibujan después le tapan la cabeza.
-        if (esAqui) {
-          const px = x + codigo.length * 2.4 + 1.5, py = y + (mc.length ? 3 : 0) - (terreno2 ? 9 : nombre ? 5 : 0) - 1;
+        // «You are here»: the 📍 right against the right of the hex's number, slightly tilted, so that it is not confused with the one below.
+        // It is drawn at the end (on top of everything): otherwise, the hexes drawn later cover its head.
+        if (isHere) {
+          const px = x + code.length * 2.4 + 1.5, py = y + (mc.length ? 3 : 0) - (terrain2 ? 9 : name ? 5 : 0) - 1;
           pin = '<g class="hx" pointer-events="none"><text x="' + px.toFixed(1) + '" y="' + py.toFixed(1) + '" transform="rotate(20 ' + px.toFixed(1) + " " + py.toFixed(1) + ')" class="hx-here">📍</text></g>';
         }
       }
     }
     svg += pin;
-    // Leyenda: los colores que hay en pantalla y qué significa la intensidad.
-    const campoColor = colores && def.campos[colores.campo];
-    const nombreTipo = (id) => { const v = campoColor && (campoColor.valores || []).find((x) => x.id === id); return v ? v.texto : id || T("app.no_feature"); };
-    const leyenda = '<p class="map-legend">' + Array.from(presentes).map(([id, color]) => '<span><i style="background:' + color + '"></i>' + esc(nombreTipo(id)) + "</span>").join("") +
-      (hayNiebla ? '<span><i style="background:var(--muted);opacity:.4"></i>' + T("app.unknown_2") + "</span>" : "") +
-      Array.from(marcasVistas).map(([ic, v]) => (trazosMarca(v.m) ? '<span><svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:middle">' + trazosMarca(v.m) + "</svg> " + esc(v.t) + "</span>" : '<span><b class="hx-legend-mark"' + (v.c ? ' style="background:' + esc(v.c) + '"' : "") + ">" + esc(ic) + "</b> " + esc(v.t) + "</span>")).join("") +
-      (estados.length ? "<span><small>" + T("app.stronger_color_you_know_more_about_the") + "</small></span>" : "") + "</p>";
-    const paneles = recuerdo.paneles = recuerdo.paneles || {};
-    const panel = (cual, html) => '<div class="map-panel" data-panel="' + cual + '"' + (paneles[cual] ? "" : " hidden") + ">" + html + "</div>";
-    // `con-lienzo`: el mapa se estira para ocupar el alto que dejan libre el título y la ficha de la casilla.
-    openSidePanel(claveVista, tituloVista, '<div class="dlg-map with-canvas" data-list="' + esc(lista) + '" data-width="' + ancho + '" data-here="' + aquiK + '">' +
-      '<div class="map-head">' + titulo + barraZoom + "</div>" + panel("opciones", opciones) + panel("leyenda", leyenda) +
-      '<div class="map-canvas"><svg data-w="' + Math.ceil(anchoSvg) + '" data-h="' + Math.ceil(altoSvg) + '" data-ax="' + ax.toFixed(1) + '" data-ay="' + ay.toFixed(1) + '" width="' + Math.ceil(anchoSvg * zoom) + '" height="' + Math.ceil(altoSvg * zoom) +
-      '" viewBox="0 0 ' + Math.ceil(anchoSvg) + " " + Math.ceil(altoSvg) + '" role="img" aria-label="' + T("app.hex_map") + '">' + svg + "</svg></div>" +
+    // Legend: the colors on screen and what the strength of the color means.
+    const colorField = colors && def.campos[colors.campo];
+    const typeName = (id) => { const v = colorField && (colorField.valores || []).find((x) => x.id === id); return v ? v.texto : id || T("app.no_feature"); };
+    const legend = '<p class="map-legend">' + Array.from(present).map(([id, color]) => '<span><i style="background:' + color + '"></i>' + esc(typeName(id)) + "</span>").join("") +
+      (hasFog ? '<span><i style="background:var(--muted);opacity:.4"></i>' + T("app.unknown_2") + "</span>" : "") +
+      Array.from(seenMarks).map(([ic, v]) => (markStrokes(v.m) ? '<span><svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:middle">' + markStrokes(v.m) + "</svg> " + esc(v.t) + "</span>" : '<span><b class="hx-legend-mark"' + (v.c ? ' style="background:' + esc(v.c) + '"' : "") + ">" + esc(ic) + "</b> " + esc(v.t) + "</span>")).join("") +
+      (states.length ? "<span><small>" + T("app.stronger_color_you_know_more_about_the") + "</small></span>" : "") + "</p>";
+    const panels = remembered.paneles = remembered.paneles || {};
+    const panel = (which, html) => '<div class="map-panel" data-panel="' + which + '"' + (panels[which] ? "" : " hidden") + ">" + html + "</div>";
+    // `has-canvas`: the map is stretched to take up the height left free by the title and the hex's sheet.
+    openSidePanel(viewKey, viewTitle, '<div class="dlg-map with-canvas" data-list="' + esc(list) + '" data-width="' + width + '" data-here="' + hereK + '">' +
+      '<div class="map-head">' + title + zoomBar + "</div>" + panel("opciones", options) + panel("leyenda", legend) +
+      '<div class="map-canvas"><svg data-w="' + Math.ceil(svgWidth) + '" data-h="' + Math.ceil(svgHeight) + '" data-ax="' + ax.toFixed(1) + '" data-ay="' + ay.toFixed(1) + '" width="' + Math.ceil(svgWidth * zoom) + '" height="' + Math.ceil(svgHeight * zoom) +
+      '" viewBox="0 0 ' + Math.ceil(svgWidth) + " " + Math.ceil(svgHeight) + '" role="img" aria-label="' + T("app.hex_map") + '">' + svg + "</svg></div>" +
       '<div id="map-info" class="map-info"></div>' +
-      (sinLeer.length ? "<p><small>" + T("app.codes_that_are_not_understood", { unread: sinLeer.map((x) => esc(x.nombre)).join(", ") }) + "</small></p>" : "") + "</div>",
-    reabrir,
+      (unread.length ? "<p><small>" + T("app.codes_that_are_not_understood", { unread: unread.map((x) => esc(x.nombre)).join(", ") }) + "</small></p>" : "") + "</div>",
+    reopen,
     (c) => {
-      // En la barra de «Atrás»: los botones que abren las opciones y la leyenda (se vacía sola al cambiar de vista).
+      // In the «Back» bar: the buttons that open the options and the legend (it empties on its own when the view changes).
       $("#side-extra").innerHTML =
         '<button type="button" data-map-panel="opciones" title="' + T("app.how_the_hexes_are_numbered_generate_a") + '">' + T("app.map_options") + "</button>" +
         '<button type="button" data-map-panel="leyenda" title="' + T("app.what_each_color_and_icon_means") + '">' + T("app.key") + "</button>";
-      pintarPanelesMapa(c.querySelector(".dlg-map"), paneles);
+      renderMapPanels(c.querySelector(".dlg-map"), panels);
       if (sel) {
-        pintarInfoHex(lista, sel, ancho);
-        if (mensaje) $("#map-info").insertAdjacentHTML("afterbegin", '<p class="map-msg">' + esc(mensaje) + "</p>");
-      } else $("#map-info").innerHTML = (mensaje ? '<p class="map-msg">' + esc(mensaje) + "</p>" : "") + '<p class="empty">' + T("app.tap_a_hex_if_it_is_already") + "</p>";
-      const lienzo = $(".map-canvas");
-      lienzo.addEventListener("wheel", (ev) => {
+        renderHexInfo(list, sel, width);
+        if (message) $("#map-info").insertAdjacentHTML("afterbegin", '<p class="map-msg">' + esc(message) + "</p>");
+      } else $("#map-info").innerHTML = (message ? '<p class="map-msg">' + esc(message) + "</p>" : "") + '<p class="empty">' + T("app.tap_a_hex_if_it_is_already") + "</p>";
+      const canvas = $(".map-canvas");
+      canvas.addEventListener("wheel", (ev) => {
         ev.preventDefault();
-        const r = lienzo.getBoundingClientRect();
-        aplicarZoom(lista, zoomDelMapa(lista) * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), { x: ev.clientX - r.left, y: ev.clientY - r.top });
+        const r = canvas.getBoundingClientRect();
+        applyZoom(list, mapZoom(list) * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), { x: ev.clientX - r.left, y: ev.clientY - r.top });
       }, { passive: false });
-      if (scrollPrevio) { lienzo.scrollLeft = scrollPrevio[0]; lienzo.scrollTop = scrollPrevio[1]; }
-      else centrarEnAqui(lista);
-      recuerdo.sel = sel || null;
-      recuerdo.scroll = [lienzo.scrollLeft, lienzo.scrollTop];
-      lienzo.addEventListener("scroll", () => { recuerdo.scroll = [lienzo.scrollLeft, lienzo.scrollTop]; }, { passive: true });
+      if (previousScroll) { canvas.scrollLeft = previousScroll[0]; canvas.scrollTop = previousScroll[1]; }
+      else centerOnHere(list);
+      remembered.sel = sel || null;
+      remembered.scroll = [canvas.scrollLeft, canvas.scrollTop];
+      canvas.addEventListener("scroll", () => { remembered.scroll = [canvas.scrollLeft, canvas.scrollTop]; }, { passive: true });
     });
   }
 
-  // ---------- Generar un mapa ----------
-  // El paquete declara `mapa.generador`: un procedimiento (recibe `entrada.terreno` y `entrada.nivel`, devuelve
-  // { notable, titulo, detalle }), el campo del terreno y los niveles que se ofrecen. El motor reparte el terreno por
-  // regiones y llama al procedimiento por casilla; no conoce ninguna tabla.
+  // ---------- Generating a map ----------
+  // The pack declares `mapa.generador`: a procedure (it receives `entrada.terreno` and `entrada.nivel`, it returns
+  // { notable, titulo, detalle }), the field of the terrain and the levels offered. The engine deals out the terrain by
+  // regions and calls the procedure for each hex; it knows no table.
 
-  function pintarLote(lista, cfg) {
+  function renderBatch(list, cfg) {
     const l = cfg.ultimoLote;
     if (!l) return "";
-    const n = App.game.list(lista).filter((x) => x.generado === l.id).length;
-    // La confirmación es propia (no un aviso del navegador, que se puede bloquear sin que se note).
+    const n = App.game.list(list).filter((x) => x.generado === l.id).length;
+    // The confirmation is our own (not a browser notice, which can be blocked without anyone noticing).
     if (l.confirmando) {
       return '<p class="map-batch map-confirm"><b>' + T("app.delete_3", { x: (n ? T("app.the_hexes_from_the_last_generation", { n }) : T("app.the_generated_map")) }) + "</b> " +
         (n ? T("app.those_that_already_have_a_log_are") + " " : "") + '<button type="button" class="danger" data-undo-ok="' + esc(l.id) + '">' + T("app.yes_delete") + '</button> <button type="button" data-undo-no>' + T("app.cancel") + "</button></p>";
@@ -6145,580 +6145,580 @@ window.Narrador = Narrador;
       '<button type="button" data-undo-batch="' + esc(l.id) + '" title="' + T("app.deletes_what_was_generated_and_removes") + '">' + T("app.undo_2") + "</button></p>";
   }
 
-  function dialogoGenerarMapa(lista) {
-    const def = App.content.estado.listas[lista], g = def.mapa.generador;
-    // El mar (si el paquete lo tiene como terreno) no se ofrece como región de tierra: sale con la opción del mar.
-    // La costa tampoco: es la tierra pegada al mar, sale sola.
-    const costa = g.mar && g.mar.costa;
-    const terr = ((def.campos[g.campo_terreno] || {}).valores || []).filter((v) => v.id !== "" && v.id !== terrenoMar(def) && v.id !== costa);
-    const cEstado = def.campos[def.mapa.color_por];
-    const estados = ((cEstado && cEstado.valores) || []);
-    const niveles = g.niveles || [];
-    const num = (n, texto, valor, min, max) => '<label class="gen-num">' + texto + '<input type="number" name="' + n + '" value="' + valor + '" min="' + min + '" max="' + max + '" required></label>';
-    openDialog('<div class="dlg-map" data-list="' + esc(lista) + '"><h2>' + T("app.generate_a_map_2", { button: N.help.button("generador:" + lista) }) + "</h2>" +
-      '<form id="map-generate-form" data-list="' + esc(lista) + '">' +
+  function generateMapDialog(list) {
+    const def = App.content.estado.listas[list], g = def.mapa.generador;
+    // The sea (if the pack has it as a terrain) is not offered as a land region: it comes up with the sea option.
+    // Neither is the coast: it is the land right next to the sea, it comes up on its own.
+    const coast = g.mar && g.mar.costa;
+    const terr = ((def.campos[g.campo_terreno] || {}).valores || []).filter((v) => v.id !== "" && v.id !== seaTerrain(def) && v.id !== coast);
+    const stateCell = def.campos[def.mapa.color_por];
+    const states = ((stateCell && stateCell.valores) || []);
+    const levels = g.niveles || [];
+    const num = (n, text, value, min, max) => '<label class="gen-num">' + text + '<input type="number" name="' + n + '" value="' + value + '" min="' + min + '" max="' + max + '" required></label>';
+    openDialog('<div class="dlg-map" data-list="' + esc(list) + '"><h2>' + T("app.generate_a_map_2", { button: N.help.button("generador:" + list) }) + "</h2>" +
+      '<form id="map-generate-form" data-list="' + esc(list) + '">' +
       '<p class="gen-help">' + T("app.this_creates_hexes_with_a_column_row") +
       "</p>" +
       '<div class="gen-row">' + num("cols", T("app.columns"), 15, 1, 60) + num("filas", T("app.rows"), 15, 1, 60) + num("cc", T("app.center_column"), 0, -99, 99) + num("fc", T("app.center_row"), 0, -99, 99) + "</div>" +
       "<fieldset><legend>" + T("app.how_much_of_each_hex_is_filled") + "</legend>" +
-      niveles.map((n) => '<label class="gen-option"><input type="radio" name="nivel" value="' + esc(n.id) + '"' + (n.defecto ? " checked" : "") + "><span><b>" + esc(n.texto) + "</b>" + (n.descripcion ? "<br><small>" + esc(n.descripcion) + "</small>" : "") + "</span></label>").join("") + "</fieldset>" +
+      levels.map((n) => '<label class="gen-option"><input type="radio" name="nivel" value="' + esc(n.id) + '"' + (n.defecto ? " checked" : "") + "><span><b>" + esc(n.texto) + "</b>" + (n.descripcion ? "<br><small>" + esc(n.descripcion) + "</small>" : "") + "</span></label>").join("") + "</fieldset>" +
       '<div class="gen-row"><label class="gen-num">' + T("app.terrain_regions") + '<select name="regiones"><option value="chicas">' + T("app.small") + '</option><option value="medianas" selected>' + T("app.medium") + '</option><option value="grandes">' + T("app.large") + '</option><option value="mezcladas">' + T("app.all_mixed_each_hex_at_random") + "</option></select></label>" +
       '<label class="gen-num">' + T("app.notable_features") + '<select name="frecuencia"><option value="1">' + T("app.all_those_that_come_up_on_the") + '</option><option value="0.5">' + T("app.half_1_in_4_hexes") + '</option><option value="0.25" selected>' + T("app.a_few_1_in_8_hexes") + "</option></select></label>" +
       (g.asentamiento && (g.asentamiento.opciones || []).length ? '<label class="gen-num">' + esc(g.asentamiento.texto_opciones || T("app.settlements")) + '<select name="asentamientos">' +
         g.asentamiento.opciones.map((x) => '<option value="' + esc(String(x.prob)) + '"' + (x.defecto ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") + "</select></label>" : "") +
       (g.mazmorras && (g.mazmorras.opciones || []).length ? '<label class="gen-num">' + esc(g.mazmorras.texto || T("app.dungeons")) + '<select name="mazmorras">' +
         g.mazmorras.opciones.map((x) => '<option value="' + esc(String(x.prob)) + '"' + (x.defecto ? " selected" : "") + ">" + esc(x.texto) + "</option>").join("") + "</select></label>" : "") +
-      (estados.length ? '<label class="gen-num">' + T("app.what_i_know_about_what_is_generated") + '<select name="estado">' + estados.map((v) => '<option value="' + esc(v.id) + '">' + esc(v.id === "" ? T("app.nothing_no_data") : v.texto) + "</option>").join("") + "</select></label>" : "") + "</div>" +
+      (states.length ? '<label class="gen-num">' + T("app.what_i_know_about_what_is_generated") + '<select name="estado">' + states.map((v) => '<option value="' + esc(v.id) + '">' + esc(v.id === "" ? T("app.nothing_no_data") : v.texto) + "</option>").join("") + "</select></label>" : "") + "</div>" +
       (g.mar || g.rio ? '<div class="gen-row">' +
         (g.mar ? '<label class="gen-num">' + esc(g.mar.texto || T("app.sea")) + '<select name="mar"><option value="no" selected>' + T("app.no", { x: esc((g.mar.texto || T("app.sea")).toLowerCase()) }) + '</option><option value="arriba">' + T("app.top_north") + '</option><option value="abajo">' + T("app.bottom_south") + '</option><option value="izquierda">' + T("app.left_west") + '</option><option value="derecha">' + T("app.right_east") + '</option><option value="azar">' + T("app.a_random_side") + "</option></select></label>" +
           '<label class="gen-num">' + T("app.size_of_the_sea") + '<select name="tamMar"><option value="0.12">' + T("app.small_2") + '</option><option value="0.2" selected>' + T("app.medium_2") + '</option><option value="0.35">' + T("app.large_2") + "</option></select></label>" : "") +
         (g.rio ? '<label class="gen-num">' + T("app.rivers") + '<select name="rios"><option value="0">' + T("app.none_3") + '</option><option value="0.005" selected>' + T("app.a_few_1_per_200_hexes") + '</option><option value="0.01">' + T("app.several_1_per_100") + '</option><option value="0.02">' + T("app.many_1_per_50") + "</option></select></label>" : "") + "</div>" : "") +
       (g.mar || g.rio ? '<p class="gen-help">' + (g.mar ? T("app.land_next_to_the_sea_becomes_coast") + " " : "") + (g.rio ? T("app.rivers_rise_in_high_terrain_and_run", { x: (g.mar ? T("app.sea_or_the_edge_of_the_map") : T("app.edge_of_the_map")) }) : "") + "</p>" : "") +
       "<fieldset><legend>" + T("app.terrains_that_can_come_up") + '</legend><div class="gen-terrains">' + terr.map((v) => '<label class="gen-option"><input type="checkbox" name="terreno" value="' + esc(v.id) + '" checked> ' + esc(v.texto) + "</label>").join("") + "</div></fieldset>" +
-      '<div class="gen-buttons"><button class="primary">' + T("app.generate_2") + '</button> <button type="button" data-map="' + esc(lista) + '">' + T("app.back_to_the_map") + "</button></div></form></div>");
+      '<div class="gen-buttons"><button class="primary">' + T("app.generate_2") + '</button> <button type="button" data-map="' + esc(list) + '">' + T("app.back_to_the_map") + "</button></div></form></div>");
   }
 
-  async function generarMapa(lista, o) {
-    const def = App.content.estado.listas[lista], g = def.mapa.generador, cfg = configMapa(lista);
-    const valoresTerreno = (def.campos[g.campo_terreno] || {}).valores || [];
-    const textoTerreno = (id) => (valoresTerreno.find((v) => v.id === id) || { texto: id }).texto;
-    const tamAntes = cfg.tam || null, generacionAntes = cfg.generacion ? JSON.parse(JSON.stringify(cfg.generacion)) : null;
-    // La costa no es una región de tierra: sale sola junto al mar (abajo).
+  async function generateMap(list, o) {
+    const def = App.content.estado.listas[list], g = def.mapa.generador, cfg = mapConfig(list);
+    const terrainValues = (def.campos[g.campo_terreno] || {}).valores || [];
+    const terrainText = (id) => (terrainValues.find((v) => v.id === id) || { texto: id }).texto;
+    const sizeBefore = cfg.tam || null, generationBefore = cfg.generacion ? JSON.parse(JSON.stringify(cfg.generacion)) : null;
+    // The coast is not a land region: it comes up on its own next to the sea (below).
     if (g.mar && g.mar.costa && Array.isArray(o.terrenos) && o.terrenos.some((t) => t !== g.mar.costa)) o.terrenos = o.terrenos.filter((t) => t !== g.mar.costa);
     cfg.tam = { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas };
-    if (o.nivel === "nada") { cfg.ultimoLote = { id: U.newId(), tamAntes, generacionAntes }; cfg.generacion = { nivel: "nada", area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] }; App.game.change(); return { creadas: 0, notables: 0, conservadas: 0, mar: 0, rios: 0 }; }
-    const ancho = Math.max(2, cifras(o.c0, o.c0 + o.cols - 1, o.f0, o.f0 + o.filas - 1));
-    const existentes = celdasMapa(lista).celdas, esquina = { c0: o.c0, f0: o.f0 };
-    const alto = Math.sqrt(3) * HEX;
+    if (o.nivel === "nada") { cfg.ultimoLote = { id: U.newId(), tamAntes: sizeBefore, generacionAntes: generationBefore }; cfg.generacion = { nivel: "nada", area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] }; App.game.change(); return { creadas: 0, notables: 0, conservadas: 0, mar: 0, rios: 0 }; }
+    const width = Math.max(2, digits(o.c0, o.c0 + o.cols - 1, o.f0, o.f0 + o.filas - 1));
+    const existing = mapCells(list).celdas, cornerAt = { c0: o.c0, f0: o.f0 };
+    const height = Math.sqrt(3) * HEX;
 
-    // La grilla completa, con el centro de cada hexágono.
-    const grilla = new Map();
+    // The whole grid, with the center of each hex.
+    const grid = new Map();
     for (let f = o.f0; f < o.f0 + o.filas; f++) {
       for (let c = o.c0; c < o.c0 + o.cols; c++) {
-        const k = c + "," + f, p = centroHex(c, f, cfg, esquina);
-        grilla.set(k, { k, c, f, x: p.x, y: p.y, exists: existentes.has(k), terreno: null, mar: false, rio: 0 });
+        const k = c + "," + f, p = hexCenter(c, f, cfg, cornerAt);
+        grid.set(k, { k, c, f, x: p.x, y: p.y, exists: existing.has(k), terreno: null, mar: false, rio: 0 });
       }
     }
-    const distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-    const vecinos = (h) => {
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const neighbors = (h) => {
       const res = [];
       for (let dc = -2; dc <= 2; dc++) for (let df = -2; df <= 2; df++) {
-        const v = grilla.get((h.c + dc) + "," + (h.f + df));
-        if (v && v !== h && distancia(v, h) < alto * 1.1) res.push(v);
+        const v = grid.get((h.c + dc) + "," + (h.f + df));
+        if (v && v !== h && distance(v, h) < height * 1.1) res.push(v);
       }
       return res;
     };
 
-    // Terreno por regiones: semillas al azar; cada casilla toma el terreno de la más cercana (con ruido para que no queden rectas).
-    const tamRegion = { chicas: 5, medianas: 12, grandes: 30 }[o.regiones];
-    const semillas = [];
-    if (tamRegion) {
-      for (let i = 0, n = Math.max(1, Math.round((o.cols * o.filas) / tamRegion)); i < n; i++) {
+    // Terrain by regions: random seeds; each hex takes the terrain of the nearest one (with noise so that no straight lines are left).
+    const regionSize = { chicas: 5, medianas: 12, grandes: 30 }[o.regiones];
+    const seeds = [];
+    if (regionSize) {
+      for (let i = 0, n = Math.max(1, Math.round((o.cols * o.filas) / regionSize)); i < n; i++) {
         const s = { col: o.c0 + U.random(o.cols) - 1, row: o.f0 + U.random(o.filas) - 1, terreno: o.terrenos[U.random(o.terrenos.length) - 1] };
-        semillas.push(Object.assign(s, centroHex(s.col, s.row, cfg, esquina)));
+        seeds.push(Object.assign(s, hexCenter(s.col, s.row, cfg, cornerAt)));
       }
     }
-    for (const h of grilla.values()) {
-      if (!semillas.length) { h.terreno = o.terrenos[U.random(o.terrenos.length) - 1]; continue; }
-      let mejor = null, md = Infinity;
-      for (const s of semillas) {
-        const d = distancia(s, h) * (0.75 + (0.5 * U.random(1000)) / 1000);
-        if (d < md) { md = d; mejor = s; }
+    for (const h of grid.values()) {
+      if (!seeds.length) { h.terreno = o.terrenos[U.random(o.terrenos.length) - 1]; continue; }
+      let best = null, md = Infinity;
+      for (const s of seeds) {
+        const d = distance(s, h) * (0.75 + (0.5 * U.random(1000)) / 1000);
+        if (d < md) { md = d; best = s; }
       }
-      h.terreno = mejor.terreno;
+      h.terreno = best.terreno;
     }
 
-    // Mar: una franja irregular pegada a un lado; la tierra que la toca pasa a ser costa.
-    let nMar = 0;
+    // Sea: an irregular strip right against one side; the land that touches it becomes coast.
+    let nSea = 0;
     if (g.mar && o.mar && o.mar !== "no") {
-      const lado = o.mar === "azar" ? ["arriba", "abajo", "izquierda", "derecha"][U.random(4) - 1] : o.mar;
-      const horizontal = lado === "arriba" || lado === "abajo";   // la costa recorre las columnas
-      const largo = horizontal ? o.cols : o.filas, fondo = horizontal ? o.filas : o.cols;
-      const base = Math.max(1, Math.round(fondo * o.tamMar)), minimo = Math.max(1, Math.ceil(base * 0.5)), maximo = Math.max(1, Math.ceil(base * 1.5));
-      let prof = base;
-      for (let i = 0; i < largo; i++) {
-        prof = Math.min(Math.max(prof + U.random(3) - 2, minimo), maximo);
-        for (let j = 0; j < prof && j < fondo; j++) {
-          const c = horizontal ? o.c0 + i : lado === "izquierda" ? o.c0 + j : o.c0 + o.cols - 1 - j;
-          const f = horizontal ? (lado === "arriba" ? o.f0 + j : o.f0 + o.filas - 1 - j) : o.f0 + i;
-          const h = grilla.get(c + "," + f);
+      const side = o.mar === "azar" ? ["arriba", "abajo", "izquierda", "derecha"][U.random(4) - 1] : o.mar;
+      const horizontal = side === "arriba" || side === "abajo";   // the coast runs along the columns
+      const len = horizontal ? o.cols : o.filas, background = horizontal ? o.filas : o.cols;
+      const base = Math.max(1, Math.round(background * o.tamMar)), minimum = Math.max(1, Math.ceil(base * 0.5)), maximum = Math.max(1, Math.ceil(base * 1.5));
+      let depth = base;
+      for (let i = 0; i < len; i++) {
+        depth = Math.min(Math.max(depth + U.random(3) - 2, minimum), maximum);
+        for (let j = 0; j < depth && j < background; j++) {
+          const c = horizontal ? o.c0 + i : side === "izquierda" ? o.c0 + j : o.c0 + o.cols - 1 - j;
+          const f = horizontal ? (side === "arriba" ? o.f0 + j : o.f0 + o.filas - 1 - j) : o.f0 + i;
+          const h = grid.get(c + "," + f);
           if (h) h.mar = true;
         }
       }
-      for (const h of grilla.values()) if (!h.mar && g.mar.costa && vecinos(h).some((v) => v.mar)) h.terreno = g.mar.costa;
-      nMar = Array.from(grilla.values()).filter((h) => h.mar && !h.exists).length;
+      for (const h of grid.values()) if (!h.mar && g.mar.costa && neighbors(h).some((v) => v.mar)) h.terreno = g.mar.costa;
+      nSea = Array.from(grid.values()).filter((h) => h.mar && !h.exists).length;
     }
 
-    // Ríos: nacen en el terreno que diga el paquete (montañas, colinas…) y bajan hacia el mar (o hacia un punto del borde);
-    // si se topan con otro río, se le unen.
-    const rios = [], riosAbiertos = [];
+    // Rivers: they are born in the terrain the pack says (mountains, hills…) and flow down toward the sea (or toward a point on the edge);
+    // if they run into another river, they join it.
+    const rivers = [], openRivers = [];
     if (g.rio && o.rios > 0 && o.nivel !== "terreno") {
-      const todas = Array.from(grilla.values());
-      const tierra = todas.filter((h) => !h.mar && !h.exists);
-      const altos = tierra.filter((h) => (g.rio.nacimiento || []).includes(h.terreno));
-      const fuentes = altos.length ? altos : tierra;
-      const mares = todas.filter((h) => h.mar);
-      const borde = todas.filter((h) => h.c === o.c0 || h.c === o.c0 + o.cols - 1 || h.f === o.f0 || h.f === o.f0 + o.filas - 1);
-      const cuantos = Math.max(1, Math.round(o.cols * o.filas * o.rios));
-      for (let i = 0; i < cuantos && fuentes.length; i++) {
-        const origen = fuentes[U.random(fuentes.length) - 1];
-        if (origen.rio) continue;
-        const meta = mares.length ? mares.reduce((m, h) => (distancia(h, origen) < distancia(m, origen) ? h : m)) : borde[U.random(borde.length) - 1];
-        const n = rios.length + 1, camino = [origen], visto = new Set([origen.k]);
-        origen.rio = n;
-        let actual = origen;
-        for (let paso = 0; paso < 400 && actual !== meta; paso++) {
-          const vec = vecinos(actual).filter((v) => !visto.has(v.k));
-          if (!vec.length || vec.some((v) => v.mar || v.rio)) break;   // llegó al mar o se une a otro río
-          vec.sort((a, b) => distancia(a, meta) - distancia(b, meta));
+      const all = Array.from(grid.values());
+      const land = all.filter((h) => !h.mar && !h.exists);
+      const heights = land.filter((h) => (g.rio.nacimiento || []).includes(h.terreno));
+      const sources = heights.length ? heights : land;
+      const seas = all.filter((h) => h.mar);
+      const edge = all.filter((h) => h.c === o.c0 || h.c === o.c0 + o.cols - 1 || h.f === o.f0 || h.f === o.f0 + o.filas - 1);
+      const howMany = Math.max(1, Math.round(o.cols * o.filas * o.rios));
+      for (let i = 0; i < howMany && sources.length; i++) {
+        const origin = sources[U.random(sources.length) - 1];
+        if (origin.rio) continue;
+        const meta = seas.length ? seas.reduce((m, h) => (distance(h, origin) < distance(m, origin) ? h : m)) : edge[U.random(edge.length) - 1];
+        const n = rivers.length + 1, path = [origin], seen = new Set([origin.k]);
+        origin.rio = n;
+        let current = origin;
+        for (let step = 0; step < 400 && current !== meta; step++) {
+          const neighb = neighbors(current).filter((v) => !seen.has(v.k));
+          if (!neighb.length || neighb.some((v) => v.mar || v.rio)) break;   // it reached the sea or joins another river
+          neighb.sort((a, b) => distance(a, meta) - distance(b, meta));
           const t = U.random(10);
-          const sig = vec[t <= 6 ? 0 : t <= 9 ? Math.min(1, vec.length - 1) : Math.min(2, vec.length - 1)];
-          sig.rio = n; visto.add(sig.k); camino.push(sig); actual = sig;
+          const nextHex = neighb[t <= 6 ? 0 : t <= 9 ? Math.min(1, neighb.length - 1) : Math.min(2, neighb.length - 1)];
+          nextHex.rio = n; seen.add(nextHex.k); path.push(nextHex); current = nextHex;
         }
-        if (camino.length < 2) { origen.rio = 0; continue; }   // un «río» de una casilla no sirve
-        const rio = { n, camino, detalle: "" };
-        // Sin mar, el río que llegó al borde queda «abierto»: cuando el mapa crezca por ahí, sigue en la misma dirección.
-        if (!mares.length && actual === meta) {
-          const d = Math.hypot(meta.x - origen.x, meta.y - origen.y) || 1;
-          riosAbiertos.push({ n, punta: actual.c + "," + actual.f, dx: (meta.x - origen.x) / d, dy: (meta.y - origen.y) / d });
+        if (path.length < 2) { origin.rio = 0; continue; }   // a one-hex «river» is no use
+        const river = { n, camino: path, detalle: "" };
+        // Without sea, the river that reached the edge is left «open»: when the map grows that way, it goes on in the same direction.
+        if (!seas.length && current === meta) {
+          const d = Math.hypot(meta.x - origin.x, meta.y - origin.y) || 1;
+          openRivers.push({ n, punta: current.c + "," + current.f, dx: (meta.x - origin.x) / d, dy: (meta.y - origin.y) / d });
         }
-        if (g.rio.procedimiento && o.nivel === "completo") rio.detalle = detalleDe(await App.engine.execute(g.rio.procedimiento, { nivel: o.nivel }));
-        rios.push(rio);
+        if (g.rio.procedimiento && o.nivel === "completo") river.detalle = detailOf(await App.engine.execute(g.rio.procedimiento, { nivel: o.nivel }));
+        rivers.push(river);
       }
     }
 
-    // Las casillas.
-    const lote = U.newId(), nuevos = [];
-    let notables = 0, conservadas = 0, mazmorras = 0;
-    for (const h of grilla.values()) {
-      if (h.exists) { conservadas++; continue; }
-      const r = await nuevaCasilla(def, o, h, ancho, lote, rios, lista);
+    // The hexes.
+    const batch = U.newId(), freshOnes = [];
+    let notables = 0, kept = 0, dungeons = 0;
+    for (const h of grid.values()) {
+      if (h.exists) { kept++; continue; }
+      const r = await newHex(def, o, h, width, batch, rivers, list);
       if (r.notable) notables++;
-      if (r.item) nuevos.push(r.item);
-      if (r.dentro) { nuevos.push(...r.dentro); mazmorras += r.dentro.length; }
+      if (r.item) freshOnes.push(r.item);
+      if (r.dentro) { freshOnes.push(...r.dentro); dungeons += r.dentro.length; }
     }
-    App.game.addMany(lista, nuevos);
-    cfg.ultimoLote = { id: lote, tamAntes, generacionAntes };
-    // Cómo se generó, para seguir igual cuando el mapa crece al moverte al borde.
+    App.game.addMany(list, freshOnes);
+    cfg.ultimoLote = { id: batch, tamAntes: sizeBefore, generacionAntes: generationBefore };
+    // How it was generated, to go on the same way when the map grows as you move to the edge.
     cfg.generacion = { nivel: o.nivel, regiones: o.regiones, frecuencia: o.frecuencia, estado: o.estado || "", terrenos: o.terrenos.slice(), mazmorras: o.mazmorras || 0,
-      rios: o.rios || 0, riosAbiertos, proximoRio: rios.length + 1,
+      rios: o.rios || 0, riosAbiertos: openRivers, proximoRio: rivers.length + 1,
       area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] };
     if (typeof o.asentamientos === "number") cfg.generacion.asentamientos = o.asentamientos;
     App.game.change();
-    return { creadas: nuevos.length - mazmorras, notables, conservadas, mar: nMar, rios: rios.length, mazmorras };
+    return { creadas: freshOnes.length - dungeons, notables, conservadas: kept, mar: nSea, rios: rivers.length, mazmorras: dungeons };
   }
 
-  // Una casilla del generador: `h` = { c, f, terreno, mar, rio }. Devuelve { item, notable } (item null si no se anota).
-  async function nuevaCasilla(def, o, h, ancho, lote, rios, lista) {
+  // A hex of the generator: `h` = { c, f, terreno, mar, rio }. Returns { item, notable } (item null if it is not written down).
+  async function newHex(def, o, h, width, batch, rivers, list) {
     const g = def.mapa.generador;
-    const valoresTerreno = (def.campos[g.campo_terreno] || {}).valores || [];
-    const textoTerreno = (id) => (valoresTerreno.find((v) => v.id === id) || { texto: id }).texto;
-    const campos = { [def.mapa.campo]: codigoCasilla(h.c, h.f, ancho) };
-    if (o.estado) campos[def.mapa.color_por] = o.estado;
+    const terrainValues = (def.campos[g.campo_terreno] || {}).valores || [];
+    const terrainText = (id) => (terrainValues.find((v) => v.id === id) || { texto: id }).texto;
+    const fields = { [def.mapa.campo]: hexCode(h.c, h.f, width) };
+    if (o.estado) fields[def.mapa.color_por] = o.estado;
     if (h.mar) {
-      if (g.campo_principal) campos[g.campo_principal] = g.mar.tipo || "";
-      if (terrenoMar(def)) campos[g.campo_terreno] = terrenoMar(def);
-      return { item: o.nivel !== "notable" ? { nombre: g.mar.texto || T("app.sea"), notas: "", campos, extra: { generado: lote } } : null, notable: false };
+      if (g.campo_principal) fields[g.campo_principal] = g.mar.tipo || "";
+      if (seaTerrain(def)) fields[g.campo_terreno] = seaTerrain(def);
+      return { item: o.nivel !== "notable" ? { nombre: g.mar.texto || T("app.sea"), notas: "", campos: fields, extra: { generado: batch } } : null, notable: false };
     }
-    campos[g.campo_terreno] = h.terreno;
-    let titulo = textoTerreno(h.terreno), notas = "", notable = false, principal = h.terreno;
+    fields[g.campo_terreno] = h.terreno;
+    let title = terrainText(h.terreno), noteList = "", notable = false, main = h.terreno;
     if (o.nivel !== "terreno") {
       const r = await App.engine.execute(g.procedimiento, { terreno: h.terreno, nivel: o.nivel });
       const res = r.resultado || {};
       notable = !!res.notable && (o.frecuencia >= 1 || U.random(1000) / 1000 <= o.frecuencia);
-      // Asentamientos con cantidad propia (`asentamiento.opciones` y una probabilidad elegida): los que da la tabla no
-      // cuentan (la casilla queda como su terreno) y cada casilla de tierra tiene esa probabilidad de tener uno.
-      const ga = g.asentamiento, propios = !!(ga && Array.isArray(ga.opciones) && typeof o.asentamientos === "number");
-      if (notable && propios && rasgoPrincipal(g, res.titulo || "") === ga.tipo) notable = false;
+      // Settlements with an amount of their own (`asentamiento.opciones` and a chosen probability): those given by the table do not
+      // count (the hex stays as its terrain) and each land hex has that probability of having one.
+      const ga = g.asentamiento, owned = !!(ga && Array.isArray(ga.opciones) && typeof o.asentamientos === "number");
+      if (notable && owned && mainFeature(g, res.titulo || "") === ga.tipo) notable = false;
       if (notable) {
-        titulo = res.titulo || titulo;
-        principal = rasgoPrincipal(g, titulo) || h.terreno;
-        if (o.nivel === "completo") notas = detalleDe(r);
+        title = res.titulo || title;
+        main = mainFeature(g, title) || h.terreno;
+        if (o.nivel === "completo") noteList = detailOf(r);
       }
-      if (propios && o.asentamientos > 0 && (o.asentamientos >= 1 || U.random(1000) / 1000 <= o.asentamientos)) {
-        notable = true; titulo = ga.texto || T("app.settlement"); principal = ga.tipo; notas = "";
-        if (o.nivel === "completo" && g.detalle) notas = detalleDe(await App.engine.execute(g.detalle, { terreno: h.terreno, tipo: ga.tipo }));
+      if (owned && o.asentamientos > 0 && (o.asentamientos >= 1 || U.random(1000) / 1000 <= o.asentamientos)) {
+        notable = true; title = ga.texto || T("app.settlement"); main = ga.tipo; noteList = "";
+        if (o.nivel === "completo" && g.detalle) noteList = detailOf(await App.engine.execute(g.detalle, { terreno: h.terreno, tipo: ga.tipo }));
       }
-      const rio = h.rio ? (rios || []).find((x) => x.n === h.rio) : null;
-      if (rio) {
-        const nombreRio = (g.rio.texto || T("app.river")) + " " + rio.n;
-        if (notable) notas = (notas ? notas + " · " : "") + T("app.crossed_by", { riverName: nombreRio });
-        else { titulo = nombreRio; notable = true; principal = g.rio.tipo || principal; notas = rio.camino[0] === h ? rio.detalle : ""; }
+      const river = h.rio ? (rivers || []).find((x) => x.n === h.rio) : null;
+      if (river) {
+        const riverName = (g.rio.texto || T("app.river")) + " " + river.n;
+        if (notable) noteList = (noteList ? noteList + " · " : "") + T("app.crossed_by", { riverName: riverName });
+        else { title = riverName; notable = true; main = g.rio.tipo || main; noteList = river.camino[0] === h ? river.detalle : ""; }
       }
     }
     if (o.nivel === "notable" && !notable) return { item: null, notable: false };
-    if (g.campo_principal) campos[g.campo_principal] = principal;
-    campos[g.campo_terreno] = featureTerrain(def, campos) || h.terreno;
-    if (g.asentamiento && principal === g.asentamiento.tipo) campos[g.asentamiento.campo_tamano] = tamanoAsentamiento(g, titulo + " " + notas);
-    const item = { nombre: titulo, notas, campos, extra: { generado: lote } };
-    // Mazmorras (`generador.mazmorras`): en las casillas que la soportan (`si`, con `el` = la casilla nueva), con la
-    // probabilidad elegida, se corre `procedimiento` (devuelve { nombre, notas }) y queda anotada «dentro de» la casilla con los `campos` fijos que declara (ej. tipo = mazmorra).
-    const gm = g.mazmorras, padre = parentField(lista);
-    let dentro = null;
-    if (gm && gm.procedimiento && padre && o.mazmorras > 0 && (o.mazmorras >= 1 || U.random(1000) / 1000 <= o.mazmorras)) {
-      let sirve = true;
-      if (gm.si) { try { sirve = !!N.expressions.evaluate(gm.si, { el: withEffectiveFields(lista, { nombre: titulo, notas, campos }) }); } catch (e) { sirve = false; } }
-      if (sirve) {
+    if (g.campo_principal) fields[g.campo_principal] = main;
+    fields[g.campo_terreno] = featureTerrain(def, fields) || h.terreno;
+    if (g.asentamiento && main === g.asentamiento.tipo) fields[g.asentamiento.campo_tamano] = settlementSize(g, title + " " + noteList);
+    const item = { nombre: title, notas: noteList, campos: fields, extra: { generado: batch } };
+    // Dungeons (`generador.mazmorras`): in the hexes that allow it (`si`, with `el` = the new hex), with the
+    // chosen probability, `procedimiento` is run (it returns { nombre, notas }) and it is written down «inside of» the hex with the fixed `campos` it declares (e.g. type = dungeon).
+    const gm = g.mazmorras, parentItem = parentField(list);
+    let inner = null;
+    if (gm && gm.procedimiento && parentItem && o.mazmorras > 0 && (o.mazmorras >= 1 || U.random(1000) / 1000 <= o.mazmorras)) {
+      let works = true;
+      if (gm.si) { try { works = !!N.expressions.evaluate(gm.si, { el: withEffectiveFields(list, { nombre: title, notas: noteList, campos: fields }) }); } catch (e) { works = false; } }
+      if (works) {
         const res = ((await App.engine.execute(gm.procedimiento, { terreno: h.terreno })).resultado) || {};
         item.extra.id = U.newId();
-        const idMz = U.newId();
-        // Lo demás que devuelve el procedimiento, si es un campo de la lista (ej. el tipo de mazmorra), también se anota.
-        const defL = App.content.estado.listas[lista], extra = {};
+        const dungeonId = U.newId();
+        // Whatever else the procedure returns, if it is a field of the list (e.g. the type of dungeon), is also written down.
+        const defL = App.content.estado.listas[list], extra = {};
         for (const [k, v] of Object.entries(res)) if (k !== "nombre" && k !== "notas" && defL && defL.campos && defL.campos[k] && v !== null && v !== undefined && v !== "") extra[k] = v;
-        dentro = [{ nombre: res.nombre || T("app.dungeon"), notas: res.notas || "", campos: Object.assign({}, gm.campos || {}, extra, { [padre]: item.extra.id }), extra: { generado: lote, id: idMz } }];
-        // Como en «Agregar mazmorra»: el plano ya tiene su primera zona (la entrada), atado a esta mazmorra.
-        if (gm.entrada && N.dungeon) await drawDungeonEntry(gm.entrada, res.nombre || T("app.dungeon"), idMz, lote, h.terreno, extra);
+        inner = [{ nombre: res.nombre || T("app.dungeon"), notas: res.notas || "", campos: Object.assign({}, gm.campos || {}, extra, { [parentItem]: item.extra.id }), extra: { generado: batch, id: dungeonId } }];
+        // As in «Add dungeon»: the plan already has its first area (the entrance), tied to this dungeon.
+        if (gm.entrada && N.dungeon) await drawDungeonEntry(gm.entrada, res.nombre || T("app.dungeon"), dungeonId, batch, h.terreno, extra);
       }
     }
-    return { item, notable, dentro };
+    return { item, notable, dentro: inner };
   }
 
-  // Arma el plano de una mazmorra que acaba de generar el mapa: abre su mapa (atado a la mazmorra) y corre el procedimiento
-  // de entrada del paquete (`generador.mazmorras.entrada`), que dibuja la primera zona. No cambia el plano que el jugador tenía abierto.
-  // Si pasa en medio de una tirada (el mapa crece al entrar en una casilla), ese plano no es de la tirada: no sale en su mensaje.
-  // `campos` (opcional): los campos que devolvió el procedimiento de la mazmorra (ej. su tipo); llegan como parte de `entrada`.
-  async function drawDungeonEntry(proc, nombre, lugarId, lote, terreno, campos) {
-    const MZ = N.dungeon, datos = App.game.datos, st = MZ.state(datos), antes = { actual: st.actual, visto: st.visto };
-    const marcaAntes = MZ.mark(datos);
-    const mapa = MZ.createNew(datos, nombre, lugarId);
-    mapa.generado = lote;
-    App.engine.fixedMap = mapa;
-    try { await App.engine.execute(proc, Object.assign({}, campos || {}, { terreno })); }
+  // Builds the plan of a dungeon the map has just generated: it opens its map (tied to the dungeon) and runs the pack's entrance
+  // procedure (`generador.mazmorras.entrada`), which draws the first area. It does not change the plan the player had open.
+  // If it happens in the middle of a roll (the map grows on entering a hex), that plan does not belong to the roll: it does not appear in its message.
+  // `fields` (optional): the fields returned by the dungeon's procedure (e.g. its type); they arrive as part of `entrada`.
+  async function drawDungeonEntry(proc, name, placeId, batch, terrain, fields) {
+    const DG = N.dungeon, data = App.game.datos, st = DG.state(data), before = { actual: st.actual, visto: st.visto };
+    const markBefore = DG.mark(data);
+    const map = DG.createNew(data, name, placeId);
+    map.generado = batch;
+    App.engine.fixedMap = map;
+    try { await App.engine.execute(proc, Object.assign({}, fields || {}, { terreno: terrain })); }
     catch (e) { console.warn("No se pudo dibujar la entrada de la mazmorra:", e); }
-    finally { App.engine.fixedMap = null; st.actual = antes.actual; st.visto = antes.visto; MZ.absorb(App.marcaMapa, marcaAntes, datos); }
+    finally { App.engine.fixedMap = null; st.actual = before.actual; st.visto = before.visto; DG.absorb(App.marcaMapa, markBefore, data); }
   }
 
-  // El mapa crece (pedido del jugador: seguir explorando al llegar al límite): al moverte a una casilla cuyas vecinas
-  // quedan fuera del mapa generado, se generan esas vecinas con la misma configuración. El terreno sigue al de las
-  // casillas de al lado (3 de cada 4 veces) o sale al azar entre los terrenos elegidos; el mar, según `generador.mar.sigue`.
-  // Devuelve cuántas se anotaron.
-  async function extenderMapa(lista, k) {
-    const def = App.content.estado.listas[lista], g = def.mapa.generador, cfg = configMapa(lista);
+  // The map grows (requested by the player: to go on exploring on reaching the limit): when you move to a hex whose neighbors
+  // are outside the generated map, those neighbors are generated with the same configuration. The terrain follows that of the
+  // hexes next to it (3 out of 4 times) or comes up at random among the chosen terrains; the sea, according to `generador.mar.sigue`.
+  // Returns how many were written down.
+  async function extendMap(list, k) {
+    const def = App.content.estado.listas[list], g = def.mapa.generador, cfg = mapConfig(list);
     if (!g || !cfg.tam) return 0;
-    const { celdas } = celdasMapa(lista);
+    const { celdas: cells } = mapCells(list);
     const ids = ((def.campos[g.campo_terreno] || {}).valores || []).map((v) => v.id).filter(Boolean);
-    const terrenoDeCelda = (cel) => String(((cel.items[0] || {}).campos || {})[g.campo_terreno] || "");
-    const esMar = (cel) => !!g.mar && String(((cel.items[0] || {}).campos || {})[g.campo_principal] || "") === (g.mar.tipo || "");
-    // Mapas generados antes de que se guardara la configuración: terrenos los que ya hay; lo principal y pocos rasgos.
-    // El mar no se cuenta: sale por su cuenta (copiando una vecina de mar), no como terreno de tierra al azar.
-    // La costa tampoco: sale sola en la tierra pegada al mar, nunca como región ni copiada tierra adentro.
-    const costa = g.mar && g.mar.costa ? g.mar.costa : null, deTierra = (t) => t !== terrenoMar(def) && t !== costa;
-    const vistos = [...new Set([...celdas.values()].map(terrenoDeCelda).filter((t) => ids.includes(t) && deTierra(t)))];
-    const o = Object.assign({ nivel: "principal", frecuencia: 0.25, estado: "", terrenos: vistos.length ? vistos : ids }, cfg.generacion || {});
+    const cellTerrain = (cel) => String(((cel.items[0] || {}).campos || {})[g.campo_terreno] || "");
+    const isSea = (cel) => !!g.mar && String(((cel.items[0] || {}).campos || {})[g.campo_principal] || "") === (g.mar.tipo || "");
+    // Maps generated before the configuration was saved: as terrains those there already are; the main things and few features.
+    // The sea is not counted: it comes up on its own (copying a neighboring sea hex), not as a random land terrain.
+    // Neither is the coast: it comes up on its own on the land right next to the sea, never as a region nor copied inland.
+    const coast = g.mar && g.mar.costa ? g.mar.costa : null, ofLand = (t) => t !== seaTerrain(def) && t !== coast;
+    const seenSoFar = [...new Set([...cells.values()].map(cellTerrain).filter((t) => ids.includes(t) && ofLand(t)))];
+    const o = Object.assign({ nivel: "principal", frecuencia: 0.25, estado: "", terrenos: seenSoFar.length ? seenSoFar : ids }, cfg.generacion || {});
     if (!o.terrenos || !o.terrenos.length) o.terrenos = ids;
-    o.terrenos = o.terrenos.filter(deTierra);
-    if (!o.terrenos.length) o.terrenos = ids.filter(deTierra);
-    // Con «solo lo notable», lo que generó el generador (`area`) no se toca: ahí las casillas vacías son a propósito, y
-    // afuera cada casilla se tira una sola vez (`extendidas`), aunque no haya salido nada.
+    o.terrenos = o.terrenos.filter(ofLand);
+    if (!o.terrenos.length) o.terrenos = ids.filter(ofLand);
+    // With «only what is notable», what the generator generated (`area`) is not touched: there the empty hexes are on purpose, and
+    // outside it each hex is rolled only once (`extendidas`), even if nothing came up.
     const gen = cfg.generacion = Object.assign({}, cfg.generacion);
-    // Mazmorras y asentamientos: si el mapa no guardó cuántos (mapas viejos) o guardó un valor que el paquete ya no ofrece
-    // (cambió sus opciones), se usa la opción por defecto del paquete, y queda guardada.
-    for (const [clave, grupo] of [["mazmorras", g.mazmorras], ["asentamientos", g.asentamiento]]) {
-      const ops = (grupo && Array.isArray(grupo.opciones) && grupo.opciones) || [], def0 = ops.find((x) => x.defecto);
-      if (def0 && !ops.some((x) => x.prob === o[clave])) o[clave] = gen[clave] = def0.prob;
-      else if (!ops.length && typeof o[clave] !== "number" && clave === "mazmorras") o[clave] = 0;
+    // Dungeons and settlements: if the map did not save how many (old maps) or saved a value the pack no longer offers
+    // (it changed its options), the pack's default option is used, and it is saved.
+    for (const [key, group] of [["mazmorras", g.mazmorras], ["asentamientos", g.asentamiento]]) {
+      const ops = (group && Array.isArray(group.opciones) && group.opciones) || [], def0 = ops.find((x) => x.defecto);
+      if (def0 && !ops.some((x) => x.prob === o[key])) o[key] = gen[key] = def0.prob;
+      else if (!ops.length && typeof o[key] !== "number" && key === "mazmorras") o[key] = 0;
     }
     if (!gen.area) gen.area = Object.assign({}, cfg.tam);
-    const hechas = new Set(gen.extendidas || []);
-    const t = cfg.tam, a = gen.area, dentro = (c, f) => c >= a.c0 && c < a.c0 + a.cols && f >= a.f0 && f < a.f0 + a.filas;
+    const done = new Set(gen.extendidas || []);
+    const t = cfg.tam, a = gen.area, inner = (c, f) => c >= a.c0 && c < a.c0 + a.cols && f >= a.f0 && f < a.f0 + a.filas;
     const [c, f] = k.split(",").map(Number);
-    // Salvo con «solo lo notable», el generador anota todas las casillas: una vacía es una que el jugador borró (ej. para
-    // volver a explorarla), y se vuelve a generar como si fuera nueva, también dentro de `area`.
-    const todoAnotado = o.nivel !== "notable";
-    const faltan = vecinasHex(c, f, cfg).concat([[c, f]]).filter(([vc, vf]) => Math.abs(vc) <= 99 && Math.abs(vf) <= 99 && !celdas.has(vc + "," + vf) &&
-      (todoAnotado || (!dentro(vc, vf) && !hechas.has(vc + "," + vf))));
-    if (!faltan.length) return 0;
-    let ancho = 2;
-    for (const cel of celdas.values()) ancho = Math.max(ancho, cel.ancho);
-    // Primero se agranda la grilla (también con «nada», que solo dibuja la grilla).
+    // Except with «only what is notable», the generator writes down all the hexes: an empty one is one the player deleted (e.g. to
+    // explore it again), and it is generated again as if it were new, also inside `area`.
+    const allNoted = o.nivel !== "notable";
+    const missingOnes = hexNeighbors(c, f, cfg).concat([[c, f]]).filter(([vc, vf]) => Math.abs(vc) <= 99 && Math.abs(vf) <= 99 && !cells.has(vc + "," + vf) &&
+      (allNoted || (!inner(vc, vf) && !done.has(vc + "," + vf))));
+    if (!missingOnes.length) return 0;
+    let width = 2;
+    for (const cel of cells.values()) width = Math.max(width, cel.ancho);
+    // First the grid is enlarged (also with «nothing», which only draws the grid).
     let c0 = t.c0, f0 = t.f0, c1 = t.c0 + t.cols - 1, f1 = t.f0 + t.filas - 1;
-    for (const [vc, vf] of faltan) { c0 = Math.min(c0, vc); f0 = Math.min(f0, vf); c1 = Math.max(c1, vc); f1 = Math.max(f1, vf); }
+    for (const [vc, vf] of missingOnes) { c0 = Math.min(c0, vc); f0 = Math.min(f0, vf); c1 = Math.max(c1, vc); f1 = Math.max(f1, vf); }
     cfg.tam = { c0, f0, cols: c1 - c0 + 1, filas: f1 - f0 + 1 };
     if (o.nivel === "nada") { App.game.change(); return 0; }
-    const lote = U.newId(), nuevos = [];
-    // Regiones: cuanto más grandes las elegidas, más seguido una casilla nueva copia el terreno de una de al lado.
-    const pCopia = { chicas: 2 / 3, medianas: 0.8, grandes: 0.9, mezcladas: 0 }[o.regiones];
-    const copiar = () => U.random(1000) / 1000 <= (pCopia === undefined ? 0.75 : pCopia);
-    const nuevas = new Map();
-    for (const [vc, vf] of faltan) {
-      hechas.add(vc + "," + vf);
-      const lado = vecinasHex(vc, vf, cfg).map(([a, b]) => celdas.get(a + "," + b)).filter(Boolean);
-      // Mar: con `generador.mar.sigue` (ej. 0.9), una casilla con todas sus vecinas de mar sigue siendo mar con esa chance;
-      // con algunas, en proporción (la mitad de vecinas de mar, la mitad de chance). Sin `sigue`, copia una vecina de mar
-      // y la mitad de las veces aparece costa.
-      const sigue = g.mar && typeof g.mar.sigue === "number" ? g.mar.sigue : null, nMar = lado.filter(esMar).length;
-      let mar = false;
-      if (sigue !== null) mar = nMar > 0 && U.random(1000) / 1000 <= sigue * nMar / lado.length;
-      else if (g.mar && lado.length && copiar()) mar = esMar(lado[U.random(lado.length) - 1]) && (!costa || U.random(2) === 1);
-      // El terreno copia el de una vecina de tierra (nunca la costa: esa depende de tener el mar al lado) o sale al azar.
-      const fuentes = lado.filter((cel) => !esMar(cel) && ids.includes(terrenoDeCelda(cel)) && deTierra(terrenoDeCelda(cel)));
-      const copia = fuentes.length && copiar() ? fuentes[U.random(fuentes.length) - 1] : null;
-      const h = { k: vc + "," + vf, c: vc, f: vf, mar, rio: 0, terreno: copia ? terrenoDeCelda(copia) : o.terrenos[U.random(o.terrenos.length) - 1] };
-      Object.assign(h, centroHex(vc, vf, cfg));
-      nuevas.set(h.k, h);
+    const batch = U.newId(), freshOnes = [];
+    // Regions: the larger the ones chosen, the more often a new hex copies the terrain of one next to it.
+    const copyPlan = { chicas: 2 / 3, medianas: 0.8, grandes: 0.9, mezcladas: 0 }[o.regiones];
+    const copyItem = () => U.random(1000) / 1000 <= (copyPlan === undefined ? 0.75 : copyPlan);
+    const newOnes = new Map();
+    for (const [vc, vf] of missingOnes) {
+      done.add(vc + "," + vf);
+      const side = hexNeighbors(vc, vf, cfg).map(([a, b]) => cells.get(a + "," + b)).filter(Boolean);
+      // Sea: with `generador.mar.sigue` (e.g. 0.9), a hex with all its neighbors sea goes on being sea with that chance;
+      // with some, in proportion (half the neighbors sea, half the chance). Without `sigue`, it copies a neighboring sea hex
+      // and half the time coast appears.
+      const goesOn = g.mar && typeof g.mar.sigue === "number" ? g.mar.sigue : null, nSea = side.filter(isSea).length;
+      let sea = false;
+      if (goesOn !== null) sea = nSea > 0 && U.random(1000) / 1000 <= goesOn * nSea / side.length;
+      else if (g.mar && side.length && copyItem()) sea = isSea(side[U.random(side.length) - 1]) && (!coast || U.random(2) === 1);
+      // The terrain copies that of a neighboring land hex (never the coast: that depends on having the sea next to it) or comes up at random.
+      const sources = side.filter((cel) => !isSea(cel) && ids.includes(cellTerrain(cel)) && ofLand(cellTerrain(cel)));
+      const copy = sources.length && copyItem() ? sources[U.random(sources.length) - 1] : null;
+      const h = { k: vc + "," + vf, c: vc, f: vf, mar: sea, rio: 0, terreno: copy ? cellTerrain(copy) : o.terrenos[U.random(o.terrenos.length) - 1] };
+      Object.assign(h, hexCenter(vc, vf, cfg));
+      newOnes.set(h.k, h);
     }
-    // La tierra pegada al mar (el que ya estaba o el que acaba de salir) es costa.
-    if (costa) {
-      for (const h of nuevas.values()) {
+    // The land right next to the sea (the one already there or the one that just came up) is coast.
+    if (coast) {
+      for (const h of newOnes.values()) {
         if (h.mar) continue;
-        const alMar = vecinasHex(h.c, h.f, cfg).some(([a, b]) => { const kv = a + "," + b, n = nuevas.get(kv); return n ? n.mar : celdas.has(kv) && esMar(celdas.get(kv)); });
-        if (alMar) h.terreno = costa;
+        const toSea = hexNeighbors(h.c, h.f, cfg).some(([a, b]) => { const kv = a + "," + b, n = newOnes.get(kv); return n ? n.mar : cells.has(kv) && isSea(cells.get(kv)); });
+        if (toSea) h.terreno = coast;
       }
     }
-    const rios = g.rio && o.nivel !== "terreno" ? await extenderRios(lista, def, o, gen, cfg, celdas, nuevas, esMar) : [];
-    for (const h of nuevas.values()) {
-      const r = await nuevaCasilla(def, o, h, ancho, lote, rios, lista);
-      if (r.item) nuevos.push(r.item);
-      if (r.dentro) nuevos.push(...r.dentro);
+    const rivers = g.rio && o.nivel !== "terreno" ? await extendRivers(list, def, o, gen, cfg, cells, newOnes, isSea) : [];
+    for (const h of newOnes.values()) {
+      const r = await newHex(def, o, h, width, batch, rivers, list);
+      if (r.item) freshOnes.push(r.item);
+      if (r.dentro) freshOnes.push(...r.dentro);
     }
-    gen.extendidas = [...hechas];
-    if (nuevos.length) App.game.addMany(lista, nuevos);
+    gen.extendidas = [...done];
+    if (freshOnes.length) App.game.addMany(list, freshOnes);
     else App.game.change();
-    return nuevos.length;
+    return freshOnes.length;
   }
 
-  // Ríos cuando el mapa crece. Los abiertos (`generacion.riosAbiertos`: { n, punta, dx, dy }) avanzan por las casillas
-  // nuevas (`nuevas`: clave → { k, c, f, x, y, terreno, mar, rio }) siguiendo su dirección; en las de terreno alto pueden
-  // nacer ríos nuevos con la frecuencia elegida (`generacion.rios`, por casilla), que van hacia el mar conocido más cercano
-  // o, si no hay, alejándose del centro del mapa. Un río termina al tocar el mar o al unirse a otro; si no tiene casillas
-  // nuevas hacia adelante, queda abierto para la próxima vez. Marca `h.rio` y devuelve los ríos para `nuevaCasilla`.
-  async function extenderRios(lista, def, o, gen, cfg, celdas, nuevas, esMar) {
+  // Rivers when the map grows. The open ones (`generacion.riosAbiertos`: { n, punta, dx, dy }) advance through the new
+  // hexes (`newOnes`: key → { k, c, f, x, y, terreno, mar, rio }) following their direction; in those of high terrain new
+  // rivers can be born with the chosen frequency (`generacion.rios`, per hex), which go toward the nearest known sea
+  // or, if there is none, away from the center of the map. A river ends when it touches the sea or joins another one; if it has no new
+  // hexes ahead, it is left open for the next time. It marks `h.rio` and returns the rivers for `newHex`.
+  async function extendRivers(list, def, o, gen, cfg, cells, newOnes, isSea) {
     const g = def.mapa.generador;
-    const abiertos = (gen.riosAbiertos || []).map((r) => Object.assign({}, r));
-    const usados = new Map();
-    const usar = (n, origen, detalle) => { if (!usados.has(n)) usados.set(n, { n, camino: [origen || null], detalle: detalle || "" }); };
-    const esAgua = (key) => { const h = nuevas.get(key); if (h) return h.mar; const cel = celdas.get(key); return !!(cel && esMar(cel)); };
-    const avanzar = (rio) => {
-      for (let paso = 0; paso < 200 && !rio.fin; paso++) {
-        const [pc, pf] = rio.punta.split(",").map(Number);
-        const vec = vecinasHex(pc, pf, cfg).map(([a, b]) => a + "," + b);
-        if (vec.some(esAgua)) { rio.fin = true; return; }   // llegó al mar
-        const p = centroHex(pc, pf, cfg), avance = (h) => (h.x - p.x) * rio.dx + (h.y - p.y) * rio.dy;
-        const adelante = vec.map((key) => nuevas.get(key)).filter((h) => h && avance(h) > 0);
-        if (adelante.some((h) => h.rio && h.rio !== rio.n)) { rio.fin = true; return; }   // se une a otro río
-        const libres = adelante.filter((h) => !h.rio).sort((a, b) => avance(b) - avance(a));
-        if (!libres.length) return;   // sigue abierto: crece cuando explores por ahí
+    const openItems = (gen.riosAbiertos || []).map((r) => Object.assign({}, r));
+    const usedSoFar = new Map();
+    const use = (n, origin, detail) => { if (!usedSoFar.has(n)) usedSoFar.set(n, { n, camino: [origin || null], detalle: detail || "" }); };
+    const isWater = (key) => { const h = newOnes.get(key); if (h) return h.mar; const cel = cells.get(key); return !!(cel && isSea(cel)); };
+    const advance = (river) => {
+      for (let step = 0; step < 200 && !river.fin; step++) {
+        const [pc, pf] = river.punta.split(",").map(Number);
+        const neighb = hexNeighbors(pc, pf, cfg).map(([a, b]) => a + "," + b);
+        if (neighb.some(isWater)) { river.fin = true; return; }   // it reached the sea
+        const p = hexCenter(pc, pf, cfg), progress = (h) => (h.x - p.x) * river.dx + (h.y - p.y) * river.dy;
+        const ahead = neighb.map((key) => newOnes.get(key)).filter((h) => h && progress(h) > 0);
+        if (ahead.some((h) => h.rio && h.rio !== river.n)) { river.fin = true; return; }   // it joins another river
+        const freeOnes = ahead.filter((h) => !h.rio).sort((a, b) => progress(b) - progress(a));
+        if (!freeOnes.length) return;   // still open: it grows when you explore that way
         const t = U.random(10);
-        const sig = libres[t <= 6 ? 0 : t <= 9 ? Math.min(1, libres.length - 1) : Math.min(2, libres.length - 1)];
-        sig.rio = rio.n; rio.punta = sig.k; usar(rio.n);
+        const nextHex = freeOnes[t <= 6 ? 0 : t <= 9 ? Math.min(1, freeOnes.length - 1) : Math.min(2, freeOnes.length - 1)];
+        nextHex.rio = river.n; river.punta = nextHex.k; use(river.n);
       }
     };
-    for (const rio of abiertos) avanzar(rio);
+    for (const river of openItems) advance(river);
     if (o.rios > 0) {
-      const nac = g.rio.nacimiento || [];
-      const altos = (o.terrenos || []).filter((t) => nac.includes(t)).length;
-      // La frecuencia es por casilla del mapa; como solo nacen en terreno alto, en esas casillas es proporcionalmente mayor.
-      const p = Math.min(1, o.rios / (altos ? altos / o.terrenos.length : 1));
-      const mares = [...celdas.keys()].filter((key) => esMar(celdas.get(key))).map((key) => { const [a, b] = key.split(",").map(Number); return centroHex(a, b, cfg); })
-        .concat([...nuevas.values()].filter((h) => h.mar));
-      const a = gen.area || cfg.tam, e1 = centroHex(a.c0, a.f0, cfg), e2 = centroHex(a.c0 + a.cols - 1, a.f0 + a.filas - 1, cfg);
-      const centro = { x: (e1.x + e2.x) / 2, y: (e1.y + e2.y) / 2 };
-      let prox = gen.proximoRio;
-      if (!prox) {   // mapas viejos: el siguiente número después de los ríos que ya tienen nombre
+      const birth = g.rio.nacimiento || [];
+      const heights = (o.terrenos || []).filter((t) => birth.includes(t)).length;
+      // The frequency is per hex of the map; as they are only born in high terrain, in those hexes it is proportionally higher.
+      const p = Math.min(1, o.rios / (heights ? heights / o.terrenos.length : 1));
+      const seas = [...cells.keys()].filter((key) => isSea(cells.get(key))).map((key) => { const [a, b] = key.split(",").map(Number); return hexCenter(a, b, cfg); })
+        .concat([...newOnes.values()].filter((h) => h.mar));
+      const a = gen.area || cfg.tam, e1 = hexCenter(a.c0, a.f0, cfg), e2 = hexCenter(a.c0 + a.cols - 1, a.f0 + a.filas - 1, cfg);
+      const center = { x: (e1.x + e2.x) / 2, y: (e1.y + e2.y) / 2 };
+      let nextUp = gen.proximoRio;
+      if (!nextUp) {   // old maps: the next number after the rivers that already have a name
         const re = new RegExp("^" + (g.rio.texto || T("app.river")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " (\\d+)$");
-        prox = 1 + App.game.list(lista).reduce((m, x) => { const r = re.exec(x.nombre || ""); return r ? Math.max(m, Number(r[1])) : m; }, 0);
+        nextUp = 1 + App.game.list(list).reduce((m, x) => { const r = re.exec(x.nombre || ""); return r ? Math.max(m, Number(r[1])) : m; }, 0);
       }
-      for (const h of nuevas.values()) {
-        if (h.mar || h.rio || (altos && !nac.includes(h.terreno)) || U.random(1000) / 1000 > p) continue;
-        const mar = mares.length ? mares.reduce((m, x) => (Math.hypot(x.x - h.x, x.y - h.y) < Math.hypot(m.x - h.x, m.y - h.y) ? x : m)) : null;
-        let dx = mar ? mar.x - h.x : h.x - centro.x, dy = mar ? mar.y - h.y : h.y - centro.y;
+      for (const h of newOnes.values()) {
+        if (h.mar || h.rio || (heights && !birth.includes(h.terreno)) || U.random(1000) / 1000 > p) continue;
+        const sea = seas.length ? seas.reduce((m, x) => (Math.hypot(x.x - h.x, x.y - h.y) < Math.hypot(m.x - h.x, m.y - h.y) ? x : m)) : null;
+        let dx = sea ? sea.x - h.x : h.x - center.x, dy = sea ? sea.y - h.y : h.y - center.y;
         if (!dx && !dy) { const ang = (U.random(360) * Math.PI) / 180; dx = Math.cos(ang); dy = Math.sin(ang); }
-        const d = Math.hypot(dx, dy), n = prox++;
+        const d = Math.hypot(dx, dy), n = nextUp++;
         h.rio = n;
-        usar(n, h, g.rio.procedimiento && o.nivel === "completo" ? detalleDe(await App.engine.execute(g.rio.procedimiento, { nivel: o.nivel })) : "");
-        const rio = { n, punta: h.k, dx: dx / d, dy: dy / d };
-        abiertos.push(rio);
-        avanzar(rio);
+        use(n, h, g.rio.procedimiento && o.nivel === "completo" ? detailOf(await App.engine.execute(g.rio.procedimiento, { nivel: o.nivel })) : "");
+        const river = { n, punta: h.k, dx: dx / d, dy: dy / d };
+        openItems.push(river);
+        advance(river);
       }
-      gen.proximoRio = prox;
+      gen.proximoRio = nextUp;
     }
-    gen.riosAbiertos = abiertos.filter((r) => !r.fin).map(({ n, punta, dx, dy }) => ({ n, punta, dx, dy }));
-    return [...usados.values()];
+    gen.riosAbiertos = openItems.filter((r) => !r.fin).map(({ n, punta: tip, dx, dy }) => ({ n, punta: tip, dx, dy }));
+    return [...usedSoFar.values()];
   }
 
-  // Te ubica en una casilla del mapa (📍): el mapa crece si llegaste al borde, la casilla queda conocida y sus vecinas
-  // reveladas (según `mapa.descubrir`), y lo que hay en ella pasa a ser dónde estás y «el último mencionado».
-  // `k` = "columna,fila". Devuelve cuántas casillas nuevas se generaron.
-  async function moverseA(lista, k) {
-    const def = App.content.estado.listas[lista];
-    const nuevas = await extenderMapa(lista, k);
-    const cfg = configMapa(lista);   // después de extender: configMapa arma el objeto de nuevo en cada llamada
+  // Places you in a hex of the map (📍): the map grows if you reached the edge, the hex becomes known and its neighbors
+  // revealed (according to `mapa.descubrir`), and what is in it becomes where you are and «the last one mentioned».
+  // `k` = "column,row". Returns how many new hexes were generated.
+  async function moveTo(list, k) {
+    const def = App.content.estado.listas[list];
+    const newOnes = await extendMap(list, k);
+    const cfg = mapConfig(list);   // after extending: mapConfig builds the object again on each call
     cfg.aqui = k;
-    const { celdas } = celdasMapa(lista), celda = celdas.get(k);
+    const { celdas: cells } = mapCells(list), cell = cells.get(k);
     const desc = def.mapa.descubrir;
     if (desc) {
-      subirVisto(cfg, k, desc.al_llegar || "todo");
+      raiseSeen(cfg, k, desc.al_llegar || "todo");
       const [mc, mf] = k.split(",").map(Number);
-      if (desc.vecinas) for (const [vc, vf] of vecinasHex(mc, mf, cfg)) if (celdas.has(vc + "," + vf)) subirVisto(cfg, vc + "," + vf, desc.vecinas);
+      if (desc.vecinas) for (const [vc, vf] of hexNeighbors(mc, mf, cfg)) if (cells.has(vc + "," + vf)) raiseSeen(cfg, vc + "," + vf, desc.vecinas);
     }
-    cfg.aquiId = celda ? celda.items[0].id : null;
-    if (celda) {
-      // El lugar de llegada pasa a ser «el último mencionado» (así «Exploro» usa su terreno) y, si el paquete lo pide, queda al menos como visitado.
-      // Si otra casilla se llama igual (ej. varias «Asentamiento» sin nombre), se menciona por su código para no confundirlas.
-      App.game.mention(lista, App.game.uniqueName(lista, celda.items[0]), celda.items[0].id);
-      const ck = def.mapa.color_por, llegar = def.mapa.al_llegar, vs = ((def.campos[ck] || {}).valores || []).map((v) => v.id);
-      for (const it of celda.items) {
-        if (ck && llegar && vs.indexOf(String((it.campos || {})[ck] || "")) < vs.indexOf(llegar)) it.campos = Object.assign({}, it.campos, { [ck]: llegar });
+    cfg.aquiId = cell ? cell.items[0].id : null;
+    if (cell) {
+      // The place of arrival becomes «the last one mentioned» (so «I explore» uses its terrain) and, if the pack asks for it, it is left at least as visited.
+      // If another hex has the same name (e.g. several unnamed «Settlement»), it is mentioned by its code so as not to confuse them.
+      App.game.mention(list, App.game.uniqueName(list, cell.items[0]), cell.items[0].id);
+      const ck = def.mapa.color_por, arrive = def.mapa.al_llegar, vs = ((def.campos[ck] || {}).valores || []).map((v) => v.id);
+      for (const it of cell.items) {
+        if (ck && arrive && vs.indexOf(String((it.campos || {})[ck] || "")) < vs.indexOf(arrive)) it.campos = Object.assign({}, it.campos, { [ck]: arrive });
       }
     }
     App.game.change();
-    return nuevas;
+    return newOnes;
   }
 
-  // Cambiar a mano el terreno o el rasgo principal de una casilla (ficha o panel). Mientras la casilla sea solo terreno,
-  // los dos van juntos y el nombre los sigue si era el de por defecto («Pantano», «Ártico»…):
-  //  · rasgo cambiado: si el rasgo nuevo es un terreno, el terreno pasa a ese; el nombre, al del rasgo nuevo.
-  //  · terreno cambiado: si el rasgo era ese terreno (o no había), el rasgo pasa al nuevo; el nombre, al del terreno nuevo.
-  // Una casilla con otro rasgo (un río que la cruza) conserva su terreno. Si se cambiaron los dos a la vez, mandan los dos.
-  // Devuelve { nombre, campos }.
-  function seguirTerreno(lista, el, antes, campos, nombre) {
-    const def = App.content.estado.listas[lista], g = def && def.mapa && def.mapa.generador;
-    if (!g || !g.campo_terreno || !g.campo_principal || !el) return { nombre, campos };
+  // Changing by hand the terrain or the main feature of a hex (sheet or panel). As long as the hex is only terrain,
+  // the two go together and the name follows them if it was the default one («Swamp», «Arctic»…):
+  //  · feature changed: if the new feature is a terrain, the terrain becomes that one; the name, that of the new feature.
+  //  · terrain changed: if the feature was that terrain (or there was none), the feature becomes the new one; the name, that of the new terrain.
+  // A hex with another feature (a river that crosses it) keeps its terrain. If both were changed at once, both rule.
+  // Returns { nombre, campos }.
+  function followTerrain(list, el, before, fields, name) {
+    const def = App.content.estado.listas[list], g = def && def.mapa && def.mapa.generador;
+    if (!g || !g.campo_terreno || !g.campo_principal || !el) return { nombre: name, campos: fields };
     const ct = g.campo_terreno, cp = g.campo_principal;
-    const t0 = String(antes[ct] || ""), t1 = String(campos[ct] || ""), p0 = String(antes[cp] || ""), p1 = String(campos[cp] || "");
-    const valores = (k) => ((def.campos[k] || {}).valores || []);
-    const texto = (k, id) => (valores(k).find((v) => v.id === id) || { texto: id }).texto;
-    const esTerreno = (id) => !!id && valores(ct).some((v) => v.id === id);
-    const nombrePorDefecto = [t0 && texto(ct, t0), p0 && texto(cp, p0)].filter(Boolean).map((x) => U.normalizeText(x)).includes(U.normalizeText(nombre));
-    campos = Object.assign({}, campos);
+    const t0 = String(before[ct] || ""), t1 = String(fields[ct] || ""), p0 = String(before[cp] || ""), p1 = String(fields[cp] || "");
+    const values = (k) => ((def.campos[k] || {}).valores || []);
+    const text = (k, id) => (values(k).find((v) => v.id === id) || { texto: id }).texto;
+    const isTerrain = (id) => !!id && values(ct).some((v) => v.id === id);
+    const defaultName = [t0 && text(ct, t0), p0 && text(cp, p0)].filter(Boolean).map((x) => U.normalizeText(x)).includes(U.normalizeText(name));
+    fields = Object.assign({}, fields);
     if (p1 !== p0 && p1) {
-      if (t1 === t0 && esTerreno(p1)) campos[ct] = p1;
-      if (nombrePorDefecto) nombre = texto(cp, p1);
+      if (t1 === t0 && isTerrain(p1)) fields[ct] = p1;
+      if (defaultName) name = text(cp, p1);
     } else if (t1 !== t0 && t1) {
-      if (!p0 || p0 === t0) campos[cp] = t1;
-      if (nombrePorDefecto && (!p0 || p0 === t0)) nombre = texto(ct, t1);
+      if (!p0 || p0 === t0) fields[cp] = t1;
+      if (defaultName && (!p0 || p0 === t0)) name = text(ct, t1);
     }
-    return { nombre, campos };
+    return { nombre: name, campos: fields };
   }
 
-  // El paso «ubicar» de un procedimiento (ej. «Entrar en la casilla #0304»): te mueve a la casilla de ese elemento.
-  // Un elemento sin código (una posada) te ubica en la casilla donde está («dentro de»).
-  async function locateFromEngine(lista, el) {
-    const def = App.content.estado.listas[lista];
+  // The «ubicar» step of a procedure (e.g. «Enter the hex #0304»): it moves you to the hex of that item.
+  // An item without a code (an inn) places you in the hex where it is («inside of»).
+  async function locateFromEngine(list, el) {
+    const def = App.content.estado.listas[list];
     if (!def || !def.mapa) return;
-    const padre = parentField(lista);
+    const parentItem = parentField(list);
     let x = el;
-    const vistos = new Set();
-    while (x && !vistos.has(x.id)) {
-      const cod = leerCodigo((x.campos || {})[def.mapa.campo]);
-      if (cod) {
-        const k = cod.col + "," + cod.row;
-        if (configMapa(lista).aqui !== k) await moverseA(lista, k);
+    const seenSoFar = new Set();
+    while (x && !seenSoFar.has(x.id)) {
+      const code = readCode((x.campos || {})[def.mapa.campo]);
+      if (code) {
+        const k = code.col + "," + code.row;
+        if (mapConfig(list).aqui !== k) await moveTo(list, k);
         return;
       }
-      vistos.add(x.id);
-      const id = padre ? (x.campos || {})[padre] : null;
-      x = id ? App.game.list(lista).find((e) => e.id === id) : null;
+      seenSoFar.add(x.id);
+      const id = parentItem ? (x.campos || {})[parentItem] : null;
+      x = id ? App.game.list(list).find((e) => e.id === id) : null;
     }
   }
 
-  // Tamaño de un asentamiento a partir de su descripción (patrones `asentamiento.tamanos` del paquete; si no encaja, el `defecto`).
-  function tamanoAsentamiento(g, texto) {
+  // Size of a settlement from its description (patterns `asentamiento.tamanos` of the pack; if none fits, the `defecto`).
+  function settlementSize(g, text) {
     const a = g.asentamiento;
     if (!a) return null;
-    const n = U.normalizeText(texto);
+    const n = U.normalizeText(text);
     for (const t of a.tamanos || []) {
-      try { if (new RegExp(t.patron).test(n)) return t.tamano; } catch (e) { /* patrón mal escrito: se ignora */ }
+      try { if (new RegExp(t.patron).test(n)) return t.tamano; } catch (e) { /* badly written pattern: it is ignored */ }
     }
     return a.defecto || null;
   }
 
-  // Las seis casillas vecinas de (c, f) según cómo está dibujado el mapa.
-  function vecinasHex(c, f, cfg) {
-    const baja = (n) => bajaHex(n, cfg);
+  // The six hexes neighboring (c, f) according to how the map is drawn.
+  function hexNeighbors(c, f, cfg) {
+    const lowered = (n) => lowerHex(n, cfg);
     if (cfg.orientacion === "punta") {
-      const lados = baja(f) ? [[c, f - 1], [c + 1, f - 1], [c, f + 1], [c + 1, f + 1]] : [[c - 1, f - 1], [c, f - 1], [c - 1, f + 1], [c, f + 1]];
-      return lados.concat([[c - 1, f], [c + 1, f]]);
+      const sides = lowered(f) ? [[c, f - 1], [c + 1, f - 1], [c, f + 1], [c + 1, f + 1]] : [[c - 1, f - 1], [c, f - 1], [c - 1, f + 1], [c, f + 1]];
+      return sides.concat([[c - 1, f], [c + 1, f]]);
     }
-    const lados = baja(c) ? [[c - 1, f], [c - 1, f + 1], [c + 1, f], [c + 1, f + 1]] : [[c - 1, f - 1], [c - 1, f], [c + 1, f - 1], [c + 1, f]];
-    return lados.concat([[c, f - 1], [c, f + 1]]);
+    const sides = lowered(c) ? [[c - 1, f], [c - 1, f + 1], [c + 1, f], [c + 1, f + 1]] : [[c - 1, f - 1], [c - 1, f], [c + 1, f - 1], [c + 1, f]];
+    return sides.concat([[c, f - 1], [c, f + 1]]);
   }
 
-  // «Completar esta casilla»: en una casilla vacía tira su rasgo; en una con terreno corriente, también; en una que ya tiene un
-  // rasgo (asentamiento, río…) tira el detalle de ese rasgo. Los asentamientos quedan con su tamaño. Devuelve un mensaje.
-  async function completarCasilla(lista, k, itemId, terrenoElegido) {
-    const def = App.content.estado.listas[lista], g = def.mapa.generador;
-    const celda = celdasMapa(lista).celdas.get(k);
-    const it = celda ? celda.items.find((x) => x.id === itemId) || celda.items[0] : null;
-    const campos = Object.assign({}, it ? it.campos : {});
-    const terreno = terrenoElegido || campos[g.campo_terreno];
-    if (!terreno) return T("app.first_choose_the_terrain_of_the_hex");
-    const valoresTerreno = (def.campos[g.campo_terreno] || {}).valores || [];
-    const textoTerreno = (id) => (valoresTerreno.find((v) => v.id === id) || { texto: id }).texto;
-    campos[g.campo_terreno] = terreno;
-    let principal = (g.campo_principal && campos[g.campo_principal]) || terreno;
-    let titulo = it ? it.nombre : textoTerreno(terreno), notas = it ? it.notas || "" : "", msg = "";
-    if (principal === terreno && terreno === terrenoMar(def)) {
-      // Mar: como en el generador, no se tira rasgo (la tabla de rasgos es de tierra); queda anotada como mar.
-      if (!it) titulo = g.mar.texto || titulo;
-      msg = T("app.at_sea_no_feature_is_rolled_it", { terrainText: textoTerreno(terreno).toLowerCase() });
-    } else if (principal === terreno) {
-      const r = await App.engine.execute(g.procedimiento, { terreno, nivel: "completo" });
+  // «Complete this hex»: in an empty hex it rolls its feature; in one with ordinary terrain, too; in one that already has a
+  // feature (settlement, river…) it rolls the detail of that feature. Settlements are left with their size. Returns a message.
+  async function completeHex(list, k, itemId, chosenTerrain) {
+    const def = App.content.estado.listas[list], g = def.mapa.generador;
+    const cell = mapCells(list).celdas.get(k);
+    const it = cell ? cell.items.find((x) => x.id === itemId) || cell.items[0] : null;
+    const fields = Object.assign({}, it ? it.campos : {});
+    const terrain = chosenTerrain || fields[g.campo_terreno];
+    if (!terrain) return T("app.first_choose_the_terrain_of_the_hex");
+    const terrainValues = (def.campos[g.campo_terreno] || {}).valores || [];
+    const terrainText = (id) => (terrainValues.find((v) => v.id === id) || { texto: id }).texto;
+    fields[g.campo_terreno] = terrain;
+    let main = (g.campo_principal && fields[g.campo_principal]) || terrain;
+    let title = it ? it.nombre : terrainText(terrain), noteList = it ? it.notas || "" : "", msg = "";
+    if (main === terrain && terrain === seaTerrain(def)) {
+      // Sea: as in the generator, no feature is rolled (the table of features is for land); it is written down as sea.
+      if (!it) title = g.mar.texto || title;
+      msg = T("app.at_sea_no_feature_is_rolled_it", { terrainText: terrainText(terrain).toLowerCase() });
+    } else if (main === terrain) {
+      const r = await App.engine.execute(g.procedimiento, { terreno: terrain, nivel: "completo" });
       const res = r.resultado || {};
       if (res.notable) {
-        titulo = res.titulo || titulo;
-        principal = rasgoPrincipal(g, titulo) || terreno;
-        notas = [notas, detalleDe(r)].filter(Boolean).join(" · ");
-        msg = T("app.rolled", { title: titulo });
-      } else msg = T("app.nothing_notable_came_up_in_this_hex", { terrainText: textoTerreno(terreno).toLowerCase() });
+        title = res.titulo || title;
+        main = mainFeature(g, title) || terrain;
+        noteList = [noteList, detailOf(r)].filter(Boolean).join(" · ");
+        msg = T("app.rolled", { title: title });
+      } else msg = T("app.nothing_notable_came_up_in_this_hex", { terrainText: terrainText(terrain).toLowerCase() });
     } else if (g.detalle) {
-      const d = detalleDe(await App.engine.execute(g.detalle, { terreno, tipo: principal }));
-      if (d) { notas = [notas, d].filter(Boolean).join(" · "); msg = T("app.the_details_of_were_rolled", { title: titulo }); }
-      else msg = T("app.has_no_detail_tables", { title: titulo });
+      const d = detailOf(await App.engine.execute(g.detalle, { terreno: terrain, tipo: main }));
+      if (d) { noteList = [noteList, d].filter(Boolean).join(" · "); msg = T("app.the_details_of_were_rolled", { title: title }); }
+      else msg = T("app.has_no_detail_tables", { title: title });
     }
-    if (g.campo_principal) campos[g.campo_principal] = principal;
-    campos[g.campo_terreno] = featureTerrain(def, campos) || terreno;
+    if (g.campo_principal) fields[g.campo_principal] = main;
+    fields[g.campo_terreno] = featureTerrain(def, fields) || terrain;
     const a = g.asentamiento;
-    if (a && principal === a.tipo && (!campos[a.campo_tamano] || campos[a.campo_tamano] === a.defecto)) campos[a.campo_tamano] = tamanoAsentamiento(g, titulo + " " + notas);
-    if (it) App.game.edit(lista, it.id, { nombre: titulo, notas, campos });
+    if (a && main === a.tipo && (!fields[a.campo_tamano] || fields[a.campo_tamano] === a.defecto)) fields[a.campo_tamano] = settlementSize(g, title + " " + noteList);
+    if (it) App.game.edit(list, it.id, { nombre: title, notas: noteList, campos: fields });
     else {
-      const [c, f] = k.split(",").map(Number), ancho = Number(($(".dlg-map") || { dataset: {} }).dataset.width) || 2;
-      campos[def.mapa.campo] = codigoCasilla(c, f, ancho);
-      App.game.add(lista, { nombre: titulo, notas, campos });
+      const [c, f] = k.split(",").map(Number), width = Number(($(".dlg-map") || { dataset: {} }).dataset.width) || 2;
+      fields[def.mapa.campo] = hexCode(c, f, width);
+      App.game.add(list, { nombre: title, notas: noteList, campos: fields });
     }
-    if (a && principal === a.tipo && campos[a.campo_tamano]) msg += " " + T("app.size_4", { x: (((def.campos[a.campo_tamano] || {}).valores || []).find((v) => v.id === campos[a.campo_tamano]) || { texto: campos[a.campo_tamano] }).texto.toLowerCase() });
+    if (a && main === a.tipo && fields[a.campo_tamano]) msg += " " + T("app.size_4", { x: (((def.campos[a.campo_tamano] || {}).valores || []).find((v) => v.id === fields[a.campo_tamano]) || { texto: fields[a.campo_tamano] }).texto.toLowerCase() });
     return msg;
   }
 
-  // A qué clase de rasgo corresponde un título (según los patrones `rasgos` del paquete; el primero que encaje).
-  function rasgoPrincipal(g, titulo) {
-    const n = U.normalizeText(titulo);
+  // Which kind of feature a title corresponds to (according to the pack's `rasgos` patterns; the first one that fits).
+  function mainFeature(g, title) {
+    const n = U.normalizeText(title);
     for (const r of g.rasgos || []) {
-      try { if (new RegExp(r.patron).test(n)) return r.tipo; } catch (e) { /* patrón mal escrito: se ignora */ }
+      try { if (new RegExp(r.patron).test(n)) return r.tipo; } catch (e) { /* badly written pattern: it is ignored */ }
     }
     return null;
   }
 
-  // Un solo terreno por casilla: si el rasgo principal es también uno de los terrenos (un pantano, unas colinas…), ese pasa a
-  // ser el terreno de la casilla. Devuelve ese terreno, o null si el rasgo no es un terreno (un río, un asentamiento…).
-  function featureTerrain(def, campos) {
+  // A single terrain per hex: if the main feature is also one of the terrains (a swamp, some hills…), that one
+  // becomes the terrain of the hex. Returns that terrain, or null if the feature is not a terrain (a river, a settlement…).
+  function featureTerrain(def, fields) {
     const g = def && def.mapa && def.mapa.generador;
     if (!g || !g.campo_terreno || !g.campo_principal) return null;
-    const p = (campos || {})[g.campo_principal];
+    const p = (fields || {})[g.campo_principal];
     return p && (((def.campos || {})[g.campo_terreno] || {}).valores || []).some((v) => v.id === p) ? p : null;
   }
 
-  // El terreno de las casillas de mar del generador: el `tipo` de `generador.mar`, si el paquete también lo tiene como
-  // valor del terreno (entonces el mar cuenta como terreno: tiempo de viaje, exploración…). Si no, null (sin terreno).
-  function terrenoMar(def) {
+  // The terrain of the generator's sea hexes: the `tipo` of `generador.mar`, if the pack also has it as a
+  // value of the terrain (then the sea counts as a terrain: travel time, exploration…). Otherwise, null (without a terrain).
+  function seaTerrain(def) {
     const g = def && def.mapa && def.mapa.generador, t = g && g.mar && g.mar.tipo;
     return t && (((def.campos || {})[g.campo_terreno] || {}).valores || []).some((v) => v.id === t) ? t : null;
   }
 
-  // Partidas anteriores a esa regla: el generador titulaba la casilla con el rasgo («Pantano») pero le dejaba el terreno de
-  // fondo («Pradera»). Al abrir la partida se corrigen esas casillas (solo las generadas cuyo título es ese rasgo).
+  // Games from before that rule: the generator titled the hex with the feature («Swamp») but left it the background
+  // terrain («Grassland»). When the game is opened those hexes are corrected (only the generated ones whose title is that feature).
   function alignMapTerrains() {
     let n = 0;
-    for (const [lista, def] of Object.entries(App.content.estado.listas || {})) {
+    for (const [list, def] of Object.entries(App.content.estado.listas || {})) {
       const g = def.mapa && def.mapa.generador;
-      if (!g || !g.campo_terreno || !App.game.datos.listas[lista]) continue;
-      n += reclasificarRasgosMapa(lista, def, g);
-      n += quitarCostaTierraAdentro(lista, def, g);
-      for (const it of App.game.list(lista)) {
+      if (!g || !g.campo_terreno || !App.game.datos.listas[list]) continue;
+      n += reclassifyMapFeatures(list, def, g);
+      n += removeInlandCoast(list, def, g);
+      for (const it of App.game.list(list)) {
         const t = it.generado && featureTerrain(def, it.campos);
-        if (t && it.campos[g.campo_terreno] !== t && rasgoPrincipal(g, it.nombre) === t) { it.campos[g.campo_terreno] = t; n++; }
-        // Casillas sin terreno cuyo rasgo sí es un terreno (ej. las de mar, de antes de que el mar fuera un terreno):
-        // toman ese terreno.
+        if (t && it.campos[g.campo_terreno] !== t && mainFeature(g, it.nombre) === t) { it.campos[g.campo_terreno] = t; n++; }
+        // Hexes without a terrain whose feature is a terrain (e.g. the sea ones, from before the sea was a terrain):
+        // they take that terrain.
         const tv = !String((it.campos || {})[g.campo_terreno] || "") && featureTerrain(def, it.campos);
         if (tv) { it.campos[g.campo_terreno] = tv; n++; }
       }
@@ -6727,224 +6727,224 @@ window.Narrador = Narrador;
     return n;
   }
 
-  // Cuando el paquete cambia sus patrones `rasgos` (ej. «Bosquecillo» antes se guardaba como el terreno Bosque y ahora es un
-  // rasgo propio), las casillas generadas con el patrón viejo se reclasifican una sola vez por versión de los patrones
-  // (la firma queda en el mapa de la partida, así un cambio hecho a mano después no se vuelve a pisar). Solo se tocan las
-  // casillas generadas que eran «solo terreno» (rasgo = terreno) y cuyo título ahora da otro rasgo. Si el rasgo nuevo no es
-  // un terreno, el terreno de fondo se perdió con la regla vieja: queda el que estaba si alguna vecina lo comparte; si no,
-  // pasa al que más se repite entre las 6 vecinas (si ninguna tiene, queda el que estaba). Devuelve cuántas casillas cambió.
-  function reclasificarRasgosMapa(lista, def, g) {
-    const cfg = configMapa(lista), firma = JSON.stringify(g.rasgos || []);
-    if (cfg.firma_rasgos === firma || !g.campo_principal) { cfg.firma_rasgos = firma; return 0; }
+  // When the pack changes its `rasgos` patterns (e.g. «Bosquecillo» used to be saved as the terrain Forest and is now a
+  // feature of its own), the hexes generated with the old pattern are reclassified only once per version of the patterns
+  // (the signature is left in the game's map, so a change made by hand later is not overwritten again). Only the
+  // generated hexes that were «only terrain» (feature = terrain) and whose title now gives another feature are touched. If the new feature is not
+  // a terrain, the background terrain was lost with the old rule: the one there was stays if some neighbor shares it; otherwise,
+  // it becomes the most repeated one among the 6 neighbors (if none has one, the one there was stays). Returns how many hexes it changed.
+  function reclassifyMapFeatures(list, def, g) {
+    const cfg = mapConfig(list), signature = JSON.stringify(g.rasgos || []);
+    if (cfg.firma_rasgos === signature || !g.campo_principal) { cfg.firma_rasgos = signature; return 0; }
     const ct = g.campo_terreno, cp = g.campo_principal;
-    const terrenos = ((def.campos[ct] || {}).valores || []).map((v) => v.id).filter(Boolean);
-    const { celdas } = celdasMapa(lista);
-    const cambiar = [];
-    for (const [k, cel] of celdas) {
+    const terrains = ((def.campos[ct] || {}).valores || []).map((v) => v.id).filter(Boolean);
+    const { celdas: cells } = mapCells(list);
+    const applyChange = [];
+    for (const [k, cel] of cells) {
       for (const it of cel.items) {
-        const c = it.campos || {}, p = String(c[cp] || ""), nuevo = it.generado ? rasgoPrincipal(g, it.nombre) : null;
-        if (nuevo && nuevo !== p && terrenos.includes(p) && c[ct] === p) cambiar.push({ k, cel, it, nuevo });
+        const c = it.campos || {}, p = String(c[cp] || ""), fresh = it.generado ? mainFeature(g, it.nombre) : null;
+        if (fresh && fresh !== p && terrains.includes(p) && c[ct] === p) applyChange.push({ k, cel, it, nuevo: fresh });
       }
     }
-    const dudosas = new Set(cambiar.map((x) => x.k));
-    for (const { cel, it, nuevo } of cambiar) {
-      const campos = Object.assign({}, it.campos, { [cp]: nuevo });
-      if (terrenos.includes(nuevo)) campos[ct] = nuevo;
+    const doubtful = new Set(applyChange.map((x) => x.k));
+    for (const { cel, it, nuevo: fresh } of applyChange) {
+      const fields = Object.assign({}, it.campos, { [cp]: fresh });
+      if (terrains.includes(fresh)) fields[ct] = fresh;
       else {
-        const cuenta = {};
-        for (const [c, f] of vecinasHex(cel.col, cel.row, cfg)) {
-          const kv = c + "," + f, vec = celdas.get(kv);
-          if (!vec || dudosas.has(kv)) continue;
-          const t = String(((vec.items[0] || {}).campos || {})[ct] || "");
-          if (terrenos.includes(t) && t !== terrenoMar(def)) cuenta[t] = (cuenta[t] || 0) + 1;   // el mar no es fondo de tierra
+        const tally = {};
+        for (const [c, f] of hexNeighbors(cel.col, cel.row, cfg)) {
+          const kv = c + "," + f, neighb = cells.get(kv);
+          if (!neighb || doubtful.has(kv)) continue;
+          const t = String(((neighb.items[0] || {}).campos || {})[ct] || "");
+          if (terrains.includes(t) && t !== seaTerrain(def)) tally[t] = (tally[t] || 0) + 1;   // the sea is not a land background
         }
-        // Si alguna vecina comparte el terreno que tiene, se queda (un claro sigue en el bosque aunque esté en el borde).
-        const max = Math.max(0, ...Object.values(cuenta));
-        if (max && !cuenta[campos[ct]]) campos[ct] = Object.keys(cuenta).find((t) => cuenta[t] === max);
+        // If some neighbor shares the terrain it has, it stays (a clearing is still in the forest even if it is on the edge).
+        const max = Math.max(0, ...Object.values(tally));
+        if (max && !tally[fields[ct]]) fields[ct] = Object.keys(tally).find((t) => tally[t] === max);
       }
-      it.campos = campos;
+      it.campos = fields;
     }
-    cfg.firma_rasgos = firma;
-    return cambiar.length;
+    cfg.firma_rasgos = signature;
+    return applyChange.length;
   }
 
-  // Antes la costa se podía elegir como terreno de tierra: formaba regiones y, al crecer el mapa, se copiaba tierra adentro.
-  // Una sola vez por mapa (`cfg.costa_revisada`), las casillas generadas de costa sin mar al lado que el jugador todavía no
-  // pisó (las que pisó ya las jugó así) pasan al terreno que más se repite entre sus vecinas de tierra (sin contar la costa);
-  // las que solo tienen costa alrededor, en otra vuelta, cuando sus vecinas ya cambiaron; si no queda ninguna, uno al azar
-  // de los terrenos del generador. Si la casilla era «solo terreno», cambia también su título. En la misma revisión, el mapa
-  // toma las cantidades por defecto de asentamientos y mazmorras del paquete para cuando crezca. Devuelve cuántas casillas cambió.
-  function quitarCostaTierraAdentro(lista, def, g) {
-    const cfg = configMapa(lista), costa = g.mar && g.mar.costa;
+  // The coast could be chosen before as a land terrain: it formed regions and, when the map grew, it was copied inland.
+  // Only once per map (`cfg.costa_revisada`), the generated coast hexes without sea next to them that the player has not
+  // stepped on yet (those they did were already played like that) take the most repeated terrain among their land neighbors (not counting the coast);
+  // those that only have coast around, in another round, when their neighbors have already changed; if none is left, one at random
+  // from the generator's terrains. If the hex was «only terrain», its title changes too. In the same review, the map
+  // takes the pack's default amounts of settlements and dungeons for when it grows. Returns how many hexes it changed.
+  function removeInlandCoast(list, def, g) {
+    const cfg = mapConfig(list), coast = g.mar && g.mar.costa;
     if (cfg.costa_revisada) return 0;
     cfg.costa_revisada = true;
-    App.game.save();   // la marca queda guardada aunque no cambie nada (así no se pisa una costa puesta a mano después)
-    if (!costa || !g.campo_terreno) return 0;
-    const ct = g.campo_terreno, cp = g.campo_principal, mar = terrenoMar(def);
-    const valores = (def.campos[ct] || {}).valores || [], ids = valores.map((v) => v.id).filter(Boolean);
-    const texto = (id) => (valores.find((v) => v.id === id) || { texto: id }).texto;
-    const { celdas } = celdasMapa(lista);
+    App.game.save();   // the mark is saved even if nothing changes (so a coast set by hand later is not overwritten)
+    if (!coast || !g.campo_terreno) return 0;
+    const ct = g.campo_terreno, cp = g.campo_principal, sea = seaTerrain(def);
+    const values = (def.campos[ct] || {}).valores || [], ids = values.map((v) => v.id).filter(Boolean);
+    const text = (id) => (values.find((v) => v.id === id) || { texto: id }).texto;
+    const { celdas: cells } = mapCells(list);
     const terr = (cel) => String(((cel.items[0] || {}).campos || {})[ct] || "");
-    const esMar = (cel) => { const c = (cel.items[0] || {}).campos || {}; return (!!mar && c[ct] === mar) || (!!cp && !!g.mar.tipo && c[cp] === g.mar.tipo); };
-    const pisada = (k) => cfg.aqui === k || String((cfg.conocidas || {})[k] || "") === "todo";
-    let pendientes = [...celdas].filter(([k, cel]) => {
+    const isSea = (cel) => { const c = (cel.items[0] || {}).campos || {}; return (!!sea && c[ct] === sea) || (!!cp && !!g.mar.tipo && c[cp] === g.mar.tipo); };
+    const stepped = (k) => cfg.aqui === k || String((cfg.conocidas || {})[k] || "") === "todo";
+    let pendingOnes = [...cells].filter(([k, cel]) => {
       const it = cel.items[0];
-      if (!it || !it.generado || terr(cel) !== costa || pisada(k)) return false;
-      return !vecinasHex(cel.col, cel.row, cfg).some(([c, f]) => { const v = celdas.get(c + "," + f); return v && esMar(v); });
+      if (!it || !it.generado || terr(cel) !== coast || stepped(k)) return false;
+      return !hexNeighbors(cel.col, cel.row, cfg).some(([c, f]) => { const v = cells.get(c + "," + f); return v && isSea(v); });
     });
-    const nuevo = new Map();
-    const cambiar = (k, cel, t) => {
-      const it = cel.items[0], campos = Object.assign({}, it.campos, { [ct]: t });
-      if (cp && campos[cp] === costa) { campos[cp] = t; if (it.nombre === texto(costa)) it.nombre = texto(t); }
-      it.campos = campos;
-      nuevo.set(k, t);
+    const fresh = new Map();
+    const applyChange = (k, cel, t) => {
+      const it = cel.items[0], fields = Object.assign({}, it.campos, { [ct]: t });
+      if (cp && fields[cp] === coast) { fields[cp] = t; if (it.nombre === text(coast)) it.nombre = text(t); }
+      it.campos = fields;
+      fresh.set(k, t);
     };
-    const deTierra = (t) => ids.includes(t) && t !== costa && t !== mar;
-    while (pendientes.length) {
-      const resto = [];
-      for (const [k, cel] of pendientes) {
-        const cuenta = {};
-        for (const [c, f] of vecinasHex(cel.col, cel.row, cfg)) {
-          const kv = c + "," + f, v = celdas.get(kv), t = nuevo.get(kv) || (v ? terr(v) : "");
-          if (deTierra(t)) cuenta[t] = (cuenta[t] || 0) + 1;
+    const ofLand = (t) => ids.includes(t) && t !== coast && t !== sea;
+    while (pendingOnes.length) {
+      const rest = [];
+      for (const [k, cel] of pendingOnes) {
+        const tally = {};
+        for (const [c, f] of hexNeighbors(cel.col, cel.row, cfg)) {
+          const kv = c + "," + f, v = cells.get(kv), t = fresh.get(kv) || (v ? terr(v) : "");
+          if (ofLand(t)) tally[t] = (tally[t] || 0) + 1;
         }
-        const max = Math.max(0, ...Object.values(cuenta));
-        if (max) cambiar(k, cel, Object.keys(cuenta).find((t) => cuenta[t] === max));
-        else resto.push([k, cel]);
+        const max = Math.max(0, ...Object.values(tally));
+        if (max) applyChange(k, cel, Object.keys(tally).find((t) => tally[t] === max));
+        else rest.push([k, cel]);
       }
-      if (resto.length === pendientes.length) {   // ninguna vecina de tierra: al azar entre los terrenos del generador
-        const opciones = ((cfg.generacion || {}).terrenos || []).filter(deTierra);
-        const lista0 = opciones.length ? opciones : ids.filter(deTierra);
-        for (const [k, cel] of resto) if (lista0.length) cambiar(k, cel, lista0[U.random(lista0.length) - 1]);
+      if (rest.length === pendingOnes.length) {   // no land neighbor: at random among the generator's terrains
+        const options = ((cfg.generacion || {}).terrenos || []).filter(ofLand);
+        const list0 = options.length ? options : ids.filter(ofLand);
+        for (const [k, cel] of rest) if (list0.length) applyChange(k, cel, list0[U.random(list0.length) - 1]);
         break;
       }
-      pendientes = resto;
+      pendingOnes = rest;
     }
     if (cfg.generacion) {
-      // El generador ya no la elige como región: se saca de los terrenos guardados.
-      if (Array.isArray(cfg.generacion.terrenos) && cfg.generacion.terrenos.some((t) => t !== costa))
-        cfg.generacion.terrenos = cfg.generacion.terrenos.filter((t) => t !== costa);
-      // En la misma revisión (pedido del jugador: asentamientos y mazmorras igual de seguido), el mapa que ya crecía toma
-      // las cantidades por defecto del paquete para lo que genere de acá en adelante.
-      for (const [clave, grupo] of [["mazmorras", g.mazmorras], ["asentamientos", g.asentamiento]]) {
-        const d0 = ((grupo && grupo.opciones) || []).find((x) => x.defecto);
-        if (d0 && cfg.generacion.nivel !== "nada") cfg.generacion[clave] = d0.prob;
+      // The generator no longer chooses it as a region: it is taken out of the saved terrains.
+      if (Array.isArray(cfg.generacion.terrenos) && cfg.generacion.terrenos.some((t) => t !== coast))
+        cfg.generacion.terrenos = cfg.generacion.terrenos.filter((t) => t !== coast);
+      // In the same review (requested by the player: settlements and dungeons equally often), the map that was already growing takes
+      // the pack's default amounts for what it generates from here on.
+      for (const [key, group] of [["mazmorras", g.mazmorras], ["asentamientos", g.asentamiento]]) {
+        const d0 = ((group && group.opciones) || []).find((x) => x.defecto);
+        if (d0 && cfg.generacion.nivel !== "nada") cfg.generacion[key] = d0.prob;
       }
     }
-    return nuevo.size;
+    return fresh.size;
   }
 
-  // Lo que dejó un procedimiento del generador: su `detalle` y lo que salió de las tablas encadenadas (lo que va después de la flecha).
-  function detalleDe(r) {
+  // What a procedure of the generator left: its `detalle` and what came up on the chained tables (what goes after the arrow).
+  function detailOf(r) {
     const res = r.resultado || {};
     return [res.detalle].concat(r.lineas.map((l) => String(l.texto).split(" → ").pop())).filter(Boolean).join(" · ");
   }
 
-  // Qué botones de la casilla van en naranja. Si el paquete pone `principal` (true o una condición) en alguna acción,
-  // manda eso (pueden ser varias o ninguna); si no lo pone en ninguna, la primera (como antes). `secundaria` nunca.
-  function destacadasCasilla(acciones, ctx) {
-    if (acciones.some((a) => a.principal !== undefined)) return acciones.map((a) => isMain(a, ctx));
-    return acciones.map((a, n) => n === 0 && !a.secundaria);
+  // Which buttons of the hex go in orange. If the pack sets `principal` (true or a condition) in some action,
+  // that rules (there can be several or none); if it sets it in none, the first one (as before). `secundaria` never.
+  function hexHighlights(actions, ctx) {
+    if (actions.some((a) => a.principal !== undefined)) return actions.map((a) => isMain(a, ctx));
+    return actions.map((a, n) => n === 0 && !a.secundaria);
   }
 
-  function pintarInfoHex(lista, k, ancho) {
-    const def = App.content.estado.listas[lista], cfg = configMapa(lista), cont = $(".dlg-map");
-    const { celdas } = celdasMapa(lista);
-    const celda = celdas.get(k);
+  function renderHexInfo(list, k, width) {
+    const def = App.content.estado.listas[list], cfg = mapConfig(list), cont = $(".dlg-map");
+    const { celdas: cells } = mapCells(list);
+    const cell = cells.get(k);
     const [c, f] = k.split(",").map(Number);
-    const cod = codigoCasilla(c, f, ancho);
-    const niebla = hayNieblaMapa(def, cfg);
+    const code = hexCode(c, f, width);
+    const fog = hasMapFog(def, cfg);
     cont.dataset.sel = k;
-    if (App.side.mapas && App.side.mapas[lista]) App.side.mapas[lista].sel = k;   // para volver con «Atrás» a la misma casilla
+    if (App.side.mapas && App.side.mapas[list]) App.side.mapas[list].sel = k;   // to come back with «Back» to the same hex
     for (const g of document.querySelectorAll(".dlg-map .hx")) g.classList.toggle("sel", g.dataset.hx === k);
-    const aqui = cont.dataset.here === k;
-    const botonAqui = aqui ? '<span class="map-here">' + T("app.you_are_here_3") + "</span>" : '<button type="button" data-move-me="' + k + '" title="' + T("app.set_your_location_to_this_hex") + '">' + T("app.move_here") + "</button>";
+    const here = cont.dataset.here === k;
+    const hereButton = here ? '<span class="map-here">' + T("app.you_are_here_3") + "</span>" : '<button type="button" data-move-me="' + k + '" title="' + T("app.set_your_location_to_this_hex") + '">' + T("app.move_here") + "</button>";
     const cc = def.campos && def.campos[def.mapa.color_por];
-    // «Tirar esta casilla» (casilla vacía): se elige el terreno (por defecto el que más se repite entre sus vecinas).
+    // «Roll this hex» (empty hex): the terrain is chosen (by default the most repeated one among its neighbors).
     const gen = def.mapa.generador;
-    const valsTerreno = gen ? ((def.campos[gen.campo_terreno] || {}).valores || []).filter((v) => v.id !== "") : [];
-    const selTerreno = () => {
-      const cuenta = {};
-      for (const [vc, vf] of vecinasHex(c, f, cfg)) { const v = celdas.get(vc + "," + vf); const t = v && (v.items[0].campos || {})[gen.campo_terreno]; if (t) cuenta[t] = (cuenta[t] || 0) + 1; }
-      const mejor = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0] || (valsTerreno[0] && valsTerreno[0].id);
-      return mejor;
+    const terrainVals = gen ? ((def.campos[gen.campo_terreno] || {}).valores || []).filter((v) => v.id !== "") : [];
+    const terrainSelect = () => {
+      const tally = {};
+      for (const [vc, vf] of hexNeighbors(c, f, cfg)) { const v = cells.get(vc + "," + vf); const t = v && (v.items[0].campos || {})[gen.campo_terreno]; if (t) tally[t] = (tally[t] || 0) + 1; }
+      const best = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0] || (terrainVals[0] && terrainVals[0].id);
+      return best;
     };
     let h = "";
-    const terrenoVecinas = !celda && gen && valsTerreno.length ? selTerreno() : "";
-    // Todos los botones de la casilla van en una sola fila: las acciones del paquete primero (las recomendadas, en naranja).
-    const fila = (botones) => '<p class="map-actions">' + botones.filter(Boolean).join(" ") + "</p>";
-    if (!celda) {
-      h = '<h3>' + T("app.not_written_down_2", { code: esc(cod) }) + "</h3>";
-      const otros = [gen && valsTerreno.length ? '<button type="button" data-complete="' + k + '" data-terrain="' + esc(terrenoVecinas) + '" title="' + T("app.rolls_the_feature_of_this_hex_taking") + '">' + T("app.roll_this_hex") + "</button>" : "", botonAqui];
-      // Acciones del paquete que valen en cualquier casilla (ej. «Entrar en la casilla»): se ven igual que en una casilla anotada,
-      // pero antes se tira y anota la casilla (con el terreno elegido) y después se corre la acción.
-      // Las condiciones se evalúan como si la casilla ya existiera (con su código y el terreno de las vecinas, y lo demás por defecto).
-      const ctxVacia = gen && valsTerreno.length ? { el: withEffectiveFields(lista, { campos: { [def.mapa.campo]: cod, [gen.campo_terreno]: terrenoVecinas } }), aqui, conocida: true, mazmorra: "" } : null;
-      let accionesVacia = ctxVacia ? (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i]).filter(([a]) => a.donde === "todas" && (!a.si || (() => {
-          try { return !!N.expressions.evaluate(a.si, ctxVacia); } catch (e) { return false; }
+    const neighborsTerrain = !cell && gen && terrainVals.length ? terrainSelect() : "";
+    // All the buttons of the hex go in a single row: the pack's actions first (the recommended ones, in orange).
+    const row = (buttons) => '<p class="map-actions">' + buttons.filter(Boolean).join(" ") + "</p>";
+    if (!cell) {
+      h = '<h3>' + T("app.not_written_down_2", { code: esc(code) }) + "</h3>";
+      const otherOnes = [gen && terrainVals.length ? '<button type="button" data-complete="' + k + '" data-terrain="' + esc(neighborsTerrain) + '" title="' + T("app.rolls_the_feature_of_this_hex_taking") + '">' + T("app.roll_this_hex") + "</button>" : "", hereButton];
+      // Actions of the pack that are valid in any hex (e.g. «Enter the hex»): they look the same as in a hex already written down,
+      // but first the hex is rolled and written down (with the chosen terrain) and then the action is run.
+      // The conditions are evaluated as if the hex already existed (with its code and the terrain of its neighbors, and the rest by default).
+      const emptyCtx = gen && terrainVals.length ? { el: withEffectiveFields(list, { campos: { [def.mapa.campo]: code, [gen.campo_terreno]: neighborsTerrain } }), aqui: here, conocida: true, mazmorra: "" } : null;
+      let emptyActions = emptyCtx ? (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i]).filter(([a]) => a.donde === "todas" && (!a.si || (() => {
+          try { return !!N.expressions.evaluate(a.si, emptyCtx); } catch (e) { return false; }
         })())) : [];
-      // Solo van las que el paquete marca con `sin_anotar: true`; si ninguna lo marca, solo la primera (la principal).
-      if (accionesVacia.some(([a]) => a.sin_anotar)) accionesVacia = accionesVacia.filter(([a]) => a.sin_anotar);
-      else accionesVacia = accionesVacia.slice(0, 1);
-      const nota = " " + T("app.on_a_hex_that_is_not_written");
-      const naranjaVacia = destacadasCasilla(accionesVacia.map(([a]) => a), ctxVacia);
-      h += fila(accionesVacia.map(([a, i], n) => '<button type="button"' + (naranjaVacia[n] ? ' class="primary"' : "") + ' data-complete-action="' + i + '" data-terrain="' + esc(terrenoVecinas) + '"' + titleAttribute((a.descripcion || "") + nota) + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(otros));
-      if (accionesVacia.length) h += whatEachDoes([{ texto: T("app.roll_this_hex"), descripcion: T("app.rolls_what_is_in_the_hex_taking") }]
-          .concat(accionesVacia.map(([a]) => Object.assign({}, a, { descripcion: (a.descripcion || "") + nota }))));
+      // Only those the pack marks with `sin_anotar: true` go; if none marks it, only the first one (the main one).
+      if (emptyActions.some(([a]) => a.sin_anotar)) emptyActions = emptyActions.filter(([a]) => a.sin_anotar);
+      else emptyActions = emptyActions.slice(0, 1);
+      const note = " " + T("app.on_a_hex_that_is_not_written");
+      const emptyOrange = hexHighlights(emptyActions.map(([a]) => a), emptyCtx);
+      h += row(emptyActions.map(([a, i], n) => '<button type="button"' + (emptyOrange[n] ? ' class="primary"' : "") + ' data-complete-action="' + i + '" data-terrain="' + esc(neighborsTerrain) + '"' + titleAttribute((a.descripcion || "") + note) + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(otherOnes));
+      if (emptyActions.length) h += whatEachDoes([{ texto: T("app.roll_this_hex"), descripcion: T("app.rolls_what_is_in_the_hex_taking") }]
+          .concat(emptyActions.map(([a]) => Object.assign({}, a, { descripcion: (a.descripcion || "") + note }))));
     } else {
-      // Con `descubrir`, lo que se sabe es de la casilla (no de cada lugar) y se cambia acá mismo.
-      const visto = niebla ? nivelVisto(def, cfg, k, celda.items[0]) : "todo";
-      const selVisto = def.mapa.descubrir && niebla && !aqui ? '<label class="map-known">' + T("app.what_you_know") + ' <select data-map-seen="' + k + '">' +
-        [["", T("app.nothing_unknown")], ["terreno", T("app.only_the_terrain")], ["todo", T("app.everything")]].map(([id, t]) => '<option value="' + id + '"' + (id === visto ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label> " : "";
-      // Lo que va al final de la fila de botones (después de las acciones del paquete).
+      // With `descubrir`, what is known belongs to the hex (not to each place) and is changed right here.
+      const seen = fog ? seenLevel(def, cfg, k, cell.items[0]) : "todo";
+      const seenSelect = def.mapa.descubrir && fog && !here ? '<label class="map-known">' + T("app.what_you_know") + ' <select data-map-seen="' + k + '">' +
+        [["", T("app.nothing_unknown")], ["terreno", T("app.only_the_terrain")], ["todo", T("app.everything")]].map(([id, t]) => '<option value="' + id + '"' + (id === seen ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label> " : "";
+      // What goes at the end of the row of buttons (after the pack's actions).
       let extras = [];
-      const varios = celda.items.length > 1;
-      for (const it of celda.items) {
+      const varios = cell.items.length > 1;
+      for (const it of cell.items) {
         const actual = String((it.campos || {})[def.mapa.color_por] || "");
-        const selector = def.mapa.descubrir ? selVisto : cc ? '<label class="map-known">' + esc(cc.texto || T("app.what_i_know")) + ' <select data-map-known="' + esc(it.id) + '">' +
+        const selector = def.mapa.descubrir ? seenSelect : cc ? '<label class="map-known">' + esc(cc.texto || T("app.what_i_know")) + ' <select data-map-known="' + esc(it.id) + '">' +
           (cc.valores || []).map((v) => '<option value="' + esc(v.id) + '"' + (v.id === actual ? " selected" : "") + ">" + esc(v.id === "" ? T("app.nothing_unknown") : v.texto) + "</option>").join("") + "</select></label>" : "";
-        if (visto === "") {
-          h += "<h3>" + T("app.unknown_3", { code: esc(cod) }) + "</h3><p class=\"empty\">" + T("app.you_know_nothing_about_this_hex_yet") + "</p>";
-          extras = [selector, botonAqui];
+        if (seen === "") {
+          h += "<h3>" + T("app.unknown_3", { code: esc(code) }) + "</h3><p class=\"empty\">" + T("app.you_know_nothing_about_this_hex_yet") + "</p>";
+          extras = [selector, hereButton];
           break;
         }
-        if (visto === "terreno") {
-          h += "<h3>" + esc(cod) + " · " + esc(terrenoDe(def, it).texto) + "</h3><p class=\"empty\">" + T("app.you_only_know_its_terrain_you_find") + "</p>";
-          extras = [selector, botonAqui];
+        if (seen === "terreno") {
+          h += "<h3>" + esc(code) + " · " + esc(terrainOf(def, it).texto) + "</h3><p class=\"empty\">" + T("app.you_only_know_its_terrain_you_find") + "</p>";
+          extras = [selector, hereButton];
           break;
         }
         const estado = cc && (cc.valores || []).find((v) => v.id === actual);
-        const dentro = Array.from(withDescendants(lista, it.id)).filter((id) => id !== it.id).map((id) => App.game.list(lista).find((x) => x.id === id)).filter(Boolean);
-        const abrir = '<button type="button" data-edit="' + esc(lista) + '" data-id="' + esc(it.id) + '">' + T("app.open_sheet") + "</button>";
+        const dentro = Array.from(withDescendants(list, it.id)).filter((id) => id !== it.id).map((id) => App.game.list(list).find((x) => x.id === id)).filter(Boolean);
+        const abrir = '<button type="button" data-edit="' + esc(list) + '" data-id="' + esc(it.id) + '">' + T("app.open_sheet") + "</button>";
         // Título, «Dentro: …» y (si hay varios lugares en la casilla) su «Abrir ficha», en la misma línea.
-        h += '<div class="map-info-head"><h3>' + esc(visibleName(lista, it)) + (estado && estado.id ? " <small>· " + esc(estado.texto) + "</small>" : "") + "</h3>" +
+        h += '<div class="map-info-head"><h3>' + esc(visibleName(list, it)) + (estado && estado.id ? " <small>· " + esc(estado.texto) + "</small>" : "") + "</h3>" +
           (dentro.length ? '<small class="map-inside">' + T("app.inside_2", { inside: dentro.map((x) => esc(x.nombre)).join(", ") }) + "</small>" : "") +
           (varios ? (def.mapa.descubrir ? "" : selector) + abrir : "") + "</div>" +
           (N.Game.notesText(it) ? "<p>" + esc(N.Game.notesText(it)) + "</p>" : "") +
           // Los campos de texto que se ven en la ficha (ej. «Cómo es»), salvo el código, que ya va en el título.
-          Object.entries(def.campos || {}).filter(([ck, cd]) => cd.tipo === "texto" && !cd.antes_del_nombre && String((it.campos || {})[ck] || "").trim() && visibleField(lista, ck, it.campos))
+          Object.entries(def.campos || {}).filter(([ck, cd]) => cd.tipo === "texto" && !cd.antes_del_nombre && String((it.campos || {})[ck] || "").trim() && visibleField(list, ck, it.campos))
             .map(([ck, cd]) => "<p><small><b>" + esc(cd.texto || ck) + ":</b> " + esc(String(it.campos[ck])) + "</small></p>").join("") +
           ((it.registro || []).length ? '<ul class="log">' + it.registro.slice(-4).map((r) => "<li>" + esc(r.texto) + "</li>").join("") + "</ul>" : "");
         // «📍 Moverme acá / Estás acá» siempre al final de la fila.
-        extras = varios ? [def.mapa.descubrir ? selector : "", botonAqui] : [selector, abrir, botonAqui];
+        extras = varios ? [def.mapa.descubrir ? selector : "", hereButton] : [selector, abrir, hereButton];
       }
       // Lo que el paquete propone hacer en una casilla (`mapa.al_llegar_acciones`): por defecto solo donde estás; con
       // `donde: "todas"`, en cualquier casilla elegida. `si` filtra con `el` (lo que hay en la casilla), `aqui` (¿estás acá?)
       // y `conocida` (¿sabés qué hay?, con niebla).
-      const ctxA = { el: withEffectiveFields(lista, celda.items[0]), aqui, conocida: !niebla || nivelVisto(def, cfg, k, celda.items[0]) === "todo", mazmorra: dungeonNameIn(lista, celda.items[0]) };
+      const ctxA = { el: withEffectiveFields(list, cell.items[0]), aqui: here, conocida: !fog || seenLevel(def, cfg, k, cell.items[0]) === "todo", mazmorra: dungeonNameIn(list, cell.items[0]) };
       // «Entrar en la mazmorra»: abre la ficha de la mazmorra de esta casilla y su plano (solo en casillas que conocés del todo).
       // Va en naranja según `mapa.mazmorra.principal` (true/false o condición); si el paquete no lo dice, cuando estás en la casilla.
       const pmz = def.mapa.mazmorra && def.mapa.mazmorra.principal !== undefined ? def.mapa.mazmorra.principal : "aqui";
       const mzNaranja = isMain({ principal: pmz }, ctxA);
-      const entrarMz = ctxA.conocida ? celda.items.flatMap((it) => dungeonsIn(lista, it)).map((x, _i, todas) =>
-        '<button type="button"' + (mzNaranja ? ' class="primary"' : "") + ' data-enter-dg="' + esc(lista) + '" data-id="' + esc(x.id) + '" title="' + T("app.opens_the_sheet_of_the_dungeon_and") + '">' + T("app.enter_4") + " " + (todas.length > 1 ? N.language.quotes(esc(visibleName(lista, x))) : T("app.the_dungeon")) + "</button>") : [];
+      const entrarMz = ctxA.conocida ? cell.items.flatMap((it) => dungeonsIn(list, it)).map((x, _i, todas) =>
+        '<button type="button"' + (mzNaranja ? ' class="primary"' : "") + ' data-enter-dg="' + esc(list) + '" data-id="' + esc(x.id) + '" title="' + T("app.opens_the_sheet_of_the_dungeon_and") + '">' + T("app.enter_4") + " " + (todas.length > 1 ? N.language.quotes(esc(visibleName(list, x))) : T("app.the_dungeon")) + "</button>") : [];
       const acciones = (Array.isArray(def.mapa.al_llegar_acciones) ? def.mapa.al_llegar_acciones : []).map((a, i) => [a, i])
-        .filter(([a]) => (aqui || a.donde === "todas") && (!a.si || (() => { try { return !!N.expressions.evaluate(a.si, ctxA); } catch (e) { return false; } })()));
-      const naranja = destacadasCasilla(acciones.map(([a]) => a), ctxA);
-      h += fila(acciones.map(([a, i], n) => '<button type="button"' + (naranja[n] ? ' class="primary"' : "") + ' data-map-action="' + i + '"' + titleAttribute(a.descripcion || "") + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(entrarMz, extras));
+        .filter(([a]) => (here || a.donde === "todas") && (!a.si || (() => { try { return !!N.expressions.evaluate(a.si, ctxA); } catch (e) { return false; } })()));
+      const naranja = hexHighlights(acciones.map(([a]) => a), ctxA);
+      h += row(acciones.map(([a, i], n) => '<button type="button"' + (naranja[n] ? ' class="primary"' : "") + ' data-map-action="' + i + '"' + titleAttribute(a.descripcion || "") + ">" + esc(a.texto || a.procedimiento) + "</button>").concat(entrarMz, extras));
       if (acciones.length) h +=
         // «Moverme acá» es del motor, pero se confunde con las acciones del paquete: va primero en la explicación.
-        whatEachDoes((aqui ? [] : [{ texto: T("app.move_here"), descripcion: T("app.puts_your_on_this_hex_without_rolling") }]).concat(acciones.map(([a]) => a)));
+        whatEachDoes((here ? [] : [{ texto: T("app.move_here"), descripcion: T("app.puts_your_on_this_hex_without_rolling") }]).concat(acciones.map(([a]) => a)));
     }
     $("#map-info").innerHTML = h;
   }
@@ -7651,7 +7651,7 @@ window.Narrador = Narrador;
       App.mzArrastro = true;
       setTimeout(() => { App.mzArrastro = false; }, 50);   // el clic que sigue a soltar no debe seleccionar
       const MZ = N.dungeon, mp = MZ.current(App.game.datos);
-      const cx = Math.round(a.dx / MZ_C), cy = Math.round(a.dy / MZ_C);
+      const cx = Math.round(a.dx / DG_C), cy = Math.round(a.dy / DG_C);
       let msg = "", sel = null;
       if (mp && (cx || cy)) {
         if (a.t.dataset.dgEl !== undefined) { sel = Number(a.t.dataset.dgEl); MZ.move(mp, sel, cx, cy); msg = T("app.moved_it_can_be_undone"); }
@@ -7707,7 +7707,7 @@ window.Narrador = Narrador;
       if (!a.mov) return;
       App.mzArrastro = true;
       setTimeout(() => { App.mzArrastro = false; }, 50);
-      const MZ = N.dungeon, tb = tableroFichas(a.t), mp = tb && tb.mapa, id = Number(a.t.dataset.dgToken), f = mp && (mp.fichas || []).find((q) => q.id === id);
+      const MZ = N.dungeon, tb = tokensBoard(a.t), mp = tb && tb.mapa, id = Number(a.t.dataset.dgToken), f = mp && (mp.fichas || []).find((q) => q.id === id);
       if (!tb) return;
       let msg = "", fsel = tb.st.fsel;
       if (f) {
@@ -7722,7 +7722,7 @@ window.Narrador = Narrador;
     document.addEventListener("pointercancel", soltarFicha);
     document.addEventListener("keydown", (ev) => {
       if (ev.key !== "Delete") return;
-      const tb = tableroFichas();
+      const tb = tokensBoard();
       if (!tb || tb.st.fsel == null) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
       if (N.dungeon.removeSheet(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.game.save(); tb.repintar({ fsel: null, msg: T("app.token_deleted") }); repaintJournalStill(); }
@@ -7731,7 +7731,7 @@ window.Narrador = Narrador;
     document.addEventListener("keydown", (ev) => {
       const flecha = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
       if (!flecha || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-      const tb = tableroFichas();
+      const tb = tokensBoard();
       if (!tb || tb.st.fsel == null) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
       const MZ = N.dungeon, f = (tb.mapa.fichas || []).find((q) => q.id === tb.st.fsel);
@@ -7756,7 +7756,7 @@ window.Narrador = Narrador;
       if (mod && !ev.shiftKey && (k === "z" || k === "Z")) b = c.querySelector('[data-dg="deshacer"], [data-st="deshacer"]');
       else if (mod) return;
       else {
-        const tb = tableroFichas();
+        const tb = tokensBoard();
         if (tb && tb.st.fsel != null) return;
         const fl = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
         if (k === "Delete") b = c.querySelector('[data-dg="borrar"], [data-dg="puerta-quitar"]:not([data-open]), [data-st="oquitar"]');
@@ -7799,19 +7799,19 @@ window.Narrador = Narrador;
       const hx = ev.target.closest("[data-hx]");
       if (hx) {
         const m = hx.closest(".dlg-map");
-        if (m) pintarInfoHex(m.dataset.list, hx.dataset.hx, Number(m.dataset.width) || 2);
+        if (m) renderHexInfo(m.dataset.list, hx.dataset.hx, Number(m.dataset.width) || 2);
         return;
       }
       const mzFoto = ev.target.closest("[data-dg-open]");
       if (mzFoto) {
         const st = N.dungeon.state(App.game.datos);
-        if (N.dungeon.find(App.game.datos, mzFoto.dataset.dgOpen)) { st.actual = mzFoto.dataset.dgOpen; dungeonDialog({ sel: null, libre: false }); ajustarMazmorra(); }
+        if (N.dungeon.find(App.game.datos, mzFoto.dataset.dgOpen)) { st.actual = mzFoto.dataset.dgOpen; dungeonDialog({ sel: null, libre: false }); fitDungeon(); }
         return;
       }
       const mzFi = ev.target.closest(".dg-canvas [data-dg-token], .st-canvas [data-dg-token]");
-      if (mzFi) { const tb = tableroFichas(mzFi); if (tb && !App.mzArrastro) tb.repintar({ fsel: Number(mzFi.dataset.dgToken) }); return; }
+      if (mzFi) { const tb = tokensBoard(mzFi); if (tb && !App.mzArrastro) tb.repintar({ fsel: Number(mzFi.dataset.dgToken) }); return; }
       const mzPon = App.dg && App.dg.pieza && !App.mzArrastro && ev.target.closest(".dg-canvas"), mzPonSvg = mzPon && mzPon.querySelector("svg");
-      if (mzPonSvg) { colocarPiezaMz(ev, mzPonSvg); return; }
+      if (mzPonSvg) { placeDungeonPiece(ev, mzPonSvg); return; }
       if (App.st && App.st.pieza && ev.target.closest(".st-canvas")) { if (App.st.pieza.p.tipo !== "terreno") useSettlementPiece(ev); return; }   // (el terreno se pinta al apretar)
       const mzPu = ev.target.closest(".dg-canvas [data-dg-door]");
       if (mzPu) { if (!App.mzArrastro) dungeonDialog({ sel: null, psel: App.dg && App.dg.psel === mzPu.dataset.dgDoor ? null : mzPu.dataset.dgDoor }); return; }
@@ -7932,15 +7932,15 @@ window.Narrador = Narrador;
       if (d.dg !== undefined) {
         ev.preventDefault();
         const MZ = N.dungeon, datos = App.game.datos, mp = MZ.current(datos);
-        if (d.dg === "abrir") { dungeonDialog({ libre: false }); ajustarMazmorra(); }
-        else if (d.dg === "plano") { const st = MZ.state(datos); if (MZ.find(datos, d.id)) { st.actual = d.id; dungeonDialog({ sel: null, libre: false }); ajustarMazmorra(); } }
+        if (d.dg === "abrir") { dungeonDialog({ libre: false }); fitDungeon(); }
+        else if (d.dg === "plano") { const st = MZ.state(datos); if (MZ.find(datos, d.id)) { st.actual = d.id; dungeonDialog({ sel: null, libre: false }); fitDungeon(); } }
         else if (d.dg === "ver-punto") {   // desde la ficha de un punto de interés: el plano con su sala elegida
           const p = MZ.pointOf(datos, d.id);
           if (p) { MZ.state(datos).actual = p.mapa.id; App.game.save(); dungeonDialog({ sel: p.el.id, libre: false }); }
         }
         else if (d.dg === "ficha") {
           const el = App.game.list(d.list).find((x) => x.id === d.id);
-          if (el) { const m = MZ.ofPlace(datos, el, true); const st = MZ.state(datos); st.actual = m.id; st.visto = el.id; App.game.save(); dungeonDialog({ sel: null, libre: false }); ajustarMazmorra(); }
+          if (el) { const m = MZ.ofPlace(datos, el, true); const st = MZ.state(datos); st.actual = m.id; st.visto = el.id; App.game.save(); dungeonDialog({ sel: null, libre: false }); fitDungeon(); }
         }
         else if (d.dg === "nivel") {
           const dest = mp && MZ.levels(datos, mp).find((x) => (x.nivel || 0) === (mp.nivel || 0) + Number(d.dir));
@@ -7968,7 +7968,7 @@ window.Narrador = Narrador;
           repaintJournalStill();
         }
         else if (d.dg === "pieza") {
-          const pz = ((piezasMazmorra(mp && N.interior && N.interior.is(datos, mp))[Number(d.g)] || [])[1] || [])[Number(d.i)];
+          const pz = ((dungeonPieces(mp && N.interior && N.interior.is(datos, mp))[Number(d.g)] || [])[1] || [])[Number(d.i)];
           dungeonDialog({ pieza: pz && !(App.dg.pieza && App.dg.pieza.nombre === pz.nombre) ? pz : null });
         }
         else if (d.dg === "pieza-no") dungeonDialog({ pieza: null });
@@ -7981,9 +7981,9 @@ window.Narrador = Narrador;
           const obj = n && (n.querySelector(".dg-here") || sv);
           if (obj) { const r = obj.getBoundingClientRect(), rn = n.getBoundingClientRect(); n.scrollLeft = n.scrollLeft + (r.left + r.width / 2 - rn.left) - n.clientWidth / 2; n.scrollTop = n.scrollTop + (r.top + r.height / 2 - rn.top) - n.clientHeight / 2; }
         }
-        else if (d.dg === "zoom" && d.step === "ajustar") { App.dg.zoomManual = false; ajustarMazmorra(); }
+        else if (d.dg === "zoom" && d.step === "ajustar") { App.dg.zoomManual = false; fitDungeon(); }
         else if (d.dg === "candado") dungeonDialog({ libre: !App.dg.libre });
-        else if (d.dg === "generar") { if (mp) generarMazmorra(mp); }
+        else if (d.dg === "generar") { if (mp) generateDungeon(mp); }
         else if (d.dg === "ver") { const gen = mp && MZ.generatedOne(datos, mp); if (gen) { gen.ver = !gen.ver; App.game.save(); dungeonDialog({ sel: null, msg: gen.ver ? T("app.the_whole_dungeon_is_shown_what_you") : T("app.what_you_havent_explored_is_hidden") }); repaintJournalStill(); } }
         else if (d.dg === "zoom") { const z = (App.dg && App.dg.zoom) || 1; dungeonDialog({ zoomManual: true, zoom: Math.min(3, Math.max(0.3, d.step === "mas" ? z * 1.25 : z / 1.25)) }); }
         return;
@@ -7995,7 +7995,7 @@ window.Narrador = Narrador;
         else if (d.cn === "centrar") connectionsDialog({ centro: { lista: d.list, id: d.id }, resultado: null });
         else if (d.cn === "ficha") { if (App.cx && App.cx.centro) editDialog(App.cx.centro.lista, App.cx.centro.id); }
         else if (d.cn === "borrar") { CX.remove(App.game, d.id); connectionsDialog({ resultado: null, msg: T("app.connection_removed") }); }
-        else if (d.cn === "elegir") { elegirPorConexion(); connectionsDialog(); }
+        else if (d.cn === "elegir") { chooseByConnection(); connectionsDialog(); }
         return;
       }
       if (d.sideBack !== undefined) sidePanelBack();
@@ -8217,19 +8217,19 @@ window.Narrador = Narrador;
       else if (d.rollTable) { closeDialog(); runSteps(d.rollTable, { texto: "" }, { texto: "", interpretacion: T("app.table_roll") }); }
       else if (d.map !== undefined) {
         if (d.mapHead) ev.preventDefault();   // en el título de la sección: que no la pliegue
-        const cfgM = configMapa(d.map);
+        const cfgM = mapConfig(d.map);
         if (cfgM.ultimoLote) delete cfgM.ultimoLote.confirmando;   // una confirmación que quedó a medias no se arrastra
-        dialogoMapa(d.map);
+        mapDialog(d.map);
         N.help.event("mapa-abierto", { lista: d.map });
       }
-      else if (d.generateMap !== undefined) dialogoGenerarMapa(d.generateMap);
+      else if (d.generateMap !== undefined) generateMapDialog(d.generateMap);
       else if (d.complete !== undefined) {
         const m = b.closest(".dlg-map");
         if (!m || App.busy) return;
         const terr = $("#map-info select[data-map-terrain]"), lista = m.dataset.list;
         App.busy = true;
-        completarCasilla(lista, d.complete, d.item, terr ? terr.value : d.terrain || null)
-          .then((msg) => { App.busy = false; dialogoMapa(lista, d.complete, msg); })
+        completeHex(lista, d.complete, d.item, terr ? terr.value : d.terrain || null)
+          .then((msg) => { App.busy = false; mapDialog(lista, d.complete, msg); })
           .catch((e) => { App.busy = false; alert(T("app.could_not_complete_the_hex", { message: e.message })); });
       }
       else if (d.completeAction !== undefined) {
@@ -8241,27 +8241,27 @@ window.Narrador = Narrador;
         const terr = $("#map-info select[data-map-terrain]");
         if (!a || !a.procedimiento) return;
         App.busy = true;
-        completarCasilla(lista, k, null, terr ? terr.value : d.terrain || null)
+        completeHex(lista, k, null, terr ? terr.value : d.terrain || null)
           .then((msg) => {
             App.busy = false;
-            const celda = celdasMapa(lista).celdas.get(k);
-            if (!celda) { dialogoMapa(lista, k, msg); return; }
+            const celda = mapCells(lista).celdas.get(k);
+            if (!celda) { mapDialog(lista, k, msg); return; }
             App.game.mention(lista, App.game.uniqueName(lista, celda.items[0]), celda.items[0].id);
             closeDialog();
             runSteps(a.procedimiento, Object.assign({ texto: "" }, a.entrada || {}), { texto: "", interpretacion: a.texto || "" });
           })
           .catch((e) => { App.busy = false; alert(T("app.could_not_complete_the_hex", { message: e.message })); });
       }
-      else if (d.zoom !== undefined) { const m = b.closest(".dlg-map"); if (m) cambiarZoom(m.dataset.list, d.zoom); }
-      else if (d.mapPanel !== undefined) alternarPanelMapa(d.mapPanel);
-      else if (d.goHere !== undefined) { const m = b.closest(".dlg-map"); if (m) centrarEnAqui(m.dataset.list); }
+      else if (d.zoom !== undefined) { const m = b.closest(".dlg-map"); if (m) changeZoom(m.dataset.list, d.zoom); }
+      else if (d.mapPanel !== undefined) toggleMapPanel(d.mapPanel);
+      else if (d.goHere !== undefined) { const m = b.closest(".dlg-map"); if (m) centerOnHere(m.dataset.list); }
       else if (d.moveMe !== undefined) {
         const m = b.closest(".dlg-map");
         if (m && !App.busy) {
           const lista = m.dataset.list;
           App.busy = true;
-          moverseA(lista, d.moveMe)
-            .then((n) => { App.busy = false; dialogoMapa(lista, d.moveMe, n ? T("app.the_map_grew_new_hex_es_around", { n }) : undefined); N.help.event("ubicacion-cambiada", { lista }); })
+          moveTo(lista, d.moveMe)
+            .then((n) => { App.busy = false; mapDialog(lista, d.moveMe, n ? T("app.the_map_grew_new_hex_es_around", { n }) : undefined); N.help.event("ubicacion-cambiada", { lista }); })
             .catch((e) => { App.busy = false; alert(T("app.could_not_move", { message: e.message })); });
         }
       }
@@ -8273,7 +8273,7 @@ window.Narrador = Narrador;
       }
       else if (d.dgAction !== undefined) {
         // Desde el plano de una mazmorra: el plano queda abierto al lado y se repinta; el resultado sale en el diario (con el plano chico).
-        const mapa = N.dungeon.current(App.game.datos), l = mapa && lugarDeMazmorra(mapa);
+        const mapa = N.dungeon.current(App.game.datos), l = mapa && dungeonPlace(mapa);
         const a = l && (App.content.estado.listas[l.lista].acciones || [])[Number(d.dgAction)];
         if (a && !App.busy) {
           closeDialog();
@@ -8295,7 +8295,7 @@ window.Narrador = Narrador;
             if (pri) N.dungeon.setHere(App.game.datos, raiz, pri.id);
           }
           App.game.save();
-          dungeonDialog({ sel: null, libre: false }); ajustarMazmorra();
+          dungeonDialog({ sel: null, libre: false }); fitDungeon();
         }
       }
       else if (d.mapAction !== undefined) {
@@ -8304,7 +8304,7 @@ window.Narrador = Narrador;
         const a = def && (def.mapa.al_llegar_acciones || [])[Number(d.mapAction)];
         if (a && (a.procedimiento || a.intencion) && !App.busy) {
           // Lo que hay en la casilla elegida pasa a ser el último mencionado (puede no ser donde estás, ej. «Entrar en la casilla»).
-          const celda = celdasMapa(m.dataset.list).celdas.get(m.dataset.sel);
+          const celda = mapCells(m.dataset.list).celdas.get(m.dataset.sel);
           // Con `intencion` (ej. «Buscar lugar») corre como el botón de la ficha: la casilla es el lugar y se eligen los parámetros que falten.
           if (!a.procedimiento && celda) { closeDialog(); launchSheetAction(m.dataset.list, celda.items[0], a); return; }
           if (celda) App.game.mention(m.dataset.list, App.game.uniqueName(m.dataset.list, celda.items[0]), celda.items[0].id);
@@ -8316,13 +8316,13 @@ window.Narrador = Narrador;
       }
       else if (d.undoBatch !== undefined || d.undoNo !== undefined) {
         // Primer clic: pide confirmación en el mismo diálogo; «Cancelar» la quita.
-        const m = b.closest(".dlg-map"), cfg = m && configMapa(m.dataset.list);
-        if (cfg && cfg.ultimoLote) { cfg.ultimoLote.confirmando = d.undoBatch !== undefined; dialogoMapa(m.dataset.list, m.dataset.sel); }
+        const m = b.closest(".dlg-map"), cfg = m && mapConfig(m.dataset.list);
+        if (cfg && cfg.ultimoLote) { cfg.ultimoLote.confirmando = d.undoBatch !== undefined; mapDialog(m.dataset.list, m.dataset.sel); }
       }
       else if (d.undoOk !== undefined) {
         const m = b.closest(".dlg-map");
         if (m) {
-          const lista = m.dataset.list, cfg = configMapa(lista), l = cfg.ultimoLote;
+          const lista = m.dataset.list, cfg = mapConfig(lista), l = cfg.ultimoLote;
           const n = App.game.removeBatch(lista, d.undoOk);
           if (N.dungeon) N.dungeon.removeGenerated(App.game.datos, d.undoOk, (id) => App.game.list(lista).some((x) => x.id === id));
           // Se vuelve al tamaño de mapa y a la configuración de generación que había antes (o a ninguno). La ubicación (📍)
@@ -8330,9 +8330,9 @@ window.Narrador = Narrador;
           if (l && l.tamAntes) cfg.tam = l.tamAntes; else delete cfg.tam;
           if (l && l.generacionAntes) cfg.generacion = l.generacionAntes; else delete cfg.generacion;
           delete cfg.ultimoLote;
-          if (!cfg.aqui || !celdasMapa(lista).celdas.has(cfg.aqui)) { delete cfg.aqui; delete cfg.aquiId; }
+          if (!cfg.aqui || !mapCells(lista).celdas.has(cfg.aqui)) { delete cfg.aqui; delete cfg.aquiId; }
           App.game.change();
-          dialogoMapa(lista, null, n ? T("app.hex_es_and_the_generated_map_were", { n }) : T("app.the_generated_map_was_removed"));
+          mapDialog(lista, null, n ? T("app.hex_es_and_the_generated_map_were", { n }) : T("app.the_generated_map_was_removed"));
         }
       }
       else if (d.removeCtxAdded !== undefined) {
@@ -8385,25 +8385,25 @@ window.Narrador = Narrador;
       } else if (t.dataset.cnFilterType !== undefined) {
         connectionsDialog({ filtroTipo: t.value, resultado: null });
       } else if (t.dataset.cnStrength !== undefined) {
-        cambiarConexion(t.dataset.to, t.dataset.b, { fuerza: Number(t.value) });
+        changeConnection(t.dataset.to, t.dataset.b, { fuerza: Number(t.value) });
         connectionsDialog({ resultado: null });
       } else if (t.dataset.cnType !== undefined) {
-        cambiarConexion(t.dataset.to, t.dataset.b, { tipo: t.value });
+        changeConnection(t.dataset.to, t.dataset.b, { tipo: t.value });
         connectionsDialog({ resultado: null });
       } else if (t.dataset.seeTable !== undefined) {
         tablesDialog(t.value);
       } else if (t.dataset.mapCfg) {
         const m = t.closest(".dlg-map");
-        if (m) { configMapa(m.dataset.list)[t.dataset.mapCfg] = t.type === "checkbox" ? t.checked : t.value; App.game.change(); dialogoMapa(m.dataset.list, m.dataset.sel); }
+        if (m) { mapConfig(m.dataset.list)[t.dataset.mapCfg] = t.type === "checkbox" ? t.checked : t.value; App.game.change(); mapDialog(m.dataset.list, m.dataset.sel); }
       } else if (t.dataset.mapSeen) {
         // Descubrir al recorrer: cambiar a mano qué se sabe de una casilla.
         const m = t.closest(".dlg-map");
         if (m) {
-          const cfg = configMapa(m.dataset.list);
+          const cfg = mapConfig(m.dataset.list);
           cfg.conocidas = cfg.conocidas || {};
           if (t.value) cfg.conocidas[t.dataset.mapSeen] = t.value; else delete cfg.conocidas[t.dataset.mapSeen];
           App.game.change();
-          dialogoMapa(m.dataset.list, m.dataset.sel);
+          mapDialog(m.dataset.list, m.dataset.sel);
         }
       } else if (t.dataset.mapKnown) {
         // Cambiar qué se sabe de una casilla desde el mapa.
@@ -8412,7 +8412,7 @@ window.Narrador = Narrador;
         const el = def && App.game.list(m.dataset.list).find((x) => x.id === t.dataset.mapKnown);
         if (el) {
           App.game.edit(m.dataset.list, el.id, { campos: Object.assign({}, el.campos, { [def.mapa.color_por]: t.value }) });
-          dialogoMapa(m.dataset.list, m.dataset.sel);
+          mapDialog(m.dataset.list, m.dataset.sel);
         }
       } else if (t.dataset.relList) {
         // Relación cambiada desde el panel (ej. la de un PNJ con el único PJ): ofrece lo mismo en la otra ficha.
@@ -8431,7 +8431,7 @@ window.Narrador = Narrador;
         // Campo editado desde el panel (ej. el tipo de un lugar).
         const el = App.game.list(t.dataset.listField).find((x) => x.id === t.dataset.id);
         if (el) {
-          const sinc = seguirTerreno(t.dataset.listField, el, el.campos || {}, Object.assign({}, el.campos, { [t.dataset.field]: t.value }), el.nombre);
+          const sinc = followTerrain(t.dataset.listField, el, el.campos || {}, Object.assign({}, el.campos, { [t.dataset.field]: t.value }), el.nombre);
           App.game.edit(t.dataset.listField, el.id, { nombre: sinc.nombre, campos: sinc.campos });
         }
       }
@@ -8587,8 +8587,8 @@ window.Narrador = Narrador;
         if (!o.nivel) { alert(T("app.choose_how_much_of_each_hex_is")); return; }
         if (!o.terrenos.length && o.nivel !== "nada") { alert(T("app.choose_at_least_one_terrain")); return; }
         const lista = f.dataset.list;
-        generarMapa(lista, o).then((r) => {
-          dialogoMapa(lista, null, o.nivel === "nada" ? T("app.map_ready_with_nothing_written_down", { cols: o.cols, rows: o.filas }) :
+        generateMap(lista, o).then((r) => {
+          mapDialog(lista, null, o.nivel === "nada" ? T("app.map_ready_with_nothing_written_down", { cols: o.cols, rows: o.filas }) :
             T("app.hex_es_written_down_to_undo_it", { created: r.creadas, x: (o.nivel === "terreno" ? "" : " " + T("app.with_something_notable", { notable: r.notables })), x2: (r.mar ? T("app.of_sea", { sea: r.mar }) : ""), x3: (r.rios ? T("app.river_s", { rivers: r.rios }) : ""), x4: (r.mazmorras ? T("app.dungeon_s", { dungeons: r.mazmorras }) : ""), x5: (r.conservadas ? T("app.were_already_written_down_and_were_not", { kept: r.conservadas }) : "") }));
           N.help.event("mapa-generado", { lista });
         }).catch((e) => alert(T("app.could_not_generate_the_map", { message: e.message })));
@@ -8597,8 +8597,8 @@ window.Narrador = Narrador;
         const lista = f.dataset.list, nombre = f.nombre.value.trim();
         if (nombre) {
           App.game.add(lista, { nombre, campos: { [App.content.estado.listas[lista].mapa.campo]: f.dataset.code } });
-          const cod = leerCodigo(f.dataset.code);
-          dialogoMapa(lista, cod.col + "," + cod.row);
+          const cod = readCode(f.dataset.code);
+          mapDialog(lista, cod.col + "," + cod.row);
         }
       } else if (f.id === "log-form") {
         ev.preventDefault();
@@ -8610,7 +8610,7 @@ window.Narrador = Narrador;
         ev.preventDefault();
         const el = App.game.list(f.dataset.list).find((x) => x.id === f.dataset.id);
         const antes = el ? el.campos || {} : {};
-        const sinc = seguirTerreno(f.dataset.list, el, antes, Object.assign({}, antes, readFields(f, f.dataset.list)), f.nombre.value.trim());
+        const sinc = followTerrain(f.dataset.list, el, antes, Object.assign({}, antes, readFields(f, f.dataset.list)), f.nombre.value.trim());
         const campos = sinc.campos;
         // La ficha queda abierta: se repinta sola con lo guardado (y un «Guardado ✓»).
         // Los cuadros de «En el diario»: se leen todos antes de guardar (guardar repinta la ficha). Uno vaciado no se borra (para eso, ×).
@@ -8699,8 +8699,8 @@ window.Narrador = Narrador;
     const [tipo, ...r] = String(que).split(":");
     const id = r.join(":");
     switch (tipo) {
-      case "mapa": dialogoMapa(id); break;
-      case "generar-mapa": dialogoGenerarMapa(id); break;
+      case "mapa": mapDialog(id); break;
+      case "generar-mapa": generateMapDialog(id); break;
       case "tablas": tablesDialog(); break;
       case "paquetes": packsDialog(); break;
       case "opciones": optionsDialog(); break;
