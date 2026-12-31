@@ -16,6 +16,9 @@ window.Narrador = Narrador;
   // Maximum length, in characters. `contexto` and `hechos` are the total of each one; the rest, of each part.
   C.LIMITS = { contexto: 3000, hechos: 3000, resultado: 600, notas: 400, pregunta: 160, respuesta: 240, significado: 400, otros: 300 };
 
+  // How many of the latest facts of the scene are read to look for names of the player's notes.
+  const RECENT_FACTS = 4;
+
   C.hasAny = () => !!(N.interpretation && typeof N.interpretation.interpret === "function");
 
   // ---------- What is sent ----------
@@ -249,7 +252,11 @@ window.Narrador = Narrador;
   // What `interpret` receives, from what the Hints gather: { tipo?, idioma, contexto, hechos, pregunta, palabras }.
   // `idioma` is the game's ("es" or "en"), not the interface's, and the labels go in that same language.
   // What the player has already written in this same roll is not sent: a new reading of what came up is requested.
-  C.data = function (game, content, e, weights) {
+  C.data = (game, content, e, weights) => C.request(game, content, e, weights).data;
+
+  // The same, and where to look for names of the player's notes: { data, sources: [{ text, weight }] }. First, the question and who it
+  // is about; then, the result; last, the most recent facts.
+  C.request = function (game, content, e, weights) {
     const roll = Object.assign({}, e);
     delete roll.significado;
     const T = N.language.textsIn(content.idioma);
@@ -267,14 +274,25 @@ window.Narrador = Narrador;
     const happens = type === "suceso" ? d.rolled.tiradas.filter((t) => t.tipo === type) : [];
     const apart = happens.length ? interpretableOnes(content, d.rolled.tiradas).filter((t) => t.palabras && t.tipo !== type).map((t) => cleaned(t.texto)) : [];
     const words = wordsOf(content, happens.length ? happens : d.rolled.tiradas, answer || outcome);
-    return Object.assign(type ? { tipo: type } : {}, {
+    const data = Object.assign(type ? { tipo: type } : {}, {
       idioma: content.idioma,
       contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, apart, besides, T),
       hechos: factsOf(withoutRepeated(game, content, happened, e), besides ? [question, besides.answer].filter(Boolean).join(" → ") : ""),
       pregunta: besides || askedForEvent(content, e) ? T("query.what_happens_now") : question,
       palabras: words,
     });
+    const asked = e.interp && N.interpreter.find(content, e.interp.intencion);
+    const about = Object.entries((asked && asked.parametros) || {}).filter(([, def]) => def.mencion).map(([k]) => e.interp.parametros && e.interp.parametros[k]);
+    const from = (weight, texts) => texts.filter(Boolean).map((text) => ({ text: cleaned(text), weight }));
+    return {
+      data,
+      sources: from(3, [question].concat(about)).concat(from(2, lines("narrado").concat(words, d.involucrados.map((f) => f.nombre))), from(1, data.hechos.slice(-RECENT_FACTS))),
+    };
   };
+
+  // With what was found in the player's notes (see `find` in js/vault.js). It goes at the end of the context and on top of its limit:
+  // it never takes the place of anything of the game.
+  C.withNotes = (data, text) => (text ? Object.assign({}, data, { contexto: [data.contexto, text].filter(Boolean).join("\n") }) : data);
 
   // ---------- The request ----------
 
@@ -282,18 +300,22 @@ window.Narrador = Narrador;
   // it lives only in memory; the proposal it brings stays in `store` (see js/proposals.js) until it is used or discarded. Neither
   // touches the game. `onChange(game, id)` tells that this roll has to be drawn again. `interpret` receives in its options
   // { direccion, modelo, abortSignal }: `abortSignal` is an AbortSignal for `fetch`, which cuts the request if the player cancels it.
+  // What is sent can also be a function that prepares it (it waits for the player's notes): → { data, notice }. `notice` is shown with
+  // the answer.
   C.create = function (store, onChange) {
     const requests = new Map();   // roll → { waiting, error, cut }: the one in progress, or the last one if it failed
+    const notices = new Map();    // roll → what has to be said about its last request
     const keyOf = (game, id) => JSON.stringify([game, id]);
     // Whatever arrives late (an answer or an error) is ignored: its request is no longer the one of that roll.
-    const stop = (key) => { const r = requests.get(key); requests.delete(key); if (r && r.waiting) r.cut.abort(); return !!r; };
+    const stop = (key) => { const r = requests.get(key); requests.delete(key); notices.delete(key); if (r && r.waiting) r.cut.abort(); return !!r; };
     const stopThose = (which) => { for (const key of Array.from(requests.keys())) if (which(...JSON.parse(key))) stop(key); };
     store.onForget = (game, ids) => stopThose((g, id) => g === game && (!ids || ids.includes(id)));
     return {
       // What state the request of that roll is in, and its proposal.
       of(game, id) {
         const r = requests.get(keyOf(game, id)) || { waiting: false, error: "" };
-        return { waiting: r.waiting, propuesta: store.of(game, id).propuesta, error: r.error };
+        const notice = notices.get(keyOf(game, id));
+        return Object.assign({ waiting: r.waiting, propuesta: store.of(game, id).propuesta, error: r.error }, notice ? { notice } : {});
       },
       async ask(game, id, data, options) {
         const key = keyOf(game, id), r = { waiting: true, error: "", cut: new AbortController() };
@@ -302,6 +324,12 @@ window.Narrador = Narrador;
         onChange(game, id);
         let text = "", failure = "";
         try {
+          if (typeof data === "function") {
+            const ready = await data();
+            if (requests.get(key) !== r) return;   // canceled while it was being prepared: nothing is sent
+            data = ready.data;
+            if (ready.notice) notices.set(key, ready.notice);
+          }
           const res = await N.interpretation.interpret(data, { direccion: options.direccion, modelo: options.modelo, abortSignal: r.cut.signal });
           text = typeof res === "string" ? res.trim() : "";
           if (!text) failure = T("query.the_ai_returned_no_text_try_again");

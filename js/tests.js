@@ -4530,7 +4530,20 @@
       const emptyOne = q.of(G, e.id);
       await q.ask(G, e.id, d, op);
       equal([emptyOne.propuesta, !!emptyOne.error, q.of(G, e.id).error], ["", true, "Falta el modelo."], "an empty answer is an error; one thrown on calling is also shown");
+      // What is sent may have to be prepared first (the player's notes).
+      const sentSoFar = [];
+      N.interpretation = { interpret: async (x) => { sentSoFar.push(x); return "Idea"; } };
+      let ready;
+      const later = () => new Promise((ok) => { ready = ok; });
+      asks = q.ask(G, e.id, later, op);
+      const waits = q.of(G, e.id).waiting;
+      ready({ data: { a: 1 }, notice: "permission" }); await asks;
+      equal([waits, sentSoFar, q.of(G, e.id)], [true, [{ a: 1 }], { waiting: false, propuesta: "Idea", error: "", notice: "permission" }], "while it is being prepared it waits; what has to be told comes with the answer");
+      asks = q.ask(G, e.id, later, op); q.cancel(G, e.id); ready({ data: { a: 2 } }); await asks;
+      asks = q.ask(G, e.id, later, op); q.cancelAll(); ready({ data: { a: 3 } }); await asks;
+      equal([sentSoFar.length, q.of(G, e.id)], [1, { waiting: false, propuesta: "Idea", error: "" }], "canceled (or with the AI turned off) while it was being prepared, nothing is sent");
     } finally { N.storage = real; }
+    await testQueryNotes(p, c, murk);
 
     // The app's tables
     if (!["pnj", "palabras"].every((id) => N.packs.available.has(id))) { skip("Types of the app's tables: packs are missing"); return; }
@@ -4550,6 +4563,40 @@
     await testActionTypes();
     await testTypesOfTheApp();
     await testEventBesides();
+  }
+
+  // The player's Obsidian notes inside what is sent. The game is the one of `testFakeQuery`, with its limits already full.
+  async function testQueryNotes(p, c, murk) {
+    const CO = N.query, real = N.storage, filler = "Relleno de la nota sin nada nuevo. ".repeat(80);
+    N.storage = N.createStorage({ ls: smallBox() });
+    try {
+      const F = fakeVault("Campaña", {
+        "General Murk.md": "Tiene un mapa tatuado.\n" + filler, "Nimbra.md": "Canta.", "Cala Honda.md": "Agua tibia.", "Torre Gris.md": "Está torcida. " + filler, "Vado Hondo.md": "Se inunda. " + filler,
+        "Isla Lejana.md": "Nadie va.", "Duque Orsini.md": "#secreto\nEs el asesino.",
+      });
+      const V = N.createVault(), id = p.datos.id;
+      await V.connect(id, F.dir);
+      const roll = (text, outcome) => p.annotate({ tipo: "jugada", texto: text, lineas: [{ tipo: "narrado", texto: outcome }], rastro: { tiradas: [{ tabla: "quien", tablaNombre: "quien", cruzada: false, palabras: true, id: "", texto: outcome, nota: "" }], elegidos: [] } });
+      const ask = async (e) => {
+        const r = CO.request(p, c, e), notes = await V.find(id, r.sources, [r.data.contexto].concat(r.data.hechos), N.language.textsIn(c.idioma));
+        return { before: r.data, notes, data: CO.withNotes(r.data, notes.text) };
+      };
+      p.annotate({ tipo: "nota", texto: "Pasamos por la Isla Lejana." });
+      for (let i = 0; i < 4; i++) p.annotate({ tipo: "nota", texto: i === 1 ? "Cruzamos el Vado Hondo." : "Seguimos viaje " + i + "." });
+      p.editContext(p.addContext({ titulo: "Mundo", texto: "Todo es niebla y sal. ".repeat(200) }).id, { siempre: true });
+      const y = await ask(roll("¿Llueve?", "Llueve"));
+      equal([y.notes.used.map((n) => n.title), y.notes.text.includes("Se inunda.")], [["Vado Hondo"], true], "notes: those named in the most recent part of the scene, not those of long ago");
+      const e = roll("¿Qué esconde @General_Murk en la Torre Gris con el Duque Orsini?", "Cala Honda");
+      const x = await ask(e);
+      equal(x.notes.used.map((n) => n.title).slice(0, 3), ["General Murk", "Torre Gris", "Cala Honda"], "first those named in the question (also with a mark) and then in the result; not the secret one");
+      equal([x.data.contexto.startsWith(x.before.contexto + "\n"), x.data.contexto.length - x.before.contexto.length <= N.notes.LIMITS.total + 1, x.before.contexto.length > CO.LIMITS.contexto - 30], [true, true, true], "with the context full, the notes go below and take nothing out of it");
+      equal([JSON.stringify(x.data.hechos) === JSON.stringify(x.before.hechos), Object.keys(x.data).join() === Object.keys(x.before).join(), x.data.contexto.split("\n").filter((l) => l.startsWith("Nota «Mundo»: Todo es niebla")).length], [true, true, 1], "the facts, the general note and the parts of the request stay the same");
+      const saved = [JSON.stringify(p.datos), p.exportGame(), N.storage.keys().map((k) => N.storage.read(k)).join()].join();
+      equal(["tatuado", "torcida", "Agua tibia", "Campaña", "Se inunda"].filter((t) => saved.includes(t)), [], "the text of the notes is not in the game, nor on exporting it, nor saved in the browser");
+      F.permission = "prompt";
+      const z = await ask(e);
+      equal([z.notes.reason, z.data === z.before], ["permission", true], "without permission, the request is the usual one");
+    } finally { N.storage = real; }
   }
 
   // The proposals and the texts without saving: each one in its roll until it is decided, in this browser and outside the game.
