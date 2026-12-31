@@ -23,8 +23,8 @@ window.Narrador = Narrador;
     busy: false,     // there is a procedure running
     question: null,     // { resolve } if a procedure waits for an answer
     prefs: null,
-    menuAbierto: null,  // key of the open shortcuts menu (f:<pack> or g:<group>)
-    moviendo: null,     // index of the shortcut whose group is being changed
+    menuOpen: null,  // key of the open shortcuts menu (f:<pack> or g:<group>)
+    moving: null,     // index of the shortcut whose group is being changed
   };
 
   // ---------- Preferences of the app (of this browser, not of the game) ----------
@@ -107,8 +107,8 @@ window.Narrador = Narrador;
     }
     const notice = row.querySelector(".pref-saved");
     notice.textContent = T("app.saved");
-    clearTimeout(notice.espera);
-    notice.espera = setTimeout(() => { notice.textContent = ""; }, 2000);
+    clearTimeout(notice.waitTime);
+    notice.waitTime = setTimeout(() => { notice.textContent = ""; }, 2000);
   }
 
   function connectPreferences() {
@@ -164,7 +164,7 @@ window.Narrador = Narrador;
     p.onSave = () => saveNotice();
     saveNotice();
     // What was open next to the journal belonged to the earlier game.
-    if (App.side) { App.side.pila.length = 0; if ($("#side")) showSidePanel(false); }
+    if (App.side) { App.side.stack.length = 0; if ($("#side")) showSidePanel(false); }
     p.save();
     rebuild();
     App.autoCopy = { id: p.datos.id, desde: Date.now(), actualizada: p.datos.actualizada };
@@ -610,7 +610,7 @@ window.Narrador = Narrador;
   function whatValuesDo(d) {
     const vals = (d.valores || []).filter((v) => U.isObject(v) && v.descripcion);
     if (!vals.length) return "";
-    return '<details class="what-it-does"' + (App.queHaceAbierto ? " open" : "") + "><summary>" + T("app.what_each_one_does") + "</summary><ul>" +
+    return '<details class="what-it-does"' + (App.whatItDoesOpen ? " open" : "") + "><summary>" + T("app.what_each_one_does") + "</summary><ul>" +
       vals.map((v) => "<li><b>" + esc(v.texto || v.id) + ":</b> " + esc(v.descripcion) + "</li>").join("") + "</ul></details>";
   }
 
@@ -947,7 +947,7 @@ window.Narrador = Narrador;
   // «See what is sent», folded: it is built only when opened and it is updated with each change of the game.
   function renderAiSend(id) {
     if (!aiOn()) return "";
-    const isOpen = App.envioIA === id;
+    const isOpen = App.aiSend === id;
     return '<details class="ai-request" data-ai-request="' + esc(id) + '"' + (isOpen ? " open" : "") + "><summary>" + T("app.see_what_is_sent") + "</summary><div>" + (isOpen ? aiSendHtml(id) : "") + "</div></details>";
   }
   function aiSendHtml(id) {
@@ -965,7 +965,7 @@ window.Narrador = Narrador;
   document.addEventListener("toggle", (ev) => {
     const t = ev.target;
     if (!t.classList || !t.classList.contains("ai-request") || !t.isConnected) return;
-    App.envioIA = t.open ? t.dataset.aiRequest : null;
+    App.aiSend = t.open ? t.dataset.aiRequest : null;
     if (t.open) refreshAiSend();
   }, true);
 
@@ -988,7 +988,7 @@ window.Narrador = Narrador;
   // What the player wrote with «Interpretation», below the result: with ✓ and a green line at the side (or the box
   // to write it). In a discarded roll it is seen, but not changed.
   function renderMeaning(e) {
-    if (!e.descartada && App.editorNota && App.editorNota.id === e.id && App.editorNota.modo === "interpretar") return renderNoteForm(e, "interpretar");
+    if (!e.descartada && App.noteEditor && App.noteEditor.id === e.id && App.noteEditor.modo === "interpretar") return renderNoteForm(e, "interpretar");
     return meaningHtml(e.significado, e.descartada ? "" : '<div class="meaning-actions"><button type="button" class="hints-button" data-interpret="' + esc(e.id) + '" title="' + T("app.correct_the_interpretation") + '">' + T("app.edit") + "</button>" +
       '<button type="button" class="hints-button" data-delete-meaning="' + esc(e.id) + '" title="' + T("app.delete_the_interpretation_the_roll") + '">' + T("app.delete") + "</button></div>");
   }
@@ -999,13 +999,13 @@ window.Narrador = Narrador;
   // The «Interpretation» button: only if the roll gives something to interpret (see `isInterpreted` in js/hints.js) and
   // nothing is written yet (afterwards it is changed with «Edit»).
   function interpretButton(e) {
-    if (e.significado || (App.editorNota && App.editorNota.id === e.id && App.editorNota.modo === "interpretar") || !N.hints.isInterpreted(App.content, e)) return "";
+    if (e.significado || (App.noteEditor && App.noteEditor.id === e.id && App.noteEditor.modo === "interpretar") || !N.hints.isInterpreted(App.content, e)) return "";
     return '<button type="button" class="hints-button" data-interpret="' + esc(e.id) + '" title="' + T("app.write_what_this_means_in_your_story") + '">' + T("app.interpretation") + "</button>";
   }
 
   function renderJournalEntry(e) {
     const remove = '<button class="delete" title="' + T("app.delete_from_the_journal") + '" data-delete="' + esc(e.id) + '">×</button>';
-    const ed = App.editorNota && App.editorNota.id === e.id ? App.editorNota.modo : null;
+    const ed = App.noteEditor && App.noteEditor.id === e.id ? App.noteEditor.modo : null;
     // Buttons on hover: edit the text (only notes) and add a note to the entry.
     const acc = e.descartada ? "" :
       (e.tipo === "nota" ? '<button class="acc-entry acc-2" title="' + T("app.edit_this_note") + '" data-edit-note="' + esc(e.id) + '">✎</button>' : "") +
@@ -1158,7 +1158,7 @@ window.Narrador = Narrador;
   // it stays as the player's text for that roll.
   function groupBox(e, g, gi) {
     if (!g.con_texto) return "";
-    const key = e.id + ":" + gi, value = (App.textosBotones || {})[key] || "";
+    const key = e.id + ":" + gi, value = (App.buttonTexts || {})[key] || "";
     return '<input type="text" class="text-buttons" data-text-buttons="' + esc(key) + '" placeholder="' + esc(g.con_texto) + '" aria-label="' + esc(g.con_texto) + '" value="' + esc(value) + '">';
   }
 
@@ -1182,13 +1182,13 @@ window.Narrador = Narrador;
 
   // Folded groups (`botones` step with `plegado`): a button next to «Hints» that opens the explanation and its buttons.
   function renderCollapsed(e) {
-    const res = { botones: "", cuerpos: "" };
+    const res = { botones: "", bodies: "" };
     if (!e.botones || !e.botones.length || e.descartada) return res;
     e.botones.forEach((g, gi) => {
       if (!g.plegado || !visibleGroup(e, g)) return;
       res.botones += '<button type="button" class="hints-button" data-fold="' + esc(e.id) + '" data-g="' + gi + '" aria-expanded="' +  !!g.abierto + '">' +
         (g.abierto ? "▾ " : "▸ ") + esc(g.titulo || T("app.more")) + "</button>";
-      if (g.abierto) res.cuerpos += '<div class="hints-body fold-body">' + explanationHtml(g.explicacion) +
+      if (g.abierto) res.bodies += '<div class="hints-body fold-body">' + explanationHtml(g.explicacion) +
         (g.botones && g.botones.length ? '<div class="result-buttons">' + groupButtons(e, g, gi) + "</div>" : "") + "</div>";
     });
     return res;
@@ -1306,7 +1306,7 @@ window.Narrador = Narrador;
     }
     button = interpretButton(e) + button;
     if (!button && !pl.botones) return "";
-    return '<div class="hints"><div class="hints-row">' + button + pl.botones + "</div>" + body + pl.cuerpos + "</div>";
+    return '<div class="hints"><div class="hints-row">' + button + pl.botones + "</div>" + body + pl.bodies + "</div>";
   }
 
   function toggleHints(id) {
@@ -1352,8 +1352,8 @@ window.Narrador = Narrador;
 
   // Opens (or closes) the note form of an entry; it repaints without jumping to the end and leaves the cursor there.
   function openNoteEditor(id, mode) {
-    App.editorNota = id ? { id, modo: mode } : null;
-    App.envioIA = null;
+    App.noteEditor = id ? { id, modo: mode } : null;
+    App.aiSend = null;
     aiQuery.discard();   // the request to the AI belongs to the box that was open
     repaintJournalStill();
     const t = id && document.querySelector('.journal-note-form[data-entry="' + CSS.escape(id) + '"] textarea');
@@ -1364,7 +1364,7 @@ window.Narrador = Narrador;
     const text = f.texto.value.trim();
     const id = f.dataset.entry;
     if (!text) return;
-    App.editorNota = null;
+    App.noteEditor = null;
     aiQuery.discard();
     if (f.dataset.mode === "interpretar") {
       App.game.saveMeaning(id, text);
@@ -1404,7 +1404,7 @@ window.Narrador = Narrador;
     if (!map) return "";
     const last = [...App.game.datos.diario].reverse().find((x) => !x.descartada && x.mazmorra && x.mazmorra.despues && id in x.mazmorra.despues);
     if (last && last.id === e.id) {
-      return '<div class="dg-inline"><div class="dg-picture" data-dg-open="' + esc(id) + '" role="button" tabindex="0" title="' + T("app.open_the_plan") + '">' + dungeonSvg(map, null, { compacto: true, desde: (e.mazmorra.desde || {})[id], grupo: e.mazmorra.grupo }) + "</div>" +
+      return '<div class="dg-inline"><div class="dg-picture" data-dg-open="' + esc(id) + '" role="button" tabindex="0" title="' + T("app.open_the_plan") + '">' + dungeonSvg(map, null, { compact: true, desde: (e.mazmorra.desde || {})[id], grupo: e.mazmorra.grupo }) + "</div>" +
         '<p class="dg-foot">' + T("app.tap_the_picture_to_open_the_map", { name: esc(map.nombre) }) + "</p></div>";
     }
     return '<p class="dg-foot"><button type="button" data-dg="plano" data-id="' + esc(id) + '">' + T("app.see_the_plan_of", { name: esc(map.nombre) }) + "</button></p>";
@@ -1415,7 +1415,7 @@ window.Narrador = Narrador;
     const d = $("#journal"), y = d.scrollTop;
     renderJournal();
     d.scrollTop = y;
-    App.ubicarUltima = false;
+    App.locateLast = false;
   }
 
   function renderJournal() {
@@ -1430,14 +1430,14 @@ window.Narrador = Narrador;
     restoreTyped(d, written);
     refreshSearch();
     const u = measureLast(d), id = u ? u.dataset.eid : "";
-    if (App.ultimaVista !== id) { App.ultimaVista = id; usePanel(false); }
+    if (App.lastView !== id) { App.lastView = id; usePanel(false); }
     if (u) showLast(d, u); else d.scrollTop = 0;   // the welcome is read from the top
     // As soon as this ends, the text boxes of the other entries take their height (see fitHeight) and shift the
     // last one: on a phone it is measured and placed again.
-    App.ubicarUltima = !!u && onPhone();
-    if (App.ubicarUltima) queueMicrotask(() => {
-      if (App.ubicarUltima && u.isConnected) { measureLast(d); showLast(d, u); }
-      App.ubicarUltima = false;
+    App.locateLast = !!u && onPhone();
+    if (App.locateLast) queueMicrotask(() => {
+      if (App.locateLast && u.isConnected) { measureLast(d); showLast(d, u); }
+      App.locateLast = false;
     });
   }
 
@@ -1455,9 +1455,9 @@ window.Narrador = Narrador;
   function measureLast(d) {
     const u = Array.from(d.querySelectorAll(":scope > [data-eid]")).pop() || null;
     const measureIt = () => { if (!u || u.isConnected) d.style.setProperty("--last-height", (u ? Math.ceil(u.getBoundingClientRect().height) : 0) + "px"); };
-    if (App.vigiaUltima) App.vigiaUltima.disconnect();
-    App.vigiaUltima = u && window.ResizeObserver ? new ResizeObserver(measureIt) : null;
-    if (App.vigiaUltima) App.vigiaUltima.observe(u);
+    if (App.lastWatcher) App.lastWatcher.disconnect();
+    App.lastWatcher = u && window.ResizeObserver ? new ResizeObserver(measureIt) : null;
+    if (App.lastWatcher) App.lastWatcher.observe(u);
     measureIt();
     return u;
   }
@@ -1554,7 +1554,7 @@ window.Narrador = Narrador;
     const node = $("#journal").querySelector('[data-eid="' + CSS.escape(ent.id) + '"]');
     if (!node) return;
     // Centered; if it does not fit whole (e.g. with suggestions open), its start should be seen.
-    App.ubicarUltima = false;
+    App.locateLast = false;
     node.scrollIntoView({ block: node.offsetHeight > $("#journal").clientHeight ? "start" : "center" });
     node.classList.add("highlighted");
     setTimeout(() => node.classList.remove("highlighted"), 2500);
@@ -1590,7 +1590,7 @@ window.Narrador = Narrador;
   // Several words = all of them have to be there (ignoring case and accents). The marks @ # ! at the start are ignored.
 
   function searchWords() {
-    return U.normalizeText(App.busqueda || "").split(/\s+/).map((p) => p.replace(/^[@#!%]+/, "")).filter(Boolean);
+    return U.normalizeText(App.search || "").split(/\s+/).map((p) => p.replace(/^[@#!%]+/, "")).filter(Boolean);
   }
 
   function matchesSearch(text, words) {
@@ -1628,20 +1628,20 @@ window.Narrador = Narrador;
   // With `forced` (active search) it is shown open without touching what is remembered.
   function panelSection(key, title, content, op) {
     const collapsedOnes = App.prefs.plegadas || {};
-    const collapsedOne = !op.forzada && (key in collapsedOnes ? collapsedOnes[key] : !!op.plegada);
+    const collapsedOne = !op.forced && (key in collapsedOnes ? collapsedOnes[key] : !!op.collapsedOne);
     // Each section can be opened next to the journal (⤢), more comfortable with long lists.
     (App.sections = App.sections || {})[key] = { titulo: title, content: content };
-    const color = App.coloresPanel && App.coloresPanel[key];
-    return '<details class="section ' + (op.cls || "") + '" data-section="' + esc(key) + '" data-folded="' +  !!op.plegada + '"' + (color ? ' style="--sec:' + color + '"' : "") + (op.forzada ? ' data-forced="1"' : "") + (collapsedOne ? "" : " open") + ">" +
+    const color = App.colorsPanel && App.colorsPanel[key];
+    return '<details class="section ' + (op.cls || "") + '" data-section="' + esc(key) + '" data-folded="' +  !!op.collapsedOne + '"' + (color ? ' style="--sec:' + color + '"' : "") + (op.forced ? ' data-forced="1"' : "") + (collapsedOne ? "" : " open") + ">" +
       "<summary" + titleAttribute(op.titulo) + "><h2>" + title + "</h2>" + (op.resumen ? '<span class="summary">' + op.resumen + "</span>" : "") +
       (op.mapa ? '<button type="button" class="map-head" data-map="' + esc(op.mapa.lista) + '" data-map-head="1" title="' + T("app.see_the_hexes_on_a_map", { text: esc(op.mapa.texto) }) + '" aria-label="' + esc(op.mapa.texto) + '">🗺</button>' : "") +
       (op.tachados ? (() => {
         const t = op.tachados, howMany = t.n === 1 ? T("app.the_crossed_out_one") : T("app.the_crossed_out", { n: t.n });
-        const txt = (t.ocultos ? T("app.show") + " " : T("app.hide") + " ") + howMany;
+        const txt = (t.hiddenOnes ? T("app.show") + " " : T("app.hide") + " ") + howMany;
         // An eye (open: they are seen; crossed out: they are hidden), drawn in the color of the text like the + and the ⤢.
         const eye = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (t.ocultos ? '<line x1="3" y1="3" x2="21" y2="21"/>' : "") + "</svg>";
-        return '<button type="button" class="crossed-btn' + (t.ocultos ? " hidden" : "") + '" data-crossed-list="' + esc(t.lista) + '" title="' + esc(txt) + '" aria-label="' + esc(txt) + '" aria-pressed="' + t.ocultos + '">' + eye + "</button>";
+          '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (t.hiddenOnes ? '<line x1="3" y1="3" x2="21" y2="21"/>' : "") + "</svg>";
+        return '<button type="button" class="crossed-btn' + (t.hiddenOnes ? " hidden" : "") + '" data-crossed-list="' + esc(t.lista) + '" title="' + esc(txt) + '" aria-label="' + esc(txt) + '" aria-pressed="' + t.hiddenOnes + '">' + eye + "</button>";
       })() : "") +
       (op.agregar ? '<button type="button" class="add-btn" data-add-list="' + esc(op.agregar) + '" title="' + T("app.add_an_element") + '" aria-label="' + T("app.add_an_element_to", { key: esc(key) }) + '">+</button>' : "") +
       '<button type="button" class="expand" data-expand="' + esc(key) + '" title="' + T("app.open_next_to_the_journal") + '" aria-label="' + T("app.open_next_to_the_journal_2", { key: esc(key) }) + '">⤢</button></summary>' +
@@ -1699,20 +1699,20 @@ window.Narrador = Narrador;
     const words = searchWords();
     const noteList = all.filter((n) => noteMatches(n, words));
     if (words.length && !noteList.length) return "";
-    if (words.length) App.coincidenciasPanel = (App.coincidenciasPanel || 0) + noteList.length;
+    if (words.length) App.panelMatches = (App.panelMatches || 0) + noteList.length;
     let cont = noteList.length
       ? "<ul>" + noteList.map((n) => '<li><button type="button" class="link" data-ctx-open="' + esc(n.id) + '" title="' + T("app.open_in_context_next_to_the_journal") + '">' + esc(noteName(n)) + "</button>" +
         sceneLabel(n) +
         ((noteExcerpt(n) || premiseOf(n)) && n.titulo ? '<span class="notes">' + esc(noteExcerpt(n) || premiseOf(n)) + "</span>" : "") + "</li>").join("") + "</ul>"
       : '<p class="empty">' + T("app.no_notes_write_down_the_starting") + "</p>";
     if (!words.length) cont += '<form class="ctx-new" autocomplete="off"><div class="row"><input name="titulo" placeholder="' + T("app.new_note_title") + '" aria-label="' + T("app.title_of_the_new_note") + '"><button title="' + T("app.create_the_note_and_open_it_for") + '">+</button></div></form>';
-    return panelSection("contexto", T("app.context"), cont, { cls: "context", forzada: !!words.length, titulo: T("app.notes_about_the_game_starting"),
+    return panelSection("contexto", T("app.context"), cont, { cls: "context", forced: !!words.length, titulo: T("app.notes_about_the_game_starting"),
       resumen: words.length ? noteList.length + "/" + all.length : noteList.length ? String(noteList.length) : "" });
   }
 
   // «Auto tag» in a Context note: names that already exist in the lists and are written without their symbol.
   function contextMarks(note, st) {
-    if (!note.texto || (st.ignoradas || {})[note.id] === note.texto) return "";
+    if (!note.texto || (st.ignoredOnes || {})[note.id] === note.texto) return "";
     const r = N.interpreter.suggestMarks(note.texto, App.content, App.game);
     if (!r) return "";
     return '<div class="suggestion ctx-mark">' + T("app.mark_in_the_text", { marks: esc(r.marcas.map((m) => m.marca + m.nombre).join(", ")) }) + " " +
@@ -1723,7 +1723,7 @@ window.Narrador = Narrador;
   // Context (next to the journal): the chosen note, for writing. Without an index: the notes are chosen in the
   // Context section of the panel (requested by the player, 2026-12-02); «↑ ↓» move the open note in that list.
   function contextDialog(op) {
-    const st = App.ctx = Object.assign({ sel: null, borrando: null, msg: "" }, App.ctx, op || {});
+    const st = App.ctx = Object.assign({ sel: null, deleting: null, msg: "" }, App.ctx, op || {});
     const noteList = App.game.contextNotes();
     const sel = noteList.find((n) => n.id === st.sel) || noteList[0] || null;
     st.sel = sel ? sel.id : null;
@@ -1748,7 +1748,7 @@ window.Narrador = Narrador;
           "><span>" + T("app.always_present") + ' <small class="muted">' + T("app.sent_whole_to_the_ai_with_every") + "</small></span></label>" : "") +
         renderContextBoxes(sel, sceneSel) +
         '<div class="row"><button class="primary">' + T("app.save") + "</button>" +
-        (sceneSel ? ' <small class="muted">' + T("app.the_note_of_a_scene_is_deleted") + "</small>" : st.borrando === sel.id
+        (sceneSel ? ' <small class="muted">' + T("app.the_note_of_a_scene_is_deleted") + "</small>" : st.deleting === sel.id
           ? " <b>" + T("app.delete_this_note") + '</b> <button type="button" class="danger" data-ctx-delete-ok="' + esc(sel.id) + '">' + T("app.yes_delete") + '</button> <button type="button" data-ctx-delete-no>' + T("app.cancel") + "</button>"
           : ' <button type="button" data-ctx-delete="' + esc(sel.id) + '">' + T("app.delete") + "</button>") +
         (st.msg ? ' <span class="learned">' + esc(st.msg) + "</span>" : "") + "</div></form>" + contextMarks(sel, st) +
@@ -1764,7 +1764,7 @@ window.Narrador = Narrador;
     const selId = st.sel;
     openSidePanel("contexto:" + (selId || ""), sel ? T("app.context_2", { noteName: noteName(sel) }) : T("app.context"), h + "</div></div></div>", () => contextDialog({ sel: selId }), () => {
       const t = $("#context-form input[name=titulo]");
-      if (t && st.enfocar) { t.focus(); st.enfocar = false; }
+      if (t && st.focusOn) { t.focus(); st.focusOn = false; }
     });
   }
 
@@ -1876,7 +1876,7 @@ window.Narrador = Narrador;
     for (const a of el.anotaciones || []) {
       const e = byId.get(a.diario);
       const meaning = e && !e.descartada && !seenSoFar.has(e.id) && (a.de === "tirada" || inMeaning.has(e.id)) ? e.significado : "";
-      items.push({ cuadro: a, significado: meaning, orden: e ? pos.get(e.id) : Infinity });
+      items.push({ box: a, significado: meaning, orden: e ? pos.get(e.id) : Infinity });
       if (a.diario) seenSoFar.add(a.diario);
     }
     // What was added before the boxes existed and could not be separated from the notes (e.g. because it was edited).
@@ -1909,7 +1909,7 @@ window.Narrador = Narrador;
     const annotNotice = (a) => (inScene(a.escena) ? T("app.it_is_also_in_when_you_save", { inScene: inScene(a.escena) }) : "");
     const noteNotice = (e) => (e.deEscena && inScene(e.escena) ? T("app.it_is_also_in_the_journal_and", { inScene: inScene(e.escena) }) : T("app.this_is_a_journal_note_when_you_2"));
     const li = (x) => {
-      if (x.cuadro) return '<li class="with-box">' + journalBox(x.cuadro, "anot-", "data-remove-added", x.cuadro.de ? T("app.text_corrected_on_the_sheet", { of: textOf(x.cuadro.de) }) : T("app.added_to_the_sheet"), annotNotice(x.cuadro), x.significado) + "</li>";
+      if (x.box) return '<li class="with-box">' + journalBox(x.box, "anot-", "data-remove-added", x.box.de ? T("app.text_corrected_on_the_sheet", { of: textOf(x.box.de) }) : T("app.added_to_the_sheet"), annotNotice(x.box), x.significado) + "</li>";
       if (x.viejo) return '<li class="with-box">' + reading(x.viejo.agregado, x.viejo.escena, T("app.added_note"), x.viejo.id) + "</li>";
       if (x.otra) {
         // It is the same note as on the other sheet (and in its scene's note): it is corrected here and changes everywhere.
@@ -1930,14 +1930,14 @@ window.Narrador = Narrador;
     const mark = (t) => N.hints.marksIt(p, App.content, t, list, el.id);
     const isOver = (x) => {
       if (x.viejo) return true;
-      if (x.cuadro) return !x.cuadro.de || mark(x.cuadro.texto) || mark(x.significado);   // a corrected copy of a roll follows the rule of its text
+      if (x.box) return !x.box.de || mark(x.box.texto) || mark(x.significado);   // a corrected copy of a roll follows the rule of its text
       if (x.otra) return mark(x.otra.a.texto);
       return mark(x.m.tipo === "jugada" ? [x.m.texto, x.m.respuesta, x.m.significado].filter(Boolean).join(" → ") : [x.m.titulo, x.m.texto].filter(Boolean).join(" "));
     };
     const over = items.filter(isOver), naming = items.filter((x) => !isOver(x));
     const VISIBLE = 8;
     const cut = Math.max(0, over.length - VISIBLE);
-    const rest = over.slice(0, cut), otherBoxes = rest.filter((x) => x.cuadro).length;
+    const rest = over.slice(0, cut), otherBoxes = rest.filter((x) => x.box).length;
     return '<h3 class="added-title">' + T("app.about", { visibleName: esc(visibleName(list, el)) }) + "</h3>" +
       (over.length ? "" : '<p class="added-empty muted"><small>' + T("app.nothing_yet_this_is_where_whatever") + "</small></p>") +
       (rest.length ? "<details><summary>" + T("app.see_earlier_one", { nRest: rest.length }) + (otherBoxes ? " (" + otherBoxes + (otherBoxes === 1 ? " " + T("app.added_note") : " " + T("app.added_notes")) + ")" : "") +
@@ -1959,7 +1959,7 @@ window.Narrador = Narrador;
     return new Promise((resolve) => {
       const d = $("#dialog");
       let isDone = false;
-      const end = (r) => { if (isDone) return; isDone = true; d.removeEventListener("close", onClose); App.pedirCtx = null; resolve(r); };
+      const end = (r) => { if (isDone) return; isDone = true; d.removeEventListener("close", onClose); App.askCtx = null; resolve(r); };
       const onClose = () => end(null);
       const help = T("app.this_draft_gathers_what_was_written");
       openDialog('<div class="dlg-ctx-ask"><h2>' + T("app.save_in_context") + '</h2><p class="help">' + help + "</p>" +
@@ -1968,7 +1968,7 @@ window.Narrador = Narrador;
         '<div class="row"><button class="primary">' + T("app.save_in_context") + '</button> <button type="button" data-ctx-skip>' + T("app.skip") + "</button></div></form></div>",
       () => { const t = $("#ctx-ask-form textarea"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } });
       d.addEventListener("close", onClose);
-      App.pedirCtx = { end: end };
+      App.askCtx = { end: end };
     });
   }
 
@@ -2021,9 +2021,9 @@ window.Narrador = Narrador;
 
   function renderPanel() {
     const c = App.content, p = App.game;
-    App.coloresPanel = assignPanelColors(c);
+    App.colorsPanel = assignPanelColors(c);
     App.sections = {};
-    App.coincidenciasPanel = 0;
+    App.panelMatches = 0;
     const words = searchWords(); // with an active search only the sections with matches are seen
     let h = "";
     h += renderContextSection();
@@ -2047,7 +2047,7 @@ window.Narrador = Narrador;
           '<button data-value="' + esc(k) + '" data-delta="1" title="' + T("app.raise_2") + '" aria-label="' + T("app.raise", { name: esc(name) }) + '"' + no + '>+</button></div></div>';
       }
       const d = packOf(pid);
-      h += panelSection("valores:" + pid, esc(shortName(pid)), cont, { cls: "values", titulo: d && d.nombre, plegada: defs.every((x) => x.plegado) });
+      h += panelSection("valores:" + pid, esc(shortName(pid)), cont, { cls: "values", titulo: d && d.nombre, collapsedOne: defs.every((x) => x.plegado) });
     }
 
     for (const [k, def] of Object.entries(c.estado.listas)) {
@@ -2072,7 +2072,7 @@ window.Narrador = Narrador;
       if (words.length) {
         visibleOnes = new Set(items.filter((it) => matchesSearch(itemSearchText(k, it, fields, pointing.flatMap((a) => pointingNames(a, it))), words)).map((it) => it.id));
         if (!visibleOnes.size) continue;
-        App.coincidenciasPanel += visibleOnes.size;
+        App.panelMatches += visibleOnes.size;
         if (parentCk) {
           for (const id of Array.from(visibleOnes)) {
             let el = items.find((x) => x.id === id);
@@ -2126,11 +2126,11 @@ window.Narrador = Narrador;
       cont += "</ul>";
       const openItems = items.filter((it) => !it.cerrado).length;
       h += panelSection("lista:" + k, esc(def.texto || k) + (def.mencion ? ' <span class="mark">' + esc(def.mencion) + "</span>" : "") + N.help.button("lista:" + k), cont,
-        { cls: "list", forzada: !!visibleOnes, mapa: def.mapa && def.mapa.texto && def.mapa.campo ? { lista: k, texto: def.mapa.texto || T("app.map") } : null, agregar: visibleOnes ? "" : k, titulo: def.descripcion || (def.mencion ? T("app.type_name_in_a_message_to_name", { mention: def.mencion }) : ""),
+        { cls: "list", forced: !!visibleOnes, mapa: def.mapa && def.mapa.texto && def.mapa.campo ? { lista: k, texto: def.mapa.texto || T("app.map") } : null, agregar: visibleOnes ? "" : k, titulo: def.descripcion || (def.mencion ? T("app.type_name_in_a_message_to_name", { mention: def.mencion }) : ""),
           resumen: visibleOnes ? inList.length + "/" + items.length : openItems ? String(openItems) : "",
-          tachados: nCrossed && !visibleOnes ? { lista: k, n: nCrossed, ocultos: hiddenOnes } : null });
+          tachados: nCrossed && !visibleOnes ? { lista: k, n: nCrossed, hiddenOnes } : null });
     }
-    if (words.length && !App.coincidenciasPanel) h += '<p class="empty">' + T("app.nothing_matches", { search: esc(App.busqueda.trim()) }) + "</p>";
+    if (words.length && !App.panelMatches) h += '<p class="empty">' + T("app.nothing_matches", { search: esc(App.search.trim()) }) + "</p>";
 
     if (c.avisos.length && !words.length) {
       h += '<section class="notices"><h2>' + T("app.pack_warnings") + "</h2><p>" + T("app.warning_s", { nNotices: c.avisos.length }) + ' <button data-action="paquetes">' + T("app.see") + "</button></p></section>";
@@ -2228,7 +2228,7 @@ window.Narrador = Narrador;
 
   // A shortcut inside a menu. `origin`: in the view by group, which pack it comes from.
   function shortcutItem(a, i, fixedValue, origin) {
-    const move = App.moviendo === i;
+    const move = App.moving === i;
     return '<div class="item"><button type="button" data-shortcut="' + i + '"><span>' + esc(a.texto) +
       (origin ? ' <em class="origin">' + esc(shortName(a.paquete)) + "</em>" : "") + "</span><small>" + descHtml(shortcutDescription(a)) + "</small></button>" +
       '<button type="button" class="pin' + (fixedValue ? " active" : "") + '" data-pin="' + i + '" aria-pressed="' + fixedValue + '" title="' +
@@ -2253,7 +2253,7 @@ window.Narrador = Narrador;
   }
 
   function renderShortcuts(isOpen) {
-    if (isOpen === undefined) isOpen = App.menuAbierto;
+    if (isOpen === undefined) isOpen = App.menuOpen;
     const shortcuts = App.content.interprete.atajos;
     const pinnedKeys = fixedKeys();
     const fixedOnes = pinnedKeys.map((k) => shortcuts.findIndex((a) => shortcutKey(a) === k)).filter((i) => i >= 0);
@@ -2277,7 +2277,7 @@ window.Narrador = Narrador;
       h += '<details class="menu-shortcuts" data-menu="' + esc(key) + '"' + (key === isOpen ? " open" : "") + '><summary title="' + esc(m.tip) + '">' + esc(m.titulo) + '</summary><div class="menu">';
       // Filter of the menu: it leaves only the options with those words (in the name, the group, the description or what it rolls).
       h += '<input type="search" class="menu-filter" data-menu-filter placeholder="' + T("app.filter_e_g_place", { title: esc(m.titulo) }) + '" aria-label="' + T("app.filter_the_options_of", { title: esc(m.titulo) }) +
-        '" autocomplete="off" value="' + esc((App.filtrosMenu || {})[key] || "") + '">';
+        '" autocomplete="off" value="' + esc((App.menuFilters || {})[key] || "") + '">';
       // In the view by source, the guide and the tutorials of the pack are one click away, above its options.
       if (view === "fuente" && key.indexOf("f:") === 0 && N.help.hasHelp(key.slice(2))) {
         h += '<div class="item-guide"><button type="button" data-help-op="guia" data-help-v="' + esc(key.slice(2)) + '" title="' + T("app.how_to_use_this_tool_examples_to") + '">' + T("app.guide_and_tutorials_of", { title: esc(m.titulo) }) + "</button></div>";
@@ -2307,7 +2307,7 @@ window.Narrador = Narrador;
         [["fuente", T("app.source"), T("app.one_menu_per_pack")], ["grupos", T("app.groups"), T("app.one_menu_per_group_bringing_together")]].map(([v, t, tip]) =>
           '<button type="button" data-shortcuts-view="' + v + '" class="' + (v === view ? "active" : "") + '" aria-pressed="' + (v === view) + '" title="' + tip + '">' + t + "</button>").join("") + "</span>";
       // Lens: it opens a box to search for an option of the menus or a table by name.
-      const bm = App.buscaMenu || {};
+      const bm = App.menuSearch || {};
       h += '<span class="search-menu"><button type="button" data-search-menu class="lens' + (bm.abierto ? " active" : "") + '" aria-pressed="' +  !!bm.abierto +
         '" title="' + T("app.search_for_a_menu_option_or_a") + '" aria-label="' + T("app.search_for_an_option_or_table") + '">🔍</button>' +
         (bm.abierto ? '<input type="search" data-search-menu-field placeholder="' + T("app.search_option_or_table") + '" aria-label="' + T("app.search_option_or_table_2") + '" autocomplete="off" value="' + esc(bm.q || "") + '">' +
@@ -2315,7 +2315,7 @@ window.Narrador = Narrador;
     }
     $("#shortcuts").innerHTML = h;
     for (const c of document.querySelectorAll("#shortcuts [data-menu-filter]")) if (c.value) applyMenuFilter(c);
-    if (App.buscaMenu && App.buscaMenu.enfocar) { App.buscaMenu.enfocar = false; const c = $("#shortcuts [data-search-menu-field]"); if (c) c.focus(); }
+    if (App.menuSearch && App.menuSearch.focusOn) { App.menuSearch.focusOn = false; const c = $("#shortcuts [data-search-menu-field]"); if (c) c.focus(); }
   }
 
   // Text searched by the filter of a menu: name, group (that of the player and that of the pack), description
@@ -2339,7 +2339,7 @@ window.Narrador = Narrador;
     const menu = field.closest(".menu"), det = field.closest(".menu-shortcuts");
     if (!menu) return;
     const q = field.value;
-    const filters = App.filtrosMenu || (App.filtrosMenu = {});
+    const filters = App.menuFilters || (App.menuFilters = {});
     if (det && det.dataset.menu) { if (q.trim()) filters[det.dataset.menu] = q; else delete filters[det.dataset.menu]; }
     let anyOne = false, group = null, inGroup = false;
     const closeGroup = () => { if (group) group.hidden = !inGroup; };
@@ -2373,10 +2373,10 @@ window.Narrador = Narrador;
   }
 
   function toggleMenuSearch() {
-    const bm = App.buscaMenu || (App.buscaMenu = { abierto: false, q: "" });
+    const bm = App.menuSearch || (App.menuSearch = { abierto: false, q: "" });
     bm.abierto = !bm.abierto;
     if (!bm.abierto) bm.q = "";
-    bm.enfocar = bm.abierto;
+    bm.focusOn = bm.abierto;
     closeMenus();
     renderShortcuts();
   }
@@ -2444,8 +2444,8 @@ window.Narrador = Narrador;
 
   function changeShortcutsView(v) {
     App.prefs.vistaAtajos = v === "grupos" ? "grupos" : "fuente";
-    App.moviendo = null;
-    App.menuAbierto = null;
+    App.moving = null;
+    App.menuOpen = null;
     savePreferences();
     renderShortcuts();
   }
@@ -2466,7 +2466,7 @@ window.Narrador = Narrador;
     // Same as that of the pack: there is no need to save it.
     if (Object.prototype.hasOwnProperty.call(m, k) && m[k] === (a.grupo || "")) delete m[k];
     App.prefs.gruposAtajos = m;
-    App.moviendo = null;
+    App.moving = null;
     savePreferences();
     renderShortcuts();
   }
@@ -2662,7 +2662,7 @@ window.Narrador = Narrador;
     if (missing) { missing.focus(); return; }
     fresh.pendiente = false;
     App.game.deleteFromJournal(id);
-    runInterp(fresh, { forzar: true });
+    runInterp(fresh, { force: true });
   }
 
   // `header`: it replaces the name of the intent (e.g. the topic of a shortcut).
@@ -2903,7 +2903,7 @@ window.Narrador = Narrador;
     }
     if (App.prefs.confirmar) { App.interp = it; renderInterpretation(); return; }
     clearInput(it);
-    App.textoEnviado = rawText;   // if a question of the roll is canceled, it goes back to the box (see cancelQuestion)
+    App.sentText = rawText;   // if a question of the roll is canceled, it goes back to the box (see cancelQuestion)
     runInterp(it, {});
   }
 
@@ -2937,8 +2937,8 @@ window.Narrador = Narrador;
     if (!it || App.busy) return;
     const didLearn = learnCorrection(it, it);
     clearInput(it);
-    App.textoEnviado = it.textoCompleto || it.texto;
-    runInterp(it, { aprendio: didLearn });
+    App.sentText = it.textoCompleto || it.texto;
+    runInterp(it, { didLearn });
   }
 
   // A statement that names something that has a log (e.g. «There is a university in #Greenhaven») offers to add it to that log.
@@ -3005,7 +3005,7 @@ window.Narrador = Narrador;
 
   // «> text» without an open scene: prompt with the three ways out. The text stays in the box until one is chosen.
   function noSceneDialog(body) {
-    App.sinEscena = body;
+    App.noScene = body;
     openDialog("<h2>" + T("app.there_is_no_open_scene") + "</h2><p>" + T("app.gt_text_is_a_note_of_the") + "</p>" +
       '<blockquote>' + esc(body) + '</blockquote>' +
       '<div class="row"><button class="primary" data-no-scene="escena">' + T("app.start_a_scene") + "</button> " +
@@ -3015,9 +3015,9 @@ window.Narrador = Narrador;
   }
 
   async function resolveNoScene(mode, title) {
-    const body = App.sinEscena;
+    const body = App.noScene;
     if (body == null) return;
-    App.sinEscena = null;
+    App.noScene = null;
     closeDialog();
     clearInput();
     if (mode === "escena") {
@@ -3053,21 +3053,21 @@ window.Narrador = Narrador;
       for (const [k, def] of Object.entries(intent.parametros || {})) {
         if (!def.catalogo || it.parametros[k] || !String(intent.procedimiento).includes("{" + k + "}")) continue;
         App.busy = true;
-        const chosen = await askThePlayer({ texto: T("app.which_table_do_i_roll_on"), opciones: [], otra: { ayuda: T("app.choose_the_table"), intencion: intent.id, parametro: k }, directo: true });
+        const chosen = await askThePlayer({ texto: T("app.which_table_do_i_roll_on"), opciones: [], otra: { ayuda: T("app.choose_the_table"), intencion: intent.id, parametro: k }, direct: true });
         App.busy = false;
         it.parametros[k] = chosen;
       }
     }
     const proc = N.interpreter.procedure(intent, it.parametros);
     if (!proc) {
-      App.textoEnviado = null;
+      App.sentText = null;
       const text = options.reemplaza ? it.texto : it.textoCompleto || it.texto;
       const regs = logSuggestions(text);
       // Without a note mark: it offers to add to the log and, if it does, the phrase stays loose (a statement is not a comment on the earlier roll).
-      addNote(text, suggestions.concat(regs, moveSuggestions(text, suggestions)), options.reemplaza, regs.length > 0, options.aprendio, it.desdeAtajo ? null : storable(it));
+      addNote(text, suggestions.concat(regs, moveSuggestions(text, suggestions)), options.reemplaza, regs.length > 0, options.didLearn, it.desdeAtajo ? null : storable(it));
       return;
     }
-    const earlier = intent.recordar && !options.forzar ? App.game.previousQuestion(it.base) : null;
+    const earlier = intent.recordar && !options.force ? App.game.previousQuestion(it.base) : null;
     // An axis that the text did not say (and that the pack marks with `preguntar`, e.g. the likelihood): it is asked before rolling.
     // The choice stays in the tag, so «Roll again» does not ask again.
     if (!earlier) {
@@ -3083,13 +3083,13 @@ window.Narrador = Narrador;
     }
     if (it.contexto && !options.reemplaza) {
       addNote(it.contexto, logSuggestions(it.contexto).concat(moveSuggestions(it.contexto)), null, true);
-      if (App.textoEnviado) App.textoEnviado = it.texto;   // the context part was already written down: if it is canceled, only the question comes back
+      if (App.sentText) App.sentText = it.texto;   // the context part was already written down: if it is canceled, only the question comes back
     }
 
-    const info = { texto: it.texto, interp: storable(it), sugerencias: suggestions, reemplaza: options.reemplaza, libresPrevios: options.libres || null,
-      aprendizaje: options.aprendio ? { ejemplo: options.aprendio.ejemplo, anterior: options.aprendio.anterior, activo: true } : null };
+    const info = { texto: it.texto, interp: storable(it), sugerencias: suggestions, reemplaza: options.reemplaza, previousFree: options.libres || null,
+      aprendizaje: options.didLearn ? { ejemplo: options.didLearn.ejemplo, anterior: options.didLearn.anterior, activo: true } : null };
     if (earlier) {
-      App.textoEnviado = null;
+      App.sentText = null;
       register({ tipo: "jugada", texto: it.texto, interp: info.interp, previa: true, interpretacion: earlier.escena ? T("app.already_answered_in_scene", { scene: earlier.escena }) : T("app.already_answered_before"),
         lineas: [{ tipo: "narrado", texto: earlier.resultado }], sugerencias: suggestions.slice(), aprendizaje: info.aprendizaje || undefined }, options.reemplaza);
       return;
@@ -3119,16 +3119,16 @@ window.Narrador = Narrador;
   async function runSteps(proc, entry, info) {
     // In a generated dungeon, «Behind a door», «Corridor»… do not roll: they reveal what was already there (requested by the player).
     const av = !info.reemplaza && generatedProgress(proc);
-    if (av && revealGroup(av.mapa, av.grupo.id, info)) { App.textoEnviado = null; renderInterpretation(); return; }
+    if (av && revealGroup(av.mapa, av.grupo.id, info)) { App.sentText = null; renderInterpretation(); return; }
     App.busy = true;
     let lines, suggestions = (info.sugerencias || []).slice(), error = null, mapChange = null, helpNotices = [], trace = null, buttons = null, keptOnes = null, offers = [];
     // When a roll is replaced, what it drew on the dungeon map is removed before rolling again (so it is not duplicated).
     if (info.reemplaza) App.game.discard(info.reemplaza);
     const mapMark = N.dungeon ? N.dungeon.mark(App.game.datos) : null;
-    App.marcaMapa = mapMark;   // what the map draws when it grows in the middle does not belong to this roll (see drawDungeonEntry)
+    App.mapMark = mapMark;   // what the map draws when it grows in the middle does not belong to this roll (see drawDungeonEntry)
     // If this roll closes the open scene, which one is noted (the journal offers «Reopen scene» in that message).
     const sceneBefore = App.game.currentScene(), wasOpen = !!(sceneBefore && sceneBefore.abierta);
-    App.corriendo = info;   // the roll in progress (used by «Other…» of the open question)
+    App.running = info;   // the roll in progress (used by «Other…» of the open question)
     info.libres = [];       // what is written in the free text prompts, in order (to fill it in on «Roll again»)
     const barsBefore = info.texto ? barsSnapshot() : null;   // so as not to offer «Move…?» for what the roll already moved
     let didMove = [];
@@ -3162,15 +3162,15 @@ window.Narrador = Narrador;
     }
     App.busy = false;
     App.question = null;
-    App.corriendo = null;
-    App.marcaMapa = null;
-    App.textoEnviado = null;
+    App.running = null;
+    App.mapMark = null;
+    App.sentText = null;
     const closesScene = wasOpen && !error && !sceneBefore.abierta ? sceneBefore.numero : undefined;
     // With offered rolls (`ofrecer` step, e.g. «Does anything happen?»), the result is held: first it is chosen and then everything is seen together.
     const held = !error && offers.length ? { ofertas: offers } : undefined;
     if (held) releaseEarlierHeld();
-    const reg = register({ retenida: held, tipo: "jugada", cierraEscena: closesScene, texto: info.texto || "", interpretacion: info.interpretacion || "", interp: info.interp || null, lineas: lines, sugerencias: suggestions, movio: didMove.length ? didMove : undefined, aprendizaje: info.aprendizaje || App.aprendioEnPregunta || undefined, mazmorra: mapChange || undefined, libres: info.libres.some(Boolean) ? info.libres.slice() : undefined, rastro: trace && (trace.tiradas.length || trace.elegidos.length) ? trace : undefined, botones: buttons || undefined, conservados: keptOnes || undefined }, info.reemplaza);
-    App.aprendioEnPregunta = null;
+    const reg = register({ retenida: held, tipo: "jugada", cierraEscena: closesScene, texto: info.texto || "", interpretacion: info.interpretacion || "", interp: info.interp || null, lineas: lines, sugerencias: suggestions, movio: didMove.length ? didMove : undefined, aprendizaje: info.aprendizaje || App.learnedInQuestion || undefined, mazmorra: mapChange || undefined, libres: info.libres.some(Boolean) ? info.libres.slice() : undefined, rastro: trace && (trace.tiradas.length || trace.elegidos.length) ? trace : undefined, botones: buttons || undefined, conservados: keptOnes || undefined }, info.reemplaza);
+    App.learnedInQuestion = null;
     if (info.recordar && !error) {
       const narrated = lines.find((l) => l.tipo === "narrado");
       const mechanical = lines.find((l) => l.tipo === "mecanico");
@@ -3199,7 +3199,7 @@ window.Narrador = Narrador;
     else { fresh = U.clone(old); fresh.parametros[field] = value; }
     fresh.aprendido = false;
     const didLearn = old.texto ? learnCorrection(old, fresh) : null; // what was launched with a button has no phrase to learn from
-    runInterp(fresh, { reemplaza: id, forzar: true, aprendio: didLearn });
+    runInterp(fresh, { reemplaza: id, force: true, didLearn });
   }
 
   // The same phrase, understood with another intent (`value` as in the correction dropdown: «id» or «id::topic»).
@@ -3223,14 +3223,14 @@ window.Narrador = Narrador;
   // «Other…» of the open question: how to resolve the phrase is chosen from the correction list. It is like correcting the
   // tag: the question is canceled, the phrase is rolled with what was chosen and it is remembered for similar phrases.
   function resolveWithIntent(value) {
-    const info = App.corriendo;
+    const info = App.running;
     if (!value || !info || !info.interp) return;
     cancelQuestion();
     const old = info.interp;
     const fresh = interpWithIntent(old, value);
     fresh.sugerencias = info.sugerencias || [];
     const didLearn = old.texto ? learnCorrection(old, fresh) : null;
-    runInterp(fresh, { forzar: true, aprendio: didLearn });
+    runInterp(fresh, { force: true, didLearn });
   }
 
   function useEarlier() {
@@ -3244,19 +3244,19 @@ window.Narrador = Narrador;
 
   // A procedure asks the player for something: it is shown in the interpretation box.
   // With `direct` (and `other`) the list of all the tables opens right away, without buttons before it.
-  function askThePlayer({ texto: text, opciones: options, libre: free, omitir: omit, proponer: propose, otra: another, directo: direct }) {
+  function askThePlayer({ texto: text, opciones: options, libre: free, omitir: omit, proponer: propose, otra: another, direct }) {
     return new Promise((resolve) => {
-      const q = App.question = { resolver: resolve, texto: text, libre: free, omitir: omit, otra: another, proponer: propose, directo: !!(direct && another), aprender: {}, opciones: [] };
+      const q = App.question = { resolve, texto: text, libre: free, omitir: omit, otra: another, proponer: propose, direct: !!(direct && another), aprender: {}, opciones: [] };
       // Free text prompt: on «Roll again», it brings what was written in the same prompt the time before.
-      const inProgress = free && App.corriendo && App.corriendo.libres;
+      const inProgress = free && App.running && App.running.libres;
       if (inProgress) {
-        q.libreN = App.corriendo.libres.length;
-        App.corriendo.libres.push("");
-        q.valor = (App.corriendo.libresPrevios || [])[q.libreN] || "";
+        q.freeN = App.running.libres.length;
+        App.running.libres.push("");
+        q.valor = (App.running.previousFree || [])[q.freeN] || "";
       }
       q.opciones = propose ? suggestedOptions(options, propose) : options;
       for (const o of q.opciones) if (o.aprender) q.aprender[o.id] = o.aprender;
-      renderQuestion(q.directo);
+      renderQuestion(q.direct);
     });
   }
 
@@ -3289,13 +3289,13 @@ window.Narrador = Narrador;
     const box = $("#interpretation");
     let h = '<div class="row question"><span>' + esc(q.texto) + "</span></div><div class=\"row\">";
     // With `intenciones`, the list is the same as that for correcting the tag (without the intent being rolled).
-    const inProgress = q.otra && q.otra.intenciones && App.corriendo && App.corriendo.interp;
+    const inProgress = q.otra && q.otra.intenciones && App.running && App.running.interp;
     if (otherMode) {
       h += '<span class="tag">' + esc(q.otra.ayuda || T("app.choose_from_the_list_the_table_you")) + '</span>' +
         (inProgress
           ? '<select data-other-intent><option value="">' + T("app.choose_how_to_resolve_it") + "</option>" + intentOptions(null, null, inProgress.intencion) + "</select>"
           : '<select data-other><option value="">' + T("app.choose_a_table") + "</option>" + optionsHtml(paramOptions({ catalogo: true }, ""), "", withoutTable) + "</select>") +
-        (q.directo ? "" : '<button type="button" data-back-to-options>' + T("app.back") + "</button>");
+        (q.direct ? "" : '<button type="button" data-back-to-options>' + T("app.back") + "</button>");
     } else {
       if (q.libre) h += '<input id="free-answer" class="wide" placeholder="' + T("app.type_here") + '" value="' + esc(q.valor || "") + '"><button type="button" class="primary" data-answer-free>' + T("app.ok") + '</button><button type="button" data-answer="">' + esc(q.omitir || T("app.skip")) + "</button>";
       for (const o of q.opciones) h += '<button type="button" data-answer="' + esc(o.id) + '">' + esc(o.texto) + "</button>";
@@ -3318,7 +3318,7 @@ window.Narrador = Narrador;
       corregida: { intencion: ap.intencion, parametros: ap.parametros || {} }, paquetes: App.game.datos.paquetes.slice(),
     });
     // The roll that comes out of this question carries the notice «will be remembered… / Do not learn» (see runSteps).
-    App.aprendioEnPregunta = r ? { ejemplo: r.ejemplo, anterior: r.anterior, activo: true } : null;
+    App.learnedInQuestion = r ? { ejemplo: r.ejemplo, anterior: r.anterior, activo: true } : null;
   }
 
   // Cancel: the procedure is left unfinished (its promise is not resolved) and nothing is written down.
@@ -3326,13 +3326,13 @@ window.Narrador = Narrador;
   function cancelQuestion() {
     if (!App.question) return;
     App.question = null;
-    App.aprendioEnPregunta = null;
+    App.learnedInQuestion = null;
     App.busy = false;
-    App.corriendo = null;
+    App.running = null;
     $("#interpretation").hidden = true;
     const entry = $("#entry-text");
-    if (App.textoEnviado && !entry.value.trim()) entry.value = App.textoEnviado;
-    App.textoEnviado = null;
+    if (App.sentText && !entry.value.trim()) entry.value = App.sentText;
+    App.sentText = null;
     entry.focus();
   }
 
@@ -3340,8 +3340,8 @@ window.Narrador = Narrador;
   function answer(value, fromText) {
     if (!App.question) return;
     const q = App.question;
-    const r = q.resolver;
-    if (q.libreN !== undefined && App.corriendo && App.corriendo.libres) App.corriendo.libres[q.libreN] = fromText ? value : "";
+    const r = q.resolve;
+    if (q.freeN !== undefined && App.running && App.running.libres) App.running.libres[q.freeN] = fromText ? value : "";
     learnChoice(q, value);
     App.question = null;
     $("#interpretation").hidden = true;
@@ -3517,10 +3517,10 @@ window.Narrador = Narrador;
   // The sheets (and Context, the Connections map and the ⤢ sections) open next to the journal, not in a window:
   // they stay open until the player closes them with ×. «← Back» returns to the earlier view.
   // Each view of the stack: { clave, titulo, reopen }. `reopen()` renders it again (it returns false if it no longer exists).
-  App.side = { pila: [], refrescando: false };
+  App.side = { stack: [], refreshing: false };
 
   function sidePanelOpen() { return !$("#side").hidden; }
-  function sidePanelView() { const p = App.side.pila; return sidePanelOpen() ? p[p.length - 1] || null : null; }
+  function sidePanelView() { const p = App.side.stack; return sidePanelOpen() ? p[p.length - 1] || null : null; }
 
   // Forms with unsaved changes: if the view is changed, it asks before losing them.
   function sidePanelDirty() {
@@ -3531,18 +3531,18 @@ window.Narrador = Narrador;
   }
 
   function openSidePanel(key, title, html, reopen, onRender) {
-    const stack = App.side.pila, top = sidePanelView();
+    const stack = App.side.stack, top = sidePanelView();
     const sameOne = !!top && top.clave === key;
-    if (!sameOne && !App.side.refrescando && top && !canLeaveSidePanel()) return;
+    if (!sameOne && !App.side.refreshing && top && !canLeaveSidePanel()) return;
     if (!sidePanelOpen()) stack.length = 0;   // when it is opened again after closing, the history starts again
     const c = $("#side-content");
-    const above = sameOne ? c.scrollTop : App.side.refrescando && top ? top.scroll || 0 : 0;
-    if (top && !sameOne && !App.side.refrescando) top.scroll = c.scrollTop;   // to go back to the same place
+    const above = sameOne ? c.scrollTop : App.side.refreshing && top ? top.scroll || 0 : 0;
+    if (top && !sameOne && !App.side.refreshing) top.scroll = c.scrollTop;   // to go back to the same place
     // On repainting (or going back), the view replaces the one on top even if it changed (e.g. the chosen note is no longer seen).
-    if (sameOne || (App.side.refrescando && top)) Object.assign(top, { clave: key, titulo: title, reabrir: reopen });
-    else { stack.push({ clave: key, titulo: title, reabrir: reopen }); if (stack.length > 60) stack.shift(); }
+    if (sameOne || (App.side.refreshing && top)) Object.assign(top, { clave: key, titulo: title, reopen });
+    else { stack.push({ clave: key, titulo: title, reopen }); if (stack.length > 60) stack.shift(); }
     // An open window (e.g. the map, from where the sheet was asked for) is closed, as before when it was replaced by the sheet.
-    if (!App.side.refrescando) closeDialog();
+    if (!App.side.refreshing) closeDialog();
     // If the same view is repainted, what was written and not saved is kept (and the focus, if it was in a field).
     const focusState = sameOne && document.activeElement && c.contains(document.activeElement) && document.activeElement.form ? document.activeElement : null;
     const focusKey = focusState && focusState.name ? [formKey(focusState.form, c), focusState.name] : null;
@@ -3585,21 +3585,21 @@ window.Narrador = Narrador;
   function closeSidePanel() {
     if (!sidePanelOpen() || !canLeaveSidePanel()) return;
     showSidePanel(false);
-    App.side.pila.length = 0;
+    App.side.stack.length = 0;
     $("#side-content").innerHTML = "";
     $("#side-extra").innerHTML = "";
   }
 
   // Goes back to the earlier view; those that no longer exist (e.g. a deleted item) are skipped.
   function sidePanelBack(withoutAsking) {
-    const p = App.side.pila;
+    const p = App.side.stack;
     if (p.length < 2 || (!withoutAsking && !canLeaveSidePanel())) return;
     p.pop();
     while (p.length) {
-      App.side.refrescando = true;   // the earlier view ends up on top of the stack: it is repainted, not added
-      App.side.volviendo = true;
+      App.side.refreshing = true;   // the earlier view ends up on top of the stack: it is repainted, not added
+      App.side.returning = true;
       let ok;
-      try { ok = p[p.length - 1].reabrir(); } finally { App.side.refrescando = false; App.side.volviendo = false; }
+      try { ok = p[p.length - 1].reopen(); } finally { App.side.refreshing = false; App.side.returning = false; }
       if (ok !== false) return;
       p.pop();
     }
@@ -3608,20 +3608,20 @@ window.Narrador = Narrador;
 
   // Renders another view in place of the one on top of the stack (without adding it to the history).
   function replaceSidePanel(render) {
-    App.side.refrescando = true;
-    try { render(); } finally { App.side.refrescando = false; }
+    App.side.refreshing = true;
+    try { render(); } finally { App.side.refreshing = false; }
   }
 
   // When the game changes, the open view is repainted (what was written and not saved is kept).
   function refreshSidePanel() {
     const v = sidePanelView();
     if (!v) return;
-    App.side.refrescando = true;
+    App.side.refreshing = true;
     let ok;
-    try { ok = v.reabrir(); } finally { App.side.refrescando = false; }
+    try { ok = v.reopen(); } finally { App.side.refreshing = false; }
     if (ok === false) {
       // What it showed no longer exists (e.g. it was deleted): it goes back to the earlier one or it is closed.
-      if (App.side.pila.length > 1) sidePanelBack(true); else { showSidePanel(false); App.side.pila.length = 0; }
+      if (App.side.stack.length > 1) sidePanelBack(true); else { showSidePanel(false); App.side.stack.length = 0; }
     }
   }
 
@@ -3691,7 +3691,7 @@ window.Narrador = Narrador;
       selectableFields(list).map(([k, d]) => d.tipo === "varios" || d.tipo === "relaciones" ? fieldSelect(k, d, undefined, "", false) : "<label" + (visibleField(list, k, {}) ? "" : " hidden") + ">" + esc(d.texto || k) + fieldSelect(k, d, effectiveValue(list, {}, k), showAttr(list, k, {}), false) + "</label>" + whatValuesDo(d)).join("") +
       "<label>" + T("app.notes") + '<textarea name="notas" rows="3"></textarea></label><button class="primary">' + T("app.add") + "</button></form>",
       () => addDialog(list),
-      (c) => { const i = c.querySelector("input[name=nombre]"); if (i && !App.side.refrescando) i.focus(); });
+      (c) => { const i = c.querySelector("input[name=nombre]"); if (i && !App.side.refreshing) i.focus(); });
   }
 
   function helpDialog() {
@@ -4326,11 +4326,11 @@ window.Narrador = Narrador;
   function whatEachDoes(buttons) {
     const l = buttons.filter((b) => b && b.descripcion);
     if (!l.length) return "";
-    return '<details class="what-it-does"' + (App.queHaceAbierto ? " open" : "") + "><summary>" + T("app.what_each_one_does") + "</summary><ul>" +
+    return '<details class="what-it-does"' + (App.whatItDoesOpen ? " open" : "") + "><summary>" + T("app.what_each_one_does") + "</summary><ul>" +
       l.map((b) => "<li><b>" + esc(b.texto || b.procedimiento || "") + "</b>: " + descHtml(b.descripcion) + "</li>").join("") + "</ul></details>";
   }
   document.addEventListener("toggle", (e) => {
-    if (e.target && e.target.classList && e.target.classList.contains("what-it-does")) App.queHaceAbierto = e.target.open;
+    if (e.target && e.target.classList && e.target.classList.contains("what-it-does")) App.whatItDoesOpen = e.target.open;
   }, true);
   // The item becomes «the last one mentioned» of its list and, if the intent has a parameter of that list, it goes there
   // (so the tag shows it); a procedure receives it as `entrada.<como>` (if the action declares `como`).
@@ -4406,7 +4406,7 @@ window.Narrador = Narrador;
   function settlementPoints(list, el, inf) {
     const inner = (inf.def.capacidad && inf.def.capacidad.dentro) || "dentro";
     const everyone = App.game.list(list).filter((x) => x.id !== el.id && String((x.campos || {})[inner] || "") === el.id);
-    return { dentro: inner, vivos: everyone.filter((x) => !x.cerrado), tachados: everyone.filter((x) => x.cerrado) };
+    return { dentro: inner, liveOnes: everyone.filter((x) => !x.cerrado), tachados: everyone.filter((x) => x.cerrado) };
   }
 
   // Brings up to date the spaces of a settlement's plan (each point of interest that had none is given a free space at random;
@@ -4415,7 +4415,7 @@ window.Narrador = Narrador;
     const inf = settlementInfo(list, el), plan = inf && N.settlement.ofPlace(App.game.datos, el.id);
     if (!plan) return null;
     const pt = settlementPoints(list, el, inf);
-    const r = N.settlement.sync(plan, pt.vivos.map((x) => x.id), pt.tachados.map((x) => x.id));
+    const r = N.settlement.sync(plan, pt.liveOnes.map((x) => x.id), pt.tachados.map((x) => x.id));
     if (r.cambio) App.game.save();
     return { inf, plano: plan, pt, withoutPlace: r.withoutPlace };
   }
@@ -4460,7 +4460,7 @@ window.Narrador = Narrador;
     const AS = N.settlement, title = "<h3>" + T("app.space_on_the_plan_of", { visibleName: esc(visibleName(list, parentItem)) }) + "</h3>";
     if (el.cerrado) return title + '<p class="muted"><small>' + T("app.crossed_out_it_takes_up_no_space") + "</small></p>";
     const myTurn = AS.spaceOf(spaces.plano, el.id), occupies = {};
-    for (const x of spaces.pt.vivos) { const n = AS.spaceOf(spaces.plano, x.id); if (n) occupies[n] = x; }
+    for (const x of spaces.pt.liveOnes) { const n = AS.spaceOf(spaces.plano, x.id); if (n) occupies[n] = x; }
     const options = (myTurn ? "" : '<option value="" selected>' + T("app.no_space_the_plan_is_full") + "</option>") + AS.spaceNumbers(spaces.plano).map((n) => {
       const o = occupies[n];
       const txt = T("app.space", { n }) + (!o ? " " + T("app.free") : o.id === el.id ? " " + T("app.here") : " " + T("app.they_swap", { visibleName: visibleName(list, o) }));
@@ -4477,9 +4477,9 @@ window.Narrador = Narrador;
     const title = inf.cfg.texto || T("app.settlement_plan");
     let state = T("app.it_has_no_plan_yet_it_is");
     if (plan) {
-      const nSpaces = N.settlement.spaceNumbers(plan).length, nOccupied = spaces.pt.vivos.length - spaces.withoutPlace.length, notice = settlementPlanNotice(list, el, inf, plan);
+      const nSpaces = N.settlement.spaceNumbers(plan).length, nOccupied = spaces.pt.liveOnes.length - spaces.withoutPlace.length, notice = settlementPlanNotice(list, el, inf, plan);
       state = T("app.it_already_has_a_plan_of_space", { nTaken: nOccupied, nSpaces: nSpaces }) +
-        (spaces.withoutPlace.length ? " " + T("app.left_out_for_lack_of_room", { withoutPlace: spaces.withoutPlace.map((id) => { const x = spaces.pt.vivos.find((v) => v.id === id); return esc(x ? visibleName(list, x) : id); }).join(", ") }) : "") +
+        (spaces.withoutPlace.length ? " " + T("app.left_out_for_lack_of_room", { withoutPlace: spaces.withoutPlace.map((id) => { const x = spaces.pt.liveOnes.find((v) => v.id === id); return esc(x ? visibleName(list, x) : id); }).join(", ") }) : "") +
         (notice ? '</p><p class="notice">' + esc(notice) : "");
     }
     return renderSheetSpace(list, el) + "<h3>" + esc(title) + "</h3><p>" + state + "</p>" +
@@ -4538,7 +4538,7 @@ window.Narrador = Narrador;
     if (!info) return { tamano: "" };
     const plan = N.settlement.ofPlace(App.game.datos, parentItem.id), n = plan && N.settlement.spaceOf(plan, el.id);
     const e = n && (plan.edificios || []).find((x) => x.destacado && x.espacio === n);
-    return { tamano: info.tamano, plano: plan, edificio: e || null };
+    return { tamano: info.tamano, plano: plan, building: e || null };
   }
 
   function renderSheetInterior(list, el) {
@@ -4557,7 +4557,7 @@ window.Narrador = Narrador;
     if (!ci || !I || App.busy) return null;
     const fields = withEffectiveFields(list, el).campos;
     const type = String(fields[ci.cfg.campo] || "") || N.packs.valueFromNotes(ci.def, ci.cfg.campo, el.notas);
-    const ed = buildingOf(list, el), e = ed.edificio;
+    const ed = buildingOf(list, el), e = ed.building;
     I.remove(data, el.id);
     const res = I.generate(data, { nombre: visibleName(list, el), lugar: el.id, cfg: ci.cfg, tipo: type, tamano: ed.tamano, w: e ? e.w : 1, h: e ? e.h : 1, front: e ? I.front(ed.plano, e) : 2 });
     if (!res) return null;
@@ -4587,7 +4587,7 @@ window.Narrador = Narrador;
     const r = N.interior.ofPlace(App.game.datos, el.id);
     if (!r) return false;
     N.dungeon.state(App.game.datos).actual = r.id;
-    App.dg = Object.assign(App.dg || {}, { zoomManual: false });
+    App.dg = Object.assign(App.dg || {}, { manualZoom: false });
     dungeonDialog({ sel: null });
     return true;
   }
@@ -4618,28 +4618,28 @@ window.Narrador = Narrador;
     const sizeText = fieldValueText(inf.def, inf.cfg.campo || "tamano", inf.tamano);
     const spaces = settlementSpaces(list, el), AS = N.settlement;
     const occupying = {};
-    for (const x of spaces.pt.vivos) { const n = AS.spaceOf(plan, x.id); if (n) occupying[n] = visibleName(list, x); }
+    for (const x of spaces.pt.liveOnes) { const n = AS.spaceOf(plan, x.id); if (n) occupying[n] = visibleName(list, x); }
     const nSpaces = AS.spaceNumbers(plan).length, nOccupied = Object.keys(occupying).length;
     const sub = T("app.of_space_taken_by_points_of_interest", { sizeTxt: sizeText, nTaken: nOccupied, nSpaces: nSpaces });
     const notice = settlementPlanNotice(list, el, inf, plan);
     const colors = Object.assign({}, inf.cfg.colores || {}, ((inf.cfg.terrenos || {})[plan.terreno] || {}).colores || {});
     const W = plan.lado * N.settlement.C, z = st.zoom || 1;
-    const P = st.paneles = st.paneles || {};
+    const P = st.panels = st.panels || {};
     const h = '<div class="dlg-settlement with-canvas"><div class="map-head"><h2>' + esc(name) + '</h2><span class="muted">' + esc(sub) + "</span>" +
       '<span class="dg-group"><button type="button" data-st="otro" data-list="' + esc(list) + '" data-id="' + esc(id) + '" title="' + T("app.rolls_a_new_plan_for_this_settlement") + '">' + T("app.another_plan") + "</button></span>" +
       '<span class="dg-group map-zoom"><button type="button" data-st="zoom" data-step="menos" title="' + T("app.zoom_out") + '" aria-label="' + T("app.zoom_out") + '">−</button> <span class="dg-zoom-txt">' + Math.round(z * 100) + '%</span> <button type="button" data-st="zoom" data-step="mas" title="' + T("app.zoom_in") + '" aria-label="' + T("app.zoom_in") + '">+</button> <button type="button" data-st="zoom" data-step="ajustar" title="' + T("app.show_the_whole_plan") + '">' + T("app.fit") + "</button></span></div>" +
       '<div class="map-panel" data-st-box="fichas"' + (P.fichas ? "" : " hidden") + ">" + tokensPanelHtml('data-st="ficha-nueva"', T("app.in_the_square")) + "</div>" +
-      '<div class="map-panel" data-st-box="piezas"' + (P.piezas ? "" : " hidden") + ">" + settlementPiecesPanelHtml() + "</div>" +
+      '<div class="map-panel" data-st-box="piezas"' + (P.pieces ? "" : " hidden") + ">" + settlementPiecesPanelHtml() + "</div>" +
       '<div class="map-panel" data-st-box="ayuda"' + (P.ayuda ? "" : " hidden") + '><p class="help">' + esc(((inf.cfg.ayuda || "") + " " + SHEET_HELP).trim()) + "</p></div>" +
-      '<div class="map-panel" data-st-box="notas"' + (P.notas ? "" : " hidden") + ">" + (spaces.pt.vivos.length
-        ? spaces.pt.vivos.map((x) => '<p class="st-pt-note"><b>' + esc(visibleName(list, x)) + '</b><textarea class="dg-player-note" rows="2" data-st-note="' + esc(x.id) + '" data-list="' + esc(list) + '" aria-label="' + T("app.notes_on", { visibleName: esc(visibleName(list, x)) }) + '" placeholder="' + T("app.notes_on_2", { visibleName: esc(visibleName(list, x)) }) + '">' + esc(x.notas || "") + "</textarea></p>").join("")
+      '<div class="map-panel" data-st-box="notas"' + (P.notas ? "" : " hidden") + ">" + (spaces.pt.liveOnes.length
+        ? spaces.pt.liveOnes.map((x) => '<p class="st-pt-note"><b>' + esc(visibleName(list, x)) + '</b><textarea class="dg-player-note" rows="2" data-st-note="' + esc(x.id) + '" data-list="' + esc(list) + '" aria-label="' + T("app.notes_on", { visibleName: esc(visibleName(list, x)) }) + '" placeholder="' + T("app.notes_on_2", { visibleName: esc(visibleName(list, x)) }) + '">' + esc(x.notas || "") + "</textarea></p>").join("")
         : '<p class="empty">' + T("app.there_are_no_points_of_interest_yet") + "</p>") + "</div>" +
       (notice ? '<p class="notice">' + esc(notice) + "</p>" : "") +
-      (st.pieza ? '<p class="dg-msg dg-place" role="status">' + (st.pieza.p.tipo === "terreno" ? T("app.tap_or_drag_on_the_plan_to") + " " : st.pieza.p.tipo === "elegir" ? T("app.tap_a_building_to_select_it") + " " : st.pieza.p.tipo === "quitar" ? T("app.tap_the_building_you_want_to_remove") + " " : T("app.tap_the_plan_where_this_goes") + " ") + "<b>" + esc(st.pieza.nombre) + '</b>. <button type="button" data-st="pieza-no">' + (st.pieza.p.tipo === "terreno" || st.pieza.p.tipo === "quitar" || st.pieza.p.tipo === "elegir" ? T("app.done") : T("app.cancel")) + "</button></p>" : "") +
+      (st.piece ? '<p class="dg-msg dg-place" role="status">' + (st.piece.p.tipo === "terreno" ? T("app.tap_or_drag_on_the_plan_to") + " " : st.piece.p.tipo === "elegir" ? T("app.tap_a_building_to_select_it") + " " : st.piece.p.tipo === "quitar" ? T("app.tap_the_building_you_want_to_remove") + " " : T("app.tap_the_plan_where_this_goes") + " ") + "<b>" + esc(st.piece.nombre) + '</b>. <button type="button" data-st="pieza-no">' + (st.piece.p.tipo === "terreno" || st.piece.p.tipo === "quitar" || st.piece.p.tipo === "elegir" ? T("app.done") : T("app.cancel")) + "</button></p>" : "") +
       (st.msg ? '<p class="dg-msg" role="status">' + esc(st.msg) + "</p>" : "") +
       objectControls(plan, st) +
       // The player's tokens go on top of the drawing (inside the same svg, so that they move and scale with it).
-      '<div class="st-canvas' + (st.pieza ? " st-placing" + (st.pieza.p.tipo === "terreno" ? " st-painting" : "") : "") + '">' + AS.svg(plan, { colores: colors, titulo: name, subtitle: sizeText, ancho: W * z, espacios: occupying, highlight: st.highlight || 0 }).replace(/<\/svg>$/, objectFrame(plan, st.osel) + tokensSvg(plan.fichas, AS.C, st.fsel) + "</svg>") + "</div></div>";
+      '<div class="st-canvas' + (st.piece ? " st-placing" + (st.piece.p.tipo === "terreno" ? " st-painting" : "") : "") + '">' + AS.svg(plan, { colores: colors, titulo: name, subtitle: sizeText, ancho: W * z, espacios: occupying, highlight: st.highlight || 0 }).replace(/<\/svg>$/, objectFrame(plan, st.osel) + tokensSvg(plan.fichas, AS.C, st.fsel) + "</svg>") + "</div></div>";
     const prior = $(".st-canvas"), pos = prior ? [prior.scrollLeft, prior.scrollTop] : null;
     openSidePanel("asentamiento:" + id, T("app.plan_2", { name: name }), h, reopen, () => {
       $("#side-extra").innerHTML = [["fichas", T("app.tokens"), T("app.add_and_delete_player_tokens")], ["piezas", T("app.pieces"), T("app.paint_the_terrain_and_place_houses")], ["notas", T("app.notes"), T("app.notes_on_each_point_of_interest")], ["ayuda", T("app.help"), T("app.how_to_use_the_plan")]]
@@ -4654,13 +4654,13 @@ window.Narrador = Narrador;
   // then chosen to move them or change their size. The names of the terrain are the types of square the plan can draw.
   function settlementPieces() {
     return [
-      [T("app.terrain"), [[".", T("app.grass")], ["=", T("app.street")], ["o", T("app.square")], ["~", T("app.water")], ["T", T("app.woods")], ["t", T("app.tree")], ["r", T("app.rock")], ["c", T("app.pond")]].map(([isLetter, n]) => ({ nombre: n, boton: n, p: { tipo: "terreno", letra: isLetter } }))],
+      [T("app.terrain"), [[".", T("app.grass")], ["=", T("app.street")], ["o", T("app.square")], ["~", T("app.water")], ["T", T("app.woods")], ["t", T("app.tree")], ["r", T("app.rock")], ["c", T("app.pond")]].map(([isLetter, n]) => ({ nombre: n, boton: n, p: { tipo: "terreno", isLetter } }))],
       [T("app.buildings"), [["casa", T("app.house")], ["carpa", T("app.tent")], ["espacio", T("app.point_of_interest")], ["cultivo", T("app.crops")], ["muelle", T("app.dock")]].map(([type, n]) => ({ nombre: n, boton: n, p: { tipo: type } }))],
       [T("app.tools"), [{ nombre: T("app.select"), boton: T("app.select_move_or_resize"), p: { tipo: "elegir" } }, { nombre: T("app.remove"), boton: T("app.remove"), p: { tipo: "quitar" } }]],
     ];
   }
   function settlementPiecesPanelHtml() {
-    const armed = App.st && App.st.pieza, hist = App.asHist && App.st && App.asHist[App.st.id];
+    const armed = App.st && App.st.piece, hist = App.settlementHistory && App.st && App.settlementHistory[App.st.id];
     return '<div class="dg-pieces">' + settlementPieces().map(([group, ps], g) => '<p class="dg-bar"><b>' + esc(group) + "</b> " +
       ps.map((pz, i) => '<button type="button" data-st="pieza" data-g="' + g + '" data-i="' + i + '" aria-pressed="' + (armed && armed.nombre === pz.nombre ? "true" : "false") + '">' + esc(pz.boton) + "</button>").join(" ") + "</p>").join("") +
       '<p class="dg-bar"><button type="button" data-st="deshacer" title="' + T("app.undoes_the_last_thing_you_placed") + '"' + (hist && hist.length ? "" : " disabled") + ">" + T("app.undo") + "</button></p>" +
@@ -4695,12 +4695,12 @@ window.Narrador = Narrador;
     return [Math.floor(q.x / N.settlement.C), Math.floor(q.y / N.settlement.C)];
   }
   function settlementStep(plan) {
-    const h = (App.asHist = App.asHist || {}), stack = (h[App.st.id] = h[App.st.id] || []);
+    const h = (App.settlementHistory = App.settlementHistory || {}), stack = (h[App.st.id] = h[App.st.id] || []);
     stack.push(N.settlement.snapshot(plan));
     if (stack.length > 30) stack.shift();
   }
   function useSettlementPiece(ev) {
-    const AS = N.settlement, st = App.st, pl = st && AS.ofPlace(App.game.datos, st.id), pz = st && st.pieza, c = settlementCell(ev);
+    const AS = N.settlement, st = App.st, pl = st && AS.ofPlace(App.game.datos, st.id), pz = st && st.piece, c = settlementCell(ev);
     if (!pl || !pz || !c) return;
     const [x, y] = c, repaint = (op) => settlementDialog(st.lista, st.id, op);
     if (pz.p.tipo === "elegir") { const ref = AS.objectAt(pl, x, y); repaint({ osel: ref, msg: ref ? "" : T("app.there_is_no_building_there") }); return; }
@@ -4714,9 +4714,9 @@ window.Narrador = Narrador;
     }
     settlementStep(pl);
     const r = AS.place(pl, pz.p, x, y);
-    if (r.error) { App.asHist[st.id].pop(); repaint({ msg: r.error }); return; }
+    if (r.error) { App.settlementHistory[st.id].pop(); repaint({ msg: r.error }); return; }
     App.game.save();
-    repaint({ pieza: null, osel: r.ref, msg: T("app.done_use_the_buttons_above_the_plan", { name: pz.nombre.toLowerCase() }) });
+    repaint({ piece: null, osel: r.ref, msg: T("app.done_use_the_buttons_above_the_plan", { name: pz.nombre.toLowerCase() }) });
   }
 
   // The text of a value of a field with options (e.g. «pueblo» → «Pueblo»); if it is not among the options, the value as is.
@@ -4845,8 +4845,8 @@ window.Narrador = Narrador;
     const reg0 = def.registro;
     const reg = reg0 && reg0.texto ? reg0 : null;
     const name = visibleName(list, el);
-    const msg = App.side.msgFicha === list + ":" + id ? '<p class="sheet-msg" role="status">' + T("app.saved") + "</p>" : "";
-    App.side.msgFicha = null;
+    const msg = App.side.sheetMsg === list + ":" + id ? '<p class="sheet-msg" role="status">' + T("app.saved") + "</p>" : "";
+    App.side.sheetMsg = null;
     openSidePanel("ficha:" + list + ":" + id, name, '<h2 class="sheet-title' + (el.cerrado ? " closed" : "") + '"><span class="name">' + esc(name) + '</span> <small class="muted">' + esc(def.texto || list) + (el.cerrado ? " · " + T("app.crossed_out_3") : "") + "</small></h2>" + msg + (el.escena || el.diario ? '<p class="muted"><small>' + T("app.appeared_in_scene", { scene: esc(el.escena || "?"), journalLink: journalLink(el.diario, el.escena) }) + "</small></p>" : "") + '<form id="edit-form" data-list="' + esc(list) + '" data-id="' + esc(id) + '">' +
       "<label>" + T("app.name") + '<input name="nombre" value="' + esc(el.nombre) + '" required></label>' +
       selectableFields(list).map(([k, d]) => d.tipo === "varios" || d.tipo === "relaciones" ? fieldSelect(k, d, (el.campos || {})[k], "", false, { lista: list, id }) : "<label" + (visibleField(list, k, el.campos) ? "" : " hidden") + ">" + esc(d.texto || k) + fieldSelect(k, d, effectiveValue(list, el.campos, k), showAttr(list, k, el.campos), false, { lista: list, id }) + "</label>" + whatValuesDo(d)).join("") +
@@ -4881,7 +4881,7 @@ window.Narrador = Narrador;
         if (!t || (l === list && nid === id) || (fresh !== def0 && t.cerrado)) continue;
         const current = relationLevel(dl[ck], (t.campos || {})[ck], id);
         if (current === fresh || (fresh === def0 && current !== old) || (onlyOneSide && current !== d0)) continue;
-        res.push({ lista: l, id: nid, campo: ck, accion: "fijar", valor: fresh, nivel: levelText(dl[ck], fresh), texto: dl[ck].texto || ck, nombre: visibleName(l, t), origen: id, nombreOrigen: visibleName(list, yo) });
+        res.push({ lista: l, id: nid, campo: ck, accion: "fijar", valor: fresh, nivel: levelText(dl[ck], fresh), texto: dl[ck].texto || ck, nombre: visibleName(l, t), origen: id, originName: visibleName(list, yo) });
       }
     }
     return res;
@@ -4908,7 +4908,7 @@ window.Narrador = Narrador;
           const ya = (t.campos || {})[ck];
           const thisOne = Array.isArray(ya) && ya.includes(id);
           if ((action === "agregar") === thisOne) continue;   // on the other side it already matches
-          res.push({ lista: l, id: nid, campo: ck, accion: action, texto: dl[ck].texto || ck, nombre: visibleName(l, t), origen: id, nombreOrigen: visibleName(list, App.game.list(list).find((x) => x.id === id) || {}) });
+          res.push({ lista: l, id: nid, campo: ck, accion: action, texto: dl[ck].texto || ck, nombre: visibleName(l, t), origen: id, originName: visibleName(list, App.game.list(list).find((x) => x.id === id) || {}) });
         }
       }
     }
@@ -4933,8 +4933,8 @@ window.Narrador = Narrador;
     openDialog("<h2>" + T("app.check_matching_relationships") + '</h2><form id="reciprocal-form" data-list="" data-id="">' +
       '<p class="help">' + T("app.these_relationships_are_only_on_one") + "</p>" +
       recip.map((r) => '<label class="several-op"><input type="checkbox" name="recip" checked value="' + esc(JSON.stringify([r.lista, r.id, r.campo, r.accion, r.origen, r.valor])) + '"> ' +
-        T("app.on_the_sheet_of", { name: esc(r.nombre) }) + " " + (r.accion === "fijar" ? T("app.mark_as_in", { originName: esc(r.nombreOrigen), level: esc(r.nivel), text: esc(r.texto) })
-          : T("app.add_to_2", { originName: esc(r.nombreOrigen), text: esc(r.texto) })) + "</label>").join("") +
+        T("app.on_the_sheet_of", { name: esc(r.nombre) }) + " " + (r.accion === "fijar" ? T("app.mark_as_in", { originName: esc(r.originName), level: esc(r.nivel), text: esc(r.texto) })
+          : T("app.add_to_2", { originName: esc(r.originName), text: esc(r.texto) })) + "</label>").join("") +
       '<div class="row"><button class="primary">' + T("app.update") + '</button> <button type="button" data-close-dialog>' + T("app.leave_it_as_it_is") + "</button></div></form>");
   }
 
@@ -4985,7 +4985,7 @@ window.Narrador = Narrador;
     const cont = '<p class="help">' + (all.length ? T("app.connection_s_between_elements", { nAll: all.length }) : T("app.there_are_no_connections_yet")) + " " + T("app.they_are_made_on_the_map_or") + "</p>" +
       '<button type="button" data-cn="abrir" title="' + T("app.see_the_mind_map_connect_elements_and") + '">' + T("app.open_the_relationship_map") + "</button> " +
       '<button type="button" data-cn="emparejar" title="' + T("app.looks_for_one_sided_relationships") + '">' + T("app.check_matching_relationships") + "</button>";
-    return panelSection("conexiones", T("app.connections"), cont, { cls: "conexiones", plegada: true, resumen: all.length ? String(all.length) : "",
+    return panelSection("conexiones", T("app.connections"), cont, { cls: "conexiones", collapsedOne: true, resumen: all.length ? String(all.length) : "",
       titulo: T("app.mind_map_which_elements_are_related") });
   }
 
@@ -5004,7 +5004,7 @@ window.Narrador = Narrador;
   function arrangeCenter(center, all, depth) {
     const W = 760, H = 560, cx = W / 2, cy = H / 2;
     const pos = new Map();
-    pos.set(refKey(center), { ref: center, x: cx, y: cy, centro: true });
+    pos.set(refKey(center), { ref: center, x: cx, y: cy, center: true });
     const v1 = CX.neighbors(all, center, refName).slice(0, 18);
     const n = v1.length;
     v1.forEach((v, i) => {
@@ -5013,7 +5013,7 @@ window.Narrador = Narrador;
     });
     if (depth >= 2) {
       let total = 0;
-      for (const p of Array.from(pos.values()).filter((q) => !q.centro)) {
+      for (const p of Array.from(pos.values()).filter((q) => !q.center)) {
         const children = CX.neighbors(all, p.ref, refName).filter((v) => !pos.has(refKey(v.con))).slice(0, 5);
         children.forEach((v, j) => {
           if (total >= 24 || pos.has(refKey(v.con))) return;
@@ -5143,11 +5143,11 @@ window.Narrador = Narrador;
     const inSettlement = t ? !!t.closest(".st-canvas") : !!$(".st-canvas");
     if (inSettlement) {
       const pl = App.st && N.settlement.ofPlace(App.game.datos, App.st.id);
-      return pl ? { mapa: pl, C: N.settlement.C, st: App.st, repintar: (op) => settlementDialog(App.st.lista, App.st.id, op) } : null;
+      return pl ? { mapa: pl, C: N.settlement.C, st: App.st, repaint: (op) => settlementDialog(App.st.lista, App.st.id, op) } : null;
     }
     if (t ? !t.closest(".dg-canvas") : !$(".dg-canvas")) return null;
     const mp = N.dungeon.current(App.game.datos);
-    return mp ? { mapa: mp, C: DG_C, st: App.dg = App.dg || {}, repintar: (op) => dungeonDialog(op) } : null;
+    return mp ? { mapa: mp, C: DG_C, st: App.dg = App.dg || {}, repaint: (op) => dungeonDialog(op) } : null;
   }
 
   // Pieces the player places by hand on the dungeon's plan (requested by the player, 2026-12-13): the same that can come up in the
@@ -5163,7 +5163,7 @@ window.Narrador = Narrador;
     ];
   }
   function dungeonPiecesPanelHtml(interior) {
-    const armed = App.dg && App.dg.pieza;
+    const armed = App.dg && App.dg.piece;
     return '<div class="dg-pieces">' + dungeonPieces(interior).map(([group, ps], g) => '<p class="dg-bar"><b>' + esc(group) + "</b> " +
       ps.map((pz, i) => '<button type="button" data-dg="pieza" data-g="' + g + '" data-i="' + i + '" aria-pressed="' + (armed && armed.nombre === pz.nombre ? "true" : "false") + '">' + esc(pz.boton) + "</button>").join(" ") + "</p>").join("") +
       '<details class="what-it-does"><summary>' + T("app.how_it_works") + '</summary><p class="help">' + T("app.choose_a_piece_and_tap_the_plan") + "</p></details></div>";
@@ -5171,7 +5171,7 @@ window.Narrador = Narrador;
 
   // Tapping the plan with a chosen piece: it places it in the tapped square; `side` is the edge of that square nearest to the tap.
   function placeDungeonPiece(ev, svg) {
-    const DG = N.dungeon, data = App.game.datos, mp = DG.current(data), pz = App.dg.pieza;
+    const DG = N.dungeon, data = App.game.datos, mp = DG.current(data), pz = App.dg.piece;
     if (!mp || !pz || !svg.getScreenCTM()) return;
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
@@ -5184,9 +5184,9 @@ window.Narrador = Narrador;
     const r = DG.placePiece(data, mp, pz.p, x, y, side);
     if (r.error) { dungeonDialog({ msg: r.error }); return; }
     App.game.save();
-    App.dg.ajusteMapa = mp.id; App.dg.ajusteCant = DG.view(data, mp).elementos.length;   // without adjusting the zoom again: the view stays where it was
-    if (r.el) dungeonDialog({ pieza: null, sel: r.el.id, libre: true, msg: T("app.done_use_the_buttons_below_to_move", { name: pz.nombre.toLowerCase(), label: r.el.etiqueta }) + (r.el.aviso ? " " + T("app.it", { notice: r.el.aviso.replace(/^se /, "") }) : "") });
-    else dungeonDialog({ pieza: null, msg: T("app.done_it_can_be_undone", { name: pz.nombre.toLowerCase(), x: (r.exit ? T("app.the_next_roll_starts_from_there") : "") }) });
+    App.dg.mapAdjust = mp.id; App.dg.countAdjust = DG.view(data, mp).elementos.length;   // without adjusting the zoom again: the view stays where it was
+    if (r.el) dungeonDialog({ piece: null, sel: r.el.id, libre: true, msg: T("app.done_use_the_buttons_below_to_move", { name: pz.nombre.toLowerCase(), label: r.el.etiqueta }) + (r.el.aviso ? " " + T("app.it", { notice: r.el.aviso.replace(/^se /, "") }) : "") });
+    else dungeonDialog({ piece: null, msg: T("app.done_it_can_be_undone", { name: pz.nombre.toLowerCase(), x: (r.exit ? T("app.the_next_roll_starts_from_there") : "") }) });
     repaintJournalStill();
   }
 
@@ -5204,13 +5204,13 @@ window.Narrador = Narrador;
     const DG = N.dungeon, DIR = DG.DIR, C = DG_C, gridId = "dg-grid" + (++dgSeq);
     const style = dungeonStyle(map);   // «piedra», «cueva» (according to the type of the sheet, the pack says it) or «interior»
     const escM = dungeonScale(map);
-    const here = op.compacto ? null : DG.here(App.game.datos, map);   // where the player is (only in the large plan)
+    const here = op.compact ? null : DG.here(App.game.datos, map);   // where the player is (only in the large plan)
     map = DG.view(App.game.datos, map);   // in a generated dungeon, without what you have not explored yet (or dimmed, with «Reveal»)
     const fresh = (el) => (op.desde && el.id >= op.desde) || (op.grupo && el.g === op.grupo) ? " dg-new" : "";
     const off = (el) => (el.off ? " dg-dimmed" : "");
     // With a piece chosen to be placed («Pieces» panel), more margin around: free space to tap on.
-    const lim = DG.limits(map), m = op.compacto ? 1 : App.dg && App.dg.pieza ? 6 : 2;
-    const atEl = (id) => (op.compacto ? "" : ' data-dg-el="' + id + '" tabindex="0"');
+    const lim = DG.limits(map), m = op.compact ? 1 : App.dg && App.dg.piece ? 6 : 2;
+    const atEl = (id) => (op.compact ? "" : ' data-dg-el="' + id + '" tabindex="0"');
     const x0 = (lim.x0 - m) * C, y0 = (lim.y0 - m) * C, w = (lim.x1 - lim.x0 + 1 + 2 * m) * C, h = (lim.y1 - lim.y0 + 1 + 2 * m) * C;
     const zoom = (App.dg && App.dg.zoom) || 1;
     const f = (n) => n.toFixed(1);
@@ -5258,7 +5258,7 @@ window.Narrador = Narrador;
       if (!closedOne) out.push(ps[ps.length - 1]);
       return out;
     };
-    let s = '<svg class="dg-map dg-' + style + (op.compacto ? " dg-small" : "") + '" viewBox="' + [x0, y0, w, h].map(f).join(" ") + '"' + (op.compacto ? "" : ' width="' + Math.round(w * zoom) + '" height="' + Math.round(h * zoom) + '"') + ' role="img" aria-label="' + T("app.plan_of_the_dungeon", { name: esc(map.nombre) }) + '">';
+    let s = '<svg class="dg-map dg-' + style + (op.compact ? " dg-small" : "") + '" viewBox="' + [x0, y0, w, h].map(f).join(" ") + '"' + (op.compact ? "" : ' width="' + Math.round(w * zoom) + '" height="' + Math.round(h * zoom) + '"') + ' role="img" aria-label="' + T("app.plan_of_the_dungeon", { name: esc(map.nombre) }) + '">';
     s += '<defs><pattern id="' + gridId + '" width="' + C + '" height="' + C + '" patternUnits="userSpaceOnUse"><rect width="' + C + '" height="' + C + '" class="dg-tile"/><path d="M ' + C + " 0 L 0 0 0 " + C + '" class="dg-line"/></pattern>' +
       (cave ? '<pattern id="' + hatchId + '" width="24" height="24" patternUnits="userSpaceOnUse"><path class="dg-stripe" d="M1 8 L8 2 M3 11 L11 4 M6 13 L12 8 M15 1 L17 10 M18 1 L20 9 M21 2 L23 10 M2 17 L11 15 M3 20 L12 18 M4 23 L13 21 M15 14 L22 21 M14 18 L19 23 M18 13 L23 18"/></pattern>' : "") + "</defs>";
     s += '<rect class="dg-bg" x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(w) + '" height="' + f(h) + '"/>';
@@ -5271,7 +5271,7 @@ window.Narrador = Narrador;
     for (const q of map.puertas) openItems.add(P([edge(q.x, q.y, (q.d + 2) % 4)]));
     // The linked points of interest (a corridor of several sections keeps them in the first one): in gold, with their names on hover.
     const pointsCache = new Map(), points = (el) => {
-      if (op.compacto) return [];
+      if (op.compact) return [];
       const r = DG.firstSegment(map, el);
       if (!pointsCache.has(r.id)) pointsCache.set(r.id, itemPoints(r).map((p) => visibleName(p.lista, p.el)));
       return pointsCache.get(r.id);
@@ -5456,11 +5456,11 @@ window.Narrador = Narrador;
       return '<rect class="' + className + '" x="' + f(cx - ww / 2) + '" y="' + f(cy - hh / 2) + '" width="' + f(ww) + '" height="' + f(hh) + '" rx="1.5"/>';
     };
     // Each door can be chosen (requested by the player, 2026-12-13): an invisible box larger than the leaf, so it is easy to tap.
-    const psel = !op.compacto && App.dg && App.dg.psel;
+    const psel = !op.compact && App.dg && App.dg.psel;
     for (const q of map.puertas) {
       if (q.abertura) continue;   // (an opening is a way through without a door)
       const leaf = mark(q.x, q.y, (q.d + 2) % 4, "dg-door" + (q.secreta ? " dg-secret" : "") + off(q));
-      if (op.compacto) { s += leaf; continue; }
+      if (op.compact) { s += leaf; continue; }
       const k = q.x + "," + q.y + "," + q.d, [bx, by] = edge(q.x, q.y, (q.d + 2) % 4), horiz = DIR[q.d][1] !== 0, tw = horiz ? C * 0.8 : C * 0.5, th = horiz ? C * 0.5 : C * 0.8;
       s += '<g data-dg-door="' + k + '" tabindex="0" class="dg-door-g' + (psel === k ? " dg-sel" : "") + '"><title>' + (q.secreta ? T("app.secret_door") : T("app.door")) + " " + T("app.tap_to_select_it") + "</title>" + leaf +
         '<rect class="dg-door-touch" x="' + f(bx - tw / 2) + '" y="' + f(by - th / 2) + '" width="' + f(tw) + '" height="' + f(th) + '"/></g>';
@@ -5470,12 +5470,12 @@ window.Narrador = Narrador;
       const current = q.x === map.cursor.x && q.y === map.cursor.y;
       const v = DIR[q.d], cx = (q.x + 0.5) * C - v[0] * C / 2, cy = (q.y + 0.5) * C - v[1] * C / 2;
       const tt = (q.secreta ? T("app.secret_passage_2") + " " : "") + (q.grupo ? T("app.unexplored_tap_to_see_what_is_there") + (current ? " " + T("app.the_next_one_the_buttons_will_use") : "") : current ? T("app.the_next_roll_carries_on_through_here") : T("app.unexplored_exit_click_so_that_the_next"));
-      s += '<g' + (op.compacto ? "" : ' data-dg-exit="' + q.id + '" tabindex="0"') + ' class="dg-exit' + (current ? " dg-current" : "") + (q.secreta ? " dg-secret" : "") + '"><title>' + esc(tt) + "</title>" +
+      s += '<g' + (op.compact ? "" : ' data-dg-exit="' + q.id + '" tabindex="0"') + ' class="dg-exit' + (current ? " dg-current" : "") + (q.secreta ? " dg-secret" : "") + '"><title>' + esc(tt) + "</title>" +
         '<circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + (current ? 10 : 8) + '"/>' +
         '<text x="' + f(cx) + '" y="' + f(cy) + '" text-anchor="middle" dominant-baseline="central">' + ["▲", "▶", "▼", "◀"][q.d] + "</text></g>";
     }
     // The player's tokens (on top of everything).
-    s += tokensSvg(map.fichas, C, App.dg && App.dg.fsel, op.compacto);
+    s += tokensSvg(map.fichas, C, App.dg && App.dg.fsel, op.compact);
     const street = style === "interior" && map.puertas.find((q) => q.calle);   // in an interior plan, the entrance is the street door
     if (street) { const v = DIR[street.d], [ex, ey] = edge(street.x, street.y, (street.d + 2) % 4); s += '<text class="dg-entry" x="' + f(ex + v[0] * C * 0.9) + '" y="' + f(ey + v[1] * C * 0.7 + 4) + '" text-anchor="middle">' + T("app.entrance") + "</text>"; }
     else if (!map.base && style !== "interior") s += '<text class="dg-entry" x="' + f(0.5 * C) + '" y="' + f(-0.12 * C - WV - (cave ? HV : 0) - 3) + '" text-anchor="middle">' + T("app.entrance") + "</text>";
@@ -5623,7 +5623,7 @@ window.Narrador = Narrador;
     // Next to the journal. When repainted it shows the current plan (a roll can draw on another one); with «Back», it returns to this one.
     const mapId = map.id;
     const reopen = () => {
-      if (App.side.volviendo) { if (!DG.find(data, mapId)) return false; DG.state(data).actual = mapId; }
+      if (App.side.returning) { if (!DG.find(data, mapId)) return false; DG.state(data).actual = mapId; }
       dungeonDialog({});
     };
     const vis = DG.view(data, map), gen = DG.generatedOne(data, map), genCfg = !gen && generateConfig(map);
@@ -5687,7 +5687,7 @@ window.Narrador = Narrador;
       ? '<ul class="dg-list">' + vis.elementos.filter((e) => firstItem(e) === e || e.id === sel).map((e) => '<li><button type="button" class="link' + (e.id === sel ? " selected" : "") + '" data-dg-el="' + e.id + '">' + esc(e.etiqueta) + "</button> " + esc(typeName[e.tipo] + (detail(e) ? ": " + detail(e) : "")) + (e.id === hereId || e === hereRoot ? ' <span class="dg-here-list">· ' + T("app.you_are_here_2") + "</span>" : "") + (e.superpone ? ' <span class="dg-notice">' + T("app.overlaps_2") + "</span>" : "") + "</li>").join("") + "</ul>"
       : '<p class="empty">' + T("app.nothing_has_been_drawn_yet_roll_a") + "</p>";
     const levels = DG.levels(data, map).filter((x) => x === map || DG.view(data, x).elementos.length), hasLevel = (dir) => levels.some((x) => (x.nivel || 0) === (map.nivel || 0) + dir);
-    const P = App.dg.paneles = App.dg.paneles || {};
+    const P = App.dg.panels = App.dg.panels || {};
     const panel = (which, html) => '<div class="map-panel" data-dg-box="' + which + '"' + (P[which] ? "" : " hidden") + ">" + html + "</div>";
     const levelName = (n) => interior ? N.interior.floorName(n) : DG.levelName(n);
     const interiorCfg = interior ? interiorsConfig() : null;
@@ -5704,9 +5704,9 @@ window.Narrador = Narrador;
       panel("elementos", list) +
       panel("opciones", '<p><button type="button" data-dg="nuevo" title="' + T("app.starts_an_empty_map_for_example_for") + '">' + T("app.new_map") + '</button> <small class="muted">' + T("app.starts_an_empty_plan_for_another") + "</small></p>") +
       panel("ayuda", interior ? '<p class="help">' + esc((interiorCfg && interiorCfg.cfg.ayuda) || T("app.each_square_is_m", { mt: mt(1) })) + "</p>" : '<p class="help">' + T("app.each_square_is_3_m_generate_builds", { SHEETS_HELP: SHEET_HELP }) + '</p>') +
-      (App.dg.pieza ? '<p class="dg-msg dg-place" role="status">' + T("app.tap_the_plan_where_this_goes_2", { name: esc(App.dg.pieza.nombre) }) + ' <button type="button" data-dg="pieza-no">' + T("app.cancel") + "</button></p>" : "") +
+      (App.dg.piece ? '<p class="dg-msg dg-place" role="status">' + T("app.tap_the_plan_where_this_goes_2", { name: esc(App.dg.piece.nombre) }) + ' <button type="button" data-dg="pieza-no">' + T("app.cancel") + "</button></p>" : "") +
       (App.dg.msg ? '<p class="dg-msg" role="status">' + esc(App.dg.msg) + "</p>" : "") +
-      '<div class="dg-canvas' + (App.dg.libre ? " dg-free" : "") + (App.dg.pieza ? " dg-placing" : "") + '">' + dungeonSvg(map, sel) + '</div><div class="dg-side map-info"><h3>' + esc(map.nombre) + "</h3>" + dungeonSummary(map) + renderDungeonActions(map) +
+      '<div class="dg-canvas' + (App.dg.libre ? " dg-free" : "") + (App.dg.piece ? " dg-placing" : "") + '">' + dungeonSvg(map, sel) + '</div><div class="dg-side map-info"><h3>' + esc(map.nombre) + "</h3>" + dungeonSummary(map) + renderDungeonActions(map) +
       // With nothing chosen, that of where you are is shown (so the contents are seen as soon as you enter a room or a corridor).
       (pq ? doorToken() : "") +
       (!el && !pq && hereRoot ? '<div class="dg-token"><b>' + esc(hereRoot.etiqueta) + "</b> " + esc(typeName[hereRoot.tipo] + (detail(hereRoot) ? ": " + detail(hereRoot) : "")) + notesOf(hereRoot) + pointsHtml(hereRoot) + noteBox(hereRoot) + "</div>" : "") +
@@ -5730,25 +5730,25 @@ window.Narrador = Narrador;
     }
     // When a plan is opened (or when it gets more rooms) it is adjusted on its own so that it is seen whole, unless you set the zoom by hand.
     const count = vis.elementos.length;
-    if (!App.dg.zoomManual && (App.dg.ajusteMapa !== map.id || App.dg.ajusteCant !== count)) { App.dg.ajusteMapa = map.id; App.dg.ajusteCant = count; fitDungeon(); }
+    if (!App.dg.manualZoom && (App.dg.mapAdjust !== map.id || App.dg.countAdjust !== count)) { App.dg.mapAdjust = map.id; App.dg.countAdjust = count; fitDungeon(); }
   }
 
   function connectionsDialog(op) {
-    const st = App.cx = Object.assign({ centro: null, modo: "centro", depth: 1, filtroLista: "", filtroTipo: "", resultado: null, msg: "" }, App.cx, op || {});
+    const st = App.cx = Object.assign({ center: null, modo: "centro", depth: 1, listFilter: "", typeFilter: "", resultado: null, msg: "" }, App.cx, op || {});
     const all = allConnections();
-    if (!st.centro || !CX.item(App.game, st.centro)) st.centro = defaultItem(all);
-    if (!st.centro) {
+    if (!st.center || !CX.item(App.game, st.center)) st.center = defaultItem(all);
+    if (!st.center) {
       openSidePanel("relaciones:", T("app.relationship_map"), '<div class="dlg-connections"><h2>' + T("app.relationship_map") + '</h2><p class="empty">' + T("app.there_are_no_npcs_places_threads_or") + "</p></div>", () => connectionsDialog());
       return;
     }
-    const center = st.centro;
+    const center = st.center;
     const neighb = CX.neighbors(all, center, refName);
     const dis = st.modo === "todo" && all.length ? arrangeAll(all) : arrangeCenter(center, all, st.depth);
     const usedTypes = Array.from(new Set(neighb.map((v) => v.conexion.tipo).filter(Boolean)));
     const usedLists = Array.from(new Set(neighb.map((v) => v.con.lista)));
-    if (st.filtroLista && !usedLists.includes(st.filtroLista)) st.filtroLista = "";
-    if (st.filtroTipo && !usedTypes.includes(st.filtroTipo)) st.filtroTipo = "";
-    const filtered = neighb.filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
+    if (st.listFilter && !usedLists.includes(st.listFilter)) st.listFilter = "";
+    if (st.typeFilter && !usedTypes.includes(st.typeFilter)) st.typeFilter = "";
+    const filtered = neighb.filter((v) => (!st.listFilter || v.con.lista === st.listFilter) && (!st.typeFilter || v.conexion.tipo === st.typeFilter));
     const sel = (value, current) => (value === current ? " selected" : "");
     const strengthOptions = (f) => [1, 2, 3, 4, 5].map((x) => '<option value="' + x + '"' + (x === f ? " selected" : "") + ">" + x + " · " + CX.STRENGTH_NAMES[x] + "</option>").join("");
 
@@ -5764,8 +5764,8 @@ window.Narrador = Narrador;
 
     // Neighbors ordered by strength.
     if (neighb.length) {
-      h += '<p class="cn-filters"><label>' + T("app.list") + ' <select data-cn-filter-list><option value="">' + T("app.all") + "</option>" + usedLists.map((l) => '<option value="' + esc(l) + '"' + sel(l, st.filtroLista) + ">" + esc(listText(l)) + "</option>").join("") + "</select></label> " +
-        "<label>" + T("app.type_2") + ' <select data-cn-filter-type><option value="">' + T("app.all_2") + "</option>" + usedTypes.map((t) => '<option value="' + esc(t) + '"' + sel(t, st.filtroTipo) + ">" + esc(t) + "</option>").join("") + "</select></label></p>";
+      h += '<p class="cn-filters"><label>' + T("app.list") + ' <select data-cn-filter-list><option value="">' + T("app.all") + "</option>" + usedLists.map((l) => '<option value="' + esc(l) + '"' + sel(l, st.listFilter) + ">" + esc(listText(l)) + "</option>").join("") + "</select></label> " +
+        "<label>" + T("app.type_2") + ' <select data-cn-filter-type><option value="">' + T("app.all_2") + "</option>" + usedTypes.map((t) => '<option value="' + esc(t) + '"' + sel(t, st.typeFilter) + ">" + esc(t) + "</option>").join("") + "</select></label></p>";
       h += '<ul class="cn-neighbors">' + filtered.map((v) => {
         const c = v.conexion;
         const par = ' data-to="' + esc(refKey(c.a)) + '" data-b="' + esc(refKey(c.b)) + '"';
@@ -5796,17 +5796,17 @@ window.Narrador = Narrador;
     h += "</div>" + (st.msg ? '<p class="learned">' + esc(st.msg) + "</p>" : "") + "</div></div></div>";
     st.msg = "";
     const viewCenter = Object.assign({}, center);
-    openSidePanel("relaciones:" + refKey(center), T("app.relationships", { refName: refName(center) }), h, () => connectionsDialog({ centro: viewCenter }));
+    openSidePanel("relaciones:" + refKey(center), T("app.relationships", { refName: refName(center) }), h, () => connectionsDialog({ center: viewCenter }));
   }
 
   function chooseByConnection() {
     const st = App.cx;
-    const neighb = CX.neighbors(allConnections(), st.centro, refName).filter((v) => (!st.filtroLista || v.con.lista === st.filtroLista) && (!st.filtroTipo || v.conexion.tipo === st.filtroTipo));
+    const neighb = CX.neighbors(allConnections(), st.center, refName).filter((v) => (!st.listFilter || v.con.lista === st.listFilter) && (!st.typeFilter || v.conexion.tipo === st.typeFilter));
     const r = CX.choose(neighb);
     if (!r) return;
     const name = refName(r.elegido.con);
     st.resultado = { nombre: name, tirada: r.tirada, total: r.total, candidates: r.candidates.map((c) => ({ nombre: refName(c.neighbor.con), desde: c.desde, hasta: c.hasta, prob: c.probabilidad, elegido: c === r.candidates.find((x) => x.neighbor === r.elegido) })) };
-    App.game.annotate({ tipo: "sistema", texto: T("app.connections_of_was_picked_roll_of_by", { refName: refName(st.centro), name: name, roll: r.tirada, total: r.total }) });
+    App.game.annotate({ tipo: "sistema", texto: T("app.connections_of_was_picked_roll_of_by", { refName: refName(st.center), name: name, roll: r.tirada, total: r.total }) });
   }
 
   // Changes the strength or the type of a connection (the one derived from a sheet is left set by hand).
@@ -5871,7 +5871,7 @@ window.Narrador = Narrador;
       if (!cells.has(k)) cells.set(k, Object.assign(code, { items: [] }));
       cells.get(k).items.push(it);
     }
-    return { celdas: cells, sinLeer: unread };
+    return { celdas: cells, unread };
   }
 
   // Is anything known about this hex? With «what I know» (color_por) empty there is fog: the hex looks gray and without a title.
@@ -5962,7 +5962,7 @@ window.Narrador = Narrador;
     if (!m) return;
     const remembered = (App.side.mapas || {})[m.dataset.list];
     if (!remembered) return;
-    const panels = remembered.paneles = remembered.paneles || {};
+    const panels = remembered.panels = remembered.panels || {};
     panels[which] = !panels[which];
     renderMapPanels(m, panels);
   }
@@ -5976,12 +5976,12 @@ window.Narrador = Narrador;
     App.side.mapas = App.side.mapas || {};
     const remembered = App.side.mapas[list] = App.side.mapas[list] || {};
     const prior = $("#side-content .dlg-map[data-list='" + CSS.escape(list) + "']");
-    if (sel === undefined && App.side.refrescando) sel = (prior && prior.dataset.sel) || remembered.sel;
-    const previousCanvas = App.side.refrescando && prior && prior.querySelector(".map-canvas");
-    const previousScroll = previousCanvas ? [previousCanvas.scrollLeft, previousCanvas.scrollTop] : App.side.refrescando ? remembered.scroll : null;
+    if (sel === undefined && App.side.refreshing) sel = (prior && prior.dataset.sel) || remembered.sel;
+    const previousCanvas = App.side.refreshing && prior && prior.querySelector(".map-canvas");
+    const previousScroll = previousCanvas ? [previousCanvas.scrollLeft, previousCanvas.scrollTop] : App.side.refreshing ? remembered.scroll : null;
     const reopen = () => mapDialog(list);
     const cfg = mapConfig(list), tip = cfg.orientacion === "punta";
-    const { celdas: cells, sinLeer: unread } = mapCells(list);
+    const { celdas: cells, unread } = mapCells(list);
     const fog = hasMapFog(def, cfg), zoom = mapZoom(list);
     const guide = def.mapa.guia_rapida;
     const title = '<h2>' + esc(def.mapa.texto || T("app.map")) + N.help.button("mapa:" + list) +
@@ -6093,7 +6093,7 @@ window.Narrador = Narrador;
       (hasFog ? '<span><i style="background:var(--muted);opacity:.4"></i>' + T("app.unknown_2") + "</span>" : "") +
       Array.from(seenMarks).map(([ic, v]) => (markStrokes(v.m) ? '<span><svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:middle">' + markStrokes(v.m) + "</svg> " + esc(v.t) + "</span>" : '<span><b class="hx-legend-mark"' + (v.c ? ' style="background:' + esc(v.c) + '"' : "") + ">" + esc(ic) + "</b> " + esc(v.t) + "</span>")).join("") +
       (states.length ? "<span><small>" + T("app.stronger_color_you_know_more_about_the") + "</small></span>" : "") + "</p>";
-    const panels = remembered.paneles = remembered.paneles || {};
+    const panels = remembered.panels = remembered.panels || {};
     const panel = (which, html) => '<div class="map-panel" data-panel="' + which + '"' + (panels[which] ? "" : " hidden") + ">" + html + "</div>";
     // `has-canvas`: the map is stretched to take up the height left free by the title and the hex's sheet.
     openSidePanel(viewKey, viewTitle, '<div class="dlg-map with-canvas" data-list="' + esc(list) + '" data-width="' + width + '" data-here="' + hereK + '">' +
@@ -6186,7 +6186,7 @@ window.Narrador = Narrador;
     // The coast is not a land region: it comes up on its own next to the sea (below).
     if (g.mar && g.mar.costa && Array.isArray(o.terrenos) && o.terrenos.some((t) => t !== g.mar.costa)) o.terrenos = o.terrenos.filter((t) => t !== g.mar.costa);
     cfg.tam = { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas };
-    if (o.nivel === "nada") { cfg.ultimoLote = { id: U.newId(), tamAntes: sizeBefore, generacionAntes: generationBefore }; cfg.generacion = { nivel: "nada", area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] }; App.game.change(); return { creadas: 0, notables: 0, conservadas: 0, mar: 0, rios: 0 }; }
+    if (o.nivel === "nada") { cfg.ultimoLote = { id: U.newId(), tamAntes: sizeBefore, generacionAntes: generationBefore }; cfg.generacion = { nivel: "nada", area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] }; App.game.change(); return { createdOnes: 0, notables: 0, kept: 0, mar: 0, rios: 0 }; }
     const width = Math.max(2, digits(o.c0, o.c0 + o.cols - 1, o.f0, o.f0 + o.filas - 1));
     const existing = mapCells(list).celdas, cornerAt = { c0: o.c0, f0: o.f0 };
     const height = Math.sqrt(3) * HEX;
@@ -6276,7 +6276,7 @@ window.Narrador = Narrador;
           nextHex.rio = n; seen.add(nextHex.k); path.push(nextHex); current = nextHex;
         }
         if (path.length < 2) { origin.rio = 0; continue; }   // a one-hex «river» is no use
-        const river = { n, camino: path, detalle: "" };
+        const river = { n, path, detalle: "" };
         // Without sea, the river that reached the edge is left «open»: when the map grows that way, it goes on in the same direction.
         if (!seas.length && current === meta) {
           const d = Math.hypot(meta.x - origin.x, meta.y - origin.y) || 1;
@@ -6305,7 +6305,7 @@ window.Narrador = Narrador;
       area: { c0: o.c0, f0: o.f0, cols: o.cols, filas: o.filas }, extendidas: [] };
     if (typeof o.asentamientos === "number") cfg.generacion.asentamientos = o.asentamientos;
     App.game.change();
-    return { creadas: freshOnes.length - dungeons, notables, conservadas: kept, mar: nSea, rios: rivers.length, mazmorras: dungeons };
+    return { createdOnes: freshOnes.length - dungeons, notables, kept, mar: nSea, rios: rivers.length, mazmorras: dungeons };
   }
 
   // A hex of the generator: `h` = { c, f, terreno, mar, rio }. Returns { item, notable } (item null if it is not written down).
@@ -6343,7 +6343,7 @@ window.Narrador = Narrador;
       if (river) {
         const riverName = (g.rio.texto || T("app.river")) + " " + river.n;
         if (notable) noteList = (noteList ? noteList + " · " : "") + T("app.crossed_by", { riverName: riverName });
-        else { title = riverName; notable = true; main = g.rio.tipo || main; noteList = river.camino[0] === h ? river.detalle : ""; }
+        else { title = riverName; notable = true; main = g.rio.tipo || main; noteList = river.path[0] === h ? river.detalle : ""; }
       }
     }
     if (o.nivel === "notable" && !notable) return { item: null, notable: false };
@@ -6385,7 +6385,7 @@ window.Narrador = Narrador;
     App.engine.fixedMap = map;
     try { await App.engine.execute(proc, Object.assign({}, fields || {}, { terreno: terrain })); }
     catch (e) { console.warn("No se pudo dibujar la entrada de la mazmorra:", e); }
-    finally { App.engine.fixedMap = null; st.actual = before.actual; st.visto = before.visto; DG.absorb(App.marcaMapa, markBefore, data); }
+    finally { App.engine.fixedMap = null; st.actual = before.actual; st.visto = before.visto; DG.absorb(App.mapMark, markBefore, data); }
   }
 
   // The map grows (requested by the player: to go on exploring on reaching the limit): when you move to a hex whose neighbors
@@ -6486,7 +6486,7 @@ window.Narrador = Narrador;
     const g = def.mapa.generador;
     const openItems = (gen.riosAbiertos || []).map((r) => Object.assign({}, r));
     const usedSoFar = new Map();
-    const use = (n, origin, detail) => { if (!usedSoFar.has(n)) usedSoFar.set(n, { n, camino: [origin || null], detalle: detail || "" }); };
+    const use = (n, origin, detail) => { if (!usedSoFar.has(n)) usedSoFar.set(n, { n, path: [origin || null], detalle: detail || "" }); };
     const isWater = (key) => { const h = newOnes.get(key); if (h) return h.mar; const cel = cells.get(key); return !!(cel && isSea(cel)); };
     const advance = (river) => {
       for (let step = 0; step < 200 && !river.fin; step++) {
@@ -7043,7 +7043,7 @@ window.Narrador = Narrador;
     if (AC.el) AC.el.hidden = true;
     AC.campo = null;
     AC.items = [];
-    AC.soloTab = false;
+    AC.onlyTab = false;
   }
 
   // «>> Title» and «> Title»: it offers the titles of the Context notes. With «>» one is chosen only with Tab or a click
@@ -7074,7 +7074,7 @@ window.Narrador = Narrador;
     found.sort((a, b) => a.orden - b.orden);
     AC.campo = field; AC.desde = 0; AC.items = found.map((h) => h.t); AC.tipos = found.map((h) => h.escena ? T("app.scene_note_2") : "contexto"); AC.idx = 0;
     AC.valores = null;
-    AC.ini = m[1].length + m[2].length; AC.suf = ": "; AC.marca = m[1]; AC.soloTab = m[1] === ">";
+    AC.startAt = m[1].length + m[2].length; AC.suf = ": "; AC.marca = m[1]; AC.onlyTab = m[1] === ">";
     acRender();
     return true;
   }
@@ -7088,7 +7088,7 @@ window.Narrador = Narrador;
     const keys = Object.keys(shortcuts).filter((k) => k.startsWith(w)).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 15);
     if (!keys.length || (keys.length === 1 && keys[0] === w)) return false;
     AC.campo = field; AC.desde = pos - w.length; AC.items = keys; AC.tipos = keys.map((k) => shortcuts[k].texto); AC.idx = 0;
-    AC.ini = pos - w.length; AC.suf = " "; AC.marca = ""; AC.soloTab = true;
+    AC.startAt = pos - w.length; AC.suf = " "; AC.marca = ""; AC.onlyTab = true;
     acRender();
     return true;
   }
@@ -7099,7 +7099,7 @@ window.Narrador = Narrador;
     const marks = {};
     for (const [k, d] of Object.entries(App.content.estado.listas)) if (d.mencion) marks[d.mencion] = k;
     const pos = field.selectionStart, text = field.value;
-    AC.ini = AC.suf = AC.marca = undefined; AC.soloTab = false; AC.valores = null; AC.cerrados = null;
+    AC.startAt = AC.suf = AC.marca = undefined; AC.onlyTab = false; AC.valores = null; AC.closedOnes = null;
     if (acContexts(field, text, pos)) return;
     // «$Name» at the start of the message: tables and options of the menus (the name can have spaces).
     if (field.id === "entry-text" && text.startsWith("$") && pos >= 1 && !text.slice(0, pos).includes("\n")) {
@@ -7130,7 +7130,7 @@ window.Narrador = Narrador;
     if (!found.length || (found.length === 1 && U.normalizeText(found[0].nombre) === q)) return acClose();
     found.sort((a, b) => a.orden - b.orden);
     AC.campo = field; AC.desde = i; AC.items = found.map((h) => h.nombre); AC.idx = 0;
-    AC.cerrados = found.map((h) => h.cerrado);
+    AC.closedOnes = found.map((h) => h.cerrado);
     acRender();
   }
 
@@ -7152,7 +7152,7 @@ window.Narrador = Narrador;
     const house = AC.campo.closest("dialog[open]") || document.body;
     if (AC.el.parentNode !== house) house.appendChild(AC.el);
     const mark = AC.marca !== undefined ? AC.marca : AC.campo.value[AC.desde];
-    AC.el.innerHTML = AC.items.map((n, k) => '<div role="option" data-i="' + k + '" class="' + (k === AC.idx ? "selected" : "") + (AC.cerrados && AC.cerrados[k] ? ' closed" title="' + T("app.crossed_out") : "") + '"><span class="mark">' + esc(mark) + "</span>" + esc(n) + (AC.tipos && AC.tipos[k] ? ' <small class="muted">' + esc(AC.tipos[k]) + "</small>" : "") + "</div>").join("");
+    AC.el.innerHTML = AC.items.map((n, k) => '<div role="option" data-i="' + k + '" class="' + (k === AC.idx ? "selected" : "") + (AC.closedOnes && AC.closedOnes[k] ? ' closed" title="' + T("app.crossed_out") : "") + '"><span class="mark">' + esc(mark) + "</span>" + esc(n) + (AC.tipos && AC.tipos[k] ? ' <small class="muted">' + esc(AC.tipos[k]) + "</small>" : "") + "</div>").join("");
     AC.el.hidden = false;
     const r = AC.campo.getBoundingClientRect();
     AC.el.style.left = Math.max(4, r.left) + "px";
@@ -7167,7 +7167,7 @@ window.Narrador = Narrador;
     const field = AC.campo, name = AC.items[AC.idx];
     if (!field || name === undefined) return acClose();
     const pos = field.selectionStart;
-    const startAt = AC.ini !== undefined ? AC.ini : AC.desde + 1;
+    const startAt = AC.startAt !== undefined ? AC.startAt : AC.desde + 1;
     let suf = AC.suf !== undefined ? AC.suf : " ";
     let ins = AC.valores ? AC.valores[AC.idx] : name;
     if (ins === "") { ins = " "; suf = ""; } // «Scene N»: «> » is left (scene note)
@@ -7184,7 +7184,7 @@ window.Narrador = Narrador;
     document.addEventListener("keydown", (ev) => {
       if (!AC.items.length || ev.target !== AC.campo) return;
       const k = ev.key;
-      if (AC.soloTab && k === "Enter") return; // «> text» and the axis shortcuts: Enter sends anyway
+      if (AC.onlyTab && k === "Enter") return; // «> text» and the axis shortcuts: Enter sends anyway
       if (k === "ArrowDown" || k === "ArrowUp") AC.idx = (AC.idx + (k === "ArrowDown" ? 1 : AC.items.length - 1)) % AC.items.length;
       else if (k === "Enter" || k === "Tab") { acChoose(); }
       else if (k === "Escape") acClose();
@@ -7198,7 +7198,7 @@ window.Narrador = Narrador;
       else if (ev.target.matches("[data-search-table]")) renderFoundTables(ev.target);
       else if (ev.target.matches("[data-menu-filter]")) applyMenuFilter(ev.target);
       else if (ev.target.matches("[data-search-menu-field]")) {
-        App.buscaMenu.q = ev.target.value;
+        App.menuSearch.q = ev.target.value;
         const box = $("#shortcuts [data-menu-found]");
         if (box) { box.hidden = !ev.target.value.trim(); box.innerHTML = foundInMenuHtml(ev.target.value); }
       }
@@ -7466,7 +7466,7 @@ window.Narrador = Narrador;
     // Enter does nothing (the button is still to be chosen: e.g. the likelihood of the exchange).
     $("#journal").addEventListener("input", (ev) => {
       const k = ev.target.dataset && ev.target.dataset.textButtons;
-      if (k !== undefined) (App.textosBotones = App.textosBotones || {})[k] = ev.target.value;
+      if (k !== undefined) (App.buttonTexts = App.buttonTexts || {})[k] = ev.target.value;
     });
     $("#journal").addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && ev.target.dataset && ev.target.dataset.textButtons !== undefined) ev.preventDefault();
@@ -7479,11 +7479,11 @@ window.Narrador = Narrador;
       const k = ev.target.dataset && ev.target.dataset.menu;
       const filter = ev.target.querySelector("[data-menu-filter]");
       if (ev.target.open) {
-        App.menuAbierto = k || null; closeMenus(ev.target);
+        App.menuOpen = k || null; closeMenus(ev.target);
         // With a mouse, the filter is left ready for typing (on touch screens it is not, so as not to open the keyboard).
         if (filter && window.matchMedia && window.matchMedia("(pointer: fine)").matches) filter.focus({ preventScroll: true });
       } else {
-        if (k && App.menuAbierto === k) { App.menuAbierto = null; App.moviendo = null; }
+        if (k && App.menuOpen === k) { App.menuOpen = null; App.moving = null; }
         // When it closes, the filter is emptied: when it is opened again all the options are seen.
         if (filter && filter.value) { filter.value = ""; applyMenuFilter(filter); }
       }
@@ -7503,7 +7503,7 @@ window.Narrador = Narrador;
     let searchWait = null;
     find.addEventListener("input", () => {
       clearTimeout(searchWait);
-      searchWait = setTimeout(() => { App.busqueda = find.value; renderPanel(); }, 120);
+      searchWait = setTimeout(() => { App.search = find.value; renderPanel(); }, 120);
     });
 
     // Sections of the panel: remember only those the player left different from how they come.
@@ -7550,13 +7550,13 @@ window.Narrador = Narrador;
       if (ev.button !== 0 || ev.pointerType === "touch") return;
       const l = ev.target.closest && ev.target.closest(".dg-canvas, .map-canvas, .st-canvas");
       if (!l || (l.classList.contains("st-painting")) || ev.target.closest(".dg-canvas [data-dg-token], .st-canvas [data-dg-token]") || (App.dg && App.dg.libre && ev.target.closest(".dg-canvas [data-dg-el], .dg-canvas [data-dg-exit], .dg-canvas [data-dg-door]"))) return;
-      pan = { l, x: ev.clientX, y: ev.clientY, sl: l.scrollLeft, st: l.scrollTop, mov: false };
+      pan = { l, x: ev.clientX, y: ev.clientY, sl: l.scrollLeft, st: l.scrollTop, moved: false };
     });
     document.addEventListener("pointermove", (ev) => {
       if (!pan) return;
       const dx = ev.clientX - pan.x, dy = ev.clientY - pan.y;
-      if (!pan.mov && Math.hypot(dx, dy) < 6) return;
-      pan.mov = true;
+      if (!pan.moved && Math.hypot(dx, dy) < 6) return;
+      pan.moved = true;
       pan.l.classList.add("dragging");
       pan.l.scrollLeft = pan.sl - dx;
       pan.l.scrollTop = pan.st - dy;
@@ -7565,7 +7565,7 @@ window.Narrador = Narrador;
     const dropPan = () => {
       if (!pan) return;
       pan.l.classList.remove("dragging");
-      if (pan.mov) { App.panArrastro = true; setTimeout(() => { App.panArrastro = false; }, 50); }
+      if (pan.moved) { App.panDragged = true; setTimeout(() => { App.panDragged = false; }, 50); }
       pan = null;
     };
     document.addEventListener("pointerup", dropPan);
@@ -7591,7 +7591,7 @@ window.Narrador = Narrador;
       if (nz === z) return;
       const r = l.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
       const px = mx + l.scrollLeft, py = my + l.scrollTop;
-      dungeonDialog({ zoom: nz, zoomManual: true });
+      dungeonDialog({ zoom: nz, manualZoom: true });
       const n = $(".dg-canvas");
       if (n) { n.scrollLeft = px * (nz / z) - mx; n.scrollTop = py * (nz / z) - my; }
     }, { passive: false });
@@ -7600,25 +7600,25 @@ window.Narrador = Narrador;
     let asPaint = null;
     const renderSettlement = (ev) => {
       const AS = N.settlement, pl = App.st && AS.ofPlace(App.game.datos, App.st.id), c = settlementCell(ev);
-      if (!pl || !c || c.join() === asPaint.ultima) return;
-      asPaint.ultima = c.join();
-      if (!AS.render(pl, c[0], c[1], App.st.pieza.p.letra)) return;
+      if (!pl || !c || c.join() === asPaint.last) return;
+      asPaint.last = c.join();
+      if (!AS.render(pl, c[0], c[1], App.st.piece.p.isLetter)) return;
       asPaint.cambio = true;
       settlementDialog(App.st.lista, App.st.id, {});
     };
     document.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== 0 || !(App.st && App.st.pieza && App.st.pieza.p.tipo === "terreno") || !ev.target.closest || !ev.target.closest(".st-canvas") || ev.target.closest("[data-dg-token]")) return;
+      if (ev.button !== 0 || !(App.st && App.st.piece && App.st.piece.p.tipo === "terreno") || !ev.target.closest || !ev.target.closest(".st-canvas") || ev.target.closest("[data-dg-token]")) return;
       const pl = N.settlement.ofPlace(App.game.datos, App.st.id);
       if (!pl) return;
       settlementStep(pl);
-      asPaint = { ultima: "", cambio: false };
+      asPaint = { last: "", cambio: false };
       ev.preventDefault();
       renderSettlement(ev);
     });
     document.addEventListener("pointermove", (ev) => { if (asPaint) { ev.preventDefault(); renderSettlement(ev); } });
     const dropPaint = () => {
       if (!asPaint) return;
-      if (asPaint.cambio) App.game.save(); else if (App.asHist && App.asHist[App.st.id]) App.asHist[App.st.id].pop();
+      if (asPaint.cambio) App.game.save(); else if (App.settlementHistory && App.settlementHistory[App.st.id]) App.settlementHistory[App.st.id].pop();
       asPaint = null;
       if (App.st) settlementDialog(App.st.lista, App.st.id, {});   // (it repaints the panel's «Undo» button)
     };
@@ -7632,13 +7632,13 @@ window.Narrador = Narrador;
       const svg = t && t.closest("svg");
       if (!svg || !svg.getScreenCTM()) return;
       const aSvg = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
-      dgArr = { t, aSvg, ini: aSvg(ev), mov: false, dx: 0, dy: 0 };
+      dgArr = { t, toSvg: aSvg, startAt: aSvg(ev), moved: false, dx: 0, dy: 0 };
     });
     document.addEventListener("pointermove", (ev) => {
       if (!dgArr) return;
-      const p = dgArr.aSvg(ev), dx = p.x - dgArr.ini.x, dy = p.y - dgArr.ini.y;
-      if (!dgArr.mov && Math.hypot(dx, dy) < 8) return;
-      dgArr.mov = true; dgArr.dx = dx; dgArr.dy = dy;
+      const p = dgArr.toSvg(ev), dx = p.x - dgArr.startAt.x, dy = p.y - dgArr.startAt.y;
+      if (!dgArr.moved && Math.hypot(dx, dy) < 8) return;
+      dgArr.moved = true; dgArr.dx = dx; dgArr.dy = dy;
       dgArr.t.setAttribute("transform", "translate(" + dx.toFixed(1) + "," + dy.toFixed(1) + ")");
       if (dgArr.t.dataset.dgEl !== undefined) for (const tx of dgArr.t.closest("svg").querySelectorAll('[data-dg-txt="' + dgArr.t.dataset.dgEl + '"]')) tx.setAttribute("transform", dgArr.t.getAttribute("transform"));
       ev.preventDefault();
@@ -7647,9 +7647,9 @@ window.Narrador = Narrador;
       if (!dgArr) return;
       const a = dgArr;
       dgArr = null;
-      if (!a.mov) return;
-      App.mzArrastro = true;
-      setTimeout(() => { App.mzArrastro = false; }, 50);   // the click that follows letting go must not select
+      if (!a.moved) return;
+      App.dgDragged = true;
+      setTimeout(() => { App.dgDragged = false; }, 50);   // the click that follows letting go must not select
       const DG = N.dungeon, mp = DG.current(App.game.datos);
       const cx = Math.round(a.dx / DG_C), cy = Math.round(a.dy / DG_C);
       let msg = "", sel = null;
@@ -7685,14 +7685,14 @@ window.Narrador = Narrador;
       const svg = t && t.closest("svg");
       if (!svg || !svg.getScreenCTM()) return;
       const aSvg = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
-      fiArr = { t, aSvg, ini: aSvg(ev), mov: false, dx: 0, dy: 0 };
+      fiArr = { t, toSvg: aSvg, startAt: aSvg(ev), moved: false, dx: 0, dy: 0 };
     });
     const overCrossed = (ev) => { const e = document.elementFromPoint(ev.clientX, ev.clientY); return !!(e && e.closest && e.closest(".dg-bin")); };
     document.addEventListener("pointermove", (ev) => {
       if (!fiArr) return;
-      const p = fiArr.aSvg(ev), dx = p.x - fiArr.ini.x, dy = p.y - fiArr.ini.y;
-      if (!fiArr.mov && Math.hypot(dx, dy) < 5) return;
-      fiArr.mov = true; fiArr.dx = dx; fiArr.dy = dy;
+      const p = fiArr.toSvg(ev), dx = p.x - fiArr.startAt.x, dy = p.y - fiArr.startAt.y;
+      if (!fiArr.moved && Math.hypot(dx, dy) < 5) return;
+      fiArr.moved = true; fiArr.dx = dx; fiArr.dy = dy;
       fiArr.t.setAttribute("transform", "translate(" + dx.toFixed(1) + "," + dy.toFixed(1) + ")");
       const bin = $(".dg-bin");
       if (bin) bin.classList.toggle("dg-bin-over", overCrossed(ev));
@@ -7704,9 +7704,9 @@ window.Narrador = Narrador;
       fiArr = null;
       const didCross = $(".dg-bin");
       if (didCross) didCross.classList.remove("dg-bin-over");
-      if (!a.mov) return;
-      App.mzArrastro = true;
-      setTimeout(() => { App.mzArrastro = false; }, 50);
+      if (!a.moved) return;
+      App.dgDragged = true;
+      setTimeout(() => { App.dgDragged = false; }, 50);
       const DG = N.dungeon, tb = tokensBoard(a.t), mp = tb && tb.mapa, id = Number(a.t.dataset.dgToken), f = mp && (mp.fichas || []).find((q) => q.id === id);
       if (!tb) return;
       let msg = "", fsel = tb.st.fsel;
@@ -7715,7 +7715,7 @@ window.Narrador = Narrador;
         else { DG.moveSheet(mp, id, f.x + a.dx / tb.C, f.y + a.dy / tb.C); fsel = id; }
         App.game.save();
       }
-      tb.repintar({ msg, fsel });
+      tb.repaint({ msg, fsel });
       repaintJournalStill();
     };
     document.addEventListener("pointerup", dropToken);
@@ -7725,7 +7725,7 @@ window.Narrador = Narrador;
       const tb = tokensBoard();
       if (!tb || tb.st.fsel == null) return;
       if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
-      if (N.dungeon.removeSheet(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.game.save(); tb.repintar({ fsel: null, msg: T("app.token_deleted") }); repaintJournalStill(); }
+      if (N.dungeon.removeSheet(tb.mapa, tb.st.fsel)) { ev.preventDefault(); App.game.save(); tb.repaint({ fsel: null, msg: T("app.token_deleted") }); repaintJournalStill(); }
     });
     // Arrow keys: they move the chosen token one square (with Shift, half).
     document.addEventListener("keydown", (ev) => {
@@ -7740,7 +7740,7 @@ window.Narrador = Narrador;
       const step = ev.shiftKey ? 0.5 : 1;
       DG.moveSheet(tb.mapa, f.id, f.x + arrow[0] * step, f.y + arrow[1] * step);
       App.game.save();
-      tb.repintar({});
+      tb.repaint({});
       repaintJournalStill();
     });
     // Keyboard shortcuts on the plans (dungeon and settlement): Ctrl+Z undoes; Del removes what is chosen and the arrows
@@ -7772,7 +7772,7 @@ window.Narrador = Narrador;
       if (t.matches("[data-st-space-of]")) {   // move a point of interest to another space of the plan
         const parentItem = App.game.list(t.dataset.list).find((x) => x.id === t.dataset.parent), n = Number(t.value);
         const spaces = parentItem && n && settlementSpaces(t.dataset.list, parentItem);
-        if (spaces && N.settlement.move(spaces.plano, t.dataset.stSpaceOf, n, spaces.pt.vivos.map((x) => x.id))) { App.st = Object.assign(App.st || {}, { highlight: n }); App.game.change(); }
+        if (spaces && N.settlement.move(spaces.plano, t.dataset.stSpaceOf, n, spaces.pt.liveOnes.map((x) => x.id))) { App.st = Object.assign(App.st || {}, { highlight: n }); App.game.change(); }
         return;
       }
       if (t.matches("[data-dg-point-of]")) {   // link a point of interest to another room of its dungeon's plan
@@ -7794,7 +7794,7 @@ window.Narrador = Narrador;
     });
 
     document.addEventListener("click", (ev) => {
-      if (App.panArrastro) return;
+      if (App.panDragged) return;
       if (!ev.target.closest(".menu-shortcuts")) closeMenus();
       const hx = ev.target.closest("[data-hx]");
       if (hx) {
@@ -7809,14 +7809,14 @@ window.Narrador = Narrador;
         return;
       }
       const dgToken = ev.target.closest(".dg-canvas [data-dg-token], .st-canvas [data-dg-token]");
-      if (dgToken) { const tb = tokensBoard(dgToken); if (tb && !App.mzArrastro) tb.repintar({ fsel: Number(dgToken.dataset.dgToken) }); return; }
-      const dgPlace = App.dg && App.dg.pieza && !App.mzArrastro && ev.target.closest(".dg-canvas"), dgPlaceSvg = dgPlace && dgPlace.querySelector("svg");
+      if (dgToken) { const tb = tokensBoard(dgToken); if (tb && !App.dgDragged) tb.repaint({ fsel: Number(dgToken.dataset.dgToken) }); return; }
+      const dgPlace = App.dg && App.dg.piece && !App.dgDragged && ev.target.closest(".dg-canvas"), dgPlaceSvg = dgPlace && dgPlace.querySelector("svg");
       if (dgPlaceSvg) { placeDungeonPiece(ev, dgPlaceSvg); return; }
-      if (App.st && App.st.pieza && ev.target.closest(".st-canvas")) { if (App.st.pieza.p.tipo !== "terreno") useSettlementPiece(ev); return; }   // (the terrain is painted on pressing)
+      if (App.st && App.st.piece && ev.target.closest(".st-canvas")) { if (App.st.piece.p.tipo !== "terreno") useSettlementPiece(ev); return; }   // (the terrain is painted on pressing)
       const dgDoor = ev.target.closest(".dg-canvas [data-dg-door]");
-      if (dgDoor) { if (!App.mzArrastro) dungeonDialog({ sel: null, psel: App.dg && App.dg.psel === dgDoor.dataset.dgDoor ? null : dgDoor.dataset.dgDoor }); return; }
+      if (dgDoor) { if (!App.dgDragged) dungeonDialog({ sel: null, psel: App.dg && App.dg.psel === dgDoor.dataset.dgDoor ? null : dgDoor.dataset.dgDoor }); return; }
       const dgSvg = ev.target.closest("[data-dg-el], [data-dg-exit]");
-      if (dgSvg && App.mzArrastro) return;
+      if (dgSvg && App.dgDragged) return;
       if (dgSvg) {
         if (dgSvg.dataset.dgExit !== undefined) {
           const mp = N.dungeon.current(App.game.datos), sid = dgSvg.dataset.dgExit;
@@ -7833,7 +7833,7 @@ window.Narrador = Narrador;
         return;
       }
       const nodeCx = ev.target.closest("[data-cn-node]");
-      if (nodeCx) { connectionsDialog({ centro: readRef(nodeCx.dataset.cnNode), resultado: null }); return; }
+      if (nodeCx) { connectionsDialog({ center: readRef(nodeCx.dataset.cnNode), resultado: null }); return; }
       const et = ev.target.closest("[data-see-tag]");
       if (et) { ev.preventDefault(); editDialog(et.dataset.seeTag, et.dataset.id); return; }
       const esp = ev.target.closest && ev.target.closest(".st-taken[data-st-space]");
@@ -7855,7 +7855,7 @@ window.Narrador = Narrador;
       const d = b.dataset;
       if (d.stPanel !== undefined) {
         ev.preventDefault();
-        const P = (App.st = App.st || {}).paneles = (App.st.paneles || {});
+        const P = (App.st = App.st || {}).panels = (App.st.panels || {});
         P[d.stPanel] = !P[d.stPanel];
         b.setAttribute("aria-pressed", P[d.stPanel] ? "true" : "false");
         const box = document.querySelector('[data-st-box="' + d.stPanel + '"]');
@@ -7893,13 +7893,13 @@ window.Narrador = Narrador;
         const asPl = App.st && N.settlement.ofPlace(App.game.datos, App.st.id), AS = N.settlement, asRe = (op) => settlementDialog(App.st.lista, App.st.id, op);
         if (d.st === "pieza") {
           const pz = (settlementPieces()[Number(d.g)] || [])[1][Number(d.i)];
-          asRe({ pieza: pz && !(App.st.pieza && App.st.pieza.nombre === pz.nombre) ? pz : null });
+          asRe({ piece: pz && !(App.st.piece && App.st.piece.nombre === pz.nombre) ? pz : null });
           return;
         }
-        if (d.st === "pieza-no") { asRe({ pieza: null }); return; }
+        if (d.st === "pieza-no") { asRe({ piece: null }); return; }
         if (d.st === "olisto") { asRe({ osel: null }); return; }
         if (d.st === "deshacer") {
-          const stack = App.asHist && App.asHist[App.st.id];
+          const stack = App.settlementHistory && App.settlementHistory[App.st.id];
           if (asPl && stack && stack.length) { AS.returnTo(asPl, stack.pop()); App.game.save(); asRe({ osel: null, msg: T("app.the_last_change_was_undone") }); }
           return;
         }
@@ -7908,7 +7908,7 @@ window.Narrador = Narrador;
           if (!asPl || !AS.object(asPl, ref)) return;
           settlementStep(asPl);
           const ok = d.st === "omover" ? AS.moveObject(asPl, ref, Number(d.dx), Number(d.dy)) : d.st === "otamano" ? AS.resizeObject(asPl, ref, d.axis, Number(d.change)) : AS.removeObject(asPl, ref);
-          if (!ok) { App.asHist[App.st.id].pop(); asRe({ msg: d.st === "omover" ? T("app.it_cant_go_off_the_plan") : T("app.not_possible_it_cant_be_smaller_than") }); return; }
+          if (!ok) { App.settlementHistory[App.st.id].pop(); asRe({ msg: d.st === "omover" ? T("app.it_cant_go_off_the_plan") : T("app.not_possible_it_cant_be_smaller_than") }); return; }
           App.game.save();
           asRe(d.st === "oquitar" ? { osel: null, msg: T("app.removed_it_can_be_undone_from_pieces") } : {});
           return;
@@ -7922,7 +7922,7 @@ window.Narrador = Narrador;
       }
       if (d.dgPanel !== undefined) {
         ev.preventDefault();
-        const P = App.dg.paneles = App.dg.paneles || {};
+        const P = App.dg.panels = App.dg.panels || {};
         P[d.dgPanel] = !P[d.dgPanel];
         b.setAttribute("aria-pressed", P[d.dgPanel] ? "true" : "false");
         const box = document.querySelector('[data-dg-box="' + d.dgPanel + '"]');
@@ -7945,7 +7945,7 @@ window.Narrador = Narrador;
         else if (d.dg === "nivel") {
           const dest = mp && DG.levels(data, mp).find((x) => (x.nivel || 0) === (mp.nivel || 0) + Number(d.dir));
           // Changing level does not touch the zoom: the level is marked as already adjusted so that it is not adjusted again on its own.
-          if (dest) { DG.state(data).actual = dest.id; App.game.save(); dungeonDialog({ sel: null, ajusteMapa: dest.id, ajusteCant: DG.view(data, dest).elementos.length }); }
+          if (dest) { DG.state(data).actual = dest.id; App.game.save(); dungeonDialog({ sel: null, mapAdjust: dest.id, countAdjust: DG.view(data, dest).elementos.length }); }
         }
         else if (d.dg === "deshacer") { const ok = mp && DG.undo(mp); App.game.save(); dungeonDialog({ sel: null, msg: ok ? T("app.the_last_placement_was_undone") : T("app.there_is_nothing_to_undo") }); repaintJournalStill(); }
         else if (d.dg === "puerta-mover" || d.dg === "puerta-secreta" || d.dg === "puerta-quitar") {
@@ -7969,31 +7969,31 @@ window.Narrador = Narrador;
         }
         else if (d.dg === "pieza") {
           const pz = ((dungeonPieces(mp && N.interior && N.interior.is(data, mp))[Number(d.g)] || [])[1] || [])[Number(d.i)];
-          dungeonDialog({ pieza: pz && !(App.dg.pieza && App.dg.pieza.nombre === pz.nombre) ? pz : null });
+          dungeonDialog({ piece: pz && !(App.dg.piece && App.dg.piece.nombre === pz.nombre) ? pz : null });
         }
-        else if (d.dg === "pieza-no") dungeonDialog({ pieza: null });
+        else if (d.dg === "pieza-no") dungeonDialog({ piece: null });
         else if (d.dg === "ficha-nueva") { if (mp) { const fi = DG.addSheet(mp, App.dg.fcolor || "rojo", App.dg.ftam || 2); App.game.save(); dungeonDialog({ fsel: fi.id, msg: T("app.token_added_drag_it_wherever_you_like") }); repaintJournalStill(); } }
         else if (d.dg === "nuevo") { DG.createNew(data, ""); App.game.save(); dungeonDialog({ sel: null, msg: T("app.new_empty_map_the_next_room_or") }); }
         else if (d.dg === "zoom" && d.step === "uno") {
           // 100 % and centered on «You are here» (if this level does not have it, in the middle of the plan).
-          dungeonDialog({ zoom: 1, zoomManual: true });
+          dungeonDialog({ zoom: 1, manualZoom: true });
           const n = $(".dg-canvas"), sv = n && n.querySelector("svg");
           const obj = n && (n.querySelector(".dg-here") || sv);
           if (obj) { const r = obj.getBoundingClientRect(), rn = n.getBoundingClientRect(); n.scrollLeft = n.scrollLeft + (r.left + r.width / 2 - rn.left) - n.clientWidth / 2; n.scrollTop = n.scrollTop + (r.top + r.height / 2 - rn.top) - n.clientHeight / 2; }
         }
-        else if (d.dg === "zoom" && d.step === "ajustar") { App.dg.zoomManual = false; fitDungeon(); }
+        else if (d.dg === "zoom" && d.step === "ajustar") { App.dg.manualZoom = false; fitDungeon(); }
         else if (d.dg === "candado") dungeonDialog({ libre: !App.dg.libre });
         else if (d.dg === "generar") { if (mp) generateDungeon(mp); }
         else if (d.dg === "ver") { const gen = mp && DG.generatedOne(data, mp); if (gen) { gen.ver = !gen.ver; App.game.save(); dungeonDialog({ sel: null, msg: gen.ver ? T("app.the_whole_dungeon_is_shown_what_you") : T("app.what_you_havent_explored_is_hidden") }); repaintJournalStill(); } }
-        else if (d.dg === "zoom") { const z = (App.dg && App.dg.zoom) || 1; dungeonDialog({ zoomManual: true, zoom: Math.min(3, Math.max(0.3, d.step === "mas" ? z * 1.25 : z / 1.25)) }); }
+        else if (d.dg === "zoom") { const z = (App.dg && App.dg.zoom) || 1; dungeonDialog({ manualZoom: true, zoom: Math.min(3, Math.max(0.3, d.step === "mas" ? z * 1.25 : z / 1.25)) }); }
         return;
       }
       if (d.cn !== undefined) {
         ev.preventDefault();
         if (d.cn === "emparejar") reviewMatchedDialog();
-        else if (d.cn === "abrir") connectionsDialog(d.list ? { centro: { lista: d.list, id: d.id }, resultado: null } : { resultado: null });
-        else if (d.cn === "centrar") connectionsDialog({ centro: { lista: d.list, id: d.id }, resultado: null });
-        else if (d.cn === "ficha") { if (App.cx && App.cx.centro) editDialog(App.cx.centro.lista, App.cx.centro.id); }
+        else if (d.cn === "abrir") connectionsDialog(d.list ? { center: { lista: d.list, id: d.id }, resultado: null } : { resultado: null });
+        else if (d.cn === "centrar") connectionsDialog({ center: { lista: d.list, id: d.id }, resultado: null });
+        else if (d.cn === "ficha") { if (App.cx && App.cx.center) editDialog(App.cx.center.lista, App.cx.center.id); }
         else if (d.cn === "borrar") { CX.remove(App.game, d.id); connectionsDialog({ resultado: null, msg: T("app.connection_removed") }); }
         else if (d.cn === "elegir") { chooseByConnection(); connectionsDialog(); }
         return;
@@ -8010,12 +8010,12 @@ window.Narrador = Narrador;
         renderPanel();
       }
       else if (d.expand !== undefined) { ev.preventDefault(); expandSection(d.expand); } // inside a <summary>: it must not fold
-      else if (d.ctxOpen !== undefined) contextDialog({ sel: d.ctxOpen, borrando: null });
-      else if (d.ctxNew !== undefined) { const n = App.game.addContext({ titulo: "", texto: "" }); contextDialog({ sel: n.id, borrando: null, enfocar: true }); }
+      else if (d.ctxOpen !== undefined) contextDialog({ sel: d.ctxOpen, deleting: null });
+      else if (d.ctxNew !== undefined) { const n = App.game.addContext({ titulo: "", texto: "" }); contextDialog({ sel: n.id, deleting: null, focusOn: true }); }
       else if (d.ctxMove !== undefined) { App.game.moveContext(d.ctxMove, Number(d.delta)); contextDialog(); }
-      else if (d.ctxDelete !== undefined) contextDialog({ borrando: d.ctxDelete });
-      else if (d.ctxDeleteNo !== undefined) contextDialog({ borrando: null });
-      else if (d.ctxDeleteOk !== undefined) { App.game.deleteContext(d.ctxDeleteOk); contextDialog({ sel: null, borrando: null }); }
+      else if (d.ctxDelete !== undefined) contextDialog({ deleting: d.ctxDelete });
+      else if (d.ctxDeleteNo !== undefined) contextDialog({ deleting: null });
+      else if (d.ctxDeleteOk !== undefined) { App.game.deleteContext(d.ctxDeleteOk); contextDialog({ sel: null, deleting: null }); }
       else if (d.ctxMark !== undefined) {
         const n = App.game.contextNotes().find((x) => x.id === d.ctxMark);
         const r = n ? N.interpreter.suggestMarks(n.texto, App.content, App.game) : null;
@@ -8029,9 +8029,9 @@ window.Narrador = Narrador;
         }
         contextDialog({ msg: T("app.symbols_added_2") });
       }
-      else if (d.ctxMarkNo !== undefined) { const n = App.game.contextNotes().find((x) => x.id === d.ctxMarkNo); App.ctx.ignoradas = Object.assign({}, App.ctx.ignoradas, { [d.ctxMarkNo]: n ? n.texto : "" }); contextDialog(); }
+      else if (d.ctxMarkNo !== undefined) { const n = App.game.contextNotes().find((x) => x.id === d.ctxMarkNo); App.ctx.ignoredOnes = Object.assign({}, App.ctx.ignoredOnes, { [d.ctxMarkNo]: n ? n.texto : "" }); contextDialog(); }
       else if (d.ctxNote !== undefined) { App.game.add(d.ctxNote, { nombre: d.name }); contextDialog(); }
-      else if (d.ctxSkip !== undefined) { if (App.pedirCtx) App.pedirCtx.end(null); closeDialog(); }
+      else if (d.ctxSkip !== undefined) { if (App.askCtx) App.askCtx.end(null); closeDialog(); }
       else if (d.confirm !== undefined) confirmIt();
       else if (d.cancel !== undefined) { App.interp = null; renderInterpretation(); entry.focus(); }
       else if (d.usePrevious !== undefined) useEarlier();
@@ -8042,11 +8042,11 @@ window.Narrador = Narrador;
       else if (d.answerFree !== undefined) answer(($("#free-answer").value || "").trim(), true);
       else if (b.id === "send-note") send(true);
       else if (d.pin !== undefined) togglePinned(Number(d.pin));
-      else if (d.move !== undefined) { App.moviendo = App.moviendo === Number(d.move) ? null : Number(d.move); renderShortcuts(); }
+      else if (d.move !== undefined) { App.moving = App.moving === Number(d.move) ? null : Number(d.move); renderShortcuts(); }
       else if (d.shortcutsView !== undefined) changeShortcutsView(d.shortcutsView);
       else if (d.withdraw !== undefined) {
         const e = App.game.journalEntry(d.withdraw);
-        if (e && e.interp && !App.busy) runInterp(U.clone(e.interp), { reemplaza: e.id, forzar: true });
+        if (e && e.interp && !App.busy) runInterp(U.clone(e.interp), { reemplaza: e.id, force: true });
       }
       else if (d.learn !== undefined) changeLearning(d.learn, d.value === "1");
       else if (d.editNote !== undefined) openNoteEditor(d.editNote, "editar");
@@ -8071,8 +8071,8 @@ window.Narrador = Narrador;
           // What was written in the group's box (`con_texto`), if any: it goes above the result, as what the player does.
           const key = d.entryButton + ":" + d.g;
           const field = g.con_texto ? b.closest(".result-buttons").querySelector("[data-text-buttons]") : null;
-          const playerText = ((field ? field.value : (App.textosBotones || {})[key]) || "").trim();
-          if (App.textosBotones) delete App.textosBotones[key];
+          const playerText = ((field ? field.value : (App.buttonTexts || {})[key]) || "").trim();
+          if (App.buttonTexts) delete App.buttonTexts[key];
           launchAction(Object.assign({}, bt, { parametros: params, texto_jugador: playerText || undefined }));
         }
       }
@@ -8096,7 +8096,7 @@ window.Narrador = Narrador;
           it.contexto = null; // the note before it is already in the journal: do not repeat it
           const inPlan = !!(e.mazmorra && N.dungeon && N.dungeon.undoable(App.game.datos, e.mazmorra));
           // What was written in the text prompts comes back filled in, and what the roll marked to keep is kept.
-          runInterp(it, { forzar: true, libres: e.libres || null, conservados: e.conservados || null, reemplaza: inPlan ? e.id : undefined });
+          runInterp(it, { force: true, libres: e.libres || null, conservados: e.conservados || null, reemplaza: inPlan ? e.id : undefined });
         }
       }
       else if (d.discardSuggestion !== undefined) discardSuggestion(b.closest("form"));
@@ -8105,13 +8105,13 @@ window.Narrador = Narrador;
       else if (d.rollTableMenu !== undefined) {
         const t = App.content.tablas[d.rollTableMenu];
         if (t && !App.busy) {
-          if (App.buscaMenu) { App.buscaMenu.abierto = false; App.buscaMenu.q = ""; renderShortcuts(); }
+          if (App.menuSearch) { App.menuSearch.abierto = false; App.menuSearch.q = ""; renderShortcuts(); }
           runSteps(t.id, { texto: "" }, { texto: "$" + t.nombre, interpretacion: T("app.table_3", { name: t.nombre }) });
         }
       }
       else if (d.shortcut !== undefined) {
         closeMenus();
-        if (App.buscaMenu && App.buscaMenu.abierto) { App.buscaMenu.abierto = false; App.buscaMenu.q = ""; renderShortcuts(); }
+        if (App.menuSearch && App.menuSearch.abierto) { App.menuSearch.abierto = false; App.menuSearch.q = ""; renderShortcuts(); }
         launchShortcut(Number(d.shortcut));
       }
       else if (d.bar !== undefined) moveBar(d.bar, d.id, d.field, Number(d.delta));
@@ -8126,7 +8126,7 @@ window.Narrador = Narrador;
       else if (d.edit !== undefined) editDialog(d.edit, d.id);
       else if (d.delete !== undefined) { if (confirm(askDeleteJournal(d.delete))) { App.game.deleteFromJournal(d.delete); renderJournal(); } }
       else if (d.noScene !== undefined) {
-        if (d.noScene === "contexto") openDialog("<h2>" + T("app.new_context_note") + '</h2><form class="no-scene-ctx"><label>' + T("app.title_of_the_context_note") + '<input name="titulo" required autocomplete="off"></label><blockquote>' + esc(App.sinEscena) + '</blockquote><div class="row"><button class="primary">' + T("app.create") + '</button> <button type="button" data-close-dialog>' + T("app.cancel") + "</button></div></form>", (c) => c.querySelector("input").focus());
+        if (d.noScene === "contexto") openDialog("<h2>" + T("app.new_context_note") + '</h2><form class="no-scene-ctx"><label>' + T("app.title_of_the_context_note") + '<input name="titulo" required autocomplete="off"></label><blockquote>' + esc(App.noScene) + '</blockquote><div class="row"><button class="primary">' + T("app.create") + '</button> <button type="button" data-close-dialog>' + T("app.cancel") + "</button></div></form>", (c) => c.querySelector("input").focus());
         else resolveNoScene(d.noScene);
       }
       else if (d.closeDialog !== undefined) closeDialog();
@@ -8375,15 +8375,15 @@ window.Narrador = Narrador;
         App.game.save();
         dungeonDialog({ sel: null });
       } else if (t.dataset.cnCenter !== undefined) {
-        connectionsDialog({ centro: readRef(t.value), resultado: null });
+        connectionsDialog({ center: readRef(t.value), resultado: null });
       } else if (t.dataset.cnMode !== undefined) {
         connectionsDialog({ modo: t.value });
       } else if (t.dataset.cnDepth !== undefined) {
         connectionsDialog({ depth: Number(t.value) === 2 ? 2 : 1 });
       } else if (t.dataset.cnFilterList !== undefined) {
-        connectionsDialog({ filtroLista: t.value, resultado: null });
+        connectionsDialog({ listFilter: t.value, resultado: null });
       } else if (t.dataset.cnFilterType !== undefined) {
-        connectionsDialog({ filtroTipo: t.value, resultado: null });
+        connectionsDialog({ typeFilter: t.value, resultado: null });
       } else if (t.dataset.cnStrength !== undefined) {
         changeConnection(t.dataset.to, t.dataset.b, { fuerza: Number(t.value) });
         connectionsDialog({ resultado: null });
@@ -8475,7 +8475,7 @@ window.Narrador = Narrador;
       } else if (f.classList.contains("ctx-new")) {
         ev.preventDefault();
         const n = App.game.addContext({ titulo: f.titulo.value, texto: "" });
-        contextDialog({ sel: n.id, borrando: null, enfocar: !f.titulo.value.trim() });
+        contextDialog({ sel: n.id, deleting: null, focusOn: !f.titulo.value.trim() });
         const t = $("#context-form textarea");
         if (t && f.titulo.value.trim()) t.focus();
       } else if (f.id === "context-form") {
@@ -8516,12 +8516,12 @@ window.Narrador = Narrador;
       } else if (f.id === "connection-form") {
         ev.preventDefault();
         const con = readRef(f.con.value);
-        if (!con || !App.cx || !App.cx.centro) return;
-        CX.save(App.game, { a: App.cx.centro, b: con, fuerza: Number(f.fuerza.value), tipo: f.tipo.value });
+        if (!con || !App.cx || !App.cx.center) return;
+        CX.save(App.game, { a: App.cx.center, b: con, fuerza: Number(f.fuerza.value), tipo: f.tipo.value });
         connectionsDialog({ resultado: null, msg: T("app.connected_with", { refName: refName(con) }) });
       } else if (f.id === "ctx-ask-form") {
         ev.preventDefault();
-        if (App.pedirCtx) App.pedirCtx.end({ titulo: f.titulo.value, texto: f.texto.value });
+        if (App.askCtx) App.askCtx.end({ titulo: f.titulo.value, texto: f.texto.value });
         closeDialog();
       } else if (f.classList.contains("suggestion")) {
         ev.preventDefault();
@@ -8589,7 +8589,7 @@ window.Narrador = Narrador;
         const list = f.dataset.list;
         generateMap(list, o).then((r) => {
           mapDialog(list, null, o.nivel === "nada" ? T("app.map_ready_with_nothing_written_down", { cols: o.cols, rows: o.filas }) :
-            T("app.hex_es_written_down_to_undo_it", { created: r.creadas, x: (o.nivel === "terreno" ? "" : " " + T("app.with_something_notable", { notable: r.notables })), x2: (r.mar ? T("app.of_sea", { sea: r.mar }) : ""), x3: (r.rios ? T("app.river_s", { rivers: r.rios }) : ""), x4: (r.mazmorras ? T("app.dungeon_s", { dungeons: r.mazmorras }) : ""), x5: (r.conservadas ? T("app.were_already_written_down_and_were_not", { kept: r.conservadas }) : "") }));
+            T("app.hex_es_written_down_to_undo_it", { created: r.createdOnes, x: (o.nivel === "terreno" ? "" : " " + T("app.with_something_notable", { notable: r.notables })), x2: (r.mar ? T("app.of_sea", { sea: r.mar }) : ""), x3: (r.rios ? T("app.river_s", { rivers: r.rios }) : ""), x4: (r.mazmorras ? T("app.dungeon_s", { dungeons: r.mazmorras }) : ""), x5: (r.kept ? T("app.were_already_written_down_and_were_not", { kept: r.kept }) : "") }));
           N.help.event("mapa-generado", { lista: list });
         }).catch((e) => alert(T("app.could_not_generate_the_map", { message: e.message })));
       } else if (f.id === "map-new-form") {
@@ -8648,9 +8648,9 @@ window.Narrador = Narrador;
           const r = other && (other.registro || []).find((x) => x.id === c.name.slice(5));
           if (App.game.editLog(c.dataset.list, c.dataset.el, c.name.slice(5), c.value) && r && r.diario) repaintEntry(r.diario);
         });
-        App.side.msgFicha = f.dataset.list + ":" + f.dataset.id;
+        App.side.sheetMsg = f.dataset.list + ":" + f.dataset.id;
         App.game.edit(f.dataset.list, f.dataset.id, { nombre: sync.nombre, notas: f.notas.value.trim(), campos: fields });
-        if (App.side.msgFicha) editDialog(f.dataset.list, f.dataset.id);
+        if (App.side.sheetMsg) editDialog(f.dataset.list, f.dataset.id);
         const recip = possibleReciprocals(f.dataset.list, f.dataset.id, before, fields);
         if (recip.length) reciprocalsDialog(f.dataset.list, f.dataset.id, recip);
       } else if (f.id === "reciprocal-form") {
@@ -8713,7 +8713,7 @@ window.Narrador = Narrador;
         // Closes the open window and, if a map or a plan was left next to the journal (a tutorial opens them), goes back to what was there before.
         closeDialog();
         const v = sidePanelView();
-        if (v && /^(mapa|mazmorra):/.test(v.clave)) { if (App.side.pila.length > 1) sidePanelBack(true); else { showSidePanel(false); App.side.pila.length = 0; } }
+        if (v && /^(mapa|mazmorra):/.test(v.clave)) { if (App.side.stack.length > 1) sidePanelBack(true); else { showSidePanel(false); App.side.stack.length = 0; } }
         break;
       }
       default: break;
