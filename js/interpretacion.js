@@ -6,11 +6,17 @@ window.Narrador = Narrador;
 "use strict";
 
 const BASE = `Respondés una pregunta sobre una partida de rol.
-Recibís un contexto, una pregunta y dos palabras sacadas al azar.
-Cruzá las dos palabras: buscá una situación que surja de juntarlas, en este lugar y con esta gente. No interpretes cada palabra por separado.
+Recibís un contexto, a veces lo que ya pasó, una pregunta y una o dos palabras sacadas al azar.
+
+En orden de importancia:
+1. Contestá la pregunta de forma directa.
+2. Lo que ya pasó es verdad: seguilo y no lo contradigas.
+3. Las palabras dan el matiz. Cruzalas entre sí, no las interpretes por separado, y adaptalas a la escena.
+
+Mantené la escala del lugar: en una aldea pasan cosas de aldea. Ahí, "poder" puede ser quién manda en la cocina.
 Dá una sola respuesta, de una a tres oraciones cortas, con un detalle concreto.
 Puede ser algo normal: no agregues misterio ni peligro si nadie lo pide.
-Respetá los hechos y el tono del contexto. Escribí solo la respuesta.`;
+Respetá el tono del contexto. Escribí solo la respuesta.`;
 
 const TIPOS = {
   persona: `La respuesta describe a una persona. Dale un motivo humano y creíble, sin conflicto obligatorio.
