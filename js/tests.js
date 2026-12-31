@@ -4126,6 +4126,14 @@
         roll(p, "", "2/6", { interpretacion: "+1" });
         equal(end(), [label + " → Dos", label + " → Tres", "+1 → 1/6", "+1 → 2/6"], say("a loose table: the same one, not any; an action without a tag, which adds up, is not a repeated roll"));
 
+        // A table asked for with «$»
+        p = newOne();
+        p.annotate({ tipo: "nota", texto: "$50, US$5 y @Rhan" });
+        for (const name of ["Tono de la aventura", "20 rumores", "¿Qué hay?"]) roll(p, "$" + name, "Uno", { rastro: { tiradas: [], elegidos: [] } });
+        p.annotate({ tipo: "nota", texto: "Sale de $Tono de la aventura → Uno" });
+        const asked = N.query.data(p, c, roll(p, "$Pal", "Dos"));
+        equal([asked.hechos.slice(1), asked.pregunta], [["$50, US$5 y Rhan", "Tono de la aventura → Uno", "20 rumores → Uno", "¿Qué hay? → Uno", "Sale de Tono de la aventura → Uno"], "Pal"], say("the «$» that asks for a table is not sent; that of a price, yes"));
+
         // What moves the story on
         for (const [name, more] of [["an intent with `acumula`", tag("viaje", {})], ["one that cannot be rolled again", tag("cierre", {})], ["what is still drawn on a plan", Object.assign(tag("quiere", {}), { mazmorra: { x: 1 } })]]) {
           p = newOne();

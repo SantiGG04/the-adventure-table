@@ -22,8 +22,10 @@ window.Narrador = Narrador;
   // Its labels go in the game's language, like the rest of it: the functions that write them receive `T`, the texts of that
   // language. The outer `T`, the interface's, is only for what the player alone sees (the errors).
 
-  // Without mention symbols («@General_Murk» → «General Murk») or line breaks.
-  const cleaned = (t) => String(t || "").replace(/(^|[^\p{L}\p{N}])[@#!%](\p{L}[\p{L}\p{N}_'-]*)/gu, (m, before, name) => before + name.replace(/_/g, " ")).replace(/\s+/g, " ").trim();
+  // Without mention symbols («@General_Murk» → «General Murk»), the one that asks for a table («$Tone» → «Tone») or line breaks.
+  const cleaned = (t) => String(t || "").replace(/(^|[^\p{L}\p{N}])[@#!%$](\p{L}[\p{L}\p{N}_'-]*)/gu, (m, before, name) => before + name.replace(/_/g, " ")).replace(/\s+/g, " ").trim();
+  // What the player wrote to roll: a «$» at the start always asks for a table, whatever its name starts with («$20 rumors»).
+  const askedText = (t) => cleaned(String(t || "").replace(/^\s*\$/, ""));
   const cropText = (t, n) => (t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : t);
   const short = (t, n) => cropText(cleaned(t), n);
   // Several parts as consecutive sentences, without repeating the period.
@@ -185,7 +187,7 @@ window.Narrador = Narrador;
   function factText(m) {
     const L = C.LIMITS;
     if (m.tipo !== "jugada") return short(m.texto, L.significado);
-    return [short(m.texto, L.pregunta), short(m.respuesta, L.respuesta), short(m.significado, L.significado)].filter(Boolean).join(" → ");
+    return [cropText(askedText(m.texto), L.pregunta), short(m.respuesta, L.respuesta), short(m.significado, L.significado)].filter(Boolean).join(" → ");
   }
 
   // What makes two rolls of the journal the same question or roll; "" if there is no way to know. With a written question, its
@@ -243,7 +245,7 @@ window.Narrador = Narrador;
     const T = N.language.textsIn(content.idioma);
     const d = N.hints.build(game, content, roll, weights, content.idioma);
     const lines = (type) => d.rolled.lineas.filter((l) => l.tipo === type).map((l) => cleaned(l.texto));
-    const question = cleaned(d.rolled.player || d.rolled.etiqueta);
+    const question = askedText(d.rolled.player || d.rolled.etiqueta);
     // An answer that brought an event: the answer is already a fact, and what is asked about is the event.
     const besides = besidesAnEvent(e, d.rolled.tiradas);
     const outcome = besides ? besides.event : lines("narrado").join(" ") || lines("mecanico")[0] || "";
