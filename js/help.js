@@ -44,8 +44,8 @@ window.Narrador = Narrador;
   // `withQuestions`: false when there is no active pack (there would be nothing to answer them with).
   A.welcomeHtml = function (withQuestions) {
     const b = A.welcome;
-    return '<div class="bienvenida"><p>' + esc(b.texto) + "</p>" + (withQuestions ? "<p>" + esc(b.invites) + '</p><div class="bienvenida-preguntas">' +
-      b.preguntas.map((t, i) => '<button type="button" data-bienvenida="' + i + '" title="' + T("help.ask_this_question_and_roll") + '">' + esc(t) + "</button>").join("") + "</div>" : "") + "</div>";
+    return '<div class="welcome"><p>' + esc(b.texto) + "</p>" + (withQuestions ? "<p>" + esc(b.invites) + '</p><div class="welcome-questions">' +
+      b.preguntas.map((t, i) => '<button type="button" data-welcome="' + i + '" title="' + T("help.ask_this_question_and_roll") + '">' + esc(t) + "</button>").join("") + "</div>" : "") + "</div>";
   };
 
   // ---------- Text with minimal formatting ----------
@@ -53,37 +53,37 @@ window.Narrador = Narrador;
   A.format = function (text) {
     const t = String(text === undefined || text === null ? "" : text).trim();
     if (!t) return "";
-    return t.split(/\n{2,}/).map((p) => "<p>" + esc(p.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>").replace(/\[\[tirar:([\w.-]+)\|(.+?)\]\]/g, '<button type="button" data-ayuda-op="tirar" data-ayuda-v="$1" data-ayuda-t="$2">$2</button>').replace(/\n/g, "<br>") + "</p>").join("");
+    return t.split(/\n{2,}/).map((p) => "<p>" + esc(p.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>").replace(/\[\[tirar:([\w.-]+)\|(.+?)\]\]/g, '<button type="button" data-help-op="tirar" data-help-v="$1" data-help-t="$2">$2</button>').replace(/\n/g, "<br>") + "</p>").join("");
   };
 
   // ---------- Floating layer (tips and tutorial card) ----------
   // A dialog opened with showModal() makes everything outside it inert: while there is one open, the layer lives inside it.
 
   function layer() {
-    let c = document.getElementById("capa-ayuda");
+    let c = document.getElementById("help-layer");
     if (!c) {
       c = document.createElement("div");
-      c.id = "capa-ayuda";
-      c.innerHTML = '<div class="ayuda-avisos" aria-live="polite"></div><div class="ayuda-tarjeta" role="dialog" aria-label="' + T("help.tutorial") + '" hidden></div>';
+      c.id = "help-layer";
+      c.innerHTML = '<div class="help-notices" aria-live="polite"></div><div class="help-card" role="dialog" aria-label="' + T("help.tutorial") + '" hidden></div>';
     }
-    const dlg = document.getElementById("dialogo");
+    const dlg = document.getElementById("dialog");
     const target = dlg && dlg.open ? dlg : document.body;
     if (c.parentNode !== target) target.appendChild(c);
     return c;
   }
 
   function buttons(list) {
-    return list.length ? '<div class="ayuda-botones">' + list.map((b) => '<button type="button" data-ayuda-op="' + b.op + '"' + (b.v !== undefined ? ' data-ayuda-v="' + esc(b.v) + '"' : "") +
-      (b.primary ? ' class="primario"' : "") + (b.off ? " disabled" : "") + ">" + esc(b.texto) + "</button>").join("") + "</div>" : "";
+    return list.length ? '<div class="help-buttons">' + list.map((b) => '<button type="button" data-help-op="' + b.op + '"' + (b.v !== undefined ? ' data-help-v="' + esc(b.v) + '"' : "") +
+      (b.primary ? ' class="primary"' : "") + (b.off ? " disabled" : "") + ">" + esc(b.texto) + "</button>").join("") + "</div>" : "";
   }
 
   function notice(o) {
-    const cont = layer().querySelector(".ayuda-avisos");
+    const cont = layer().querySelector(".help-notices");
     const el = document.createElement("div");
-    el.className = "ayuda-aviso" + (o.cls ? " " + o.cls : "");
-    if (o.clave) el.dataset.clave = o.clave;
-    el.innerHTML = '<button type="button" class="ayuda-x" data-ayuda-op="cerrar-aviso" aria-label="' + T("help.close") + '">×</button>' + (o.titulo ? '<b class="ayuda-titulo">' + esc(o.titulo) + "</b>" : "") +
-      '<div class="ayuda-texto">' + o.html + "</div>" + buttons(o.botones || []);
+    el.className = "help-notice" + (o.cls ? " " + o.cls : "");
+    if (o.clave) el.dataset.key = o.clave;
+    el.innerHTML = '<button type="button" class="help-x" data-help-op="cerrar-aviso" aria-label="' + T("help.close") + '">×</button>' + (o.titulo ? '<b class="help-title">' + esc(o.titulo) + "</b>" : "") +
+      '<div class="help-text">' + o.html + "</div>" + buttons(o.botones || []);
     el.desde = Date.now();
     cont.appendChild(el);
     // On a phone, one at a time: stacked, they cover the result of the roll. The one that just came out (e.g. in the same roll) waits for the next one.
@@ -112,15 +112,15 @@ window.Narrador = Narrador;
   };
 
   A.button = function (key) {
-    return A.textOf(key) ? ' <button type="button" class="ayuda-i" data-ayuda-op="nota" data-ayuda-v="' + esc(key) + '" title="' + T("help.what_is_this") + '" aria-label="' + T("help.help") + '">?</button>' : "";
+    return A.textOf(key) ? ' <button type="button" class="help-i" data-help-op="nota" data-help-v="' + esc(key) + '" title="' + T("help.what_is_this") + '" aria-label="' + T("help.help") + '">?</button>' : "";
   };
 
   A.note = function (key) {
     const t = A.textOf(key);
     if (!t) return;
-    const prior = layer().querySelector('.ayuda-aviso[data-clave="nota:' + key.replace(/"/g, "") + '"]');
+    const prior = layer().querySelector('.help-notice[data-key="nota:' + key.replace(/"/g, "") + '"]');
     if (prior) { prior.remove(); return; }   // a second click on the «?» closes it
-    notice({ cls: "ayuda-nota", titulo: t.titulo, html: A.format(t.texto), clave: "nota:" + key.replace(/"/g, "") });
+    notice({ cls: "help-note", titulo: t.titulo, html: A.format(t.texto), clave: "nota:" + key.replace(/"/g, "") });
   };
 
   // ---------- Tips that wait ----------
@@ -129,10 +129,10 @@ window.Narrador = Narrador;
   let waitTime = [];   // functions that try a tip again; they return true if they showed it
 
   function questionsCover(el) {
-    const dlg = document.getElementById("dialogo");
+    const dlg = document.getElementById("dialog");
     if (dlg && dlg.open) return false;   // the tip is inside the window, not over the journal
     const a = el.getBoundingClientRect();
-    return Array.from(document.querySelectorAll("[data-bienvenida]")).some((b) => {
+    return Array.from(document.querySelectorAll("[data-welcome]")).some((b) => {
       const r = b.getBoundingClientRect();
       return a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom;
     });
@@ -177,10 +177,10 @@ window.Narrador = Narrador;
   // Opens Guides with the pack's guide unfolded and brings that section into view.
   function openSection(pid, id) {
     A.dialog(pid);
-    const el = Array.from(document.querySelectorAll(".ayuda-guia .ayuda-seccion")).find((x) => x.dataset.seccion === id && x.closest(".ayuda-guia").dataset.paquete === pid);
+    const el = Array.from(document.querySelectorAll(".help-guide .help-section")).find((x) => x.dataset.section === id && x.closest(".help-guide").dataset.pack === pid);
     if (!el) return;
     el.scrollIntoView({ block: "start" });
-    el.classList.add("ayuda-destacada");
+    el.classList.add("help-featured");
   }
 
   // `type`: "jugada" ({ procedimiento, intencion }) or an event ("inicio", "partida-nueva", "mapa-abierto", "mapa-generado", "ubicacion-cambiada", or one of the pack's own).
@@ -194,7 +194,7 @@ window.Narrador = Narrador;
         const key = s.paquete + ":" + (s.id || s.texto);
         if (s.una_vez !== false && p.vistos[key]) continue;
         if (s.lista_vacia && !emptyList(s.lista_vacia)) continue;
-        if (layer().querySelector('.ayuda-aviso[data-clave="' + key.replace(/"/g, "") + '"]')) return;
+        if (layer().querySelector('.help-notice[data-key="' + key.replace(/"/g, "") + '"]')) return;
         if (s.una_vez !== false) { p.vistos[key] = true; save(); }
         const bs = [];
         if (s.ejemplo) bs.push({ texto: T("help.try", { example: s.ejemplo }), op: "ejemplo", v: s.ejemplo });
@@ -202,7 +202,7 @@ window.Narrador = Narrador;
         if (s.guia && guideSection(s.paquete, s.guia)) bs.push({ texto: T("help.see_the_guide"), op: "guia-seccion", v: s.paquete + "|" + s.guia, primary: true });
         bs.push({ texto: T("help.stop_showing_tips"), op: "sin-avisos" });
         const game = App().partida;
-        return nonBlockingNotice({ cls: "ayuda-sugerencia", titulo: s.titulo || T("help.what_next"), html: A.format(s.texto), botones: bs, clave: key, lasts: NOTICE_DURATION },
+        return nonBlockingNotice({ cls: "help-tip", titulo: s.titulo || T("help.what_next"), html: A.format(s.texto), botones: bs, clave: key, lasts: NOTICE_DURATION },
           () => { if (s.una_vez !== false) { delete p.vistos[key]; save(); } },
           () => App().partida === game && A.event(type, d));   // one per event; if another game was opened, it no longer applies
       }
@@ -213,7 +213,7 @@ window.Narrador = Narrador;
   A.onStart = function () {
     try {
       A.event("inicio");
-      if (!layer().querySelector(".ayuda-aviso")) offerTutorial();
+      if (!layer().querySelector(".help-notice")) offerTutorial();
     } catch (e) { /* same */ }
   };
 
@@ -224,7 +224,7 @@ window.Narrador = Narrador;
     if (!t) return false;
     p.vistos["ofrecido:" + t.id] = true;
     save();
-    return nonBlockingNotice({ cls: "ayuda-sugerencia", titulo: T("help.tutorial_available"), html: A.format("**" + (t.titulo || t.id) + "**" + (t.descripcion ? "\n\n" + t.descripcion : "")),
+    return nonBlockingNotice({ cls: "help-tip", titulo: T("help.tutorial_available"), html: A.format("**" + (t.titulo || t.id) + "**" + (t.descripcion ? "\n\n" + t.descripcion : "")),
       botones: [{ texto: T("help.start"), op: "tutorial", v: t.id, primary: true }, { texto: T("help.later"), op: "cerrar-aviso" }, { texto: T("help.stop_showing_tips"), op: "sin-avisos" }], lasts: NOTICE_DURATION },
       () => { delete p.vistos["ofrecido:" + t.id]; save(); }, offerTutorial);
   }
@@ -237,20 +237,20 @@ window.Narrador = Narrador;
     const v = r.join(":");
     const app = App();
     switch (type) {
-      case "entrada": return $("#form-entrada");
-      case "atajos": return $("#atajos");
-      case "diario": return $("#diario");
+      case "entrada": return $("#entry-form");
+      case "atajos": return $("#shortcuts");
+      case "diario": return $("#journal");
       case "panel": return $("#panel");
-      case "escena": return $('[data-seccion="contexto"] > summary'); // scenes are now Context notes
-      case "seccion": { const s = $('[data-seccion="' + v.replace(/"/g, "") + '"]'); return s && s.querySelector("summary"); }
-      case "accion": return $('[data-accion="' + v.replace(/"/g, "") + '"]');
-      case "css": try { return $(v); } catch (e) { return null; }
+      case "escena": return $('[data-section="contexto"] > summary'); // scenes are now Context notes
+      case "seccion": { const s = $('[data-section="' + v.replace(/"/g, "") + '"]'); return s && s.querySelector("summary"); }
+      case "accion": return $('[data-action="' + v.replace(/"/g, "") + '"]');
+      case "css": try { return $(N.currentSelector(v)); } catch (e) { return null; }
       case "menu": case "atajo": {
         const shortcuts = app.content.interprete.atajos;
         const i = shortcuts.findIndex((a) => (type === "atajo" ? a.texto === v : a.paquete === v));
         if (i < 0) return null;
-        const btn = $('#atajos [data-atajo="' + i + '"]');
-        const det = btn && btn.closest("details.menu-atajos");
+        const btn = $('#shortcuts [data-shortcut="' + i + '"]');
+        const det = btn && btn.closest("details.menu-shortcuts");
         if (type === "menu") return det ? det.querySelector("summary") : btn;
         if (det && !det.open) det.open = true;
         return btn;
@@ -260,11 +260,11 @@ window.Narrador = Narrador;
   }
 
   function clearHighlight() {
-    if (highlighted) highlighted.classList.remove("ayuda-resalte");
+    if (highlighted) highlighted.classList.remove("help-highlight");
     highlighted = null;
   }
 
-  function dialogOpen() { const d = $("#dialogo"); return !!(d && d.open); }
+  function dialogOpen() { const d = $("#dialog"); return !!(d && d.open); }
 
   function openView(what) {
     if (!what) return;
@@ -285,25 +285,25 @@ window.Narrador = Narrador;
       if (!tut) return;
       let el = itemOf(step.donde);
       // What is outside is inert while a modal dialog is open: the dialog this step did not ask for is closed.
-      if (el && dialogOpen() && !el.closest("#dialogo") && !step.abrir) { App().closeDialog(); openViewKey = null; el = itemOf(step.donde); }
+      if (el && dialogOpen() && !el.closest("#dialog") && !step.abrir) { App().closeDialog(); openViewKey = null; el = itemOf(step.donde); }
       const c = layer();
       if (el) {
-        el.classList.add("ayuda-resalte");
+        el.classList.add("help-highlight");
         highlighted = el;
         if (el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
       const n = tut.t.pasos.length, lastOne = tut.i === n - 1;
-      const t = c.querySelector(".ayuda-tarjeta");
-      t.innerHTML = '<div class="ayuda-progreso">' + T("help.step_of", { title: esc(tut.t.titulo || tut.id), x: (tut.i + 1), n }) + "</div>" +
-        (step.titulo ? '<b class="ayuda-titulo">' + esc(step.titulo) + "</b>" : "") + '<div class="ayuda-texto">' + A.format(step.texto) + "</div>" +
-        (step.donde && !el ? '<p class="ayuda-nota-chica">' + T("help.i_cant_find_that_on_screen_right") + "</p>" : "") +
+      const t = c.querySelector(".help-card");
+      t.innerHTML = '<div class="help-progress">' + T("help.step_of", { title: esc(tut.t.titulo || tut.id), x: (tut.i + 1), n }) + "</div>" +
+        (step.titulo ? '<b class="help-title">' + esc(step.titulo) + "</b>" : "") + '<div class="help-text">' + A.format(step.texto) + "</div>" +
+        (step.donde && !el ? '<p class="help-note-small">' + T("help.i_cant_find_that_on_screen_right") + "</p>" : "") +
         buttons([{ texto: T("help.previous"), op: "tut-ant", off: tut.i === 0 }].concat(step.ejemplo ? [{ texto: T("help.try", { example: step.ejemplo }), op: "ejemplo", v: step.ejemplo }] : [],
           [{ texto: lastOne ? T("help.finish") : T("help.next"), op: "tut-sig", primary: true }, { texto: T("help.exit"), op: "tut-salir" }]));
       t.hidden = false;
       // The card goes on the side opposite to the highlighted element, so as not to cover it.
       let below = true;
       if (el) { const r = el.getBoundingClientRect(); below = r.top + r.height / 2 < window.innerHeight / 2; }
-      t.classList.toggle("arriba", !below);
+      t.classList.toggle("above", !below);
     }, 40);
   }
 
@@ -313,7 +313,7 @@ window.Narrador = Narrador;
       if (!t || !Array.isArray(t.pasos) || !t.pasos.length) return;
       if (dialogOpen()) App().closeDialog();
       openViewKey = null;
-      layer().querySelector(".ayuda-avisos").innerHTML = "";
+      layer().querySelector(".help-notices").innerHTML = "";
       tut = { id, t, i: Math.max(0, Math.min(from || 0, t.pasos.length - 1)) };
       showStep();
     } catch (e) { tut = null; }
@@ -323,7 +323,7 @@ window.Narrador = Narrador;
     if (tut && finished) { pref().vistos["tut:" + tut.id] = true; save(); }
     tut = null;
     clearHighlight();
-    const t = layer().querySelector(".ayuda-tarjeta");
+    const t = layer().querySelector(".help-card");
     t.hidden = true;
     t.innerHTML = "";
     if (openViewKey) App().openView("cerrar");
@@ -355,19 +355,19 @@ window.Narrador = Narrador;
     const ay = App().content.ayuda, g = ay.guias[d.id] || {};
     const seenSoFar = pref().vistos;
     const name = d.nombre_corto || d.nombre || d.id;
-    let h = '<details class="ayuda-guia" data-paquete="' + esc(d.id) + '"' + (openOne ? " open" : "") + "><summary><b>" + esc(g.titulo || name) + "</b>" +
+    let h = '<details class="help-guide" data-pack="' + esc(d.id) + '"' + (openOne ? " open" : "") + "><summary><b>" + esc(g.titulo || name) + "</b>" +
       (g.titulo && g.titulo.toLowerCase().indexOf(name.toLowerCase()) < 0 ? ' <small>' + esc(name) + "</small>" : "") + "</summary>";
-    if (g.intro) h += '<div class="ayuda-texto">' + A.format(g.intro) + "</div>";
+    if (g.intro) h += '<div class="help-text">' + A.format(g.intro) + "</div>";
     for (const s of g.secciones || []) {
-      h += "<section class=\"ayuda-seccion\"" + (s.id ? ' data-seccion="' + esc(s.id) + '"' : "") + ">" + (s.titulo ? "<h4>" + esc(s.titulo) + "</h4>" : "") + '<div class="ayuda-texto">' + A.format(s.texto) + "</div>";
-      if ((s.ejemplos || []).length) h += '<div class="ayuda-ejemplos"><small>' + T("help.to_type_a_click_puts_it_in") + "</small>" + s.ejemplos.map((e) => '<button type="button" class="ayuda-ejemplo" data-ayuda-op="ejemplo" data-ayuda-v="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>";
-      if (s.tutorial && ay.tutoriales[s.tutorial]) h += '<p><button type="button" data-ayuda-op="tutorial" data-ayuda-v="' + esc(s.tutorial) + '">' + T("help.tutorial_2", { x: esc(ay.tutoriales[s.tutorial].titulo || s.tutorial) }) + "</button></p>";
+      h += "<section class=\"help-section\"" + (s.id ? ' data-section="' + esc(s.id) + '"' : "") + ">" + (s.titulo ? "<h4>" + esc(s.titulo) + "</h4>" : "") + '<div class="help-text">' + A.format(s.texto) + "</div>";
+      if ((s.ejemplos || []).length) h += '<div class="help-examples"><small>' + T("help.to_type_a_click_puts_it_in") + "</small>" + s.ejemplos.map((e) => '<button type="button" class="help-example" data-help-op="ejemplo" data-help-v="' + esc(e) + '">' + esc(e) + "</button>").join("") + "</div>";
+      if (s.tutorial && ay.tutoriales[s.tutorial]) h += '<p><button type="button" data-help-op="tutorial" data-help-v="' + esc(s.tutorial) + '">' + T("help.tutorial_2", { x: esc(ay.tutoriales[s.tutorial].titulo || s.tutorial) }) + "</button></p>";
       h += "</section>";
     }
     const tuts = Object.values(ay.tutoriales).filter((t) => t.paquete === d.id);
     if (tuts.length) {
-      h += '<section class="ayuda-seccion"><h4>' + T("help.tutorials") + '</h4><ul class="ayuda-tuts">' + tuts.map((t) => "<li><div><b>" + esc(t.titulo || t.id) + "</b>" + (seenSoFar["tut:" + t.id] ? ' <span class="insignia">' + T("help.done") + "</span>" : "") +
-        (t.descripcion ? "<br><small>" + esc(t.descripcion) + "</small>" : "") + '</div><button type="button" class="primario" data-ayuda-op="tutorial" data-ayuda-v="' + esc(t.id) + '">' + (seenSoFar["tut:" + t.id] ? T("help.repeat") : T("help.start")) + "</button></li>").join("") + "</ul></section>";
+      h += '<section class="help-section"><h4>' + T("help.tutorials") + '</h4><ul class="help-tuts">' + tuts.map((t) => "<li><div><b>" + esc(t.titulo || t.id) + "</b>" + (seenSoFar["tut:" + t.id] ? ' <span class="badge">' + T("help.done") + "</span>" : "") +
+        (t.descripcion ? "<br><small>" + esc(t.descripcion) + "</small>" : "") + '</div><button type="button" class="primary" data-help-op="tutorial" data-help-v="' + esc(t.id) + '">' + (seenSoFar["tut:" + t.id] ? T("help.repeat") : T("help.start")) + "</button></li>").join("") + "</ul></section>";
     }
     return h + "</details>";
   }
@@ -375,12 +375,12 @@ window.Narrador = Narrador;
   A.dialog = function (openPid) {
     const list = A.packsWithHelp();
     let h = "<h2>" + T("help.guides_and_tutorials") + "</h2>";
-    h += '<p class="ayuda-intro">' + T("help.each_tool_active_pack_can_bring_its") + " " +
-      '<button type="button" data-accion="ayuda">' + T("help.text_box_shortcuts_and_conventions") + "</button></p>";
-    if (!list.length) h += '<p class="vacio">' + T("help.the_active_packs_have_no_guides_or") + "</p>";
+    h += '<p class="help-intro">' + T("help.each_tool_active_pack_can_bring_its") + " " +
+      '<button type="button" data-action="ayuda">' + T("help.text_box_shortcuts_and_conventions") + "</button></p>";
+    if (!list.length) h += '<p class="empty">' + T("help.the_active_packs_have_no_guides_or") + "</p>";
     for (const d of list) h += guideHtml(d, d.id === openPid || (!openPid && list.length === 1));
-    h += "<h3>" + T("help.tips") + '</h3><label class="ayuda-opcion"><input type="checkbox" data-ayuda-op="avisos"' + (pref().avisos === false ? "" : " checked") + "> " + T("help.show_what_to_try_now_tips_while") + "</label>" +
-      '<p><button type="button" data-ayuda-op="reiniciar" title="' + T("help.tips_appear_only_once_this_makes_them") + '">' + T("help.show_the_tips_and_tutorials_i_have") + "</button></p>";
+    h += "<h3>" + T("help.tips") + '</h3><label class="help-option"><input type="checkbox" data-help-op="avisos"' + (pref().avisos === false ? "" : " checked") + "> " + T("help.show_what_to_try_now_tips_while") + "</label>" +
+      '<p><button type="button" data-help-op="reiniciar" title="' + T("help.tips_appear_only_once_this_makes_them") + '">' + T("help.show_the_tips_and_tutorials_i_have") + "</button></p>";
     App().openDialog(h);
   };
 
@@ -388,7 +388,7 @@ window.Narrador = Narrador;
 
   function putInInput(text) {
     if (dialogOpen()) App().closeDialog();
-    const e = $("#texto-entrada");
+    const e = $("#entry-text");
     if (!e) return;
     e.value = text;
     e.focus();
@@ -396,19 +396,19 @@ window.Narrador = Narrador;
   }
 
   function onClick(ev) {
-    const b = ev.target.closest && ev.target.closest("[data-ayuda-op]");
+    const b = ev.target.closest && ev.target.closest("[data-help-op]");
     if (!b || b.type === "checkbox") return;
-    const op = b.dataset.ayudaOp, v = b.dataset.ayudaV;
+    const op = b.dataset.helpOp, v = b.dataset.helpV;
     try {
       switch (op) {
         case "guia": A.dialog(v); break;
-        case "guia-seccion": { const a = b.closest(".ayuda-aviso"); if (a) a.remove(); const i = v.indexOf("|"); openSection(v.slice(0, i), v.slice(i + 1)); break; }
+        case "guia-seccion": { const a = b.closest(".help-notice"); if (a) a.remove(); const i = v.indexOf("|"); openSection(v.slice(0, i), v.slice(i + 1)); break; }
         case "ejemplo": putInInput(v); break;
         case "tutorial": A.tutorial(v); break;
         case "nota": A.note(v); break;
-        case "tirar": App().launchProcedure(v, b.dataset.ayudaT); break;
-        case "cerrar-aviso": { const a = b.closest(".ayuda-aviso"); if (a) a.remove(); break; }
-        case "sin-avisos": { pref().avisos = false; save(); layer().querySelector(".ayuda-avisos").innerHTML = ""; notice({ html: A.format(T("help.done_no_more_tips_you_can_turn")), lasts: 6000 }); break; }
+        case "tirar": App().launchProcedure(v, b.dataset.helpT); break;
+        case "cerrar-aviso": { const a = b.closest(".help-notice"); if (a) a.remove(); break; }
+        case "sin-avisos": { pref().avisos = false; save(); layer().querySelector(".help-notices").innerHTML = ""; notice({ html: A.format(T("help.done_no_more_tips_you_can_turn")), lasts: 6000 }); break; }
         case "reiniciar": { pref().vistos = {}; pref().avisos = true; save(); A.dialog(); notice({ html: A.format(T("help.done_the_tips_and_the_first_steps")), lasts: 7000 }); break; }
         case "tut-ant": goToStep(-1); break;
         case "tut-sig": goToStep(1); break;
@@ -420,21 +420,21 @@ window.Narrador = Narrador;
 
   function onChange(ev) {
     const t = ev.target;
-    if (t.dataset && t.dataset.ayudaOp === "avisos") { pref().avisos = !!t.checked; save(); }
+    if (t.dataset && t.dataset.helpOp === "avisos") { pref().avisos = !!t.checked; save(); }
   }
 
   // It is called at the end of the app's event wiring, so that these clicks are processed after the app's.
   A.start = function () {
     document.addEventListener("click", onClick);
     document.addEventListener("change", onChange);
-    const dlg = document.getElementById("dialogo");
+    const dlg = document.getElementById("dialog");
     if (dlg) {
       // When a dialog opens or closes, the layer moves inside or outside.
       new MutationObserver(() => { layer(); if (!dlg.open && !/^(mapa|mazmorra)/.test(openViewKey || "")) openViewKey = null; }).observe(dlg, { attributes: true, attributeFilter: ["open"] });
     }
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && tut && !dialogOpen()) A.leaveTutorial(false); });
     // When the window shrinks or the phone is rotated, a visible tip can end up over the questions of the welcome.
-    window.addEventListener("resize", () => { for (const el of document.querySelectorAll(".ayuda-aviso")) if (el.waitFor && questionsCover(el)) el.waitFor(); });
+    window.addEventListener("resize", () => { for (const el of document.querySelectorAll(".help-notice")) if (el.waitFor && questionsCover(el)) el.waitFor(); });
     layer();
   };
 })(Narrador);

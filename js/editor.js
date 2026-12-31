@@ -96,7 +96,7 @@ window.Narrador = Narrador;
     else if (type === "json" || type === "cruzada") ctl = '<textarea class="ed-json"' + at + ' rows="' + (o.filas || (type === "cruzada" ? 16 : 3)) + '" spellcheck="false">' + esc(v === undefined ? "" : JSON.stringify(v, null, 1)) + "</textarea>";
     else if (type === "lista") ctl = '<input type="text"' + at + ' value="' + esc(Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "") + '">';
     else ctl = '<input type="text"' + at + (o.dl ? ' list="ed-dl-' + o.dl + '"' : "") + (o.only ? " readonly" : "") + ' value="' + esc(v === undefined ? "" : v) + '">';
-    return '<label class="ed-campo ed-c-' + type + (o.ancho ? " ed-ancho" : "") + '"><span>' + esc(tag) + "</span>" + ctl +
+    return '<label class="ed-field ed-c-' + type + (o.ancho ? " ed-wide" : "") + '"><span>' + esc(tag) + "</span>" + ctl +
       (o.ayuda ? "<small>" + esc(o.ayuda) + "</small>" : "") + '<small class="ed-error" hidden></small></label>';
   }
 
@@ -105,7 +105,7 @@ window.Narrador = Narrador;
 
   // Header of an element with a key (editable id + delete).
   function keyHeader(rObj, k, confirmIt) {
-    return '<div class="ed-clave"><label>' + T("editor.id") + ' <input type="text" data-ed-ren="' + rt(rObj) + '" data-ed-k="' + esc(k) + '" value="' + esc(k) + '"></label>' +
+    return '<div class="ed-key"><label>' + T("editor.id") + ' <input type="text" data-ed-ren="' + rt(rObj) + '" data-ed-k="' + esc(k) + '" value="' + esc(k) + '"></label>' +
       btn("borrar", T("editor.delete"), ' data-ed-r="' + rt(rObj) + '" data-ed-i="' + esc(k) + '" data-ed-c="' + esc(confirmIt || T("editor.delete_2", { k })) + '"') + "</div>";
   }
 
@@ -114,7 +114,7 @@ window.Narrador = Narrador;
   // ↑ ↓ × bar of an element of an array.
   function barRow(r, i, n) {
     const a = ' data-ed-r="' + rt(r) + '" data-ed-i="' + i + '"';
-    return '<span class="ed-mover">' + btn("subir", "↑", a + (i === 0 ? " disabled" : ""), T("editor.move_up")) + btn("bajar", "↓", a + (i === n - 1 ? " disabled" : ""), T("editor.move_down")) + btn("borrar", "×", a, T("editor.delete_3")) + "</span>";
+    return '<span class="ed-move">' + btn("subir", "↑", a + (i === 0 ? " disabled" : ""), T("editor.move_up")) + btn("bajar", "↓", a + (i === n - 1 ? " disabled" : ""), T("editor.move_down")) + btn("borrar", "×", a, T("editor.delete_3")) + "</span>";
   }
 
   // ---------- General tab ----------
@@ -122,15 +122,15 @@ window.Narrador = Narrador;
   function generalTab() {
     const reg = P.available.get(Ed.datos.id);
     let h = "";
-    if (reg && reg.edited) h += '<p class="ed-nota">' + T("editor.this_is_your_version_of_a_pack") + "</p>";
-    h += '<div class="ed-fila">' + field(T("editor.id_cannot_be_changed"), ["id"], "texto", { only: 1 }) + field(T("editor.name"), ["nombre"], "texto", { req: 1 }) + field(T("editor.short_name_shortcut_menu_and_panel"), ["nombre_corto"], "texto") + "</div>";
-    h += '<div class="ed-fila">' + field(T("editor.version"), ["version"], "texto") + field(T("editor.language"), ["idioma"], "texto") + field(T("editor.license"), ["licencia"], "texto") + "</div>";
+    if (reg && reg.edited) h += '<p class="ed-note">' + T("editor.this_is_your_version_of_a_pack") + "</p>";
+    h += '<div class="ed-row">' + field(T("editor.id_cannot_be_changed"), ["id"], "texto", { only: 1 }) + field(T("editor.name"), ["nombre"], "texto", { req: 1 }) + field(T("editor.short_name_shortcut_menu_and_panel"), ["nombre_corto"], "texto") + "</div>";
+    h += '<div class="ed-row">' + field(T("editor.version"), ["version"], "texto") + field(T("editor.language"), ["idioma"], "texto") + field(T("editor.license"), ["licencia"], "texto") + "</div>";
     h += field(T("editor.source_where_the_content_comes_from"), ["fuente"], "texto");
     h += field(T("editor.replaces_the_pack_id"), ["reemplaza"], "texto", { dl: "paquetes", ayuda: T("editor.only_a_copy_sets_this_that_way") });
     h += field(T("editor.requires_ids_of_other_packs_separated"), ["requiere"], "lista", { ayuda: T("editor.it_only_warns_if_one_is_missing"), dl: "paquetes" });
     h += field(T("editor.off_in_new_games"), ["apagado_en_partidas_nuevas"], "check", { ayuda: T("editor.a_new_game_starts_without_this_pack") });
     h += field(T("editor.activate_it_in_existing_games"), ["activar_en_partidas_existentes"], "check", { ayuda: T("editor.when_you_open_a_game_that_doesnt") });
-    h += '<p class="ed-ayuda">' + T("editor.if_you_duplicate_or_create_a_pack") + "</p>";
+    h += '<p class="ed-help">' + T("editor.if_you_duplicate_or_create_a_pack") + "</p>";
     return h;
   }
 
@@ -138,27 +138,27 @@ window.Narrador = Narrador;
 
   function stateTab() {
     const est = Ed.datos.estado || {};
-    let h = "<h3>" + T("editor.values") + '</h3><p class="ed-ayuda">' + T("editor.numbers_the_game_remembers_e_g_a") + "</p>";
+    let h = "<h3>" + T("editor.values") + '</h3><p class="ed-help">' + T("editor.numbers_the_game_remembers_e_g_a") + "</p>";
     for (const k of Object.keys(est.valores || {})) {
       const r = ["estado", "valores", k];
-      h += '<div class="ed-tarjeta">' + keyHeader(["estado", "valores"], k) +
-        '<div class="ed-fila">' + field(T("editor.text"), r.concat("texto"), "texto") + field(T("editor.initial"), r.concat("inicial"), "numero") + field(T("editor.minimum"), r.concat("min"), "numero") + field(T("editor.maximum"), r.concat("max"), "numero") + "</div>" +
+      h += '<div class="ed-card">' + keyHeader(["estado", "valores"], k) +
+        '<div class="ed-row">' + field(T("editor.text"), r.concat("texto"), "texto") + field(T("editor.initial"), r.concat("inicial"), "numero") + field(T("editor.minimum"), r.concat("min"), "numero") + field(T("editor.maximum"), r.concat("max"), "numero") + "</div>" +
         field(T("editor.description_on_hover"), r.concat("descripcion"), "texto") + field(T("editor.starts_folded_in_the_panel"), r.concat("plegado"), "check") +
         field(T("editor.help_button_longer_explanation"), r.concat("ayuda"), "area", { filas: 2, ancho: 1 }) + "</div>";
     }
     h += newButton("valor", ["estado", "valores"], T("editor.value"));
-    h += "<h3>" + T("editor.lists") + '</h3><p class="ed-ayuda">' + T("editor.things_the_game_writes_down_npcs") + "</p>";
+    h += "<h3>" + T("editor.lists") + '</h3><p class="ed-help">' + T("editor.things_the_game_writes_down_npcs") + "</p>";
     for (const k of Object.keys(est.listas || {})) {
       const r = ["estado", "listas", k];
-      h += '<div class="ed-tarjeta">' + keyHeader(["estado", "listas"], k) +
-        '<div class="ed-fila">' + field(T("editor.text"), r.concat("texto"), "texto") + field(T("editor.mark_for_mentioning_it"), r.concat("mencion"), "texto", { ayuda: T("editor.e_g_or") }) + "</div>" +
+      h += '<div class="ed-card">' + keyHeader(["estado", "listas"], k) +
+        '<div class="ed-row">' + field(T("editor.text"), r.concat("texto"), "texto") + field(T("editor.mark_for_mentioning_it"), r.concat("mencion"), "texto", { ayuda: T("editor.e_g_or") }) + "</div>" +
         field(T("editor.description_on_hover"), r.concat("descripcion"), "texto") +
         field(T("editor.help_button_next_to_the_list_title"), r.concat("ayuda"), "area", { filas: 2, ancho: 1 }) +
         (((est.listas[k] || {}).mapa || {}).texto ? field(T("editor.map_help_button_inside_the_map_if"), r.concat("mapa", "ayuda"), "area", { filas: 2, ancho: 1 }) : "") +
         (((est.listas[k] || {}).mapa || {}).generador ? field(T("editor.generate_a_map_help_button"), r.concat("mapa", "generador", "ayuda"), "area", { filas: 2, ancho: 1 }) : "") +
-        '<div class="ed-fila">' + field(T("editor.log_title_empty_no_log"), r.concat("registro", "texto"), "texto", { ayuda: T("editor.each_element_keeps_lines_with_what_has") }) +
+        '<div class="ed-row">' + field(T("editor.log_title_empty_no_log"), r.concat("registro", "texto"), "texto", { ayuda: T("editor.each_element_keeps_lines_with_what_has") }) +
         field(T("editor.log_where_each_fact_comes_from"), r.concat("registro", "origenes"), "valores", { marca: T("editor.one_per_line_id_text"), filas: 2 }) + "</div>" +
-        '<div class="ed-fila">' + field(T("editor.hex_map_title_empty_no_map"), r.concat("mapa", "texto"), "texto") + field(T("editor.map_field_with_the_code_id"), r.concat("mapa", "campo"), "texto", { ayuda: T("editor.a_text_field_with_column_row_e") }) +
+        '<div class="ed-row">' + field(T("editor.hex_map_title_empty_no_map"), r.concat("mapa", "texto"), "texto") + field(T("editor.map_field_with_the_code_id"), r.concat("mapa", "campo"), "texto", { ayuda: T("editor.a_text_field_with_column_row_e") }) +
         field(T("editor.map_field_that_gives_the_intensity_id"), r.concat("mapa", "color_por"), "texto") + "</div>";
       const fields = (est.listas[k] || {}).campos || {};
       h += "<h4>" + T("editor.fields_of_each_element") + "</h4>" +
@@ -167,13 +167,13 @@ window.Narrador = Narrador;
         field(T("editor.work_out_an_empty_field_from_another"), r.concat("inferir"), "json", { ayuda: T("editor.e_g_tipo_campo_dentro_valor_locacion") });
       for (const ck of Object.keys(fields)) {
         const rc = r.concat("campos", ck);
-        h += '<div class="ed-subtarjeta">' + keyHeader(r.concat("campos"), ck) +
-          '<div class="ed-fila">' + field(T("editor.text"), rc.concat("texto"), "texto") + field(T("editor.default_value_id"), rc.concat("defecto"), "texto") + "</div>" +
-          '<div class="ed-fila">' + field(T("editor.kind_of_field"), rc.concat("tipo"), "select", { valores: [{ id: "texto", texto: T("editor.short_text") }, { id: "lista", texto: T("editor.pick_one_element_from_a_list") }, { id: "varios", texto: T("editor.tick_several_elements_from_one_or_more") }, { id: "relaciones", texto: T("editor.a_level_for_each_element_of_one") }, { id: "barra", texto: T("editor.progress_bar_a_number_from_0_to") }], vacio: T("editor.pick_from_fixed_values_below") }) +
+        h += '<div class="ed-subcard">' + keyHeader(r.concat("campos"), ck) +
+          '<div class="ed-row">' + field(T("editor.text"), rc.concat("texto"), "texto") + field(T("editor.default_value_id"), rc.concat("defecto"), "texto") + "</div>" +
+          '<div class="ed-row">' + field(T("editor.kind_of_field"), rc.concat("tipo"), "select", { valores: [{ id: "texto", texto: T("editor.short_text") }, { id: "lista", texto: T("editor.pick_one_element_from_a_list") }, { id: "varios", texto: T("editor.tick_several_elements_from_one_or_more") }, { id: "relaciones", texto: T("editor.a_level_for_each_element_of_one") }, { id: "barra", texto: T("editor.progress_bar_a_number_from_0_to") }], vacio: T("editor.pick_from_fixed_values_below") }) +
           field(T("editor.list_it_points_to"), rc.concat("lista"), "texto", { dl: "listas", ayuda: T("editor.only_for_pick_one_element_it_can") }) +
           field(T("editor.show_before_the_name"), rc.concat("antes_del_nombre"), "check") + "</div>" +
           field(T("editor.lists_to_tick_from_json_only_tick"), rc.concat("listas"), "json", { ayuda: T("editor.e_g_pnjs_pjs_a_list_of") }) +
-          '<div class="ed-fila">' + field(T("editor.maximum_only_bar"), rc.concat("max"), "numero") + field(T("editor.maximum_from_another_field_only_bar"), rc.concat("max_campo"), "texto", { ayuda: T("editor.id_of_another_field_of_the_element") }) +
+          '<div class="ed-row">' + field(T("editor.maximum_only_bar"), rc.concat("max"), "numero") + field(T("editor.maximum_from_another_field_only_bar"), rc.concat("max_campo"), "texto", { ayuda: T("editor.id_of_another_field_of_the_element") }) +
           field(T("editor.when_it_fills_up_procedure_only_bar"), rc.concat("al_llenarse"), "texto", { dl: "procs" }) + "</div>" +
           field(T("editor.possible_values"), rc.concat("valores"), "valores", { marca: T("editor.one_per_line_id_text_or_just"), ayuda: T("editor.if_there_are_values_the_field_is") }) + "</div>";
       }
@@ -188,12 +188,12 @@ window.Narrador = Narrador;
   const OPTION_TYPES = [["si_no", T("editor.yes_no")], ["numero", T("editor.number")], ["texto", T("editor.text")], ["procedimiento", T("editor.procedure")], ["tabla", T("editor.table")], ["eleccion", T("editor.pick_from_a_list")], ["pesos", T("editor.weights_of_a_table")]].map(([id, text]) => ({ id, texto: text }));
 
   function optionsTab() {
-    let h = '<p class="ed-ayuda">' + T("editor.variants_the_player_changes_for_each") + "</p>";
+    let h = '<p class="ed-help">' + T("editor.variants_the_player_changes_for_each") + "</p>";
     const ops = Ed.datos.opciones || {};
     for (const k of Object.keys(ops)) {
       const r = ["opciones", k], o = ops[k] || {};
-      h += '<div class="ed-tarjeta">' + keyHeader(["opciones"], k) +
-        '<div class="ed-fila">' + field(T("editor.text"), r.concat("texto"), "texto") + field(T("editor.type"), r.concat("tipo"), "select", { valores: OPTION_TYPES, re: 1 }) + "</div>";
+      h += '<div class="ed-card">' + keyHeader(["opciones"], k) +
+        '<div class="ed-row">' + field(T("editor.text"), r.concat("texto"), "texto") + field(T("editor.type"), r.concat("tipo"), "select", { valores: OPTION_TYPES, re: 1 }) + "</div>";
       if (o.tipo === "si_no") h += field(T("editor.default_value"), r.concat("valor"), "check", { fake: 1 });
       else if (o.tipo === "numero") h += field(T("editor.default_value"), r.concat("valor"), "numero");
       else if (o.tipo === "procedimiento") h += field(T("editor.default_value_id_of_the_procedure"), r.concat("valor"), "texto", { dl: "procs" });
@@ -241,24 +241,24 @@ window.Narrador = Narrador;
   function stepsHtml(r) {
     const steps = read(r);
     const list = Array.isArray(steps) ? steps : [];
-    let h = '<div class="ed-pasos">';
+    let h = '<div class="ed-steps">';
     list.forEach((p, i) => { h += stepHtml(r.concat(i), p, r, i, list.length); });
-    h += '<div class="ed-nuevo-paso"><select data-ed-nuevo-paso>' + selectOptions(STEP_ORDER.map((k) => ({ id: k, texto: STEPS[k].texto })), "tirar") + "</select>" +
+    h += '<div class="ed-new-step"><select data-ed-new-step>' + selectOptions(STEP_ORDER.map((k) => ({ id: k, texto: STEPS[k].texto })), "tirar") + "</select>" +
       btn("paso", T("editor.add_step"), ' data-ed-r="' + rt(r) + '"') + "</div></div>";
     return h;
   }
 
   function stepHtml(rp, p, rList, i, n) {
     const k = stepType(p);
-    let h = '<div class="ed-paso"><div class="ed-paso-cab"><span class="ed-n">' + (i + 1) + "</span>";
-    if (k) h += '<select data-ed-paso-tipo="' + rt(rp) + '">' + selectOptions(STEP_ORDER.map((x) => ({ id: x, texto: STEPS[x].texto })), k) + "</select>";
+    let h = '<div class="ed-step"><div class="ed-step-head"><span class="ed-n">' + (i + 1) + "</span>";
+    if (k) h += '<select data-ed-step-type="' + rt(rp) + '">' + selectOptions(STEP_ORDER.map((x) => ({ id: x, texto: STEPS[x].texto })), k) + "</select>";
     else h += "<b>" + T("editor.unrecognized_step") + "</b>";
     h += barRow(rList, i, n) + "</div>";
     if (!k) return h + field(T("editor.step_json"), rp, "json", { filas: 4, ancho: 1 }) + "</div>";
-    h += '<div class="ed-paso-cuerpo">';
+    h += '<div class="ed-step-body">';
     for (const [key, tag, type, o] of STEPS[k].campos) {
       const r = rp.concat(key);
-      if (type === "pasos") h += '<div class="ed-anidado"><div class="ed-titulo-anidado">' + esc(tag) + "</div>" + stepsHtml(r) + "</div>";
+      if (type === "pasos") h += '<div class="ed-nested"><div class="ed-nested-title">' + esc(tag) + "</div>" + stepsHtml(r) + "</div>";
       else if (type === "devolver") {
         const v = p.devolver;
         h += U.isObject(v)
@@ -275,12 +275,12 @@ window.Narrador = Narrador;
     const procs = Ed.datos.procedimientos || {};
     const keys = Object.keys(procs);
     if (!keys.includes(Ed.sel.proc)) Ed.sel.proc = keys[0] || null;
-    let h = '<div class="ed-barra"><select data-ed-sel="proc">' + selectOptions(keys.map((k) => ({ id: k, texto: (procs[k] && procs[k].nombre ? procs[k].nombre + " · " : "") + k })), Ed.sel.proc) + "</select>" +
+    let h = '<div class="ed-bar"><select data-ed-sel="proc">' + selectOptions(keys.map((k) => ({ id: k, texto: (procs[k] && procs[k].nombre ? procs[k].nombre + " · " : "") + k })), Ed.sel.proc) + "</select>" +
       btn("nuevo", T("editor.procedure_2"), ' data-ed-v="proc" data-ed-r="[]"') + "</div>";
-    if (!Ed.sel.proc) return h + '<p class="vacio">' + T("editor.this_pack_has_no_procedures") + "</p>";
+    if (!Ed.sel.proc) return h + '<p class="empty">' + T("editor.this_pack_has_no_procedures") + "</p>";
     const r = ["procedimientos", Ed.sel.proc];
-    h += '<div class="ed-tarjeta">' + keyHeader(["procedimientos"], Ed.sel.proc, T("editor.delete_the_procedure", { proc: Ed.sel.proc })) +
-      '<div class="ed-fila">' + field(T("editor.name_to_ask_for_it_by_name"), r.concat("nombre"), "texto") + field(T("editor.synonyms_separated_by_commas"), r.concat("sinonimos"), "lista") + "</div>" +
+    h += '<div class="ed-card">' + keyHeader(["procedimientos"], Ed.sel.proc, T("editor.delete_the_procedure", { proc: Ed.sel.proc })) +
+      '<div class="ed-row">' + field(T("editor.name_to_ask_for_it_by_name"), r.concat("nombre"), "texto") + field(T("editor.synonyms_separated_by_commas"), r.concat("sinonimos"), "lista") + "</div>" +
       "<h4>" + T("editor.steps") + "</h4>" + stepsHtml(r.concat("pasos")) + "</div>";
     return h;
   }
@@ -317,15 +317,15 @@ window.Narrador = Narrador;
     const tables = Ed.datos.tablas || {};
     const keys = Object.keys(tables);
     if (!keys.includes(Ed.sel.tabla)) Ed.sel.tabla = keys[0] || null;
-    let h = '<div class="ed-barra"><select data-ed-sel="tabla">' + selectOptions(keys.map((k) => ({ id: k, texto: ((tables[k] || {}).nombre || k) + " · " + k })), Ed.sel.tabla) + "</select>" +
+    let h = '<div class="ed-bar"><select data-ed-sel="tabla">' + selectOptions(keys.map((k) => ({ id: k, texto: ((tables[k] || {}).nombre || k) + " · " + k })), Ed.sel.tabla) + "</select>" +
       btn("nuevo", T("editor.simple_table"), ' data-ed-v="tabla-simple" data-ed-r="[]"') + btn("nuevo", T("editor.crossed_each_cell_is_a_table"), ' data-ed-v="tabla-cruzada" data-ed-r="[]"') + btn("nuevo", T("editor.crossed_range_per_column"), ' data-ed-v="tabla-cruzada-rangos" data-ed-r="[]"') + btn("nuevo", T("editor.crossed_numbers"), ' data-ed-v="tabla-cruzada-numeros" data-ed-r="[]"') + "</div>";
-    if (!Ed.sel.tabla) return h + '<p class="vacio">' + T("editor.this_pack_has_no_tables") + "</p>";
+    if (!Ed.sel.tabla) return h + '<p class="empty">' + T("editor.this_pack_has_no_tables") + "</p>";
     const k = Ed.sel.tabla, t = tables[k], r = ["tablas", k];
-    h += '<div class="ed-tarjeta">' + keyHeader(["tablas"], k, T("editor.delete_the_table", { k })) +
-      '<p class="ed-ayuda">' + T("editor.when_you_change_an_id_check_the") + "</p>" +
-      '<div class="ed-fila">' + field(T("editor.name"), r.concat("nombre"), "texto") + field(T("editor.die"), r.concat("dado"), "texto", { req: 1, dl: "dados", re: 1, ayuda: T("editor.d100_2d6_pesos") }) + field(T("editor.group"), r.concat("grupo"), "texto") + "</div>" +
-      '<div class="ed-fila">' + field(T("editor.synonyms_separated_by_commas"), r.concat("sinonimos"), "lista") + field(T("editor.roll_detail_template"), r.concat("detalle"), "texto") + field(T("editor.procedure_when_asked_for_by_name"), r.concat("procedimiento"), "texto", { dl: "procs" }) + "</div>" +
-      '<div class="ed-fila">' + field(T("editor.note"), r.concat("nota"), "texto") +
+    h += '<div class="ed-card">' + keyHeader(["tablas"], k, T("editor.delete_the_table", { k })) +
+      '<p class="ed-help">' + T("editor.when_you_change_an_id_check_the") + "</p>" +
+      '<div class="ed-row">' + field(T("editor.name"), r.concat("nombre"), "texto") + field(T("editor.die"), r.concat("dado"), "texto", { req: 1, dl: "dados", re: 1, ayuda: T("editor.d100_2d6_pesos") }) + field(T("editor.group"), r.concat("grupo"), "texto") + "</div>" +
+      '<div class="ed-row">' + field(T("editor.synonyms_separated_by_commas"), r.concat("sinonimos"), "lista") + field(T("editor.roll_detail_template"), r.concat("detalle"), "texto") + field(T("editor.procedure_when_asked_for_by_name"), r.concat("procedimiento"), "texto", { dl: "procs" }) + "</div>" +
+      '<div class="ed-row">' + field(T("editor.note"), r.concat("nota"), "texto") +
       field(T("editor.type_for_interpreting_with_ai"), r.concat("tipo_interpretacion"), "select", { valores: N.packs.INTERPRETATION_TYPES, vacio: T("editor.no_type"), ayuda: T("editor.optional_what_the_result_is_about") }) + "</div>" +
       field(T("editor.topics_regular_expressions_one_per"), r.concat("temas"), "lineas", { filas: 2, ayuda: T("editor.on_the_text_in_lowercase_and_without") }) +
       field(T("editor.hints_words_separated_by_commas"), r.concat("pistas"), "lista", { ayuda: T("editor.without_accents_if_the_question_has_a") });
@@ -367,20 +367,20 @@ window.Narrador = Narrador;
   function cellInput(r, type, req) {
     const v = read(r);
     const text = type === "nums" ? (Array.isArray(v) ? v.join(", ") : "") : v === undefined ? "" : v;
-    return '<input type="text" class="ed-celda" data-ed-r="' + rt(r) + '" data-ed-t="' + type + '"' + (req ? ' data-ed-req="1"' : "") + ' value="' + esc(text) + '">';
+    return '<input type="text" class="ed-cell" data-ed-r="' + rt(r) + '" data-ed-t="' + type + '"' + (req ? ' data-ed-req="1"' : "") + ' value="' + esc(text) + '">';
   }
 
   function axesHtml(r, t) {
     const k = r[1];
-    let h = "<h4>" + T("editor.axes_what_picks_the_cell") + '</h4><p class="ed-ayuda">' + T("editor.each_axis_has_its_values_for_example") + "</p>";
+    let h = "<h4>" + T("editor.axes_what_picks_the_cell") + '</h4><p class="ed-help">' + T("editor.each_axis_has_its_values_for_example") + "</p>";
     (t.ejes || []).forEach((e, i) => {
       const re = r.concat("ejes", i), vs = e.valores || [];
-      h += '<div class="ed-subtarjeta"><div class="ed-fila">' + field(T("editor.id_of_the_axis"), re.concat("id"), "texto", { req: 1 }) + field(T("editor.text"), re.concat("texto"), "texto") +
+      h += '<div class="ed-subcard"><div class="ed-row">' + field(T("editor.id_of_the_axis"), re.concat("id"), "texto", { req: 1 }) + field(T("editor.text"), re.concat("texto"), "texto") +
         field(T("editor.where_it_comes_from_expression"), re.concat("de"), "texto", { ayuda: T("editor.e_g_estado_tension") }) + field(T("editor.default_value_id"), re.concat("defecto"), "texto") + "</div>";
       vs.forEach((v, j) => {
         const rv = re.concat("valores", j);
-        h += '<div class="ed-valor"><label class="ed-campo"><span>' + T("editor.id") + '</span><input type="text" data-ed-renv="' + esc(JSON.stringify({ t: k, e: i, j })) + '" value="' + esc(valueId(v)) + '"></label>' +
-          (U.isObject(v) ? field(T("editor.text"), rv.concat("texto"), "texto") + field(T("editor.typed_shortcut"), rv.concat("atajo"), "lista") + field(T("editor.synonyms"), rv.concat("sinonimos"), "lista") : '<span class="ed-ayuda">' + T("editor.number_2") + "</span>") +
+        h += '<div class="ed-value"><label class="ed-field"><span>' + T("editor.id") + '</span><input type="text" data-ed-renv="' + esc(JSON.stringify({ t: k, e: i, j })) + '" value="' + esc(valueId(v)) + '"></label>' +
+          (U.isObject(v) ? field(T("editor.text"), rv.concat("texto"), "texto") + field(T("editor.typed_shortcut"), rv.concat("atajo"), "lista") + field(T("editor.synonyms"), rv.concat("sinonimos"), "lista") : '<span class="ed-help">' + T("editor.number_2") + "</span>") +
           barRow(re.concat("valores"), j, vs.length) + "</div>";
       });
       h += newButton("eje-valor", re.concat("valores"), T("editor.value")) + "</div>";
@@ -390,14 +390,14 @@ window.Narrador = Narrador;
 
   // Note, «roll again» and steps of a result.
   function moreResult(rr, title) {
-    return '<details class="ed-mas"><summary>' + T("editor.more_id_note_roll_again_steps", { title: esc(title) }) + "</summary>" +
-      '<div class="ed-fila">' + field(T("editor.id"), rr.concat("id"), "texto") + field(T("editor.note"), rr.concat("nota"), "texto") + field(T("editor.roll_again_if_expression"), rr.concat("relanzar_si"), "texto") + "</div>" +
-      '<div class="ed-anidado"><div class="ed-titulo-anidado">' + T("editor.steps_carried_out_if_this_result_comes") + "</div>" + stepsHtml(rr.concat("luego")) + "</div></details>";
+    return '<details class="ed-more"><summary>' + T("editor.more_id_note_roll_again_steps", { title: esc(title) }) + "</summary>" +
+      '<div class="ed-row">' + field(T("editor.id"), rr.concat("id"), "texto") + field(T("editor.note"), rr.concat("nota"), "texto") + field(T("editor.roll_again_if_expression"), rr.concat("relanzar_si"), "texto") + "</div>" +
+      '<div class="ed-nested"><div class="ed-nested-title">' + T("editor.steps_carried_out_if_this_result_comes") + "</div>" + stepsHtml(rr.concat("luego")) + "</div></details>";
   }
 
   function rangesGrid(r, t) {
     const vs = t.ejes[0].valores || [], res = t.resultados || [];
-    let h = '<p class="ed-ayuda">' + T("editor.one_row_per_result_in_each_column") + '</p><table class="tabla ed-grid"><thead><tr><th>' + T("editor.result") + "</th>" +
+    let h = '<p class="ed-help">' + T("editor.one_row_per_result_in_each_column") + '</p><table class="table ed-grid"><thead><tr><th>' + T("editor.result") + "</th>" +
       vs.map((v) => "<th>" + esc(valueTxt(v)) + "</th>").join("") + "<th></th></tr></thead><tbody>";
     res.forEach((x, i) => {
       const rr = r.concat("resultados", i);
@@ -410,17 +410,17 @@ window.Narrador = Narrador;
   function numbersGrid(r, t) {
     const [a, b] = t.ejes, res = t.resultados || [];
     const cols = b ? b.valores || [] : [null];
-    let h = '<p class="ed-ayuda">' + T("editor.in_each_cell_the_numbers_separated_by") + "</p>" +
-      '<table class="tabla ed-grid"><thead><tr><th>' + esc(a.texto || a.id) + (b ? " \\ " + esc(b.texto || b.id) : "") + "</th>" + cols.map((v) => "<th>" + (v ? esc(valueTxt(v)) : "celda") + "</th>").join("") + "</tr></thead><tbody>";
+    let h = '<p class="ed-help">' + T("editor.in_each_cell_the_numbers_separated_by") + "</p>" +
+      '<table class="table ed-grid"><thead><tr><th>' + esc(a.texto || a.id) + (b ? " \\ " + esc(b.texto || b.id) : "") + "</th>" + cols.map((v) => "<th>" + (v ? esc(valueTxt(v)) : "celda") + "</th>").join("") + "</tr></thead><tbody>";
     for (const va of a.valores || []) {
       h += "<tr><th>" + esc(valueTxt(va)) + "</th>" + cols.map((vb) => "<td>" + cellInput(r.concat("celdas", valueId(va), vb ? [valueId(vb)] : []), "nums") + "</td>").join("") + "</tr>";
     }
     h += "</tbody></table>";
-    if (t.ejes.length > 2) h += '<p class="ed-nota">' + T("editor.with_more_than_two_axes_cells_are") + "</p>";
-    h += "<h4>" + T("editor.results") + "</h4><p class=\"ed-ayuda\">" + T("editor.the_first_one_whose_condition_is_met") + "</p>";
+    if (t.ejes.length > 2) h += '<p class="ed-note">' + T("editor.with_more_than_two_axes_cells_are") + "</p>";
+    h += "<h4>" + T("editor.results") + "</h4><p class=\"ed-help\">" + T("editor.the_first_one_whose_condition_is_met") + "</p>";
     res.forEach((x, i) => {
       const rr = r.concat("resultados", i);
-      h += '<div class="ed-fila ed-res">' + field(T("editor.text"), rr.concat("texto"), "texto", { req: 1 }) + field(T("editor.si_condition_expression"), rr.concat("si"), "texto", { ayuda: T("editor.e_g_tirada_celda_1") }) + barRow(r.concat("resultados"), i, res.length) + "</div>" + moreResult(rr, x.texto || T("editor.result_3", { x: (i + 1) }));
+      h += '<div class="ed-row ed-res">' + field(T("editor.text"), rr.concat("texto"), "texto", { req: 1 }) + field(T("editor.si_condition_expression"), rr.concat("si"), "texto", { ayuda: T("editor.e_g_tirada_celda_1") }) + barRow(r.concat("resultados"), i, res.length) + "</div>" + moreResult(rr, x.texto || T("editor.result_3", { x: (i + 1) }));
     });
     return h + newButton("resultado", r.concat("resultados"), T("editor.result_2"));
   }
@@ -429,49 +429,49 @@ window.Narrador = Narrador;
     const axes = t.ejes;
     const ok = Array.isArray(Ed.sel.celda) && Ed.sel.celda.length === axes.length && Ed.sel.celda.every((id, n) => (axes[n].valores || []).some((v) => valueId(v) === id));
     if (!ok) Ed.sel.celda = axes.map((e) => ((e.valores || []).length ? valueId(e.valores[0]) : ""));
-    let h = '<p class="ed-ayuda">' + T("editor.choose_a_cell_and_edit_its_table") + '</p><div class="ed-barra">' +
-      axes.map((e, n) => "<label>" + esc(e.texto || e.id) + ' <select data-ed-celda="' + n + '">' + selectOptions((e.valores || []).map((v) => ({ id: valueId(v), texto: valueTxt(v) })), Ed.sel.celda[n]) + "</select></label>").join("") + "</div>";
+    let h = '<p class="ed-help">' + T("editor.choose_a_cell_and_edit_its_table") + '</p><div class="ed-bar">' +
+      axes.map((e, n) => "<label>" + esc(e.texto || e.id) + ' <select data-ed-cell="' + n + '">' + selectOptions((e.valores || []).map((v) => ({ id: valueId(v), texto: valueTxt(v) })), Ed.sel.celda[n]) + "</select></label>").join("") + "</div>";
     const rc = r.concat("celdas", Ed.sel.celda);
     const c = read(rc);
-    return h + (c && (c.lista || c.entradas) ? simpleTable(rc, c) : '<p class="vacio">' + T("editor.this_cell_has_no_table_yet") + "</p>" + btn("celda-crear", T("editor.create_the_table_for_this_cell"), ' data-ed-r="' + rt(rc) + '"'));
+    return h + (c && (c.lista || c.entradas) ? simpleTable(rc, c) : '<p class="empty">' + T("editor.this_cell_has_no_table_yet") + "</p>" + btn("celda-crear", T("editor.create_the_table_for_this_cell"), ' data-ed-r="' + rt(rc) + '"'));
   }
 
   function crossTable(r, t) {
     const shape = crossTableForm(t);
     const titles = { tablas: T("editor.each_cell_is_a_table"), rangos: T("editor.range_of_each_result_per_column"), numbers: T("editor.cells_with_numbers_and_results_with_a") };
-    let h = '<div class="ed-tarjeta">' + axesHtml(r, t) + "</div>";
-    h += '<div class="ed-tarjeta"><h4>' + titles[shape] + "</h4>";
-    if (!(t.ejes || []).length) h += '<p class="ed-nota">' + T("editor.the_table_has_no_axes_use_see") + "</p>";
-    else if (shape === "rangos") h += t.ejes.length === 1 ? rangesGrid(r, t) : '<p class="ed-nota">' + T("editor.this_form_uses_a_single_axis_use") + "</p>";
+    let h = '<div class="ed-card">' + axesHtml(r, t) + "</div>";
+    h += '<div class="ed-card"><h4>' + titles[shape] + "</h4>";
+    if (!(t.ejes || []).length) h += '<p class="ed-note">' + T("editor.the_table_has_no_axes_use_see") + "</p>";
+    else if (shape === "rangos") h += t.ejes.length === 1 ? rangesGrid(r, t) : '<p class="ed-note">' + T("editor.this_form_uses_a_single_axis_use") + "</p>";
     else if (shape === "numeros") h += numbersGrid(r, t);
     else h += tableCells(r, t);
     h += "</div>";
-    return h + '<details class="ed-mas"><summary>' + T("editor.see_or_edit_as_json_axes_results") + "</summary>" + field(T("editor.axes_results_and_cells"), r.concat("_cruzada"), "cruzada", { ancho: 1 }) + "</details>";
+    return h + '<details class="ed-more"><summary>' + T("editor.see_or_edit_as_json_axes_results") + "</summary>" + field(T("editor.axes_results_and_cells"), r.concat("_cruzada"), "cruzada", { ancho: 1 }) + "</details>";
   }
 
   function simpleTable(r, t) {
     const byWeights = t.dado === "pesos";
-    let h = '<div class="ed-tarjeta"><h4>' + T("editor.entries") + "</h4>";
+    let h = '<div class="ed-card"><h4>' + T("editor.entries") + "</h4>";
     if (Array.isArray(t.lista)) {
       h += field(T("editor.list_one_per_line_the_first_one"), r.concat("lista"), "lineas", { filas: Math.min(24, Math.max(6, t.lista.length + 1)), ancho: 1 }) +
         btn("lista-a-entradas", T("editor.turn_into_entries_with_range_notes_and"), ' data-ed-r="' + rt(r) + '"');
     } else {
       const isOp = Array.isArray(t.entradas) ? t.entradas : [];
-      h += '<div class="ed-entradas">';
+      h += '<div class="ed-entries">';
       isOp.forEach((e, i) => {
         const re = r.concat("entradas", i);
-        h += '<div class="ed-entrada"><div class="ed-entrada-fila">' +
+        h += '<div class="ed-entry"><div class="ed-entry-row">' +
           (byWeights ? field(T("editor.weight"), re.concat("peso"), "numero") : field(T("editor.range"), re.concat("rango"), "texto", { req: 1 })) +
           field(T("editor.text"), re.concat("texto"), "texto", { req: 1, ancho: 1 }) + barRow(r.concat("entradas"), i, isOp.length) + "</div>" +
-          '<details class="ed-mas"><summary>' + T("editor.more_id_note_roll_again_steps_2") + '</summary><div class="ed-fila">' +
+          '<details class="ed-more"><summary>' + T("editor.more_id_note_roll_again_steps_2") + '</summary><div class="ed-row">' +
           field(T("editor.id"), re.concat("id"), "texto") + field(T("editor.note"), re.concat("nota"), "texto") + field(T("editor.roll_again_if_expression"), re.concat("relanzar_si"), "texto") + "</div>" +
           field(T("editor.extra_data_json"), re.concat("datos"), "json", { filas: 2 }) +
-          '<div class="ed-anidado"><div class="ed-titulo-anidado">' + T("editor.steps_carried_out_if_this_entry_comes") + "</div>" + stepsHtml(re.concat("luego")) + "</div></details></div>";
+          '<div class="ed-nested"><div class="ed-nested-title">' + T("editor.steps_carried_out_if_this_entry_comes") + "</div>" + stepsHtml(re.concat("luego")) + "</div></details></div>";
       });
       h += "</div>" + newButton("entrada", r.concat("entradas"), T("editor.entry"));
     }
-    h += '<details class="ed-mas"><summary>' + T("editor.paste_many_rows") + '</summary><p class="ed-ayuda">' + (byWeights ? T("editor.one_entry_per_line_weight_1") : T("editor.one_per_line_1_6_text_a")) + "</p>" +
-      '<textarea id="ed-pegar" rows="8" spellcheck="false"></textarea>' +
+    h += '<details class="ed-more"><summary>' + T("editor.paste_many_rows") + '</summary><p class="ed-help">' + (byWeights ? T("editor.one_entry_per_line_weight_1") : T("editor.one_per_line_1_6_text_a")) + "</p>" +
+      '<textarea id="ed-paste" rows="8" spellcheck="false"></textarea>' +
       btn("pegar", T("editor.replace_the_entries"), ' data-ed-v="reemplazar" data-ed-r="' + rt(r) + '"') + btn("pegar", T("editor.add_at_the_end"), ' data-ed-v="agregar" data-ed-r="' + rt(r) + '"') + "</details></div>";
     return h;
   }
@@ -479,12 +479,12 @@ window.Narrador = Narrador;
   // ---------- Texts tab ----------
 
   function textsTab() {
-    let h = '<p class="ed-ayuda">' + T("editor.sentences_with_variants_one_is_chosen") + "</p>";
+    let h = '<p class="ed-help">' + T("editor.sentences_with_variants_one_is_chosen") + "</p>";
     const texts = Ed.datos.textos || {};
     for (const k of Object.keys(texts)) {
       const v = texts[k];
       if (!Array.isArray(v)) texts[k] = [v === undefined || v === null ? "" : String(v)];
-      h += '<div class="ed-tarjeta">' + keyHeader(["textos"], k) + field(T("editor.variants_one_per_line"), ["textos", k], "lineas", { filas: Math.max(2, texts[k].length + 1), ancho: 1 }) + "</div>";
+      h += '<div class="ed-card">' + keyHeader(["textos"], k) + field(T("editor.variants_one_per_line"), ["textos", k], "lineas", { filas: Math.max(2, texts[k].length + 1), ancho: 1 }) + "</div>";
     }
     return h + newButton("texto", ["textos"], T("editor.text_2"));
   }
@@ -493,14 +493,14 @@ window.Narrador = Narrador;
 
   function shortcutsTab() {
     const list = (Ed.datos.interprete || {}).atajos || [];
-    let h = '<p class="ed-ayuda">' + T("editor.one_click_buttons_in_a_menu_of") + "</p>";
+    let h = '<p class="ed-help">' + T("editor.one_click_buttons_in_a_menu_of") + "</p>";
     list.forEach((a, i) => {
       const r = ["interprete", "atajos", i];
-      h += '<div class="ed-tarjeta"><div class="ed-clave"><b>' + (i + 1) + ". " + esc((a && a.texto) || T("editor.no_text")) + "</b>" + barRow(["interprete", "atajos"], i, list.length) + "</div>" +
-        '<div class="ed-fila">' + field(T("editor.button_text"), r.concat("texto"), "texto") + field(T("editor.group_subtitle_in_the_menu"), r.concat("grupo"), "texto") + "</div>" +
-        '<div class="ed-fila">' + field(T("editor.interpreter_intent"), r.concat("intencion"), "texto", { dl: "intenciones" }) + field(T("editor.or_a_procedure_directly"), r.concat("procedimiento"), "texto", { dl: "procs" }) + "</div>" +
+      h += '<div class="ed-card"><div class="ed-key"><b>' + (i + 1) + ". " + esc((a && a.texto) || T("editor.no_text")) + "</b>" + barRow(["interprete", "atajos"], i, list.length) + "</div>" +
+        '<div class="ed-row">' + field(T("editor.button_text"), r.concat("texto"), "texto") + field(T("editor.group_subtitle_in_the_menu"), r.concat("grupo"), "texto") + "</div>" +
+        '<div class="ed-row">' + field(T("editor.interpreter_intent"), r.concat("intencion"), "texto", { dl: "intenciones" }) + field(T("editor.or_a_procedure_directly"), r.concat("procedimiento"), "texto", { dl: "procs" }) + "</div>" +
         field(T("editor.description_on_hover"), r.concat("descripcion"), "texto") +
-        '<div class="ed-fila">' + field(T("editor.only_tables_from_the_group"), r.concat("solo_grupo"), "texto") + field(T("editor.pinned_to_the_input_bar"), r.concat("destacado"), "check") + "</div>" +
+        '<div class="ed-row">' + field(T("editor.only_tables_from_the_group"), r.concat("solo_grupo"), "texto") + field(T("editor.pinned_to_the_input_bar"), r.concat("destacado"), "check") + "</div>" +
         field(T("editor.parameters_json"), r.concat("parametros"), "json", { filas: 2 }) + "</div>";
     });
     return h + newButton("atajo", ["interprete", "atajos"], T("editor.shortcut"));
@@ -520,22 +520,22 @@ window.Narrador = Narrador;
 
   function paramHtml(rp, k, p, rObj) {
     const type = paramType(p);
-    let h = '<div class="ed-subtarjeta">' + keyHeader(rObj, k) +
-      '<label class="ed-campo"><span>' + T("editor.taken_from") + '</span><select data-ed-param-tipo="' + rt(rp) + '">' + selectOptions(type === "otro" ? PARAM_TYPES.concat([{ id: "otro", texto: T("editor.other") }]) : PARAM_TYPES, type) + "</select></label>" +
-      '<div class="ed-fila">' + field(T("editor.name_on_the_chip"), rp.concat("texto"), "texto") + field(T("editor.if_there_is_no_value_the_chip"), rp.concat("vacio"), "texto") + field(T("editor.default_value"), rp.concat("defecto"), "texto") + "</div>";
-    if (type === "eje") h += '<div class="ed-fila">' + field(T("editor.axis_table_axis"), rp.concat("eje"), "texto", { dl: "ejes", req: 1 }) + field(T("editor.if_the_text_doesnt_say_ask_before"), rp.concat("preguntar"), "check") + "</div>";
-    else if (type === "mencion") h += '<div class="ed-fila">' + field(T("editor.mark"), rp.concat("mencion"), "texto", { req: 1 }) + field(T("editor.the_name_counts_without_its_mark"), rp.concat("sin_marca"), "check") + field(T("editor.if_missing_the_last_one_mentioned"), rp.concat("ultimo"), "check") + field(T("editor.can_be_corrected_on_the_chip"), rp.concat("editable"), "check") + "</div>";
-    else if (type === "catalogo") h += '<div class="ed-fila">' + field(T("editor.only_tables_from_this_group_starts"), rp.concat("grupo"), "texto") + field(T("editor.choose_the_table_by_topic"), rp.concat("temas"), "check") + field(T("editor.it_has_to_be_chosen_before_rolling"), rp.concat("obligatorio"), "check") + "</div>";
+    let h = '<div class="ed-subcard">' + keyHeader(rObj, k) +
+      '<label class="ed-field"><span>' + T("editor.taken_from") + '</span><select data-ed-param-type="' + rt(rp) + '">' + selectOptions(type === "otro" ? PARAM_TYPES.concat([{ id: "otro", texto: T("editor.other") }]) : PARAM_TYPES, type) + "</select></label>" +
+      '<div class="ed-row">' + field(T("editor.name_on_the_chip"), rp.concat("texto"), "texto") + field(T("editor.if_there_is_no_value_the_chip"), rp.concat("vacio"), "texto") + field(T("editor.default_value"), rp.concat("defecto"), "texto") + "</div>";
+    if (type === "eje") h += '<div class="ed-row">' + field(T("editor.axis_table_axis"), rp.concat("eje"), "texto", { dl: "ejes", req: 1 }) + field(T("editor.if_the_text_doesnt_say_ask_before"), rp.concat("preguntar"), "check") + "</div>";
+    else if (type === "mencion") h += '<div class="ed-row">' + field(T("editor.mark"), rp.concat("mencion"), "texto", { req: 1 }) + field(T("editor.the_name_counts_without_its_mark"), rp.concat("sin_marca"), "check") + field(T("editor.if_missing_the_last_one_mentioned"), rp.concat("ultimo"), "check") + field(T("editor.can_be_corrected_on_the_chip"), rp.concat("editable"), "check") + "</div>";
+    else if (type === "catalogo") h += '<div class="ed-row">' + field(T("editor.only_tables_from_this_group_starts"), rp.concat("grupo"), "texto") + field(T("editor.choose_the_table_by_topic"), rp.concat("temas"), "check") + field(T("editor.it_has_to_be_chosen_before_rolling"), rp.concat("obligatorio"), "check") + "</div>";
     return h + "</div>";
   }
 
   function intentHtml(r, x, i, n) {
-    let h = '<div class="ed-tarjeta"><div class="ed-clave"><b>' + esc(x.texto || x.id || T("editor.no_name")) + "</b>" + barRow(r.slice(0, -1), i, n) + "</div>" +
-      '<div class="ed-fila">' + field(T("editor.id"), r.concat("id"), "texto", { req: 1 }) + field(T("editor.what_it_is_called_on_the_chip"), r.concat("texto"), "texto") + field(T("editor.procedure_it_runs"), r.concat("procedimiento"), "texto", { dl: "procs" }) + field(T("editor.weight_of_each_pattern"), r.concat("peso"), "numero") + "</div>" +
-      '<div class="ed-fila">' + field(T("editor.remembers_the_answer_if_the_question"), r.concat("recordar"), "check") + field(T("editor.the_topics_of_the_tables_count_too"), r.concat("temas"), "check") + field(T("editor.roll_again_is_available"), r.concat("repetible"), "checkInv") + field(T("editor.offered_in_the_open_question_when_the"), r.concat("ofrecer_en_abierta"), "check") + "</div>";
+    let h = '<div class="ed-card"><div class="ed-key"><b>' + esc(x.texto || x.id || T("editor.no_name")) + "</b>" + barRow(r.slice(0, -1), i, n) + "</div>" +
+      '<div class="ed-row">' + field(T("editor.id"), r.concat("id"), "texto", { req: 1 }) + field(T("editor.what_it_is_called_on_the_chip"), r.concat("texto"), "texto") + field(T("editor.procedure_it_runs"), r.concat("procedimiento"), "texto", { dl: "procs" }) + field(T("editor.weight_of_each_pattern"), r.concat("peso"), "numero") + "</div>" +
+      '<div class="ed-row">' + field(T("editor.remembers_the_answer_if_the_question"), r.concat("recordar"), "check") + field(T("editor.the_topics_of_the_tables_count_too"), r.concat("temas"), "check") + field(T("editor.roll_again_is_available"), r.concat("repetible"), "checkInv") + field(T("editor.offered_in_the_open_question_when_the"), r.concat("ofrecer_en_abierta"), "check") + "</div>";
     h += "<h4>" + T("editor.patterns_if_the_sentence_fits_this") + "</h4>";
-    (x.patrones || []).forEach((p, j) => { h += '<div class="ed-regla">' + cellInput(r.concat("patrones", j), "texto", true) + barRow(r.concat("patrones"), j, x.patrones.length) + "</div>"; });
-    h += '<div class="ed-regla ed-asist"><input type="text" placeholder="' + T("editor.words_separated_by_commas_without") + '">' +
+    (x.patrones || []).forEach((p, j) => { h += '<div class="ed-rule">' + cellInput(r.concat("patrones", j), "texto", true) + barRow(r.concat("patrones"), j, x.patrones.length) + "</div>"; });
+    h += '<div class="ed-rule ed-helper"><input type="text" placeholder="' + T("editor.words_separated_by_commas_without") + '">' +
       btn("patron-asist", T("editor.starts_with"), ' data-ed-v="empieza" data-ed-r="' + rt(r.concat("patrones")) + '"') + btn("patron-asist", T("editor.contains"), ' data-ed-v="contiene" data-ed-r="' + rt(r.concat("patrones")) + '"') +
       newButton("patron", r.concat("patrones"), T("editor.pattern_written_by_hand")) + "</div>";
     h += "<h4>" + T("editor.what_it_takes_from_the_sentence") + "</h4>";
@@ -545,21 +545,21 @@ window.Narrador = Narrador;
 
   function interpreterTab() {
     const int = Ed.datos.interprete || {}, ints = int.intenciones || [];
-    let h = '<p class="ed-ayuda">' + T("editor.how_the_adventure_table_understands") + "</p>" +
-      '<div class="ed-tarjeta"><h4>' + T("editor.try_a_sentence_approximate") + '</h4><input type="text" class="ed-probar" data-ed-probar placeholder="' + T("editor.type_a_sentence_as_you_would_in") + '" value="' + esc(Ed.test || "") + '"><div id="ed-probar-res" class="ed-probar-res"></div></div>' +
-      '<div class="ed-fila">' + field(T("editor.default_intent_if_none_matches"), ["interprete", "por_defecto"], "texto", { dl: "intenciones" }) + field(T("editor.axis_with_shortcuts_and_help_next_to"), ["interprete", "fichas"], "texto", { dl: "ejes", ayuda: T("editor.e_g_oraculo_probabilidad") }) + "</div><h3>" + T("editor.intents") + "</h3>";
+    let h = '<p class="ed-help">' + T("editor.how_the_adventure_table_understands") + "</p>" +
+      '<div class="ed-card"><h4>' + T("editor.try_a_sentence_approximate") + '</h4><input type="text" class="ed-try" data-ed-try placeholder="' + T("editor.type_a_sentence_as_you_would_in") + '" value="' + esc(Ed.test || "") + '"><div id="ed-try-res" class="ed-try-res"></div></div>' +
+      '<div class="ed-row">' + field(T("editor.default_intent_if_none_matches"), ["interprete", "por_defecto"], "texto", { dl: "intenciones" }) + field(T("editor.axis_with_shortcuts_and_help_next_to"), ["interprete", "fichas"], "texto", { dl: "ejes", ayuda: T("editor.e_g_oraculo_probabilidad") }) + "</div><h3>" + T("editor.intents") + "</h3>";
     ints.forEach((x, i) => { h += intentHtml(["interprete", "intenciones", i], x || {}, i, ints.length); });
     h += newButton("intencion", ["interprete", "intenciones"], T("editor.intent"));
-    h += "<h3>" + T("editor.writing_down_suggestions") + '</h3><p class="ed-ayuda">' + T("editor.if_the_sentence_fits_the_pattern_the") + "</p>";
+    h += "<h3>" + T("editor.writing_down_suggestions") + '</h3><p class="ed-help">' + T("editor.if_the_sentence_fits_the_pattern_the") + "</p>";
     (int.sugerencias || []).forEach((sg, i) => {
-      h += '<div class="ed-fila ed-res">' + field(T("editor.list_2"), ["interprete", "sugerencias", i, "lista"], "texto", { dl: "listas", req: 1 }) + field(T("editor.pattern"), ["interprete", "sugerencias", i, "patron"], "texto", { req: 1 }) + barRow(["interprete", "sugerencias"], i, int.sugerencias.length) + "</div>";
+      h += '<div class="ed-row ed-res">' + field(T("editor.list_2"), ["interprete", "sugerencias", i, "lista"], "texto", { dl: "listas", req: 1 }) + field(T("editor.pattern"), ["interprete", "sugerencias", i, "patron"], "texto", { req: 1 }) + barRow(["interprete", "sugerencias"], i, int.sugerencias.length) + "</div>";
     });
     return h + newButton("sugerencia", ["interprete", "sugerencias"], T("editor.suggestion"));
   }
 
   // Which intents would score points with a phrase (the engine does something similar, in more detail).
   function test() {
-    const box = $("#ed-probar-res");
+    const box = $("#ed-try-res");
     if (!box) return;
     const txt = U.normalizeText(Ed.test || "");
     if (!txt) { box.textContent = ""; return; }
@@ -572,7 +572,7 @@ window.Narrador = Narrador;
     }
     rows.sort((a, b) => b.pts - a.pts);
     box.innerHTML = rows.length
-      ? rows.map((f, i) => "<div" + (i === 0 ? ' class="gana"' : "") + ">" + T("editor.point_s", { text: esc(f.x.texto || f.x.id), pts: f.pts }) + (i === 0 ? " · <i>" + T("editor.wins") + "</i>" : "") + "<br><small>" + f.ok.map((p) => "<code>" + esc(p) + "</code>").join(" ") + "</small></div>").join("")
+      ? rows.map((f, i) => "<div" + (i === 0 ? ' class="wins"' : "") + ">" + T("editor.point_s", { text: esc(f.x.texto || f.x.id), pts: f.pts }) + (i === 0 ? " · <i>" + T("editor.wins") + "</i>" : "") + "<br><small>" + f.ok.map((p) => "<code>" + esc(p) + "</code>").join(" ") + "</small></div>").join("")
       : T("editor.none_matches_the_default_intent_is", { x: ((Ed.datos.interprete || {}).por_defecto ? " (" + esc(Ed.datos.interprete.por_defecto) + ")" : "") });
   }
 
@@ -583,17 +583,17 @@ window.Narrador = Narrador;
   }
 
   function rewordingsTab() {
-    let h = '<p class="ed-ayuda">' + T("editor.rules_for_rewriting_what_the_player") + "</p>";
+    let h = '<p class="ed-help">' + T("editor.rules_for_rewriting_what_the_player") + "</p>";
     const rf = Ed.datos.reformulaciones || {};
     for (const k of Object.keys(rf)) {
       const r = ["reformulaciones", k], x = rf[k] || {}, rules = x.reglas || [];
-      h += '<div class="ed-tarjeta">' + keyHeader(["reformulaciones"], k) +
-        '<div class="ed-fila">' + field(T("editor.mode"), r.concat("modo"), "select", { valores: [{ id: "todas", texto: T("editor.applies_every_rule") }, { id: "primera", texto: T("editor.applies_only_the_first_one_that") }], req: 1 }) +
+      h += '<div class="ed-card">' + keyHeader(["reformulaciones"], k) +
+        '<div class="ed-row">' + field(T("editor.mode"), r.concat("modo"), "select", { valores: [{ id: "todas", texto: T("editor.applies_every_rule") }, { id: "primera", texto: T("editor.applies_only_the_first_one_that") }], req: 1 }) +
         field(T("editor.the_first_letter_becomes"), r.concat("inicial"), "select", { valores: [{ id: "minuscula", texto: T("editor.lowercase") }], vacio: T("editor.as_it_is") }) + field(T("editor.if_none_matches_there_is_no_result"), r.concat("requerida"), "check") + "</div>" +
         field(T("editor.note"), r.concat("nota"), "texto") + "<h4>" + T("editor.rules") + "</h4>";
       rules.forEach((g, j) => {
         const rg = r.concat("reglas", j), type = "de" in g ? "de" : "palabra";
-        h += '<div class="ed-regla"><select data-ed-regla-tipo="' + rt(rg) + '">' + selectOptions([{ id: "palabra", texto: T("editor.word") }, { id: "de", texto: T("editor.pattern_regex") }], type) + "</select>" +
+        h += '<div class="ed-rule"><select data-ed-rule-type="' + rt(rg) + '">' + selectOptions([{ id: "palabra", texto: T("editor.word") }, { id: "de", texto: T("editor.pattern_regex") }], type) + "</select>" +
           cellInput(rg.concat(type), "texto", true) + "<span>→</span>" + cellInput(rg.concat("a"), "texto", true) + barRow(r.concat("reglas"), j, rules.length) + "</div>";
       });
       h += newButton("regla", r.concat("reglas"), T("editor.rule")) + "</div>";
@@ -606,49 +606,49 @@ window.Narrador = Narrador;
   function helpTab() {
     const ay = Ed.datos.ayuda || {};
     const g = ay.guia || {}, secs = g.secciones || [], tuts = ay.tutoriales || {}, notices = ay.sugerencias || [];
-    let h = '<p class="ed-ayuda">' + T("editor.explanations_for_whoever_uses_this") +
+    let h = '<p class="ed-help">' + T("editor.explanations_for_whoever_uses_this") +
       "</p>";
 
-    h += "<h3>" + T("editor.guide") + "</h3><div class=\"ed-tarjeta\">" + field(T("editor.title_of_the_guide_if_missing_the"), ["ayuda", "guia", "titulo"], "texto") +
+    h += "<h3>" + T("editor.guide") + "</h3><div class=\"ed-card\">" + field(T("editor.title_of_the_guide_if_missing_the"), ["ayuda", "guia", "titulo"], "texto") +
       field(T("editor.introduction"), ["ayuda", "guia", "intro"], "area", { filas: 3, ancho: 1 });
     secs.forEach((s, i) => {
       const r = ["ayuda", "guia", "secciones", i];
-      h += '<div class="ed-subtarjeta"><div class="ed-clave"><b>' + (i + 1) + ". " + esc((s && s.titulo) || T("editor.untitled")) + "</b>" + barRow(["ayuda", "guia", "secciones"], i, secs.length) + "</div>" +
+      h += '<div class="ed-subcard"><div class="ed-key"><b>' + (i + 1) + ". " + esc((s && s.titulo) || T("editor.untitled")) + "</b>" + barRow(["ayuda", "guia", "secciones"], i, secs.length) + "</div>" +
         field(T("editor.title_of_the_section"), r.concat("titulo"), "texto") + field(T("editor.text"), r.concat("texto"), "area", { filas: 4, ancho: 1 }) +
         field(T("editor.example_sentences_one_per_line_each"), r.concat("ejemplos"), "lineas", { filas: 3, ancho: 1 }) +
-        '<div class="ed-fila">' + field(T("editor.tutorial_offered_in_this_section_id"), r.concat("tutorial"), "texto", { dl: "tutoriales" }) +
+        '<div class="ed-row">' + field(T("editor.tutorial_offered_in_this_section_id"), r.concat("tutorial"), "texto", { dl: "tutoriales" }) +
         field(T("editor.id_of_the_section_so_that_a"), r.concat("id"), "texto") + "</div></div>";
     });
     h += newButton("ayuda-seccion", ["ayuda", "guia", "secciones"], T("editor.section")) + "</div>";
 
-    h += "<h3>" + T("editor.tutorials") + "</h3><p class=\"ed-ayuda\">" + T("editor.each_step_shows_a_card_and_if") +
+    h += "<h3>" + T("editor.tutorials") + "</h3><p class=\"ed-help\">" + T("editor.each_step_shows_a_card_and_if") +
       "</p>";
     for (const k of Object.keys(tuts)) {
       const t = tuts[k] || {}, r = ["ayuda", "tutoriales", k], steps = Array.isArray(t.pasos) ? t.pasos : [];
-      h += '<div class="ed-tarjeta">' + keyHeader(["ayuda", "tutoriales"], k, T("editor.delete_the_tutorial", { k })) +
-        '<div class="ed-fila">' + field(T("editor.title"), r.concat("titulo"), "texto") + field(T("editor.offer_it_the_first_time_the_app"), r.concat("ofrecer"), "check") + "</div>" +
+      h += '<div class="ed-card">' + keyHeader(["ayuda", "tutoriales"], k, T("editor.delete_the_tutorial", { k })) +
+        '<div class="ed-row">' + field(T("editor.title"), r.concat("titulo"), "texto") + field(T("editor.offer_it_the_first_time_the_app"), r.concat("ofrecer"), "check") + "</div>" +
         field(T("editor.description_one_line"), r.concat("descripcion"), "texto");
       steps.forEach((p, i) => {
         const rp = r.concat("pasos", i);
-        h += '<div class="ed-subtarjeta"><div class="ed-clave"><b>' + T("editor.step", { x: (i + 1) }) + (p && p.titulo ? ": " + esc(p.titulo) : "") + "</b>" + barRow(r.concat("pasos"), i, steps.length) + "</div>" +
+        h += '<div class="ed-subcard"><div class="ed-key"><b>' + T("editor.step", { x: (i + 1) }) + (p && p.titulo ? ": " + esc(p.titulo) : "") + "</b>" + barRow(r.concat("pasos"), i, steps.length) + "</div>" +
           field(T("editor.title"), rp.concat("titulo"), "texto") + field(T("editor.text"), rp.concat("texto"), "area", { filas: 3, ancho: 1 }) +
-          '<div class="ed-fila">' + field(T("editor.where_what_is_highlighted"), rp.concat("donde"), "texto") + field(T("editor.open_window"), rp.concat("abrir"), "texto") + "</div>" +
+          '<div class="ed-row">' + field(T("editor.where_what_is_highlighted"), rp.concat("donde"), "texto") + field(T("editor.open_window"), rp.concat("abrir"), "texto") + "</div>" +
           field(T("editor.example_sentence_try_button"), rp.concat("ejemplo"), "texto") + "</div>";
       });
       h += newButton("ayuda-paso", r.concat("pasos"), T("editor.step_2")) + "</div>";
     }
     h += newButton("ayuda-tutorial", ["ayuda", "tutoriales"], T("editor.tutorial"));
 
-    h += "<h3>" + T("editor.what_next_tips") + "</h3><p class=\"ed-ayuda\">" + T("editor.they_appear_only_once_unless_you") + "</p>";
+    h += "<h3>" + T("editor.what_next_tips") + "</h3><p class=\"ed-help\">" + T("editor.they_appear_only_once_unless_you") + "</p>";
     notices.forEach((s, i) => {
       const r = ["ayuda", "sugerencias", i];
-      h += '<div class="ed-tarjeta"><div class="ed-clave"><b>' + (i + 1) + ". " + esc((s && (s.id || s.texto)) || T("editor.empty")).slice(0, 60) + "</b>" + barRow(["ayuda", "sugerencias"], i, notices.length) + "</div>" +
-        '<div class="ed-fila">' + field(T("editor.id_to_remember_that_it_was_already"), r.concat("id"), "texto") + field(T("editor.title_of_the_tip"), r.concat("titulo"), "texto") + "</div>" +
-        '<div class="ed-fila">' + field(T("editor.when_this_procedure_is_used"), r.concat("cuando", "procedimiento"), "texto", { dl: "procs" }) + field(T("editor.or_this_intent"), r.concat("cuando", "intencion"), "texto", { dl: "intenciones" }) + field(T("editor.or_this_event_happens"), r.concat("cuando", "evento"), "texto") + "</div>" +
+      h += '<div class="ed-card"><div class="ed-key"><b>' + (i + 1) + ". " + esc((s && (s.id || s.texto)) || T("editor.empty")).slice(0, 60) + "</b>" + barRow(["ayuda", "sugerencias"], i, notices.length) + "</div>" +
+        '<div class="ed-row">' + field(T("editor.id_to_remember_that_it_was_already"), r.concat("id"), "texto") + field(T("editor.title_of_the_tip"), r.concat("titulo"), "texto") + "</div>" +
+        '<div class="ed-row">' + field(T("editor.when_this_procedure_is_used"), r.concat("cuando", "procedimiento"), "texto", { dl: "procs" }) + field(T("editor.or_this_intent"), r.concat("cuando", "intencion"), "texto", { dl: "intenciones" }) + field(T("editor.or_this_event_happens"), r.concat("cuando", "evento"), "texto") + "</div>" +
         field(T("editor.text"), r.concat("texto"), "area", { filas: 3, ancho: 1 }) +
-        '<div class="ed-fila">' + field(T("editor.example_sentence_try_button"), r.concat("ejemplo"), "texto") + field(T("editor.tutorial_offered_id"), r.concat("tutorial"), "texto", { dl: "tutoriales" }) +
+        '<div class="ed-row">' + field(T("editor.example_sentence_try_button"), r.concat("ejemplo"), "texto") + field(T("editor.tutorial_offered_id"), r.concat("tutorial"), "texto", { dl: "tutoriales" }) +
         field(T("editor.section_of_the_guide_offered_id"), r.concat("guia"), "texto") + "</div>" +
-        '<div class="ed-fila">' + field(T("editor.only_if_this_list_is_empty_id"), r.concat("lista_vacia"), "texto", { dl: "listas" }) + field(T("editor.show_only_once"), r.concat("una_vez"), "checkInv") + "</div></div>";
+        '<div class="ed-row">' + field(T("editor.only_if_this_list_is_empty_id"), r.concat("lista_vacia"), "texto", { dl: "listas" }) + field(T("editor.show_only_once"), r.concat("una_vez"), "checkInv") + "</div></div>";
     });
     return h + newButton("ayuda-sugerencia", ["ayuda", "sugerencias"], T("editor.tip"));
   }
@@ -664,9 +664,9 @@ window.Narrador = Narrador;
   }
 
   function advancedTab() {
-    return '<p class="ed-ayuda">' + T("editor.any_part_of_the_pack_as_json") + "</p>" +
-      '<div class="ed-barra"><select data-ed-adv>' + selectOptions(SECTIONS.map(([id, text]) => ({ id, texto: text })), Ed.advanced.seccion) + "</select>" + btn("aplicar-json", T("editor.apply")) + "</div>" +
-      '<textarea id="ed-adv-texto" class="ed-json ed-grande" rows="26" spellcheck="false">' + esc(sectionJson()) + '</textarea><small class="ed-error" id="ed-adv-error" hidden></small>';
+    return '<p class="ed-help">' + T("editor.any_part_of_the_pack_as_json") + "</p>" +
+      '<div class="ed-bar"><select data-ed-adv>' + selectOptions(SECTIONS.map(([id, text]) => ({ id, texto: text })), Ed.advanced.seccion) + "</select>" + btn("aplicar-json", T("editor.apply")) + "</div>" +
+      '<textarea id="ed-adv-text" class="ed-json ed-large" rows="26" spellcheck="false">' + esc(sectionJson()) + '</textarea><small class="ed-error" id="ed-adv-error" hidden></small>';
   }
 
   // ---------- Structure of the window ----------
@@ -701,26 +701,26 @@ window.Narrador = Narrador;
   function header() {
     const reg = P.available.get(Ed.datos.id);
     const origin = reg && reg.edited ? T("editor.your_version_of_a_pack_from_the") : reg && reg.origen === "app" ? T("editor.pack_from_the_app") : T("editor.your_own_pack");
-    return '<div class="ed-cab"><div><h2>' + esc(Ed.datos.nombre || Ed.datos.id) + ' <small>(' + esc(Ed.datos.id) + " · " + origin + ')</small></h2><span id="ed-estado" class="ed-estado"></span></div><div class="ed-acciones">' +
-      btn("guardar", T("editor.save"), ' class="primario"') + btn("descargar", T("editor.download_js"), "", T("editor.downloads_the_pack_as_it_is_now")) +
+    return '<div class="ed-head"><div><h2>' + esc(Ed.datos.nombre || Ed.datos.id) + ' <small>(' + esc(Ed.datos.id) + " · " + origin + ')</small></h2><span id="ed-status" class="ed-status"></span></div><div class="ed-actions">' +
+      btn("guardar", T("editor.save"), ' class="primary"') + btn("descargar", T("editor.download_js"), "", T("editor.downloads_the_pack_as_it_is_now")) +
       (reg && reg.edited ? btn("restaurar", T("editor.restore_original")) : "") + btn("cerrar", T("editor.close")) + "</div></div>";
   }
 
   function render(above) {
-    const old = $("#ed-cuerpo");
+    const old = $("#ed-body");
     const pos = old && !above ? old.scrollTop : 0;
-    $("#ed-raiz").innerHTML = header() +
-      '<nav class="ed-pestanas">' + TABS.map(([id, t]) => '<button type="button" data-ed-op="pestana" data-ed-v="' + id + '"' + (Ed.tab === id ? ' class="activa"' : "") + ">" + esc(t) + "</button>").join("") + "</nav>" +
-      '<div id="ed-cuerpo" class="ed-cuerpo">' + tabBody() + '</div><div id="ed-avisos" class="ed-avisos"></div><div id="ed-listas">' + datalists() + "</div>";
-    $("#ed-cuerpo").scrollTop = pos;
+    $("#ed-root").innerHTML = header() +
+      '<nav class="ed-tabs">' + TABS.map(([id, t]) => '<button type="button" data-ed-op="pestana" data-ed-v="' + id + '"' + (Ed.tab === id ? ' class="active"' : "") + ">" + esc(t) + "</button>").join("") + "</nav>" +
+      '<div id="ed-body" class="ed-body">' + tabBody() + '</div><div id="ed-notices" class="ed-notices"></div><div id="ed-lists">' + datalists() + "</div>";
+    $("#ed-body").scrollTop = pos;
     updateState();
     test();
     review();
   }
 
   function updateState() {
-    const e = $("#ed-estado");
-    if (e) { e.textContent = Ed.dirty ? T("editor.unsaved_changes") : T("editor.saved"); e.className = "ed-estado" + (Ed.dirty ? " sucio" : ""); }
+    const e = $("#ed-status");
+    if (e) { e.textContent = Ed.dirty ? T("editor.unsaved_changes") : T("editor.saved"); e.className = "ed-status" + (Ed.dirty ? " dirty" : ""); }
   }
 
   // ---------- Review (warnings) ----------
@@ -739,7 +739,7 @@ window.Narrador = Narrador;
 
   function review() {
     clearTimeout(Ed.timer);
-    const box = $("#ed-avisos");
+    const box = $("#ed-notices");
     if (!box) return;
     try {
       Ed.comb = currentCombined();
@@ -747,12 +747,12 @@ window.Narrador = Narrador;
       box.innerHTML = av.length
         ? T("editor.warning_s_from_the_active_packs_with", { nAv: av.length }) + "<ul>" + av.slice(0, 25).map((a) => "<li>" + esc(a) + "</li>").join("") + (av.length > 25 ? "<li>" + T("editor.and_more", { x: (av.length - 25) }) + "</li>" : "") + "</ul>"
         : T("editor.no_warnings_complete_tables_and");
-      box.className = "ed-avisos" + (av.length ? " con-avisos" : "");
-      const l = $("#ed-listas");
+      box.className = "ed-notices" + (av.length ? " with-notices" : "");
+      const l = $("#ed-lists");
       if (l) l.innerHTML = datalists();
     } catch (e) {
       box.textContent = T("editor.could_not_check_the_pack", { message: e.message });
-      box.className = "ed-avisos con-avisos";
+      box.className = "ed-notices with-notices";
     }
   }
 
@@ -770,7 +770,7 @@ window.Narrador = Narrador;
   function markError(el, message) {
     const e = el.parentElement && el.parentElement.querySelector(".ed-error");
     if (e) { e.hidden = !message; e.textContent = message || ""; }
-    el.classList.toggle("ed-mal", Boolean(message));
+    el.classList.toggle("ed-bad", Boolean(message));
   }
 
   function applyField(el) {
@@ -858,7 +858,7 @@ window.Narrador = Narrador;
   }
 
   function changeParamType(el) {
-    const rp = JSON.parse(el.dataset.edParamTipo), old = read(rp) || {}, fresh = {};
+    const rp = JSON.parse(el.dataset.edParamType), old = read(rp) || {}, fresh = {};
     for (const k of ["texto", "vacio", "defecto"]) if (old[k] !== undefined) fresh[k] = old[k];
     if (el.value === "eje") fresh.eje = ""; else if (el.value === "resto") fresh.resto = true; else if (el.value === "mencion") fresh.mencion = "@"; else fresh.catalogo = true;
     setValue(rp, fresh);
@@ -868,7 +868,7 @@ window.Narrador = Narrador;
 
   // A rule is «palabra» or «de» (pattern): the key is changed without losing the order.
   function changeRuleType(el) {
-    const rg = JSON.parse(el.dataset.edReglaTipo), g = read(rg), old = "de" in g ? "de" : "palabra", fresh = el.value;
+    const rg = JSON.parse(el.dataset.edRuleType), g = read(rg), old = "de" in g ? "de" : "palabra", fresh = el.value;
     if (old === fresh) return;
     const n = {};
     for (const [k, v] of Object.entries(g)) n[k === old ? fresh : k] = v;
@@ -878,7 +878,7 @@ window.Narrador = Narrador;
   }
 
   function changeStepType(el) {
-    const rp = JSON.parse(el.dataset.edPasoTipo);
+    const rp = JSON.parse(el.dataset.edStepType);
     const old = read(rp) || {};
     const fresh = U.clone(NEW_STEP[el.value]);
     if (old.guardar && STEPS[el.value].campos.some((c) => c[0] === "guardar")) fresh.guardar = old.guardar;
@@ -972,7 +972,7 @@ window.Narrador = Narrador;
           P.restore(Ed.datos.id);
           Ed.dirty = false;
           if (Ed.ctx.onSave) Ed.ctx.onSave(Ed.datos.id);
-          $("#editor-paquete").close();
+          $("#pack-editor").close();
         }
         break;
       case "pestana":
@@ -996,14 +996,14 @@ window.Narrador = Narrador;
         break;
       }
       case "paso": {
-        const k = b.parentElement.querySelector("[data-ed-nuevo-paso]").value;
+        const k = b.parentElement.querySelector("[data-ed-new-step]").value;
         container(r, true).push(U.clone(NEW_STEP[k]));
         markDirty();
         render();
         break;
       }
       case "devolver-varios": case "devolver-uno": {
-        const rp = b.closest(".ed-paso-cuerpo").querySelector("[data-ed-r]");
+        const rp = b.closest(".ed-step-body").querySelector("[data-ed-r]");
         const route = JSON.parse(rp.dataset.edR);
         setValue(route, d.edOp === "devolver-varios" ? { texto: "" } : "");
         markDirty();
@@ -1019,7 +1019,7 @@ window.Narrador = Narrador;
         break;
       }
       case "pegar": {
-        const t = read(r), area = $("#ed-pegar");
+        const t = read(r), area = $("#ed-paste");
         const byWeights = t.dado === "pesos";
         const earlierOnes = Array.isArray(t.entradas) ? t.entradas : [];
         const base = d.edV === "agregar" ? earlierOnes : [];
@@ -1052,7 +1052,7 @@ window.Narrador = Narrador;
   }
 
   function applyAdvanced() {
-    const area = $("#ed-adv-texto"), err = $("#ed-adv-error");
+    const area = $("#ed-adv-text"), err = $("#ed-adv-error");
     let v;
     const txt = area.value.trim();
     try { v = txt === "" ? undefined : JSON.parse(txt); }
@@ -1072,12 +1072,12 @@ window.Narrador = Narrador;
   function onChange(ev) {
     const el = ev.target;
     if (el.dataset.edRen) { if (ev.type === "change") rename(el); return; }
-    if (el.dataset.edPasoTipo) { if (ev.type === "change") changeStepType(el); return; }
+    if (el.dataset.edStepType) { if (ev.type === "change") changeStepType(el); return; }
     if (el.dataset.edSel) { if (ev.type === "change") { Ed.sel[el.dataset.edSel] = el.value; Ed.sel.celda = null; render(true); } return; }
-    if (el.dataset.edCelda !== undefined) { if (ev.type === "change") { Ed.sel.celda[Number(el.dataset.edCelda)] = el.value; render(); } return; }
-    if (el.dataset.edProbar !== undefined) { Ed.test = el.value; test(); return; }
-    if (el.dataset.edParamTipo) { if (ev.type === "change") changeParamType(el); return; }
-    if (el.dataset.edReglaTipo) { if (ev.type === "change") changeRuleType(el); return; }
+    if (el.dataset.edCell !== undefined) { if (ev.type === "change") { Ed.sel.celda[Number(el.dataset.edCell)] = el.value; render(); } return; }
+    if (el.dataset.edTry !== undefined) { Ed.test = el.value; test(); return; }
+    if (el.dataset.edParamType) { if (ev.type === "change") changeParamType(el); return; }
+    if (el.dataset.edRuleType) { if (ev.type === "change") changeRuleType(el); return; }
     if (el.dataset.edRenv) { if (ev.type === "change") renameValue(el); return; }
     if (el.dataset.edAdv !== undefined) { if (ev.type === "change") { Ed.advanced.seccion = el.value; render(true); } return; }
     if (!el.dataset.edT) return;
@@ -1102,7 +1102,7 @@ window.Narrador = Narrador;
   function tryClose() {
     if (Ed.dirty && !confirm(T("editor.there_are_unsaved_changes_close_anyway"))) return;
     Ed.dirty = false;
-    $("#editor-paquete").close();
+    $("#pack-editor").close();
   }
 
   function open(id, ctx) {
@@ -1117,12 +1117,12 @@ window.Narrador = Narrador;
     Ed.dirty = false;
     Ed.comb = null;
     render(true);
-    const dlg = $("#editor-paquete");
+    const dlg = $("#pack-editor");
     if (!dlg.open) dlg.showModal();
   }
 
   function start() {
-    const dlg = $("#editor-paquete");
+    const dlg = $("#pack-editor");
     if (!dlg) return;
     dlg.addEventListener("click", onClick);
     dlg.addEventListener("input", onChange);

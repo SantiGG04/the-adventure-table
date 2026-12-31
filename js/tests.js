@@ -1082,8 +1082,8 @@
     seccion("Bienvenida del diario vacío");
     igual(N.Game.createNew("Prueba", ["basico"]).datos.diario, [], "una partida nueva arranca con el diario vacío");
     const b = N.help.welcome, h = N.help.welcomeHtml(true), sin = N.help.welcomeHtml(false);
-    igual([h.includes(b.texto), h.includes(b.invites), (h.match(/data-bienvenida="\d"/g) || []).length], [true, true, 3], "muestra la presentación y las tres preguntas");
-    igual([sin.includes(b.texto), sin.includes("data-bienvenida")], [true, false], "sin paquetes activos, la presentación sola (no habría con qué responder)");
+    igual([h.includes(b.texto), h.includes(b.invites), (h.match(/data-welcome="\d"/g) || []).length], [true, true, 3], "muestra la presentación y las tres preguntas");
+    igual([sin.includes(b.texto), sin.includes("data-welcome")], [true, false], "sin paquetes activos, la presentación sola (no habría con qué responder)");
     const ids = N.packs.defaultOrder(), c = N.packs.combine(ids), p = partidaDePrueba(ids);
     const salidas = [];
     for (const t of b.preguntas) {
@@ -1099,9 +1099,9 @@
 
     // Los avisos no tapan las preguntas: con una pregunta de mentira que ocupa toda la página (acá no se cargan los estilos), y después sin ella.
     const antes = N.app, prefs = {}, tapa = document.createElement("div");
-    const avisos = () => Array.from(document.querySelectorAll("#capa-ayuda .ayuda-aviso .ayuda-titulo")).map((x) => x.textContent);
-    const limpiar = () => { const capa = document.getElementById("capa-ayuda"); if (capa) capa.remove(); };
-    tapa.innerHTML = '<button type="button" data-bienvenida="0" style="position:fixed;top:-100000px;left:0;width:100vw;height:200000px;opacity:0"></button>';
+    const avisos = () => Array.from(document.querySelectorAll("#help-layer .help-notice .help-title")).map((x) => x.textContent);
+    const limpiar = () => { const capa = document.getElementById("help-layer"); if (capa) capa.remove(); };
+    tapa.innerHTML = '<button type="button" data-welcome="0" style="position:fixed;top:-100000px;left:0;width:100vw;height:200000px;opacity:0"></button>';
     N.app = { prefs, content: c, partida: p, savePreferences() {} };
     const medida = window.matchMedia;
     let celular = false;
@@ -1125,7 +1125,7 @@
       celular = true;
       N.help.event("partida-nueva");
       igual(avisos(), ["Partida nueva"], "en celular hay un aviso a la vez: el nuevo reemplaza al anterior");
-      document.querySelector("#capa-ayuda .ayuda-aviso").remove();
+      document.querySelector("#help-layer .help-notice").remove();
       N.help.event("jugada", {});
       igual(avisos(), ["Tutorial disponible"], "y el que recién había salido vuelve en la tirada siguiente");
     } finally { window.matchMedia = medida; tapa.remove(); limpiar(); if (antes === undefined) delete N.app; else N.app = antes; }
@@ -1627,7 +1627,7 @@
         if (!!pl.muralla !== par.muralla) mal("muralla");
         if (pl.muralla) murallas++;
         const svg = AS.svg(pl, { colores: cfgA.colores, titulo: "Prueba" });
-        if ((svg.match(/data-as-espacio="/g) || []).length !== cap) mal("el dibujo no tiene los " + cap + " espacios");
+        if ((svg.match(/data-st-space="/g) || []).length !== cap) mal("el dibujo no tiene los " + cap + " espacios");
         if (svg.replace(/as\d+c/g, "") !== AS.svg(pl, { colores: cfgA.colores, titulo: "Prueba" }).replace(/as\d+c/g, "")) mal("el dibujo cambia al redibujarlo");
       }
       igual(problemas.slice(0, 5), [], "100 planos (5 tamaños × 5 terrenos × 4): tantos espacios como puntos de interés, edificios sin encimarse y dando a una calle (o, en las manzanas, pegados a otro; los espacios siempre a una calle), agua y muelles solo en la costa, cultivos enteros, muralla en ciudades, y el dibujo siempre igual");
@@ -1695,7 +1695,7 @@
       igual(pm.espacios, { 2: "z" }, "uno sin espacio que elige uno ocupado: el otro lo pierde (después se le da otro libre)");
       // Dibujo: los ocupados se ven distintos, con su número, y se puede resaltar uno.
       const sv0 = AS.svg(pe, { colores: cfgA.colores, titulo: "P" }), sv1 = AS.svg(pe, { colores: cfgA.colores, titulo: "P", espacios: { 1: "Posada del Cuervo", 3: "Banco" }, highlight: 3 });
-      igual([(sv0.match(/as-ocupado/g) || []).length, (sv1.match(/as-ocupado/g) || []).length, sv1.includes("Espacio 1: Posada del Cuervo"), sv1.includes("Espacio 2: libre"), (sv1.match(/data-as-espacio="/g) || []).length, sv1.includes(AS.COLORS.resalte), sv0.includes(AS.COLORS.resalte)], [0, 2, true, true, 4, true, false], "el plano muestra ocupados (con su nombre) y libres, y el aro del resaltado");
+      igual([(sv0.match(/st-taken/g) || []).length, (sv1.match(/st-taken/g) || []).length, sv1.includes("Espacio 1: Posada del Cuervo"), sv1.includes("Espacio 2: libre"), (sv1.match(/data-st-space="/g) || []).length, sv1.includes(AS.COLORS.resalte), sv0.includes(AS.COLORS.resalte)], [0, 2, true, true, 4, true, false], "el plano muestra ocupados (con su nombre) y libres, y el aro del resaltado");
       // 2026-12-12: fichas del jugador también en el plano del asentamiento (caen en la plaza; el plano no tiene «cursor»).
       const pf = { lado: 10, plaza: [4, 6] }, MZ = N.dungeon;
       const f1 = MZ.addSheet(pf, "azul", 3, { x: pf.plaza[0], y: pf.plaza[1] }), f2 = MZ.addSheet(pf, "azul", 1, { x: 4, y: 6 });
@@ -4419,6 +4419,10 @@
     if (!["basico", "exploracion", "pnj", "palabras", "aventuras"].every((id) => N.packs.available.has(id))) { saltar("Stored format: packs are missing"); return; }
     seccion("Stored format: games and packs written before");
     const F = N.fixtures;
+
+    // Los tutoriales de un paquete pueden resaltar algo con un selector: los nombres que la página tenía antes siguen andando.
+    igual([N.currentSelector('#form-mapa-generar .mapa-btn, [data-mapa-cfg="orientacion"]'), N.currentSelector('.map-btn > [data-propia="mapa-btn"], .propia')],
+      ['#map-generate-form .map-btn, [data-map-cfg="orientacion"]', '.map-btn > [data-propia="mapa-btn"], .propia'], "a tutorial with the old names of the page finds the same thing; new and unknown names stay as they are");
 
     // El paquete se carga como lo hace la app: un <script> que llama a Narrador.paquete.
     const guion = document.createElement("script");
