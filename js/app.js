@@ -92,7 +92,7 @@ window.Narrador = Narrador;
     if (igual || error) return error;
     App.prefs = r.prefs;
     if (casilla) campo.defaultChecked = r.valor; else campo.value = campo.defaultValue = r.valor;
-    if (campo.name === "iaActiva" && !campo.checked) consultaIA.descartar();
+    if (campo.name === "iaActiva" && !campo.checked) consultaIA.discard();
     avisarPreferencia(fila, guardarPreferencias());
     repintarDiarioQuieto();   // las pistas abiertas se arman con los pesos nuevos, y el botón de la IA aparece o se va
     return "";
@@ -159,7 +159,7 @@ window.Narrador = Narrador;
   function usarPartida(p) {
     copiaAlAbrir(p);
     App.partida = p;
-    consultaIA.descartar();
+    consultaIA.discard();
     p.alCambiar = () => { try { sincronizarPlanos(); } catch (e) { console.error(e); } pintarPanel(); refrescarLateral(); refrescarEnvioIA(); };
     p.alGuardar = () => avisoGuardado();
     avisoGuardado();
@@ -281,7 +281,7 @@ window.Narrador = Narrador;
         (rels.respaldo ? T("app.se_guardo_una_copia_de_la")
           : T("app.no_se_pudo_guardar_una_copia_2"))), 50);
     }
-    App.motor = new N.Motor(App.contenido, App.partida, { preguntar: preguntarAlJugador, contexto: pedirContexto, ubicar: ubicarDesdeMotor });
+    App.motor = new N.Motor(App.contenido, App.partida, { preguntar: preguntarAlJugador, context: pedirContexto, ubicar: ubicarDesdeMotor });
     App.interp = null;
     // Una pregunta en curso era del motor anterior: se descarta (su promesa queda sin resolver, así no anota nada en la partida nueva).
     App.pregunta = null;
@@ -527,7 +527,7 @@ window.Narrador = Narrador;
   // lista, un desplegable al lado del nombre; con varios, una línea debajo («%Ana: Aliado · %Beto: Neutral»).
   function relacionPanel(lista, it, ck, cd) {
     const con = cd.panel_con;
-    const otros = App.partida.activos(con).filter((x) => !(con === lista && x.id === it.id));
+    const otros = App.partida.activeItems(con).filter((x) => !(con === lista && x.id === it.id));
     if (!otros.length) return { sel: "", linea: "" };
     const valor = (it.campos || {})[ck];
     if (otros.length === 1) {
@@ -553,7 +553,7 @@ window.Narrador = Narrador;
   // En la lista: `mostrar: { campo: {campo, valores} | [ …todas tienen que cumplirse ] }` e `inferir: { campo: [{campo, valor}] }`
   // (si el campo está vacío, se deduce de otro que ya tiene dato: así los elementos viejos, sin tipo, se ven bien).
   function valorEfectivo(lista, campos, k) {
-    return N.paquetes.valorCampo(App.contenido.estado.listas[lista], campos, k);
+    return N.paquetes.fieldValue(App.contenido.estado.listas[lista], campos, k);
   }
 
   // El elemento con sus campos como los muestra la ficha: lo que falta toma lo que se deduce (`inferir`) o el `defecto`
@@ -908,9 +908,9 @@ window.Narrador = Narrador;
 
   // ---- Interpretar con IA (opcional; ver js/consulta.js) ----
   // Solo si está js/interpretacion.js y el jugador la prendió en Opciones.
-  const opcionesIA = () => Object.assign({}, N.consulta.DEFAULTS, App.prefs.ia);
-  const iaPrendida = () => N.consulta.hay() && !!opcionesIA().activa;
-  const consultaIA = N.consulta.crear((id) => {
+  const opcionesIA = () => Object.assign({}, N.query.DEFAULTS, App.prefs.ia);
+  const iaPrendida = () => N.query.hasAny() && !!opcionesIA().activa;
+  const consultaIA = N.query.create((id) => {
     // Se cambia solo esta parte del cuadro: lo que el jugador esté escribiendo al lado no se toca.
     const nodo = document.querySelector('.form-nota-diario [data-ia-de="' + CSS.escape(id) + '"]');
     if (!nodo) return;
@@ -930,7 +930,7 @@ window.Narrador = Narrador;
     const boton = (op, texto, titulo) => '<button type="button" data-ia="' + op + '" data-id="' + esc(id) + '" title="' + esc(titulo) + '">' + texto + "</button>";
     const pedir = boton("pedir", T("app.interpretar_con_ia"), T("app.pedirle_una_idea_a_la_ia"));
     let h = "";
-    if (s.esperando) h = '<p class="ia-espera">' + T("app.esperando_a_la_ia") + " " + boton("cancelar", T("app.cancelar_el_pedido"), T("app.dejar_de_esperar_la_respuesta")) + "</p>";
+    if (s.waiting) h = '<p class="ia-espera">' + T("app.esperando_a_la_ia") + " " + boton("cancelar", T("app.cancelar_el_pedido"), T("app.dejar_de_esperar_la_respuesta")) + "</p>";
     else {
       if (s.error) h += '<p class="ia-error" role="alert">' + esc(s.error) + "</p>";
       if (s.propuesta) {
@@ -938,11 +938,11 @@ window.Narrador = Narrador;
           boton("usar", T("app.usar"), T("app.guardarla_como_tu_interpretacion")) + boton("pedir", T("app.otra"), T("app.pedir_otra_propuesta")) + boton("descartar", T("app.descartar"), T("app.sacarla_sin_guardar_nada")) + "</div>";
       } else h += pedir;
     }
-    return '<div class="ia' + (s.esperando || s.error || s.propuesta ? " ia-ancha" : "") + '" data-ia-de="' + esc(id) + '" aria-live="polite">' + h + "</div>";
+    return '<div class="ia' + (s.waiting || s.error || s.propuesta ? " ia-ancha" : "") + '" data-ia-de="' + esc(id) + '" aria-live="polite">' + h + "</div>";
   }
 
   // Lo que se le manda a la IA para esa entrada: lo mismo para el pedido y para «Ver qué se manda».
-  const datosIA = (e) => N.consulta.data(App.partida, App.contenido, e, App.prefs.pistas);
+  const datosIA = (e) => N.query.data(App.partida, App.contenido, e, App.prefs.pistas);
 
   // «Ver qué se manda», plegado: se arma recién al abrirlo y se actualiza con cada cambio de la partida.
   function pintarEnvioIA(id) {
@@ -970,17 +970,17 @@ window.Narrador = Narrador;
   }, true);
 
   function accionIA(op, id) {
-    if (op === "cancelar") consultaIA.cancelar();
-    else if (op === "descartar") consultaIA.descartar();
+    if (op === "cancelar") consultaIA.cancel();
+    else if (op === "descartar") consultaIA.discard();
     else if (op === "pedir") {
       const e = App.partida.entradaDiario(id);
       if (!e) return;
       refrescarEnvioIA();
-      consultaIA.pedir(id, datosIA(e), opcionesIA());
+      consultaIA.ask(id, datosIA(e), opcionesIA());
     } else if (op === "usar") {
       const campo = document.querySelector('.form-nota-diario[data-entrada="' + CSS.escape(id) + '"] textarea');
       if (campo && campo.value.trim() && !confirm(T("app.reemplazar_lo_que_esta_escrito_en"))) return;
-      App.partida.guardarSignificado(id, consultaIA.tomar(id));
+      App.partida.guardarSignificado(id, consultaIA.takeToken(id));
       abrirEditorNota(null);
     }
   }
@@ -1013,14 +1013,14 @@ window.Narrador = Narrador;
     const agregando = ed === "agregar" ? pintarFormNota(e, "agregar") : "";
     if (e.tipo === "escena") {
       // El nombre abre la nota de la escena en Contexto (premisa y notas «>»).
-      const nota = App.partida.notaDeEscena(e.escena);
+      const nota = App.partida.sceneNote(e.escena);
       return '<div class="d-escena">' + borrar + acc + (nota ? '<button type="button" class="enlace" data-ctx-abrir="' + esc(nota.id) + '" title="' + T("app.abrir_la_nota_de_la_escena") + '"><strong>' + esc(e.texto) + "</strong></button>" : "<strong>" + esc(e.texto) + "</strong>") +
         (e.expectativa ? '<div class="expectativa">' + esc(e.expectativa) + "</div>" : "") + agregando + "</div>";
     }
     if (e.tipo === "sistema") return '<div class="d-sistema">' + borrar + esc(e.texto) + "</div>";
     if (e.tipo === "contexto") {
       // Si lo escrito quedó en un cuadro de la nota y después se corrigió allá, se ve el texto corregido.
-      const nota = App.partida.notasContexto().find((n) => n.id === e.notaId);
+      const nota = App.partida.contextNotes().find((n) => n.id === e.notaId);
       const cuadro = nota && (nota.anotaciones || []).find((a) => a.diario === e.id);
       return '<div class="d-contexto">' + borrar + '<div class="rotulo-ctx">' + T("app.contexto") + (e.titulo ? " · " + esc(e.titulo) : "") + "</div>" +
         '<div class="texto-nota">' + resaltarMenciones(cuadro ? cuadro.texto : e.texto) + "</div></div>";
@@ -1114,7 +1114,7 @@ window.Narrador = Narrador;
         for (const [i, o] of (e.retenida.ofertas || []).entries()) {
           const params = Object.assign({}, o.parametros || {}, (elegidos || {})[i] || {});
           if (Object.values(params).includes(NO_TIRAR)) continue;
-          const proc = N.interprete.procedimiento(intencionDe(o.intencion, o.paquete), params);
+          const proc = N.interpreter.procedure(intencionDe(o.intencion, o.paquete), params);
           if (!proc) continue;
           const r = await App.motor.ejecutar(proc, Object.assign({ texto: "" }, params));
           lineas.push(...r.lineas);
@@ -1217,7 +1217,7 @@ window.Narrador = Narrador;
 
   // Arma las pistas con los pesos que el jugador ajustó (preferencia de este navegador).
   function armarPistas(e) {
-    return N.pistas.armar(App.partida, App.contenido, e, App.prefs.pistas);
+    return N.pistas.build(App.partida, App.contenido, e, App.prefs.pistas);
   }
 
   function pintarCuerpoPistas(d) {
@@ -1225,18 +1225,18 @@ window.Narrador = Narrador;
     let h = "";
 
     // Lo más relevante, de más a menos
-    if (d.relevantes.length) {
+    if (d.relevant.length) {
       h += pistasSeccion(T("app.lo_mas_relevante"), '<p class="suave"><small>' + T("app.ordenado_por_un_puntaje_involucrados") + "</small></p>" +
-        '<ol class="pistas-relevantes">' + d.relevantes.map((x) => {
+        '<ol class="pistas-relevantes">' + d.relevant.map((x) => {
           const nombre = x.tipo === "nota"
             ? '<button type="button" class="enlace" data-ctx-abrir="' + esc(x.id) + '">' + esc(x.nombre) + "</button>"
             : enlaceElemento(x.lista, x.id, x.nombre);
-          return "<li>" + nombre + ' <small class="suave">' + esc(x.listaTexto) + (x.cerrado ? " · " + T("app.tachado_3") : "") + '</small> <span class="pistas-puntaje" title="' + T("app.puntaje_de_relevancia") + '">' + x.puntaje + "</span>" +
+          return "<li>" + nombre + ' <small class="suave">' + esc(x.textList) + (x.cerrado ? " · " + T("app.tachado_3") : "") + '</small> <span class="pistas-puntaje" title="' + T("app.puntaje_de_relevancia") + '">' + x.puntaje + "</span>" +
             '<div class="pistas-motivos">' + esc(x.motivos.join(" · ")) + "</div>" +
             (x.campos && x.campos.length ? '<div class="pistas-campos">' + esc(x.campos.join(" · ")) + "</div>" : "") +
-            (x.fragmento ? '<div class="pistas-frag">' + esc(x.fragmento).replace(/«([^»]*)»/g, "<mark>$1</mark>") + "</div>" : "") + "</li>";
+            (x.excerpt ? '<div class="pistas-frag">' + esc(x.excerpt).replace(/«([^»]*)»/g, "<mark>$1</mark>") + "</div>" : "") + "</li>";
         }).join("") + "</ol>" +
-        (d.relevantesTotal > d.relevantes.length ? '<p class="suave"><small>' + T("app.y_mas_con_menos_puntaje_estan", { x: (d.relevantesTotal - d.relevantes.length) }) + "</small></p>" : ""), true, "pistas-top");
+        (d.relevantesTotal > d.relevant.length ? '<p class="suave"><small>' + T("app.y_mas_con_menos_puntaje_estan", { x: (d.relevantesTotal - d.relevant.length) }) + "</small></p>" : ""), true, "pistas-top");
     }
 
     // Ganchos: lo más relevante cruzado con las palabras de la tirada (plantillas del paquete)
@@ -1253,13 +1253,13 @@ window.Narrador = Narrador;
     if (d.involucrados.length) {
       resto += pistasSeccion(T("app.involucrados", { nInvolucrados: d.involucrados.length }), d.involucrados.map((f) => {
         const cs = Object.values(f.campos).map((c) => esc(c.texto) + ": <b>" + esc(c.valor) + "</b>");
-        let x = '<div class="pistas-ficha"><div>' + enlaceElemento(f.lista, f.id, f.nombre) + ' <small class="suave">' + esc(f.listaTexto) + (f.cerrado ? " · " + T("app.tachado_3") : "") + "</small></div>";
+        let x = '<div class="pistas-ficha"><div>' + enlaceElemento(f.lista, f.id, f.nombre) + ' <small class="suave">' + esc(f.textList) + (f.cerrado ? " · " + T("app.tachado_3") : "") + "</small></div>";
         if (cs.length) x += '<div class="pistas-campos">' + cs.join(" · ") + "</div>";
         if (f.notas) x += '<div class="pistas-texto">' + esc(f.notas).replace(/\n/g, "<br>") + "</div>";
         if (f.registro.length) x += '<div class="pistas-texto"><small class="suave">' + T("app.registro") + (f.registroTotal > f.registro.length ? " " + T("app.ultimas_de", { nRegistro: f.registro.length, registroTotal: f.registroTotal }) : "") + "</small>" + L(f.registro.map(esc)) + "</div>";
         if (f.conexiones.length) {
           x += '<div class="pistas-texto"><small class="suave">' + T("app.conexiones") + "</small>" + L(f.conexiones.map((c) =>
-            enlaceElemento(c.lista, c.id, c.nombre) + ' <small class="suave">' + esc(c.listaTexto) + (c.cerrado ? " · " + T("app.tachado_3") : "") + "</small>" +
+            enlaceElemento(c.lista, c.id, c.nombre) + ' <small class="suave">' + esc(c.textList) + (c.cerrado ? " · " + T("app.tachado_3") : "") + "</small>" +
             (c.tipo ? " · " + esc(c.tipo) : "") + ' <span class="cx-puntos" title="' + T("app.intensidad_de_5", { fuerza: c.fuerza }) + '">' + puntos(c.fuerza) + "</span>" + (c.nota ? " · " + esc(c.nota) : ""))) + "</div>";
         }
         return x + "</div>";
@@ -1267,22 +1267,22 @@ window.Narrador = Narrador;
     } else {
       resto += pistasSeccion(T("app.involucrados_2"), '<p class="vacio">' + T("app.esta_tirada_no_nombra_a_nadie") + "</p>", false);
     }
-    const nm = d.escena.mensajes.length;
-    let esc2 = nm ? '<ol class="pistas-escena">' + d.escena.mensajes.map((m) => '<li class="m-' + esc(m.tipo) + '">' + (m.tipo === "nota" ? "<small class=\"suave\">" + T("app.nota") + "</small> " : "") +
+    const nm = d.escena.messages.length;
+    let esc2 = nm ? '<ol class="pistas-escena">' + d.escena.messages.map((m) => '<li class="m-' + esc(m.tipo) + '">' + (m.tipo === "nota" ? "<small class=\"suave\">" + T("app.nota") + "</small> " : "") +
       (m.tipo === "jugada" ? [m.texto && "<b>" + esc(m.texto) + "</b>", esc(m.respuesta || ""), m.significado && '<span class="pistas-significado">' + esc(m.significado) + "</span>"].filter(Boolean).join(" → ") : esc(m.texto)) + "</li>").join("") + "</ol>"
       : '<p class="vacio">' + T("app.todavia_no_paso_nada_antes_de") + "</p>";
-    if (d.escena.nombrados.length) esc2 += '<p><small class="suave">' + T("app.nombrados_en_la_escena") + "</small> " + d.escena.nombrados.map((n) => enlaceElemento(n.lista, n.id, n.nombre) + ' <small class="suave">(' + esc(n.listaTexto) + ")</small>").join(" · ") + "</p>";
+    if (d.escena.nombrados.length) esc2 += '<p><small class="suave">' + T("app.nombrados_en_la_escena") + "</small> " + d.escena.nombrados.map((n) => enlaceElemento(n.lista, n.id, n.nombre) + ' <small class="suave">(' + esc(n.textList) + ")</small>").join(" · ") + "</p>";
     resto += pistasSeccion(T("app.escena_mensaje_hasta_aca", { x: (d.escena.numero || T("app.sin_escena")), nm }), esc2, false);
     if (d.relacionados.length) {
-      resto += pistasSeccion(T("app.relacionados", { nRelacionados: d.relacionados.length }), L(d.relacionados.map((x) => enlaceElemento(x.lista, x.id, x.nombre) + ' <small class="suave">' + esc(x.listaTexto) + " · " + esc(x.motivos.join(", ")) + "</small>")), false);
+      resto += pistasSeccion(T("app.relacionados", { nRelacionados: d.relacionados.length }), L(d.relacionados.map((x) => enlaceElemento(x.lista, x.id, x.nombre) + ' <small class="suave">' + esc(x.textList) + " · " + esc(x.motivos.join(", ")) + "</small>")), false);
     }
     const cx = d.contexto;
     if (cx.relacionadas.length || cx.otras.length) {
-      let c = cx.relacionadas.map((n) => '<div class="pistas-ficha"><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '" title="' + T("app.abrir_la_nota_entera") + '">' + esc(n.titulo) + '</button> <small class="suave">' + esc(n.motivo) + '</small><div class="pistas-texto">' + htmlNota(n.fragmento || n.texto) + "</div></div>").join("");
+      let c = cx.relacionadas.map((n) => '<div class="pistas-ficha"><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '" title="' + T("app.abrir_la_nota_entera") + '">' + esc(n.titulo) + '</button> <small class="suave">' + esc(n.motivo) + '</small><div class="pistas-texto">' + htmlNota(n.excerpt || n.texto) + "</div></div>").join("");
       if (cx.otras.length) c += '<p><small class="suave">' + T("app.otras_notas_solo_el_titulo") + "</small> " + cx.otras.map((n) => '<button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '">' + esc(n.titulo) + "</button>").join(" · ") + "</p>";
       resto += pistasSeccion(T("app.contexto_de_notas_relacionadas", { nRelacionadas: cx.relacionadas.length, x: (cx.relacionadas.length + cx.otras.length) }), c, false);
     }
-    if (d.otros.length) resto += pistasSeccion(T("app.otros_abiertos"), d.otros.map((g) => "<p><small class=\"suave\">" + esc(g.listaTexto) + ":</small> " + esc(g.nombres.join(", ")) + "</p>").join(""), false);
+    if (d.otros.length) resto += pistasSeccion(T("app.otros_abiertos"), d.otros.map((g) => "<p><small class=\"suave\">" + esc(g.textList) + ":</small> " + esc(g.names.join(", ")) + "</p>").join(""), false);
     h += '<details class="pistas-sec pistas-resto"><summary>' + T("app.todo_lo_demas") + "</summary>" + resto + "</details>";
 
     // Pie: más palabras (una tirada que va al diario) y copiar
@@ -1354,7 +1354,7 @@ window.Narrador = Narrador;
   function abrirEditorNota(id, modo) {
     App.editorNota = id ? { id, modo } : null;
     App.envioIA = null;
-    consultaIA.descartar();   // el pedido a la IA es del cuadro que estaba abierto
+    consultaIA.discard();   // el pedido a la IA es del cuadro que estaba abierto
     repintarDiarioQuieto();
     const t = id && document.querySelector('.form-nota-diario[data-entrada="' + CSS.escape(id) + '"] textarea');
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollIntoView({ block: "nearest" }); }
@@ -1365,7 +1365,7 @@ window.Narrador = Narrador;
     const id = f.dataset.entrada;
     if (!texto) return;
     App.editorNota = null;
-    consultaIA.descartar();
+    consultaIA.discard();
     if (f.dataset.modo === "interpretar") {
       App.partida.guardarSignificado(id, texto);
       repintarDiarioQuieto();
@@ -1373,15 +1373,15 @@ window.Narrador = Narrador;
     }
     if (f.dataset.modo === "agregar") {
       // Cuelga de esa entrada, justo debajo (y detrás de las notas que ya tenga).
-      for (const m of N.interprete.menciones(texto, App.contenido, App.partida)) App.partida.mencionar(m.lista, m.nombre);
-      App.partida.anotar({ tipo: "nota", texto, sobre: id, sugerencias: N.interprete.sugerencias(texto, App.contenido, App.partida).concat(sugerenciaMarcas(texto)) }, id);
+      for (const m of N.interpreter.mentions(texto, App.contenido, App.partida)) App.partida.mencionar(m.lista, m.nombre);
+      App.partida.anotar({ tipo: "nota", texto, sobre: id, sugerencias: N.interpreter.suggestions(texto, App.contenido, App.partida).concat(sugerenciaMarcas(texto)) }, id);
       repintarDiarioQuieto();
       return;
     }
     const e = App.partida.entradaDiario(id);
     if (e && e.tipo === "nota" && texto !== e.texto) {
-      for (const m of N.interprete.menciones(texto, App.contenido, App.partida)) App.partida.mencionar(m.lista, m.nombre);
-      App.partida.editarNota(id, texto, N.interprete.sugerencias(texto, App.contenido, App.partida).concat(sugerenciaMarcas(texto)));
+      for (const m of N.interpreter.mentions(texto, App.contenido, App.partida)) App.partida.mencionar(m.lista, m.nombre);
+      App.partida.editarNota(id, texto, N.interpreter.suggestions(texto, App.contenido, App.partida).concat(sugerenciaMarcas(texto)));
       // La etiqueta se rearma con el texto nuevo (sigue siendo una nota, pero ahora se puede corregir con la frase corregida).
       if (e.interp) {
         const it = interpretar(texto);
@@ -1653,13 +1653,13 @@ window.Narrador = Narrador;
   // paquete. Las marcas @/# de las listas de los paquetes activos funcionan como etiquetas dentro del texto.
 
   function etiquetasDe(texto) {
-    return N.interprete.menciones(String(texto || ""), App.contenido, App.partida);
+    return N.interpreter.mentions(String(texto || ""), App.contenido, App.partida);
   }
 
   // Etiquetas de una nota (título y texto), sin repetir: Map clave → { marca, lista, nombre, existe }.
   function etiquetasNota(n) {
     const res = new Map();
-    for (const m of etiquetasDe(n.titulo).concat(etiquetasDe(App.partida.textoNota(n)))) {
+    for (const m of etiquetasDe(n.titulo).concat(etiquetasDe(App.partida.noteText(n)))) {
       const k = m.lista + "|" + U.normalizeText(m.nombre);
       if (!res.has(k)) res.set(k, m);
     }
@@ -1673,8 +1673,8 @@ window.Narrador = Narrador;
     for (const m of etiquetasDe(texto)) {
       h += esc(texto.slice(ult, m.desde));
       const t = esc(texto.slice(m.desde, m.hasta));
-      h += m.existe
-        ? '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.lista) + '" data-id="' + esc(m.existe.id) + '" title="' + T("app.abrir_la_ficha") + '">' + t + "</a>"
+      h += m.exists
+        ? '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.lista) + '" data-id="' + esc(m.exists.id) + '" title="' + T("app.abrir_la_ficha") + '">' + t + "</a>"
         : '<span class="mencion sin-anotar" title="' + T("app.todavia_no_esta_anotado_en_su") + '">' + t + "</span>";
       ult = m.hasta;
     }
@@ -1682,7 +1682,7 @@ window.Narrador = Narrador;
   }
 
   function extractoNota(n) {
-    const t = App.partida.textoNota(n).replace(/\s+/g, " ").trim();
+    const t = App.partida.noteText(n).replace(/\s+/g, " ").trim();
     return t.length > 90 ? t.slice(0, 89) + "…" : t;
   }
 
@@ -1691,11 +1691,11 @@ window.Narrador = Narrador;
   }
 
   function notaCoincide(n, palabras) {
-    return !palabras.length || coincideBusqueda((n.titulo || "") + " " + App.partida.textoNota(n), palabras);
+    return !palabras.length || coincideBusqueda((n.titulo || "") + " " + App.partida.noteText(n), palabras);
   }
 
   function pintarSeccionContexto() {
-    const todas = App.partida.notasContexto();
+    const todas = App.partida.contextNotes();
     const palabras = palabrasBusqueda();
     const notas = todas.filter((n) => notaCoincide(n, palabras));
     if (palabras.length && !notas.length) return "";
@@ -1713,7 +1713,7 @@ window.Narrador = Narrador;
   // «Auto tag» en una nota de Contexto: nombres que ya existen en las listas y están escritos sin su símbolo.
   function marcasContexto(nota, st) {
     if (!nota.texto || (st.ignoradas || {})[nota.id] === nota.texto) return "";
-    const r = N.interprete.sugerirMarcas(nota.texto, App.contenido, App.partida);
+    const r = N.interpreter.suggestMarks(nota.texto, App.contenido, App.partida);
     if (!r) return "";
     return '<div class="sugerencia ctx-marcar">' + T("app.marcar_en_el_texto", { marcas: esc(r.marcas.map((m) => m.marca + m.nombre).join(", ")) }) + " " +
       '<button type="button" class="primario" data-ctx-marcar="' + esc(nota.id) + '">' + T("app.marcar") + "</button>" +
@@ -1724,7 +1724,7 @@ window.Narrador = Narrador;
   // Contexto del panel (pedido del jugador, 2026-12-02); «↑ ↓» mueven la nota abierta en esa lista.
   function dialogoContexto(op) {
     const st = App.ctx = Object.assign({ sel: null, borrando: null, msg: "" }, App.ctx, op || {});
-    const notas = App.partida.notasContexto();
+    const notas = App.partida.contextNotes();
     const sel = notas.find((n) => n.id === st.sel) || notas[0] || null;
     st.sel = sel ? sel.id : null;
     const i = sel ? notas.indexOf(sel) : -1;
@@ -1736,7 +1736,7 @@ window.Narrador = Narrador;
     if (sel) {
       const ets = Array.from(etiquetasNota(sel).values());
       const escSel = escenaDeNota(sel);
-      const conCuadros = (sel.anotaciones || []).length || (escSel && App.partida.notasDeEscena(escSel.numero).length);
+      const conCuadros = (sel.anotaciones || []).length || (escSel && App.partida.sceneNotes(escSel.numero).length);
       h += '<form id="form-contexto" data-id="' + esc(sel.id) + '"' + (escSel ? ' data-escena="' + escSel.numero + '"' : "") + ">" + (escSel ? pintarCabeceraEscena(escSel) : "") +
         "<label>" + T("app.titulo") + '<input name="titulo" value="' + esc(sel.titulo) + '" placeholder="' + T("app.ej_situacion_inicial") + '"></label>' +
         (escSel ? "<label>" + T("app.premisa") + ' <small class="suave">' + T("app.lo_que_se_esperaba_al_empezar") + '</small><textarea name="premisa" rows="3" placeholder="' + T("app.que_esperabas_o_que_se_plantea") + '">' + esc(escSel.expectativa || "") + "</textarea></label>" : "") +
@@ -1753,8 +1753,8 @@ window.Narrador = Narrador;
           : ' <button type="button" data-ctx-borrar="' + esc(sel.id) + '">' + T("app.borrar") + "</button>") +
         (st.msg ? ' <span class="aprendido">' + esc(st.msg) + "</span>" : "") + "</div></form>" + marcasContexto(sel, st) +
         '<p class="ctx-etiquetas"><small class="suave">' + T("app.etiquetas_se_leen_al_guardar") + "</small> " +
-        (ets.length ? ets.map((m) => m.existe
-          ? '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.lista) + '" data-id="' + esc(m.existe.id) + '" title="' + T("app.abrir_la_ficha") + '">' + esc(m.marca + m.nombre) + "</a>"
+        (ets.length ? ets.map((m) => m.exists
+          ? '<a href="#" class="mencion etiqueta" data-ver-etiqueta="' + esc(m.lista) + '" data-id="' + esc(m.exists.id) + '" title="' + T("app.abrir_la_ficha") + '">' + esc(m.marca + m.nombre) + "</a>"
           : '<span class="mencion sin-anotar">' + esc(m.marca + m.nombre) + '</span> <button type="button" data-ctx-anotar="' + esc(m.lista) + '" data-nombre="' + esc(m.nombre) + '" title="' + T("app.agregarlo_a_la_lista") + '">' + T("app.anotar_2") + "</button>").join(" · ")
           : "<small class=\"suave\">" + T("app.ninguna") + "</small>") + "</p>";
     } else {
@@ -1776,7 +1776,7 @@ window.Narrador = Narrador;
     const items = (nota.anotaciones || []).map((a) => ({ html: cuadroDiario(a, "actx-", "data-quitar-anot-ctx", T("app.sumada_a_esta_nota")), orden: pos.has(a.diario) ? pos.get(a.diario) : Infinity }));
     if (escena) {
       const avisoNesc = T("app.es_una_nota_del_diario_al");
-      for (const e of App.partida.notasDeEscena(escena.numero)) {
+      for (const e of App.partida.sceneNotes(escena.numero)) {
         items.push({ orden: pos.get(e.id), html: '<div class="nota-escena"><textarea name="nesc-' + esc(e.id) + '" rows="3" aria-label="' + T("app.nota_de_escena") + '" data-aviso="' + esc(avisoNesc) + '">' + esc(e.texto) + "</textarea>" +
           '<small class="nota-escena-pie">' + T("app.nota_de_escena_texto", { enlaceDiario: enlaceDiario(e.id, e.escena) }) + "</small></div>" });
       }
@@ -1810,7 +1810,7 @@ window.Narrador = Narrador;
   const textoDe = (de) => (de === "tirada" ? T("app.tirada") : de || T("app.nota_minuscula"));
 
   function escenaDeNota(n) {
-    if (!n || !n.escena || App.partida.notaDeEscena(n.escena) !== n) return null;
+    if (!n || !n.escena || App.partida.sceneNote(n.escena) !== n) return null;
     return App.partida.datos.escenas.find((s) => s.numero === n.escena) || null;
   }
 
@@ -1842,8 +1842,8 @@ window.Narrador = Narrador;
   function corregirNotaDiario(n, campo) {
     const p = App.partida, texto = campo ? campo.value.trim() : "";
     if (!n || n.tipo !== "nota" || !texto || texto === n.texto) return false;
-    for (const m of N.interprete.menciones(texto, App.contenido, p)) p.mencionar(m.lista, m.nombre);
-    p.editarNota(n.id, texto, N.interprete.sugerencias(texto, App.contenido, p).concat(sugerenciaMarcas(texto)));
+    for (const m of N.interpreter.mentions(texto, App.contenido, p)) p.mencionar(m.lista, m.nombre);
+    p.editarNota(n.id, texto, N.interpreter.suggestions(texto, App.contenido, p).concat(sugerenciaMarcas(texto)));
     return true;
   }
 
@@ -1905,7 +1905,7 @@ window.Narrador = Narrador;
       '" rows="3" aria-label="' + esc(marca) + '" data-aviso="' + esc(avisoCopia) + '">' + esc(texto) + "</textarea>" + htmlSignificado(significado) + pie(escena, marca, id) + "</div>";
     const tipoTexto = (m) => (m.tipo === "nota" ? T("app.nota_que_lo_nombra") : m.tipo === "jugada" ? T("app.tirada") : m.tipo === "escena" ? T("app.comienzo") : T("app.contexto_3", { titulo: m.titulo }));
     // El cartel de los cuadros que también están en otro lado (sale al cambiar el texto).
-    const enEscena = (n) => (n && p.notaDeEscena(n) ? T("app.la_nota_de_la_escena_contexto", { n }) : "");
+    const enEscena = (n) => (n && p.sceneNote(n) ? T("app.la_nota_de_la_escena_contexto", { n }) : "");
     const avisoAnot = (a) => (enEscena(a.escena) ? T("app.tambien_esta_en_al_guardar_cambia", { enEscena: enEscena(a.escena) }) : "");
     const avisoNota = (e) => (e.deEscena && enEscena(e.escena) ? T("app.tambien_esta_en_el_diario_y", { enEscena: enEscena(e.escena) }) : T("app.es_una_nota_del_diario_al_2"));
     const li = (x) => {
@@ -1949,7 +1949,7 @@ window.Narrador = Narrador;
 
   // Las notas de contexto que nombran a un elemento de una lista (para su ficha).
   function pintarNotasQueNombran(lista, el) {
-    const notas = App.partida.notasContexto().filter((n) => Array.from(etiquetasNota(n).values()).some((m) => m.lista === lista && m.existe && m.existe.id === el.id));
+    const notas = App.partida.contextNotes().filter((n) => Array.from(etiquetasNota(n).values()).some((m) => m.lista === lista && m.exists && m.exists.id === el.id));
     if (!notas.length) return "";
     return "<h3>" + T("app.en_el_contexto") + '</h3><ul class="ctx-nombran">' + notas.map((n) => '<li><button type="button" class="enlace" data-ctx-abrir="' + esc(n.id) + '">' + esc(nombreNota(n)) + "</button></li>").join("") + "</ul>";
   }
@@ -2400,7 +2400,7 @@ window.Narrador = Narrador;
       // arriba del resultado, como si se hubiera escrito la pregunta, y con él la tirada sale en la ficha de lo que nombra.
       if (a.texto_jugador) it.texto = String(a.texto_jugador);
       it.intencion = intencion.id;
-      it.parametros = Object.assign(N.interprete.params(intencion, "", undefined, null, [], App.contenido, { partida: App.partida }), params);
+      it.parametros = Object.assign(N.interpreter.params(intencion, "", undefined, null, [], App.contenido, { partida: App.partida }), params);
       // `defecto_opcion` en un parámetro: si el atajo no trae valor, arranca con lo que diga esa opción de la partida (ej. la probabilidad de Opciones).
       // El atajo puede cambiar qué opción usa: `defecto_opcion: { probabilidad: "otra_opcion" }` (ej. el «¿Pasa algo?» de una casilla de mar).
       const ops = App.motor ? App.motor.opciones() : {};
@@ -2411,9 +2411,9 @@ window.Narrador = Narrador;
       it.aprendido = false;
       it.desdeAtajo = true;
       it.soloGrupo = a.solo_grupo || null;
-      it.propuesta = N.interprete.resumenAprendible(it, App.contenido);
+      it.propuesta = N.interpreter.learnableSummary(it, App.contenido);
       // Con texto del jugador, como al escribirlo: se ofrece anotar un @PNJ o #lugar nuevo que nombre.
-      it.sugerencias = a.texto_jugador ? N.interprete.sugerencias(it.texto, App.contenido, App.partida).concat(sugerenciaMarcas(it.texto)) : [];
+      it.sugerencias = a.texto_jugador ? N.interpreter.suggestions(it.texto, App.contenido, App.partida).concat(sugerenciaMarcas(it.texto)) : [];
       // Si hay algo para elegir sin valor por defecto, no se tira todavía: se elige primero.
       // Con `elegir_antes: true` tampoco: los selectores se muestran con el valor que traiga (o el por defecto) ya elegido.
       const selectores = selectoresDe(intencion);
@@ -2427,7 +2427,7 @@ window.Narrador = Narrador;
       }
       return ejecutarInterp(it, {});
     }
-    const proc = a.procedimiento || N.interprete.procedimiento(intencion, params);
+    const proc = a.procedimiento || N.interpreter.procedure(intencion, params);
     if (proc) return correr(proc, Object.assign({ texto: "" }, params), { texto: "", interpretacion: a.texto });
   }
 
@@ -2503,7 +2503,7 @@ window.Narrador = Narrador;
 
   // Con `paquete` (el del botón que la pide), prefiere la intención de ese paquete (ver N.interprete.buscar).
   function intencionDe(id, paquete) {
-    return N.interprete.find(App.contenido, id, paquete) || undefined;
+    return N.interpreter.find(App.contenido, id, paquete) || undefined;
   }
 
   function listaDeMarca(marca) {
@@ -2518,18 +2518,18 @@ window.Narrador = Narrador;
       // Cada opción con su nombre visible (ej. «0304 · Ohn»), y la de dónde estás (📍) primero. Si dos se llaman
       // igual (varias casillas «Pradera»), el valor es su código, para no confundirlas.
       const lista = listaDeMarca(def.mencion);
-      const aqui = lista ? App.partida.ubicacion(lista) : null;
-      let els = lista ? App.partida.activos(lista).slice() : [];
+      const aqui = lista ? App.partida.location(lista) : null;
+      let els = lista ? App.partida.activeItems(lista).slice() : [];
       // Con `filtro` ({ campo, valores }, ej. solo los marcadores de subtipo «conflicto»), solo los que lo cumplen.
       if (lista && def.filtro && def.filtro.campo) {
         const ldef = c.estado.listas[lista], vals = (def.filtro.valores || []).map(String);
-        els = els.filter((e) => vals.includes(N.paquetes.valorCampo(ldef, e.campos, def.filtro.campo)));
+        els = els.filter((e) => vals.includes(N.paquetes.fieldValue(ldef, e.campos, def.filtro.campo)));
       }
       if (aqui && els.includes(aqui)) { els.splice(els.indexOf(aqui), 1); els.unshift(aqui); }
-      const ops = els.map((e) => ({ id: App.partida.nombreUnico(lista, e), texto: (e === aqui ? "📍 " : "") + nombreVisible(lista, e) }));
+      const ops = els.map((e) => ({ id: App.partida.uniqueName(lista, e), texto: (e === aqui ? "📍 " : "") + nombreVisible(lista, e) }));
       if (v && !ops.some((o) => U.normalizeText(o.id) === U.normalizeText(v))) {
         const el = lista ? App.partida.find(lista, v) : null;
-        const igual = el ? ops.find((o) => o.id === App.partida.nombreUnico(lista, el)) : null;
+        const igual = el ? ops.find((o) => o.id === App.partida.uniqueName(lista, el)) : null;
         if (igual) igual.id = v; else ops.unshift({ id: v, texto: v });
       }
       return ops;
@@ -2589,7 +2589,7 @@ window.Narrador = Narrador;
   // el desplegable ofrece las mismas en lugar de la intención genérica. `grupo`: el tema actual de la tirada.
   const SEP_GRUPO = "::";
   function atajosDeGrupo(idIntencion) {
-    const id = N.interprete.idBase(idIntencion);
+    const id = N.interpreter.baseId(idIntencion);
     return App.contenido.interprete.atajos.filter((a) => a.intencion === id && a.solo_grupo);
   }
   function partirIntencion(valor) {
@@ -2623,7 +2623,7 @@ window.Narrador = Narrador;
     };
     const grupos = new Map();
     let h = "";
-    for (const i of N.interprete.intents(App.contenido)) {
+    for (const i of N.interpreter.intents(App.contenido)) {
       if (i.oculta && i.id !== elegida) continue; // las ocultas no se ofrecen (solo se ve la que ya está elegida)
       if (sin && i.id === sin) continue;
       if (!i.paquete) { h = filas(i) + h; continue; }
@@ -2680,7 +2680,7 @@ window.Narrador = Narrador;
   }
 
   function interpretar(texto) {
-    return N.interprete.interpretar(texto, App.contenido, App.partida, { aprendizaje: N.learning });
+    return N.interpreter.interpret(texto, App.contenido, App.partida, { aprendizaje: N.learning });
   }
 
   // Lo que se guarda en el diario para poder corregirlo después.
@@ -2695,8 +2695,8 @@ window.Narrador = Narrador;
 
   // Si el jugador cambió el tipo de pregunta o la tabla, se recuerda para frases parecidas.
   function aprenderCorreccion(it, final) {
-    const corregida = N.interprete.resumenAprendible(final, App.contenido);
-    const propuesta = it.propuesta || N.interprete.resumenAprendible(it, App.contenido);
+    const corregida = N.interpreter.learnableSummary(final, App.contenido);
+    const propuesta = it.propuesta || N.interpreter.learnableSummary(it, App.contenido);
     if (JSON.stringify(corregida) === JSON.stringify(propuesta)) return null;
     return N.learning.register({ texto: it.texto, clave: it.clave, propuesta, corregida, paquetes: App.partida.datos.paquetes.slice() });
   }
@@ -2770,7 +2770,7 @@ window.Narrador = Narrador;
     const { id, grupo } = partirIntencion(valor);
     it.intencion = id;
     it.soloGrupo = grupo;
-    it.parametros = N.interprete.params(intencionDe(id), it.base, undefined, undefined, it.menciones, App.contenido, { ejes: it.ejes, partida: App.partida });
+    it.parametros = N.interpreter.params(intencionDe(id), it.base, undefined, undefined, it.menciones, App.contenido, { ejes: it.ejes, partida: App.partida });
     soltarTablaDeOtroGrupo(intencionDe(id), it.parametros, grupo);
     it.aprendido = false;
     pintarInterpretacion();
@@ -2870,21 +2870,21 @@ window.Narrador = Narrador;
         // La nota va en un cuadro aparte de la ficha, con «↩ ver en el diario» a este mensaje.
         if (notas) App.partida.anotarEn(listaDbl, existe.id, { texto: notas, diario: ent.id });
       } else {
-        const antes = App.partida.ultimo(listaDbl), nuevo = App.partida.add(listaDbl, { nombre, notas }), en = ligarSiEnMazmorra(listaDbl, nuevo, antes);
+        const antes = App.partida.last(listaDbl), nuevo = App.partida.add(listaDbl, { nombre, notas }), en = ligarSiEnMazmorra(listaDbl, nuevo, antes);
         App.partida.anotar(Object.assign({ tipo: "nota", texto: T("app.anotado_en_desde_su_ficha_ver", { rotulo, x: dbl[1], nombre, x2: (en ? T("app.en_2", { en }) : ""), x3: (notas ? " — " + notas : "") }), sobre: null, sugerencias: [], aviso: true }, notas ? { agregado: notas } : {}));
       }
       pintarDiario();
       return;
     }
-    const marcada = N.interprete.noteMark(crudo, App.prefs.marcaNota);
+    const marcada = N.interpreter.noteMark(crudo, App.prefs.marcaNota);
     if (comoNota || marcada !== null) {
       const texto = marcada !== null ? marcada : crudo;
       limpiarEntrada();
-      if (texto) anotarNota(texto, N.interprete.sugerencias(texto, App.contenido, App.partida).concat(sugerenciaMarcas(texto), sugerenciasMover(texto)));
+      if (texto) anotarNota(texto, N.interpreter.suggestions(texto, App.contenido, App.partida).concat(sugerenciaMarcas(texto), sugerenciasMover(texto)));
       return;
     }
 
-    let sep = N.interprete.separar(crudo, App.contenido.idioma);
+    let sep = N.interpreter.separate(crudo, App.contenido.idioma);
     // Una intención con `entera: true` (ej. «intercambio ¿llego al bote?») se lleva el texto completo: no se separa en nota + pregunta.
     if (sep.contexto) {
       const ie = intencionDe(interpretar(crudo).intencion);
@@ -2893,7 +2893,7 @@ window.Narrador = Narrador;
     const it = interpretar(sep.pregunta);
     it.textoCompleto = crudo;
     it.contexto = sep.contexto;
-    it.sugerencias = N.interprete.sugerencias(crudo, App.contenido, App.partida).concat(sugerenciaMarcas(it.texto));
+    it.sugerencias = N.interpreter.suggestions(crudo, App.contenido, App.partida).concat(sugerenciaMarcas(it.texto));
     // Una frase sin signos de pregunta que nombra un lugar con registro («Hay una aldea en #1307») es una afirmación, no una pregunta
     // al oráculo: queda en el diario y ofrece sumarla al registro. Para preguntarle al oráculo por ese lugar, usar «?».
     const intencionIt = intencionDe(it.intencion);
@@ -2909,7 +2909,7 @@ window.Narrador = Narrador;
 
   // «Auto tag»: si el texto nombra algo que ya está en las listas sin su símbolo (@ # ! %), propone ponérselo.
   function sugerenciaMarcas(texto) {
-    const r = N.interprete.sugerirMarcas(texto, App.contenido, App.partida);
+    const r = N.interpreter.suggestMarks(texto, App.contenido, App.partida);
     return r ? [{ tipo: "marcar", texto: r.texto, marcas: r.marcas }] : [];
   }
 
@@ -2917,7 +2917,7 @@ window.Narrador = Narrador;
   // como texto del avance (ver I.marcadoresMovibles). `ya`: las sugerencias que ya tiene el mensaje (no repite un elemento, ni
   // uno que el procedimiento ya propone anotar). `movio`: los ids que la tirada ya movió sola (ej. un intercambio): esos no.
   function sugerenciasMover(texto, ya, movio) {
-    return N.interprete.marcadoresMovibles(texto, App.contenido, App.partida)
+    return N.interpreter.movableTrackers(texto, App.contenido, App.partida)
       .filter((m) => !(ya || []).some((s) => (s.tipo === "mover" || s.tipo === "nota-en") && s.lista === m.lista && s.id === m.id) && !(movio || []).includes(m.id))
       .map((m) => ({ tipo: "mover", lista: m.lista, id: m.id, nombre: m.nombre }));
   }
@@ -2945,16 +2945,16 @@ window.Narrador = Narrador;
   // Las notas explícitas (//) no hacen nada: no llaman a esto. Si el paquete trae `registro.deducir` (patrones → campos) y la
   // frase nombra un solo elemento, también ofrece marcarlo (ej. «una aldea» → Tamaño: Aldea).
   function sugerenciasRegistro(texto) {
-    const res = [], menciones = N.interprete.menciones(texto, App.contenido, App.partida);
+    const res = [], menciones = N.interpreter.mentions(texto, App.contenido, App.partida);
     // El texto del registro: la frase con cada mención reemplazada por el nombre (sin @/#; «#1307» pasa a ser el nombre del lugar).
     let limpio = texto;
     for (const m of menciones.slice().reverse()) limpio = limpio.slice(0, m.desde) + m.nombre + limpio.slice(m.hasta);
-    const registrables = menciones.filter((m) => { const d = App.contenido.estado.listas[m.lista]; return m.existe && d && d.registro && d.registro.texto; });
+    const registrables = menciones.filter((m) => { const d = App.contenido.estado.listas[m.lista]; return m.exists && d && d.registro && d.registro.texto; });
     for (const m of registrables) {
-      if (res.some((s) => s.id === m.existe.id)) continue;
-      res.push({ tipo: "registro", lista: m.lista, id: m.existe.id, nombre: m.existe.nombre, texto: limpio });
+      if (res.some((s) => s.id === m.exists.id)) continue;
+      res.push({ tipo: "registro", lista: m.lista, id: m.exists.id, nombre: m.exists.nombre, texto: limpio });
     }
-    if (new Set(registrables.map((m) => m.existe.id)).size === 1) {
+    if (new Set(registrables.map((m) => m.exists.id)).size === 1) {
       // Se mira la frase sin las menciones: el nombre del lugar («#Pueblo_Roca») no cuenta como palabra de tamaño.
       let sin = texto;
       for (const x of menciones.slice().reverse()) sin = sin.slice(0, x.desde) + " " + sin.slice(x.hasta);
@@ -2965,8 +2965,8 @@ window.Narrador = Narrador;
         let re;
         try { re = new RegExp(d.patron); } catch (e) { continue; }
         if (!re.test(norm)) continue;
-        if (!Object.entries(d.campos || {}).every(([k, v]) => String((m.existe.campos || {})[k] || "") === String(v))) {
-          res.push({ tipo: "campos", lista: m.lista, id: m.existe.id, nombre: m.existe.nombre, texto: d.texto, campos: d.campos });
+        if (!Object.entries(d.campos || {}).every(([k, v]) => String((m.exists.campos || {})[k] || "") === String(v))) {
+          res.push({ tipo: "campos", lista: m.lista, id: m.exists.id, nombre: m.exists.nombre, texto: d.texto, campos: d.campos });
         }
         break;
       }
@@ -2977,7 +2977,7 @@ window.Narrador = Narrador;
         const mm = re.exec(norm);
         if (!mm || !mm.indices || !mm.indices[1]) continue;
         const nuevo = sin.slice(mm.indices[1][0], mm.indices[1][1]).trim();
-        if (nuevo && nuevo !== m.existe.nombre) res.push({ tipo: "nombre", lista: m.lista, id: m.existe.id, nombre: m.existe.nombre, texto: nuevo });
+        if (nuevo && nuevo !== m.exists.nombre) res.push({ tipo: "nombre", lista: m.lista, id: m.exists.id, nombre: m.exists.nombre, texto: nuevo });
         break;
       }
     }
@@ -2989,8 +2989,8 @@ window.Narrador = Narrador;
   // interp: la interpretación que dio una nota (cuando no la marcó el jugador): permite corregirla desde la etiqueta.
   // extra: campos que se suman a la entrada (ej. { deEscena: true } para las notas que se ven en la nota de la escena, en Contexto).
   function anotarNota(texto, sugerencias, reemplaza, suelta, aprendio, interp, extra) {
-    for (const m of N.interprete.menciones(texto, App.contenido, App.partida)) App.partida.mencionar(m.lista, m.nombre);
-    if (reemplaza) App.partida.descartar(reemplaza);
+    for (const m of N.interpreter.mentions(texto, App.contenido, App.partida)) App.partida.mencionar(m.lista, m.nombre);
+    if (reemplaza) App.partida.discard(reemplaza);
     const ancla = suelta ? null : App.partida.ultimaAnotable();
     const e = Object.assign({ tipo: "nota", texto, sobre: ancla ? ancla.id : null, sugerencias: (sugerencias || []).slice() }, extra || {});
     if (interp) e.interp = interp;
@@ -3000,7 +3000,7 @@ window.Narrador = Narrador;
   }
 
   function notaDeEscena(cuerpo) {
-    anotarNota(cuerpo, N.interprete.sugerencias(cuerpo, App.contenido, App.partida).concat(sugerenciaMarcas(cuerpo), sugerenciasMover(cuerpo)), null, false, null, null, { deEscena: true });
+    anotarNota(cuerpo, N.interpreter.suggestions(cuerpo, App.contenido, App.partida).concat(sugerenciaMarcas(cuerpo), sugerenciasMover(cuerpo)), null, false, null, null, { deEscena: true });
   }
 
   // «> texto» sin una escena abierta: cartel con las tres salidas. El texto sigue en el cuadro hasta que se elige.
@@ -3034,7 +3034,7 @@ window.Narrador = Narrador;
       App.partida.anotarEnContexto(n.id, { texto: cuerpo, diario: "proximo" });
       App.partida.anotar({ tipo: "contexto", titulo: nombreNota(n), texto: cuerpo, notaId: n.id });
       pintarDiario();
-    } else anotarNota(cuerpo, N.interprete.sugerencias(cuerpo, App.contenido, App.partida).concat(sugerenciaMarcas(cuerpo)));
+    } else anotarNota(cuerpo, N.interpreter.suggestions(cuerpo, App.contenido, App.partida).concat(sugerenciaMarcas(cuerpo)));
   }
 
   // Ejecuta una interpretación. opciones: { reemplaza: id de la tirada que se corrige, forzar: tirar aunque ya haya respuesta }.
@@ -3058,7 +3058,7 @@ window.Narrador = Narrador;
         it.parametros[k] = elegida;
       }
     }
-    const proc = N.interprete.procedimiento(intencion, it.parametros);
+    const proc = N.interpreter.procedure(intencion, it.parametros);
     if (!proc) {
       App.textoEnviado = null;
       const texto = opciones.reemplaza ? it.texto : it.textoCompleto || it.texto;
@@ -3110,7 +3110,7 @@ window.Narrador = Narrador;
   }
 
   function registrar(entrada, reemplaza) {
-    if (reemplaza) App.partida.descartar(reemplaza);
+    if (reemplaza) App.partida.discard(reemplaza);
     const e = App.partida.anotar(entrada, reemplaza);
     pintarDiario();
     return e;
@@ -3123,8 +3123,8 @@ window.Narrador = Narrador;
     App.ocupado = true;
     let lineas, sugerencias = (info.sugerencias || []).slice(), error = null, cambioMapa = null, avisosAyuda = [], rastro = null, botones = null, conservados = null, ofertas = [];
     // Al reemplazar una tirada, lo que dibujó en el mapa de mazmorra se saca antes de volver a tirar (así no queda duplicado).
-    if (info.reemplaza) App.partida.descartar(info.reemplaza);
-    const marcaMapa = N.mazmorra ? N.mazmorra.marca(App.partida.datos) : null;
+    if (info.reemplaza) App.partida.discard(info.reemplaza);
+    const marcaMapa = N.mazmorra ? N.mazmorra.mark(App.partida.datos) : null;
     App.marcaMapa = marcaMapa;   // lo que dibuje el mapa al crecer en el medio no es de esta tirada (ver dibujarEntradaMazmorra)
     // Si esta jugada cierra la escena abierta, se anota cuál (el diario ofrece «Reabrir escena» en ese mensaje).
     const escenaAntes = App.partida.escenaActual(), abiertaAntes = !!(escenaAntes && escenaAntes.abierta);
@@ -3214,7 +3214,7 @@ window.Narrador = Narrador;
     }
     nuevo.intencion = elegida.id;
     nuevo.ejes = ejes;
-    nuevo.parametros = N.interprete.params(intencionDe(elegida.id), viejo.base, undefined, undefined, viejo.menciones, App.contenido, { ejes, partida: App.partida });
+    nuevo.parametros = N.interpreter.params(intencionDe(elegida.id), viejo.base, undefined, undefined, viejo.menciones, App.contenido, { ejes, partida: App.partida });
     soltarTablaDeOtroGrupo(intencionDe(elegida.id), nuevo.parametros, elegida.grupo);
     nuevo.aprendido = false;
     return nuevo;
@@ -3271,13 +3271,13 @@ window.Narrador = Narrador;
       const t = c.tablas[id];
       return t ? { id, texto: T("app.tabla_3", { nombre: t.nombre }), aprender: { intencion: tablas.intencion, parametros: { [tablas.parametro]: id } } } : null;
     };
-    for (const e of N.learning.similarOnes(N.interprete.key(proponer.texto, c, App.partida), c)) {
+    for (const e of N.learning.similarOnes(N.interpreter.key(proponer.texto, c, App.partida), c)) {
       const co = e.corregida;
       const fija = fijas.find((o) => o.aprender && o.aprender.intencion === co.intencion);
       if (fija) poner(fija);
       else if (tablas && co.intencion === tablas.intencion) poner(deTabla((co.parametros || {})[tablas.parametro]));
     }
-    if (tablas) for (const id of N.interprete.tablasCercanas(proponer.texto, c, App.partida)) poner(deTabla(id));
+    if (tablas) for (const id of N.interpreter.nearTables(proponer.texto, c, App.partida)) poner(deTabla(id));
     for (const o of fijas) poner(o);
     return salida;
   }
@@ -3314,7 +3314,7 @@ window.Narrador = Narrador;
     if (!ap) return;
     const c = App.contenido;
     const r = N.learning.register({
-      texto: q.proponer.texto, clave: N.interprete.key(q.proponer.texto, c, App.partida), propuesta: null,
+      texto: q.proponer.texto, clave: N.interpreter.key(q.proponer.texto, c, App.partida), propuesta: null,
       corregida: { intencion: ap.intencion, parametros: ap.parametros || {} }, paquetes: App.partida.datos.paquetes.slice(),
     });
     // La tirada que sale de esta pregunta lleva el aviso «se recordará… / No aprender» (ver correr).
@@ -3391,7 +3391,7 @@ window.Narrador = Narrador;
       pintarDiario();
       const entrada = Object.assign({ texto: "" }, am.entrada || {}, { lista: s.lista, id: el.id, campo: ck, cuanto: delta });
       // (De la pregunta de una tirada se sacan los atajos que escribió el jugador, ej. el «+» de la probabilidad.)
-      const msj = e.tipo === "jugada" && e.texto ? Object.assign({}, e, { texto: N.interprete.extraerAtajos(e.texto, App.contenido).texto.trim() }) : e;
+      const msj = e.tipo === "jugada" && e.texto ? Object.assign({}, e, { texto: N.interpreter.extractShortcuts(e.texto, App.contenido).texto.trim() }) : e;
       if (am.nota_como) entrada[am.nota_como] = N.pistas.textoDeEntrada(App.partida, msj);
       await correr(am.procedimiento, entrada, { texto: "", interpretacion: nombreVisible(s.lista, el) + ": " + s.hecho });
       return;
@@ -3463,14 +3463,14 @@ window.Narrador = Narrador;
       const notaBase = cambioRasgo ? "" : notaVieja;
       App.partida.editar(s.lista, sobre.id, { nombre, campos: nuevos, notas: notas && !notaBase.includes(notas) ? (notaBase ? notaBase + "\n" + notas : notas) : notaBase });
     }
-    const antes = App.partida.ultimo(s.lista);
+    const antes = App.partida.last(s.lista);
     const nuevo = !sobre && !previo ? App.partida.add(s.lista, { nombre, notas, campos, diario: form.dataset.entrada }) : null;
     // Si estás en una mazmorra, el lugar nuevo queda adentro, en la sala donde estás.
     if (nuevo) { const en = ligarSiEnMazmorra(s.lista, nuevo, antes); if (en) s.enSala = en; }
     if (!sobre && previo && notas && !N.Partida.textoNotas(previo).includes(notas)) App.partida.anotarEn(s.lista, previo.id, { texto: notas, diario: form.dataset.entrada });
     s.notas = notas;
     // Una casilla se menciona por su nombre o, si otra se llama igual (ej. dos «Lago»), por su código.
-    App.partida.mencionar(s.lista, sobre ? App.partida.nombreUnico(s.lista, App.partida.list(s.lista).find((x) => x.id === sobre.id) || sobre) : nombre, (sobre || nuevo || previo).id);
+    App.partida.mencionar(s.lista, sobre ? App.partida.uniqueName(s.lista, App.partida.list(s.lista).find((x) => x.id === sobre.id) || sobre) : nombre, (sobre || nuevo || previo).id);
     s.nombre = nombre;
     s.campos = campos;
     s.estado = "anotada";
@@ -3708,8 +3708,8 @@ window.Narrador = Narrador;
     fila(T("app.afirmacion_pregunta"), T("app.si_el_mensaje_tiene_algo_antes"));
     fila(T("app.nombretabla"), T("app.tira_en_una_tabla_o_usa"));
     // Convenciones que declaran las intenciones de los paquetes (`convencion: { escribir, descripcion, ejemplo }`), ej. las tiradas de dados.
-    for (const it of N.interprete.intents(App.contenido)) {
-      if (it.sombra || !it.convencion || !it.convencion.escribir) continue;
+    for (const it of N.interpreter.intents(App.contenido)) {
+      if (it.shadow || !it.convencion || !it.convencion.escribir) continue;
       fila(it.convencion.escribir, it.convencion.descripcion || "", it.convencion.ejemplo || true);
     }
     // Por cada lista con marca: nombrar, sumar notas a uno que existe y anotar uno nuevo (ver `enviar`).
@@ -3722,7 +3722,7 @@ window.Narrador = Narrador;
     }
     h += "</tbody></table>";
     h += "<h3>" + T("app.botones_de_herramientas") + "</h3><p>" + T("app.cada_paquete_tiene_su_menu_arriba") + "</p>";
-    const atajos = N.interprete.atajosDisponibles(App.contenido);
+    const atajos = N.interpreter.availableShortcuts(App.contenido);
     const claves = Object.keys(atajos);
     if (claves.length) {
       h += "<h3>" + T("app.probabilidad_y_otros_ejes") + "</h3><p>" + T("app.escribilos_como_palabra_suelta_en") + "</p><table class=\"tabla\"><tbody>";
@@ -4109,7 +4109,7 @@ window.Narrador = Narrador;
 
   // El editor trabaja con una copia y escribe en el navegador al guardar; después se rearma el motor de la partida.
   function abrirEditorPaquete(id) {
-    N.editor.abrir(id, { activos: App.partida.datos.paquetes.slice(), alGuardar: () => { reconstruir(); dialogoPaquetes(); } });
+    N.editor.abrir(id, { activeItems: App.partida.datos.paquetes.slice(), alGuardar: () => { reconstruir(); dialogoPaquetes(); } });
   }
 
   function dialogoOpciones() {
@@ -4187,8 +4187,8 @@ window.Narrador = Narrador;
 
   // Las opciones de la IA, con la guía para preparar LM Studio. Sin js/interpretacion.js no hay nada que elegir.
   function htmlOpcionesIA() {
-    if (!N.consulta.hay()) return "";
-    const o = opcionesIA(), D = N.consulta.DEFAULTS;
+    if (!N.query.hasAny()) return "";
+    const o = opcionesIA(), D = N.query.DEFAULTS;
     return "<h3>" + T("app.interpretar_con_ia") + "</h3><p><small>" + T("app.suma_un_boton_al_cuadro_de") +
       "</small></p>" +
       filaPreferencia(T("app.interpretar_con_ia_experimental"), '<input type="checkbox" name="iaActiva"' + (o.activa ? " checked" : "") + ">") +
@@ -4289,12 +4289,12 @@ window.Narrador = Narrador;
     return App.partida.list(lista).filter((x) => x.id !== el.id && ids.has(x.id) && !x.cerrado && (cond.valores || []).includes(String((x.campos || {})[cond.campo] || "")));
   }
   // `mazmorra` en las expresiones `si` de las acciones: el nombre de la mazmorra que hay dentro («» si no hay), para cambiar «Agregar» por «Cambiar».
-  const nombreMazmorraEn = (lista, el) => { const m = mazmorrasEn(lista, el)[0]; return m ? App.partida.nombreUnico(lista, m) : ""; };
+  const nombreMazmorraEn = (lista, el) => { const m = mazmorrasEn(lista, el)[0]; return m ? App.partida.uniqueName(lista, m) : ""; };
 
   function accionesFicha(lista, el) {
     const def = App.contenido.estado.listas[lista];
-    const esUltimo = !!el && (App.partida.ultimo(lista) || {}).id === el.id;
-    const ctx = { el: conCamposEfectivos(lista, el), aqui: App.partida.ubicacion(lista) === el, ultimo: esUltimo, mazmorra: nombreMazmorraEn(lista, el) };
+    const esUltimo = !!el && (App.partida.last(lista) || {}).id === el.id;
+    const ctx = { el: conCamposEfectivos(lista, el), aqui: App.partida.location(lista) === el, ultimo: esUltimo, mazmorra: nombreMazmorraEn(lista, el) };
     return ((def && def.acciones) || []).map((a, i) => [a, i]).filter(([a]) => {
       if (!a.si) return true;
       try { return !!N.expressions.evaluate(a.si, ctx); } catch (e) { return false; }
@@ -4336,7 +4336,7 @@ window.Narrador = Narrador;
   // (así la etiqueta lo muestra); a un procedimiento le llega como `entrada.<como>` (si la acción declara `como`).
   // `nota`: lo escrito en el cuadro de debajo de los botones (solo llega a las acciones con `con_nota`).
   function lanzarAccionFicha(lista, el, a, nota) {
-    const nombre = App.partida.nombreUnico(lista, el);
+    const nombre = App.partida.uniqueName(lista, el);
     App.partida.mencionar(lista, nombre, el.id);
     // `ficha_lista` y `ficha_id`: de qué ficha se lanzó (ej. un PNJ creado desde un lugar puede quedar anotado ahí).
     const extra = { ficha_lista: lista, ficha_id: el.id };
@@ -4358,7 +4358,7 @@ window.Narrador = Narrador;
     const aa = (App.contenido.estado.listas[lista] || {}).al_agregar;
     if (!el || !U.isObject(aa) || !App.contenido.procedimientos[aa.procedimiento]) return;
     if (aa.si) { try { if (!N.expressions.evaluate(aa.si, { el: conCamposEfectivos(lista, el) })) return; } catch (e) { return; } }
-    const nombre = App.partida.nombreUnico(lista, el);
+    const nombre = App.partida.uniqueName(lista, el);
     App.partida.mencionar(lista, nombre, el.id);
     const entrada = { texto: "", lista, id: el.id, nombre };
     if (aa.como) { entrada[aa.como] = nombre; entrada[aa.como + "_id"] = el.id; }
@@ -4566,7 +4566,7 @@ window.Narrador = Narrador;
     raiz.resumen = (tipo ? textoValorCampo(ci.def, ci.cfg.campo, tipo) + " · " : "") + nHab + (nHab === 1 ? " " + T("app.habitacion") : " " + T("app.habitaciones")) + (res.pisos > 1 ? " " + T("app.en_pisos", { pisos: res.pisos }) : "");
     let entrada = null;
     App.ocupado = true;
-    App.motor.ui = Object.assign({}, ui, { preguntar: async () => null, contexto: async () => null });
+    App.motor.ui = Object.assign({}, ui, { preguntar: async () => null, context: async () => null });
     try {
       for (const h of res.habitaciones) {
         if (!ci.cfg.procedimiento || !App.contenido.procedimientos[ci.cfg.procedimiento]) break;
@@ -4669,14 +4669,14 @@ window.Narrador = Narrador;
   const nombreObjetoAs = (ref, o) => ref.tipo === "cultivos" ? T("app.cultivo") : ref.tipo === "muelles" ? T("app.muelle") : o.destacado ? T("app.espacio_punto_de_interes", { espacio: o.espacio }) : o.forma === "carpa" ? T("app.carpa") : T("app.casa");
   // La construcción elegida: un marco en el dibujo y, arriba, los botones para moverla, cambiarle el tamaño o quitarla.
   function marcoObjetoAs(plano, ref) {
-    const AS = N.asentamiento, o = ref && AS.objeto(plano, ref), C = AS.C;
+    const AS = N.asentamiento, o = ref && AS.object(plano, ref), C = AS.C;
     if (!o) return "";
     let x0 = o.x, y0 = o.y, x1 = o.x + (o.w || 1), y1 = o.y + (o.h || 1);
     if (ref.tipo === "muelles") { const v = AS.DIR[o.d], fx = o.x + v[0] * (o.largo || 1), fy = o.y + v[1] * (o.largo || 1); x0 = Math.min(o.x, fx); y0 = Math.min(o.y, fy); x1 = Math.max(o.x, fx) + 1; y1 = Math.max(o.y, fy) + 1; }
     return '<rect class="as-sel" x="' + (x0 * C - 2) + '" y="' + (y0 * C - 2) + '" width="' + ((x1 - x0) * C + 4) + '" height="' + ((y1 - y0) * C + 4) + '" fill="none" stroke="#c2362b" stroke-width="2.5" stroke-dasharray="6 4"/>';
   }
   function controlesObjetoAs(plano, st) {
-    const AS = N.asentamiento, ref = st.osel, o = ref && AS.objeto(plano, ref);
+    const AS = N.asentamiento, ref = st.osel, o = ref && AS.object(plano, ref);
     if (!o) return "";
     const ejeX = ref.tipo === "muelles" ? AS.DIR[o.d][0] !== 0 : null;
     return '<p class="mz-mover as-elegido">' + T("app.mover_2", { nombreObjetoAs: esc(nombreObjetoAs(ref, o)) }) + " " + [["◀", -1, 0, T("app.a_la_izquierda")], ["▲", 0, -1, T("app.hacia_arriba")], ["▼", 0, 1, T("app.hacia_abajo")], ["▶", 1, 0, T("app.a_la_derecha")]].map(([t, dx, dy, tt]) => '<button type="button" data-as="omover" data-dx="' + dx + '" data-dy="' + dy + '" title="' + T("app.un_cuadrado", { tt }) + '" aria-label="' + T("app.mover_3", { tt }) + '">' + t + "</button>").join("") +
@@ -4707,7 +4707,7 @@ window.Narrador = Narrador;
     if (pz.p.tipo === "quitar") {
       const ref = AS.objetoEn(pl, x, y);
       if (!ref) { repintar({ msg: T("app.ahi_no_hay_ninguna_construccion") }); return; }
-      const nom = nombreObjetoAs(ref, AS.objeto(pl, ref));
+      const nom = nombreObjetoAs(ref, AS.object(pl, ref));
       pasoAsentamiento(pl); AS.quitarObjeto(pl, ref); App.partida.save();
       repintar({ osel: null, msg: T("app.se_quito", { nom: nom.toLowerCase() }) });
       return;
@@ -4773,7 +4773,7 @@ window.Narrador = Narrador;
     if (!cfg || !el || !antes || antes.id === el.id) return "";
     const ligado = MZ.puntoDe(datos, antes.id);
     const raiz = MZ.raiz(datos, planoDePadre(lista, antes) || (ligado && ligado.mapa));
-    const a = raiz && raiz.aqui, mapa = a && MZ.find(datos, a.mapa), aquiId = mapa && MZ.aqui(datos, mapa);
+    const a = raiz && raiz.aqui, mapa = a && MZ.find(datos, a.mapa), aquiId = mapa && MZ.here(datos, mapa);
     if (!aquiId || !raiz.lugar) return "";
     const campos = el.campos || {}, libre = (k, v) => !String(campos[k] || "") || String(campos[k]) === String(v);
     if (!Object.entries(cfg.campos).every(([k, v]) => libre(k, v)) || !libre(cfg.dentro, raiz.lugar)) return "";
@@ -5204,7 +5204,7 @@ window.Narrador = Narrador;
     const MZ = N.mazmorra, DIR = MZ.DIR, C = MZ_C, idGrilla = "mz-grilla" + (++mzSeq);
     const estilo = estiloMazmorra(mapa);   // «piedra», «cueva» (según el tipo de la ficha, lo dice el paquete) o «interior»
     const escM = escalaMazmorra(mapa);
-    const aqui = op.compacto ? null : MZ.aqui(App.partida.datos, mapa);   // dónde está el jugador (solo en el plano grande)
+    const aqui = op.compacto ? null : MZ.here(App.partida.datos, mapa);   // dónde está el jugador (solo en el plano grande)
     mapa = MZ.vista(App.partida.datos, mapa);   // en una mazmorra generada, sin lo que todavía no exploraste (o apagado, con «Revelar»)
     const nuevo = (el) => (op.desde && el.id >= op.desde) || (op.grupo && el.g === op.grupo) ? " mz-nuevo" : "";
     const apagado = (el) => (el.apagado ? " mz-apagado" : "");
@@ -5538,7 +5538,7 @@ window.Narrador = Narrador;
     App.ocupado = true;
     App.motor.planoActual = true;
     // Mientras se genera no se le pregunta nada al jugador (las tiradas de mazmorra no preguntan; si alguna lo hiciera, no sale).
-    App.motor.ui = Object.assign({}, ui, { preguntar: async () => null, contexto: async () => null });
+    App.motor.ui = Object.assign({}, ui, { preguntar: async () => null, context: async () => null });
     dialogoMazmorra({ msg: T("app.generando_la_mazmorra") });
     let ini = null, res = null, error = null;
     try {
@@ -5628,7 +5628,7 @@ window.Narrador = Narrador;
     };
     const vis = MZ.vista(datos, mapa), gen = MZ.generada(datos, mapa), cfgGen = !gen && configGenerar(mapa);
     const sel = vis.elementos.some((e) => e.id === App.mz.sel) ? App.mz.sel : null;
-    const aquiId = MZ.aqui(datos, mapa);
+    const aquiId = MZ.here(datos, mapa);
     const el = sel ? vis.elementos.find((e) => e.id === sel) : null;
     // Una puerta elegida en el plano (App.mz.psel = "x,y,d"): qué une y, con el candado abierto, correrla, hacerla secreta o quitarla.
     const pq = !el && App.mz.psel ? (() => { const [x, y, d] = App.mz.psel.split(",").map(Number); return vis.puertas.find((q) => !q.abertura && q.x === x && q.y === y && q.d === d) || null; })() : null;
@@ -6196,7 +6196,7 @@ window.Narrador = Narrador;
     for (let f = o.f0; f < o.f0 + o.filas; f++) {
       for (let c = o.c0; c < o.c0 + o.cols; c++) {
         const k = c + "," + f, p = centroHex(c, f, cfg, esquina);
-        grilla.set(k, { k, c, f, x: p.x, y: p.y, existe: existentes.has(k), terreno: null, mar: false, rio: 0 });
+        grilla.set(k, { k, c, f, x: p.x, y: p.y, exists: existentes.has(k), terreno: null, mar: false, rio: 0 });
       }
     }
     const distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -6246,7 +6246,7 @@ window.Narrador = Narrador;
         }
       }
       for (const h of grilla.values()) if (!h.mar && g.mar.costa && vecinos(h).some((v) => v.mar)) h.terreno = g.mar.costa;
-      nMar = Array.from(grilla.values()).filter((h) => h.mar && !h.existe).length;
+      nMar = Array.from(grilla.values()).filter((h) => h.mar && !h.exists).length;
     }
 
     // Ríos: nacen en el terreno que diga el paquete (montañas, colinas…) y bajan hacia el mar (o hacia un punto del borde);
@@ -6254,7 +6254,7 @@ window.Narrador = Narrador;
     const rios = [], riosAbiertos = [];
     if (g.rio && o.rios > 0 && o.nivel !== "terreno") {
       const todas = Array.from(grilla.values());
-      const tierra = todas.filter((h) => !h.mar && !h.existe);
+      const tierra = todas.filter((h) => !h.mar && !h.exists);
       const altos = tierra.filter((h) => (g.rio.nacimiento || []).includes(h.terreno));
       const fuentes = altos.length ? altos : tierra;
       const mares = todas.filter((h) => h.mar);
@@ -6291,7 +6291,7 @@ window.Narrador = Narrador;
     const lote = U.newId(), nuevos = [];
     let notables = 0, conservadas = 0, mazmorras = 0;
     for (const h of grilla.values()) {
-      if (h.existe) { conservadas++; continue; }
+      if (h.exists) { conservadas++; continue; }
       const r = await nuevaCasilla(def, o, h, ancho, lote, rios, lista);
       if (r.notable) notables++;
       if (r.item) nuevos.push(r.item);
@@ -6379,7 +6379,7 @@ window.Narrador = Narrador;
   // `campos` (opcional): los campos que devolvió el procedimiento de la mazmorra (ej. su tipo); llegan como parte de `entrada`.
   async function dibujarEntradaMazmorra(proc, nombre, lugarId, lote, terreno, campos) {
     const MZ = N.mazmorra, datos = App.partida.datos, st = MZ.state(datos), antes = { actual: st.actual, visto: st.visto };
-    const marcaAntes = MZ.marca(datos);
+    const marcaAntes = MZ.mark(datos);
     const mapa = MZ.nuevo(datos, nombre, lugarId);
     mapa.generado = lote;
     App.motor.mapaFijo = mapa;
@@ -6555,7 +6555,7 @@ window.Narrador = Narrador;
     if (celda) {
       // El lugar de llegada pasa a ser «el último mencionado» (así «Exploro» usa su terreno) y, si el paquete lo pide, queda al menos como visitado.
       // Si otra casilla se llama igual (ej. varias «Asentamiento» sin nombre), se menciona por su código para no confundirlas.
-      App.partida.mencionar(lista, App.partida.nombreUnico(lista, celda.items[0]), celda.items[0].id);
+      App.partida.mencionar(lista, App.partida.uniqueName(lista, celda.items[0]), celda.items[0].id);
       const ck = def.mapa.color_por, llegar = def.mapa.al_llegar, vs = ((def.campos[ck] || {}).valores || []).map((v) => v.id);
       for (const it of celda.items) {
         if (ck && llegar && vs.indexOf(String((it.campos || {})[ck] || "")) < vs.indexOf(llegar)) it.campos = Object.assign({}, it.campos, { [ck]: llegar });
@@ -6957,7 +6957,7 @@ window.Narrador = Narrador;
     // guarda con su «Guardar». Si es de una escena, también está en la nota de esa escena (cartel al cambiarla).
     const p = App.partida;
     const lineas = (el.registro || []).map((r) => {
-      const aviso = r.escena && p.notaDeEscena(r.escena) ? ' data-aviso="' + esc(T("app.tambien_esta_en_la_nota_de", { escena: r.escena })) + '"' : "";
+      const aviso = r.escena && p.sceneNote(r.escena) ? ' data-aviso="' + esc(T("app.tambien_esta_en_la_nota_de", { escena: r.escena })) + '"' : "";
       return '<li class="con-cuadro"><div class="nota-escena"><textarea form="form-editar" name="reg-' + esc(r.id) + '" rows="2" aria-label="' + T("app.linea_del_registro") + '"' + aviso + ">" + esc(r.texto) + "</textarea>" +
         '<small class="nota-escena-pie">' + [r.escena ? T("app.escena", { escena: esc(r.escena) }) : "", esc(textoOrigen(r.origen))].filter(Boolean).join(" · ") + (r.escena || r.origen ? " · " : "") + enlaceDiario(r.diario, r.escena) +
         ' <button type="button" class="borrar" data-quitar-registro="' + esc(r.id) + '" title="' + T("app.borrar_esta_linea") + '">×</button></small></div></li>';
@@ -7055,7 +7055,7 @@ window.Narrador = Narrador;
     const q = U.normalizeText(m[3].trim());
     if (m[1] === ">" && m[2] && !q) return false; // «> » a secas: ya eligió la escena, no reabrir la lista
     const hallados = [];
-    for (const n of App.partida.notasContexto()) {
+    for (const n of App.partida.contextNotes()) {
       const t = String(n.titulo || "").trim();
       if (!t) continue;
       const nt = U.normalizeText(t);
@@ -7081,10 +7081,10 @@ window.Narrador = Narrador;
 
   // Atajos de los ejes (++, --…): se escriben como palabra suelta; se ofrecen al empezar una palabra con un símbolo.
   function acAtajos(campo, texto, pos) {
-    if (campo.id !== "texto-entrada" || !N.interprete.atajosDisponibles) return false;
+    if (campo.id !== "texto-entrada" || !N.interpreter.availableShortcuts) return false;
     const m = /(^|\s)(\S+)$/.exec(texto.slice(0, pos));
     if (!m || !/^[^\p{L}\p{N}]/u.test(m[2]) || /^[>$]/.test(m[2]) || m[2].startsWith(App.prefs.marcaNota || "\u0000")) return false;
-    const w = m[2], atajos = N.interprete.atajosDisponibles(App.contenido);
+    const w = m[2], atajos = N.interpreter.availableShortcuts(App.contenido);
     const claves = Object.keys(atajos).filter((k) => k.startsWith(w)).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 15);
     if (!claves.length || (claves.length === 1 && claves[0] === w)) return false;
     AC.campo = campo; AC.desde = pos - w.length; AC.items = claves; AC.tipos = claves.map((k) => atajos[k].texto); AC.idx = 0;
@@ -7121,7 +7121,7 @@ window.Narrador = Narrador;
     const lista = marcas[texto[i]], q = U.normalizeText(consulta);
     const hallados = [];
     for (const el of App.partida.list(lista)) {
-      const nombres = [el.nombre].concat(App.partida.aliasDe ? App.partida.aliasDe(lista, el) : []).map((n) => U.normalizeText(String(n)));
+      const nombres = [el.nombre].concat(App.partida.aliasesOf ? App.partida.aliasesOf(lista, el) : []).map((n) => U.normalizeText(String(n)));
       const empieza = nombres.some((n) => n.startsWith(q));
       const contiene = !empieza && nombres.some((n) => n.split(/\s+/).some((p) => p.startsWith(q)));
       if (empieza || contiene) hallados.push({ nombre: el.nombre, orden: (el.cerrado ? 2 : 0) + (empieza ? 0 : 1), cerrado: !!el.cerrado });
@@ -7827,7 +7827,7 @@ window.Narrador = Narrador;
           // En el dibujo (con el candado cerrado), tocar algo ya visto también dice que estás ahí; en la lista, solo lo elige.
           const MZ = N.mazmorra, mp = MZ.current(App.partida.datos), id = Number(mzSvg.dataset.mzEl), el = mp && mp.elementos.find((e) => e.id === id);
           let msg = "";
-          if (el && mzSvg.closest(".mz-lienzo") && !(App.mz && App.mz.libre) && MZ.aqui(App.partida.datos, mp) !== id && MZ.ponerAqui(App.partida.datos, mp, id)) { App.partida.save(); msg = T("app.estas_en", { etiqueta: el.etiqueta }); }
+          if (el && mzSvg.closest(".mz-lienzo") && !(App.mz && App.mz.libre) && MZ.here(App.partida.datos, mp) !== id && MZ.ponerAqui(App.partida.datos, mp, id)) { App.partida.save(); msg = T("app.estas_en", { etiqueta: el.etiqueta }); }
           dialogoMazmorra(msg ? { sel: id, psel: null, msg } : { sel: id, psel: null });
         }
         return;
@@ -7905,7 +7905,7 @@ window.Narrador = Narrador;
         }
         if (d.as === "omover" || d.as === "otamano" || d.as === "oquitar") {
           const ref = App.as.osel;
-          if (!asPl || !AS.objeto(asPl, ref)) return;
+          if (!asPl || !AS.object(asPl, ref)) return;
           pasoAsentamiento(asPl);
           const ok = d.as === "omover" ? AS.moverObjeto(asPl, ref, Number(d.dx), Number(d.dy)) : d.as === "otamano" ? AS.redimensionarObjeto(asPl, ref, d.eje, Number(d.cambio)) : AS.quitarObjeto(asPl, ref);
           if (!ok) { App.asHist[App.as.id].pop(); asRe({ msg: d.as === "omover" ? T("app.no_se_puede_salir_del_plano") : T("app.no_se_puede_no_queda_mas") }); return; }
@@ -8017,8 +8017,8 @@ window.Narrador = Narrador;
       else if (d.ctxBorrarNo !== undefined) dialogoContexto({ borrando: null });
       else if (d.ctxBorrarOk !== undefined) { App.partida.borrarContexto(d.ctxBorrarOk); dialogoContexto({ sel: null, borrando: null }); }
       else if (d.ctxMarcar !== undefined) {
-        const n = App.partida.notasContexto().find((x) => x.id === d.ctxMarcar);
-        const r = n ? N.interprete.sugerirMarcas(n.texto, App.contenido, App.partida) : null;
+        const n = App.partida.contextNotes().find((x) => x.id === d.ctxMarcar);
+        const r = n ? N.interpreter.suggestMarks(n.texto, App.contenido, App.partida) : null;
         if (r) {
           const antes = n.texto;
           App.partida.editarContexto(n.id, { texto: r.texto });
@@ -8029,7 +8029,7 @@ window.Narrador = Narrador;
         }
         dialogoContexto({ msg: T("app.simbolos_agregados_2") });
       }
-      else if (d.ctxMarcarNo !== undefined) { const n = App.partida.notasContexto().find((x) => x.id === d.ctxMarcarNo); App.ctx.ignoradas = Object.assign({}, App.ctx.ignoradas, { [d.ctxMarcarNo]: n ? n.texto : "" }); dialogoContexto(); }
+      else if (d.ctxMarcarNo !== undefined) { const n = App.partida.contextNotes().find((x) => x.id === d.ctxMarcarNo); App.ctx.ignoradas = Object.assign({}, App.ctx.ignoradas, { [d.ctxMarcarNo]: n ? n.texto : "" }); dialogoContexto(); }
       else if (d.ctxAnotar !== undefined) { App.partida.add(d.ctxAnotar, { nombre: d.nombre }); dialogoContexto(); }
       else if (d.ctxOmitir !== undefined) { if (App.pedirCtx) App.pedirCtx.fin(null); cerrarDialogo(); }
       else if (d.confirmar !== undefined) confirmar();
@@ -8066,7 +8066,7 @@ window.Narrador = Narrador;
           const parametros = Object.assign({}, bt.parametros);
           for (const [k, r] of Object.entries(bt.refs || {})) {
             const el = App.partida.list(r.lista).find((x) => x.id === r.id);
-            if (el) parametros[k] = App.partida.nombreUnico(r.lista, el);
+            if (el) parametros[k] = App.partida.uniqueName(r.lista, el);
           }
           // Lo escrito en el cuadro del grupo (`con_texto`), si hay: va arriba del resultado, como lo que hace el jugador.
           const clave = d.botonEntrada + ":" + d.g;
@@ -8246,7 +8246,7 @@ window.Narrador = Narrador;
             App.ocupado = false;
             const celda = celdasMapa(lista).celdas.get(k);
             if (!celda) { dialogoMapa(lista, k, msg); return; }
-            App.partida.mencionar(lista, App.partida.nombreUnico(lista, celda.items[0]), celda.items[0].id);
+            App.partida.mencionar(lista, App.partida.uniqueName(lista, celda.items[0]), celda.items[0].id);
             cerrarDialogo();
             correr(a.procedimiento, Object.assign({ texto: "" }, a.entrada || {}), { texto: "", interpretacion: a.texto || "" });
           })
@@ -8307,7 +8307,7 @@ window.Narrador = Narrador;
           const celda = celdasMapa(m.dataset.lista).celdas.get(m.dataset.sel);
           // Con `intencion` (ej. «Buscar lugar») corre como el botón de la ficha: la casilla es el lugar y se eligen los parámetros que falten.
           if (!a.procedimiento && celda) { cerrarDialogo(); lanzarAccionFicha(m.dataset.lista, celda.items[0], a); return; }
-          if (celda) App.partida.mencionar(m.dataset.lista, App.partida.nombreUnico(m.dataset.lista, celda.items[0]), celda.items[0].id);
+          if (celda) App.partida.mencionar(m.dataset.lista, App.partida.uniqueName(m.dataset.lista, celda.items[0]), celda.items[0].id);
           const mzCasilla = celda ? nombreMazmorraEn(m.dataset.lista, celda.items[0]) : "";   // para «Cambiar mazmorra»
           cerrarDialogo();
           if (!a.procedimiento) return;
@@ -8455,7 +8455,7 @@ window.Narrador = Narrador;
         const enLateral = !!f.closest("#lateral"); // el formulario del panel y el de su sección abierta al lado (⤢) son el mismo
         let nuevoEl = null;
         if (nombre) {
-          const antes = App.partida.ultimo(f.dataset.lista);
+          const antes = App.partida.last(f.dataset.lista);
           nuevoEl = App.partida.add(f.dataset.lista, { nombre, notas: f.notas ? f.notas.value : "", campos: leerCampos(f, f.dataset.lista) });
           ligarSiEnMazmorra(f.dataset.lista, nuevoEl, antes);   // si estás en una mazmorra, queda en la sala donde estás
           pintarDiario(); // los selectores de PNJ de las etiquetas ofrecen el nuevo
@@ -8480,7 +8480,7 @@ window.Narrador = Narrador;
         if (t && f.titulo.value.trim()) t.focus();
       } else if (f.id === "form-contexto") {
         ev.preventDefault();
-        const previa = App.partida.notasContexto().find((x) => x.id === f.dataset.id);
+        const previa = App.partida.contextNotes().find((x) => x.id === f.dataset.id);
         // La nota de una escena puede no tener el campo Texto: entonces el texto no cambia.
         const textoForm = f.elements.texto ? f.elements.texto.value : previa ? previa.texto || "" : "";
         const cambio = !previa || previa.texto !== textoForm || previa.titulo !== f.titulo.value.trim();
@@ -8492,7 +8492,7 @@ window.Narrador = Narrador;
         if (f.dataset.escena) {
           const p = App.partida, num = Number(f.dataset.escena), s = p.datos.escenas.find((x) => x.numero === num);
           if (s && f.premisa && f.premisa.value.trim() !== (s.expectativa || "")) { s.expectativa = f.premisa.value.trim(); corregido = true; }
-          for (const n of p.notasDeEscena(num)) if (corregirNotaDiario(n, f.elements["nesc-" + n.id])) corregido = true;
+          for (const n of p.sceneNotes(num)) if (corregirNotaDiario(n, f.elements["nesc-" + n.id])) corregido = true;
           // Lo sumado a fichas durante la escena: se corrige en la ficha (es la misma nota).
           f.querySelectorAll('textarea[name^="fanot-"]').forEach((c) => {
             if (p.editarAnotacion(c.dataset.lista, c.dataset.el, c.name.slice(6), c.value)) corregido = true;

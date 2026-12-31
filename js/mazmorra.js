@@ -227,7 +227,7 @@
   // Dónde está el jugador (pedido del jugador, 2026-12-10): una sala, pasillo o escalera ya vista. Se guarda en el nivel de
   // entrada (`aqui: { mapa, el }`), así hay uno solo por mazmorra aunque tenga varios niveles. Se mueve solo con lo último que se
   // coloca o se explora, y el jugador lo cambia tocando algo ya visto.
-  M.aqui = function (datos, mapa) {
+  M.here = function (datos, mapa) {
     const r = mapa && M.raiz(datos, mapa), a = r && r.aqui;
     if (!a || a.mapa !== mapa.id) return null;
     const m = M.find(datos, mapa.id) || mapa, el = m.elementos.find((e) => e.id === a.el);
@@ -269,7 +269,7 @@
   // Para deshacer lo que hizo una tirada si después se corrige o se reemplaza («Tirar de nuevo» sobre la misma tirada):
   // `marca` antes de correr, `diferencia` después (null si no tocó los mapas) y `deshacerCambio` cuando se la reemplaza.
   // No deshace nada si desde entonces el mapa cambió por otro lado (otra tirada, un movimiento, un «Deshacer»).
-  M.marca = function (datos) {
+  M.mark = function (datos) {
     const st = M.state(datos);
     return { actual: st.actual, mapas: Object.fromEntries(st.mapas.map((m) => [m.id, m.cambios || 0])), sigs: Object.fromEntries(st.mapas.map((m) => [m.id, m.sig])), aqui: fotoAqui(st) };
   };
@@ -1033,7 +1033,7 @@
   // puertas de un grupo llevan `g` (su id); `fin`: el plano donde terminó (si unas escaleras llevaron a otro nivel). `ver`: «Revelar» (se ve todo, lo no explorado más apagado) / «Ocultar».
   const claveSalida = (e) => e.mapa + ":" + e.x + "," + e.y + "," + e.d;
   M.generada = function (datos, mapa) { const r = mapa && M.raiz(datos, mapa); return (r && r.gen) || null; };
-  M.grupo = function (datos, mapa, g) { const gen = M.generada(datos, mapa); return (g && gen && gen.grupos[g - 1]) || null; };
+  M.group = function (datos, mapa, g) { const gen = M.generada(datos, mapa); return (g && gen && gen.grupos[g - 1]) || null; };
   // ¿Está oculto (un elemento o una puerta de un grupo que todavía no se exploró)? Con `todo`, no cuenta «Revelar».
   M.oculto = function (datos, mapa, obj, todo) {
     if (!obj || !obj.g) return false;

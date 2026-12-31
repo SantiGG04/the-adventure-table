@@ -39,7 +39,7 @@ window.Narrador = Narrador;
     vistaEstado() {
       const e = {};
       for (const k of Object.keys(this.c.estado.valores)) e[k] = this.partida.value(k, this.c.estado.valores[k]);
-      for (const k of Object.keys(this.c.estado.listas)) e[k] = this.partida.activos(k);
+      for (const k of Object.keys(this.c.estado.listas)) e[k] = this.partida.activeItems(k);
       return e;
     }
 
@@ -77,7 +77,7 @@ window.Narrador = Narrador;
       // Dónde estás en el mapa de cada lista (el 📍), con un nombre que no se confunde con otro igual (ej. aqui.lugares).
       Object.defineProperty(ctx, "aqui", { get: () => {
         const r = {};
-        for (const k of Object.keys(motor.c.estado.listas)) { const el = motor.partida.ubicacion(k); if (el) r[k] = motor.partida.nombreUnico(k, el); }
+        for (const k of Object.keys(motor.c.estado.listas)) { const el = motor.partida.location(k); if (el) r[k] = motor.partida.uniqueName(k, el); }
         return r;
       }, enumerable: true });
       return ctx;
@@ -151,7 +151,7 @@ window.Narrador = Narrador;
       // Lo que se deduce con `inferir` (ej. el largo de un marcador según su subtipo) gana sobre el `defecto`.
       for (const k of Object.keys((def && def.inferir) || {})) {
         const v = (el.campos || {})[k];
-        if (v === undefined || v === null || v === "") { const x = N.paquetes.valorCampo(def, el.campos, k); if (x !== "") campos[k] = x; }
+        if (v === undefined || v === null || v === "") { const x = N.paquetes.fieldValue(def, el.campos, k); if (x !== "") campos[k] = x; }
       }
       return Object.assign({}, el, { campos: Object.assign(campos, el.campos || {}) });
     }
@@ -530,7 +530,7 @@ window.Narrador = Narrador;
       if (p.elegir !== undefined) {
         const lista = E.interpolate(p.elegir, ctx);
         // Con `"tachados": true` entran también los tachados (ej. «Alguien vuelve» de Aventuras, con `"filtro": "el.cerrado"`).
-        let activos = p.tachados ? this.partida.list(lista) : this.partida.activos(lista);
+        let activos = p.tachados ? this.partida.list(lista) : this.partida.activeItems(lista);
         // Con `filtro` (expresión con `el`, el elemento con sus campos completos) solo entran los que lo cumplen
         // (ej. de los Marcadores de progreso, solo los Hilos).
         if (p.filtro !== undefined) {
@@ -565,7 +565,7 @@ window.Narrador = Narrador;
           el = nombre ? this.partida.find(lista, nombre) : null;
         }
         // Con `subir` y `hasta` (ej. "dentro" y "tamano"): de una posada, sube al pueblo donde está.
-        if (el && p.subir && p.hasta) el = this.partida.subir(lista, el, p.subir, p.hasta);
+        if (el && p.subir && p.hasta) el = this.partida.raise(lista, el, p.subir, p.hasta);
         guardar(el ? this.conCampos(lista, el) : null);
         return;
       }
@@ -624,7 +624,7 @@ window.Narrador = Narrador;
         if (p.cerrado !== undefined) cambios.cerrado = !!E.evaluate(p.cerrado, ctx);
         const def = this.c.estado.listas[lista] || { texto: lista };
         // Si era el último nombrado de su lista (dónde estás), sigue siéndolo con el nombre nuevo.
-        const eraElUltimo = cambios.nombre && (this.partida.ultimo(lista) || {}).id === real.id;
+        const eraElUltimo = cambios.nombre && (this.partida.last(lista) || {}).id === real.id;
         const viejo = real.nombre;
         this.partida.editar(lista, real.id, cambios);
         if (eraElUltimo) this.partida.mencionar(lista, cambios.nombre, real.id);
@@ -651,7 +651,7 @@ window.Narrador = Narrador;
         this.partida.editar(lista, real.id, { campos: Object.assign({}, real.campos, { [ck]: ahora }) });
         const def = this.c.estado.listas[lista] || { texto: lista };
         // En una lista con `agrupar` (ej. Marcadores de progreso) la línea dice el grupo del elemento («Reloj · …»).
-        const grupo = def.agrupar ? ((((def.campos || {})[def.agrupar] || {}).valores) || []).find((v) => v && typeof v === "object" && String(v.id) === N.paquetes.valorCampo(def, real.campos, def.agrupar)) : null;
+        const grupo = def.agrupar ? ((((def.campos || {})[def.agrupar] || {}).valores) || []).find((v) => v && typeof v === "object" && String(v.id) === N.paquetes.fieldValue(def, real.campos, def.agrupar)) : null;
         if (!p.silencioso) linea("mecanico", T("motor.de", { x: (grupo ? grupo.texto || grupo.id : def.texto || lista), nombre: real.nombre, x2: (N.rotuloBarra(this.c, lista, real, ck) || cd.texto || ck), valor: b.valor, ahora, max: b.max }));
         const r = { antes: b.valor, ahora, max: b.max, lleno: ahora >= b.max };
         guardar(r);
@@ -666,7 +666,7 @@ window.Narrador = Narrador;
       if (p.para_cada !== undefined) {
         const lista = E.interpolate(p.para_cada, ctx);
         const v = p.variable || "el", antes = ctx[v];
-        for (const it of this.partida.activos(lista).slice(0, 200)) {
+        for (const it of this.partida.activeItems(lista).slice(0, 200)) {
           ctx[v] = this.conCampos(lista, it);
           if (p.filtro !== undefined && !E.evaluate(p.filtro, ctx)) continue;
           await this.correrPasos(p.pasos || [], ctx, sesion, prof + 1);
@@ -698,7 +698,7 @@ window.Narrador = Narrador;
         const campos = {};
         for (const [k, ex] of Object.entries(p.campos || {})) { const v = E.evaluate(ex, ctx); if (v !== null && v !== undefined && v !== "") campos[k] = v; }
         const el = this.partida.add(lista, { nombre, notas: E.interpolate(p.notas || "", ctx), campos, diario: "proximo" });
-        if (p.mencionar) this.partida.mencionar(lista, this.partida.nombreUnico(lista, el), el.id);
+        if (p.mencionar) this.partida.mencionar(lista, this.partida.uniqueName(lista, el), el.id);
         const def = this.c.estado.listas[lista] || { texto: lista };
         if (!p.silencioso) linea("mecanico", T("motor.agregado_a", { texto: def.texto, nombre }));
         guardar(el);
@@ -722,7 +722,7 @@ window.Narrador = Narrador;
         for (const b of [].concat(p.botones || [])) {
           if (!b || b.para_cada === undefined) { lista0.push({ b }); continue; }
           const l = E.interpolate(b.para_cada, ctx);
-          for (const it of this.partida.activos(l).slice(0, 100)) lista0.push({ b, v: b.variable || "el", el: this.conCampos(l, it) });
+          for (const it of this.partida.activeItems(l).slice(0, 100)) lista0.push({ b, v: b.variable || "el", el: this.conCampos(l, it) });
         }
         for (const { b, v: vc, el: elCada } of lista0) {
           const previo = vc ? ctx[vc] : undefined;
@@ -734,7 +734,7 @@ window.Narrador = Narrador;
             // Los parámetros de mención (ej. el conflicto, el PNJ) guardan también el id del elemento: al apretar el botón,
             // la interfaz usa su nombre de ese momento (así un elemento renombrado se sigue encontrando).
             const refs = {};
-            const intencion = b.intencion ? N.interprete.find(this.c, b.intencion, sesion.paquete) : null;
+            const intencion = b.intencion ? N.interpreter.find(this.c, b.intencion, sesion.paquete) : null;
             for (const [k, def] of Object.entries((intencion && intencion.parametros) || {})) {
               if (!def.mencion || !params[k]) continue;
               const lista = Object.keys(this.c.estado.listas).find((l) => this.c.estado.listas[l].mencion === def.mencion);
@@ -960,8 +960,8 @@ window.Narrador = Narrador;
       // lo omite. Sin interfaz que lo soporte, no hace nada. (Antes `borrador: "escena"` armaba un resumen de la escena
       // para su nota; se sacó el 2026-12-02 a pedido del jugador: la nota de la escena ya tiene sus cuadros.)
       if (p.contexto !== undefined) {
-        if (!this.ui.contexto) return;
-        const r = await this.ui.contexto({ titulo: E.interpolate(p.contexto, ctx), texto: E.interpolate(p.borrador || "", ctx) });
+        if (!this.ui.context) return;
+        const r = await this.ui.context({ titulo: E.interpolate(p.contexto, ctx), texto: E.interpolate(p.borrador || "", ctx) });
         if (r && (r.titulo || r.texto)) {
           this.partida.agregarContexto({ titulo: r.titulo, texto: r.texto, escena: null });
           if (p.avisar !== undefined) linea("ayuda", this.text(p.avisar, ctx).trim());
@@ -1077,7 +1077,7 @@ window.Narrador = Narrador;
     const campos = (el && el.campos) || {};
     let max = Number(cd.max);
     if (cd.max_campo) {
-      const v = N.paquetes.valorCampo(def, campos, cd.max_campo); // con `inferir` (ej. el largo según el subtipo) o el `defecto`
+      const v = N.paquetes.fieldValue(def, campos, cd.max_campo); // con `inferir` (ej. el largo según el subtipo) o el `defecto`
       if (Number(v) > 0) max = Number(v);
     }
     if (!(max > 0)) max = 10;

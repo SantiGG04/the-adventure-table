@@ -159,7 +159,7 @@ window.Narrador = Narrador;
 
   function coincide(s, tipo, d) {
     const w = s.cuando || {};
-    if (tipo === "jugada") return !!((w.procedimiento && w.procedimiento === d.procedimiento) || (w.intencion && w.intencion === N.interprete.idBase(d.intencion)));
+    if (tipo === "jugada") return !!((w.procedimiento && w.procedimiento === d.procedimiento) || (w.intencion && w.intencion === N.interpreter.baseId(d.intencion)));
     return w.evento === tipo;
   }
 

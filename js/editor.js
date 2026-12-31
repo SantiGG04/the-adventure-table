@@ -16,7 +16,7 @@ window.Narrador = Narrador;
     pestana: "general",
     sel: { tabla: null, proc: null, celda: null },
     avanzado: { seccion: "todo" },
-    ctx: { activos: [], alGuardar: null },
+    ctx: { activeItems: [], alGuardar: null },
     comb: null,       // contenido combinado de los paquetes activos con este cambio (para avisos y sugerencias)
     sucio: false,
     temporizador: null,
@@ -693,7 +693,7 @@ window.Narrador = Narrador;
     const claves = (o) => Object.keys(o || {});
     return dl("tablas", claves(c && c.tablas)) + dl("procs", claves(c && c.procedimientos)) + dl("listas", claves(c && c.estado && c.estado.listas)) +
       dl("fijables", claves(c && c.estado && c.estado.valores).map((k) => "estado." + k)) + dl("textos", claves(c && c.textos)) + dl("opciones", claves(c && c.opciones)) +
-      dl("intenciones", ((c && c.interprete.intenciones) || []).filter((i) => !i.sombra).map((i) => i.id)) + dl("paquetes", Array.from(P.disponibles.keys())) + dl("dados", DADOS) +
+      dl("intenciones", ((c && c.interprete.intenciones) || []).filter((i) => !i.shadow).map((i) => i.id)) + dl("paquetes", Array.from(P.disponibles.keys())) + dl("dados", DADOS) +
       dl("tutoriales", claves(c && c.ayuda && c.ayuda.tutoriales)) +
       dl("ejes", Object.values((c && c.tablas) || {}).flatMap((t) => (t.ejes || []).map((e) => t.id + "." + e.id)));
   }
@@ -726,7 +726,7 @@ window.Narrador = Narrador;
   // ---------- Revisión (avisos) ----------
 
   function combinadoActual() {
-    const ids = (Ed.ctx.activos || []).slice(), lista = [];
+    const ids = (Ed.ctx.activeItems || []).slice(), lista = [];
     let incluido = false;
     for (const id of ids) {
       if (id === Ed.datos.id) { lista.push(Ed.datos); incluido = true; continue; }
@@ -1109,7 +1109,7 @@ window.Narrador = Narrador;
     const reg = P.disponibles.get(id);
     if (!reg) return;
     Ed.datos = U.clone(reg.datos);
-    Ed.ctx = Object.assign({ activos: [], alGuardar: null }, ctx || {});
+    Ed.ctx = Object.assign({ activeItems: [], alGuardar: null }, ctx || {});
     Ed.pestana = "general";
     Ed.sel = { tabla: null, proc: null, celda: null };
     Ed.avanzado = { seccion: "todo" };

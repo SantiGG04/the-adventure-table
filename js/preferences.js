@@ -26,7 +26,7 @@ window.Narrador = Narrador;
   function addressError(text) {
     if (text === "") return "";
     if (!/^https?:\/\//i.test(text)) return T("preferencias.tiene_que_empezar_con_http_o");
-    try { new URL(text); } catch (e) { return T("preferencias.no_es_una_direccion_valida_ejemplo", { direccion: N.consulta.DEFAULTS.direccion }); }
+    try { new URL(text); } catch (e) { return T("preferencias.no_es_una_direccion_valida_ejemplo", { direccion: N.query.DEFAULTS.direccion }); }
     return "";
   }
 
@@ -52,9 +52,9 @@ window.Narrador = Narrador;
     if (field === "iaActiva") return ready({ ia: con(prefs.ia, "activa", !!value) }, !!value);
     if (field === "iaDireccion") {
       const error = addressError(text), d = text.replace(/\/+$/, "");
-      return error ? { error } : ready({ ia: con(prefs.ia, "direccion", d || undefined) }, d || N.consulta.DEFAULTS.direccion);
+      return error ? { error } : ready({ ia: con(prefs.ia, "direccion", d || undefined) }, d || N.query.DEFAULTS.direccion);
     }
-    if (field === "iaModelo") return ready({ ia: con(prefs.ia, "modelo", text || undefined) }, text || N.consulta.DEFAULTS.modelo);
+    if (field === "iaModelo") return ready({ ia: con(prefs.ia, "modelo", text || undefined) }, text || N.query.DEFAULTS.modelo);
     const k = field.replace(/^pp-/, "");
     if (k === field || !(k in N.pistas.WEIGHTS)) throw new Error(T("preferencias.no_existe_la_preferencia", { campo: field }));
     const error = weightError(k, text, unreadable);

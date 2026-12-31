@@ -118,7 +118,7 @@
     for (let i = cu.length - 1; i >= 0; i--) if (en(cu[i])) return { tipo: "cultivos", i };
     return null;
   };
-  A.objeto = (plano, ref) => (ref && Array.isArray(plano[ref.tipo]) && plano[ref.tipo][ref.i]) || null;
+  A.object = (plano, ref) => (ref && Array.isArray(plano[ref.tipo]) && plano[ref.tipo][ref.i]) || null;
   // `p`: { tipo: "casa" | "carpa" | "espacio" | "cultivo" | "muelle" }. Devuelve { ref } o { error }.
   A.colocar = function (plano, p, x, y) {
     if (!dentro(plano, x, y)) return { error: T("asentamiento.toca_adentro_del_plano") };
@@ -148,7 +148,7 @@
   };
   // Corre lo de `ref` dx, dy cuadrados (sin salirse del plano).
   A.moverObjeto = function (plano, ref, dx, dy) {
-    const o = A.objeto(plano, ref);
+    const o = A.object(plano, ref);
     if (!o) return false;
     const cs = ref.tipo === "muelles" ? celdasMuelle(o) : [[o.x, o.y], [o.x + o.w - 1, o.y + o.h - 1]];
     if (cs.some(([a, b]) => !dentro(plano, a + dx, b + dy))) return false;
@@ -158,7 +158,7 @@
   // Un cuadrado más o menos a lo ancho (`eje` "x") o a lo alto ("y"): crece por la derecha o por abajo. Un muelle se alarga o
   // acorta hacia el agua (solo en el eje hacia el que va).
   A.redimensionarObjeto = function (plano, ref, eje, cambio) {
-    const o = A.objeto(plano, ref), k = Number(cambio) > 0 ? 1 : -1, ex = eje === "x";
+    const o = A.object(plano, ref), k = Number(cambio) > 0 ? 1 : -1, ex = eje === "x";
     if (!o) return false;
     if (ref.tipo === "muelles") {
       if ((DIR[o.d][0] !== 0) !== ex) return false;
@@ -173,7 +173,7 @@
     return true;
   };
   A.quitarObjeto = function (plano, ref) {
-    const o = A.objeto(plano, ref);
+    const o = A.object(plano, ref);
     if (!o) return false;
     plano[ref.tipo].splice(ref.i, 1);
     if (o.destacado && U_esObjeto(plano.espacios)) delete plano.espacios[String(o.espacio)];   // el punto de interés que estaba ahí queda sin espacio

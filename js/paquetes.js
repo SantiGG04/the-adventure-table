@@ -314,7 +314,7 @@ window.Narrador = Narrador;
           // La que pierde no se borra: queda «a la sombra» con otro id («pregunta@basico»). El texto escrito no la usa
           // (va siempre a la que gana), pero los botones de su propio paquete sí (ver N.interprete.buscar).
           const vieja = c.interprete.intenciones[i];
-          if (vieja.paquete) sombras.set(vieja.id + "@" + vieja.paquete, Object.assign({}, vieja, { id: vieja.id + "@" + vieja.paquete, base: vieja.id, sombra: true, oculta: true }));
+          if (vieja.paquete) sombras.set(vieja.id + "@" + vieja.paquete, Object.assign({}, vieja, { id: vieja.id + "@" + vieja.paquete, base: vieja.id, shadow: true, oculta: true }));
           c.interprete.intenciones[i] = it;
         } else c.interprete.intenciones.push(it);
       }
@@ -388,7 +388,7 @@ window.Narrador = Narrador;
       });
     }
     if (!c.procedimientos.pregunta_abierta) {
-      const ofrecidas = lista.filter((i) => i.ofrecer_en_abierta && i.procedimiento && !i.sombra).map((i) => ({ id: i.procedimiento, texto: i.texto, aprender: { intencion: i.id } }));
+      const ofrecidas = lista.filter((i) => i.ofrecer_en_abierta && i.procedimiento && !i.shadow).map((i) => ({ id: i.procedimiento, texto: i.texto, aprender: { intencion: i.id } }));
       c.procedimientos.pregunta_abierta = {
         id: "pregunta_abierta", nombre: T("paquetes.pregunta_abierta"),
         pasos: [
@@ -866,7 +866,7 @@ window.Narrador = Narrador;
   // (la primera regla que se cumple) y si no, el `defecto`. Dos clases de regla:
   //   { "campo": "dentro", "valor": "locacion" }                       → si «dentro» tiene algún dato;
   //   { "campo": "subtipo", "valores": ["reloj"], "valor": "6" }       → si «subtipo» (con su propio defecto) vale alguno de esos.
-  P.valorCampo = function (def, campos, k, prof) {
+  P.fieldValue = function (def, campos, k, prof) {
     const v = (campos || {})[k];
     // Un campo `relaciones` guarda un objeto { id → nivel } (sin dato: vacío; el `defecto` es el de cada fila).
     const dr = def && def.campos && def.campos[k];
@@ -876,7 +876,7 @@ window.Narrador = Narrador;
       for (const r of ((def && def.inferir) || {})[k] || []) {
         if (!r || r.campo === k) continue;
         if (Array.isArray(r.valores)) {
-          if (r.valores.map(String).includes(P.valorCampo(def, campos, r.campo, (prof || 0) + 1))) return String(r.valor);
+          if (r.valores.map(String).includes(P.fieldValue(def, campos, r.campo, (prof || 0) + 1))) return String(r.valor);
           continue;
         }
         const o = (campos || {})[r.campo];

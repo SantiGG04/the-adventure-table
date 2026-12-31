@@ -1,0 +1,175 @@
+// The query to the AI to interpret a roll: what is sent and what state the request is in.
+// The request is made by `Narrador.interpretation.interpret` (js/interpretation.js). If that file is missing, nothing is queried
+// and the app works all the same. The AI only proposes: the text reaches the game only if the player chooses it («Use», in app.js).
+var Narrador = window.Narrador || {};
+window.Narrador = Narrador;
+
+(function (N) {
+  "use strict";
+
+  const T = N.language.t;
+  const C = {};
+
+  C.DEFAULTS = { activa: false, direccion: "http://localhost:1234", modelo: "google/gemma-4-12b" };
+
+  // Maximum length, in characters. `contexto` and `hechos` are the total of each one; the rest, of each part.
+  C.LIMITS = { contexto: 3000, hechos: 3000, resultado: 600, notas: 400, pregunta: 160, respuesta: 240, significado: 400, otros: 300 };
+
+  C.hasAny = () => !!(N.interpretation && typeof N.interpretation.interpret === "function");
+
+  // ---------- What is sent ----------
+
+  // Without mention symbols («@General_Murk» → «General Murk») or line breaks.
+  const cleaned = (t) => String(t || "").replace(/(^|[^\p{L}\p{N}])[@#!%](\p{L}[\p{L}\p{N}_'-]*)/gu, (m, before, name) => before + name.replace(/_/g, " ")).replace(/\s+/g, " ").trim();
+  const cropText = (t, n) => (t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : t);
+  const short = (t, n) => cropText(cleaned(t), n);
+  // Several parts as consecutive sentences, without repeating the period.
+  const phrases = (parts) => parts.map((p) => (/[.!?…]$/.test(p) ? p : p + ".")).join(" ");
+
+  // The type declared by the tables of the roll (`tipo_interpretacion`). If they declare more than one, none.
+  function typeOf(content, rolls) {
+    const types = new Set(rolls.map((t) => (content.tablas[t.tabla] || {}).tipo_interpretacion).filter(Boolean));
+    return types.size === 1 ? Array.from(types)[0] : "";
+  }
+
+  // The words that came up. If the roll gives no words (e.g. the oracle), the result that is read.
+  function wordsOf(content, rolls, outcome) {
+    const interpretable = rolls.filter((t) => !(content.tablas[t.tabla] || {}).respuesta);
+    let use = interpretable.filter((t) => t.palabras);
+    if (!use.length) use = interpretable.filter((t) => !t.cruzada);
+    const res = use.map((t) => cleaned(t.texto)).filter(Boolean);
+    return res.length || !outcome ? res : [outcome];
+  }
+
+  // Does the result say anything more than the words? (e.g. who an event affects, or which of the twists each one belongs to).
+  function saysMore(outcome, words) {
+    let rest = outcome;
+    for (const p of words) rest = rest.replace(p, " ");
+    return /[\p{L}\p{N}]/u.test(rest);
+  }
+
+  function sheetText(f) {
+    const parts = Object.values(f.campos).map((c) => cleaned(c.texto + ": " + c.valor));
+    if (f.notas) parts.push(T("consulta.notas", { corto: short(f.notas, C.LIMITS.notas) }));
+    if (f.registro.length) parts.push(T("consulta.ultimos_registros") + " " + short(f.registro.join("; "), C.LIMITS.notas));
+    const cx = f.conexiones.filter((c) => !c.cerrado);
+    if (cx.length) parts.push(T("consulta.conexiones") + " " + cx.map((c) => c.nombre + (c.tipo ? " (" + c.tipo + ")" : "") + (c.nota ? ", " + short(c.nota, C.LIMITS.pregunta) : "")).join("; "));
+    return phrases([f.nombre + " (" + f.textList + (f.cerrado ? T("consulta.tachado") : "") + ")"].concat(parts));
+  }
+
+  // The whole text of a Context note, with its lines. The one of a scene has no Text: it is its premise and its «> text» notes.
+  function wholeText(game, n) {
+    const ofScene = n.escena && game.sceneNote(n.escena) === n;
+    const s = ofScene && game.datos.escenas.find((x) => x.numero === n.escena);
+    const parts = [s ? s.expectativa : ""].concat(ofScene ? game.sceneNotes(n.escena).map((e) => e.texto) : [], game.noteText(n));
+    return parts.join("\n").split("\n").map(cleaned).filter(Boolean).join("\n");
+  }
+
+  // The Context notes that always go, even if they name nobody: those marked «Always present», in the order of the list.
+  // If there are none, the first one the player wrote (by date: the list can be reordered), not counting the scene ones.
+  // An empty note does not count. Returns [{ id, texto }].
+  function generalNotes(game) {
+    const noteList = game.contextNotes().map((n) => ({ n, texto: wholeText(game, n) })).filter((x) => x.texto);
+    let van = noteList.filter((x) => x.n.siempre);
+    if (!van.length) van = noteList.filter((x) => !x.n.escena).sort((a, b) => String(a.n.creada || "").localeCompare(String(b.n.creada || ""))).slice(0, 1);
+    return van.map(({ n, texto: text }) => ({ id: n.id, texto: T("consulta.nota", { x: (cleaned(n.titulo) ? " " + N.language.quotes(cleaned(n.titulo)) : ""), texto: text }) }));
+  }
+
+  // From the most important to the least: the general notes and the result, whole; what the Hints place
+  // on top (with the full sheet of those involved) and, at the end, the names of the rest that is still open. If it does not fit, the end is cut.
+  function contextOf(d, general, outcome, words) {
+    const blocks = general.map((g) => g.texto), alreadyThere = new Set(general.map((g) => g.id));
+    if (saysMore(outcome, words)) blocks.push(T("consulta.resultado_completo", { recortar: cropText(outcome, C.LIMITS.resultado) }));
+    const inv = new Map(d.involucrados.map((f) => [f.lista + ":" + f.id, f]));
+    for (const x of d.relevant) {
+      if (x.tipo === "nota" && alreadyThere.has(x.id)) continue;
+      const f = x.tipo === "elemento" && inv.get(x.lista + ":" + x.id);
+      if (f) blocks.push(sheetText(f));
+      else if (x.tipo === "nota") blocks.push(T("consulta.nota_2", { nombre: cleaned(x.nombre), fragmento: cleaned(x.excerpt) }));
+      else blocks.push(phrases([x.nombre + " (" + x.textList + ")"].concat(cleaned(x.excerpt) || [])));
+    }
+    if (d.otros.length) blocks.push(cropText(T("consulta.tambien_en_la_partida") + " " + d.otros.map((g) => g.textList + ": " + g.names.join(", ")).join("; "), C.LIMITS.otros));
+    return cropText(blocks.join("\n"), C.LIMITS.contexto);
+  }
+
+  function factText(m) {
+    const L = C.LIMITS;
+    if (m.tipo !== "jugada") return short(m.texto, L.significado);
+    return [short(m.texto, L.pregunta), short(m.respuesta, L.respuesta), short(m.significado, L.significado)].filter(Boolean).join(" → ");
+  }
+
+  // What happened in the scene, in order. If it does not all fit, the start of the scene and the most recent part remain.
+  function factsOf(messages) {
+    const texts = messages.map(factText);
+    const startPos = messages.length && messages[0].tipo === "escena" ? texts.splice(0, 1) : [];
+    let stays = C.LIMITS.hechos - startPos.join("").length;
+    let from = texts.length;
+    while (from > 0 && texts[from - 1].length <= stays) stays -= texts[--from].length;
+    return startPos.concat(texts.slice(from)).filter(Boolean);
+  }
+
+  // What `interpret` receives, from what the Hints gather: { tipo?, idioma, contexto, hechos, pregunta, palabras }.
+  // `idioma` is the game's ("es" or "en"), not the interface's.
+  // What the player has already written in this same roll is not sent: a new reading of what came up is requested.
+  C.data = function (game, content, e, weights) {
+    const roll = Object.assign({}, e);
+    delete roll.significado;
+    const d = N.pistas.build(game, content, roll, weights);
+    const lines = (type) => d.rolled.lineas.filter((l) => l.tipo === type).map((l) => cleaned(l.texto));
+    const outcome = lines("narrado").join(" ") || lines("mecanico")[0] || "";
+    const words = wordsOf(content, d.rolled.tiradas, outcome);
+    const type = typeOf(content, d.rolled.tiradas);
+    return Object.assign(type ? { tipo: type } : {}, {
+      idioma: content.idioma,
+      contexto: contextOf(d, generalNotes(game), outcome, words),
+      hechos: factsOf(d.escena.messages),
+      pregunta: cleaned(d.rolled.player || d.rolled.etiqueta),
+      palabras: words,
+    });
+  };
+
+  // ---------- The request ----------
+
+  // One at a time, for a journal entry. It lives only in memory: neither the wait nor the proposal touches the game.
+  // `onChange` tells that it has to be drawn again. `interpret` receives in its options { direccion, modelo, abortSignal }:
+  // `abortSignal` is an AbortSignal for `fetch`, which cuts the request if the player cancels it or closes the box.
+  C.create = function (onChange) {
+    let entry = null, waiting = false, proposal = "", error = "";
+    let turnId = 0;     // it changes on canceling or asking again, and whatever arrives late (an answer or an error) is ignored
+    let cut = null;  // the AbortController of the current request
+    const release = () => { turnId++; waiting = false; if (cut) cut.abort(); cut = null; };
+    const clean = () => { release(); entry = null; proposal = ""; error = ""; };
+    return {
+      // What state the request of that entry is in.
+      of: (id) => (id === entry ? { waiting, propuesta: proposal, error } : { waiting: false, propuesta: "", error: "" }),
+      async ask(id, data, options) {
+        if (id !== entry) clean(); else release();
+        const myTurn = turnId;
+        cut = new AbortController();
+        entry = id; waiting = true; error = "";
+        onChange(id);
+        let text = "", failure = "";
+        try {
+          const r = await N.interpretation.interpret(data, { direccion: options.direccion, modelo: options.modelo, abortSignal: cut.signal });
+          text = typeof r === "string" ? r.trim() : "";
+          if (!text) failure = T("consulta.la_ia_no_devolvio_ningun_texto");
+        } catch (err) {
+          failure = (err && err.message) || T("consulta.no_se_pudo_pedir_la_interpretacion");
+        }
+        if (myTurn !== turnId) return;
+        cut = null;
+        waiting = false;
+        error = failure;
+        if (text) proposal = text;   // if «Another» fails, the previous one stays
+        onChange(id);
+      },
+      // Stops waiting. If there was an earlier proposal, it is shown again.
+      cancel() { const id = entry; release(); if (id) onChange(id); },
+      discard() { const id = entry; clean(); if (id) onChange(id); },
+      // Returns the proposal and removes it from here.
+      takeToken(id) { const t = id === entry ? proposal : ""; clean(); return t; },
+    };
+  };
+
+  N.query = C;
+})(Narrador);

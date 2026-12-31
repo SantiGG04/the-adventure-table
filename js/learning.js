@@ -97,7 +97,7 @@ window.Narrador = Narrador;
     // Returns { intencion, parametros, ejemplo } or null.
     find(key, c) {
       if (!key) return null;
-      const ids = new Set(N.interprete.intents(c).map((i) => i.id));
+      const ids = new Set(N.interpreter.intents(c).map((i) => i.id));
       let best = null, score = 0;
       const examples = A.data().ejemplos;
       for (let i = examples.length - 1; i >= 0; i--) { // the newest ones win ties
@@ -129,7 +129,7 @@ window.Narrador = Narrador;
     // or that share a content word. To suggest options when there is no equal phrase.
     similarOnes(key, c) {
       if (!key) return [];
-      const ids = new Set(N.interprete.intents(c).map((i) => i.id));
+      const ids = new Set(N.interpreter.intents(c).map((i) => i.id));
       const mine = keyWords(key);
       const res = [];
       const examples = A.data().ejemplos;

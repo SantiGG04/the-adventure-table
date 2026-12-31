@@ -1,19 +1,19 @@
-// Interpretación con un modelo de lenguaje local (LM Studio). Opcional: la app funciona igual sin esto.
+// Interpretation with a local language model (LM Studio). Optional: the app works the same without this.
 var Narrador = window.Narrador || {};
 window.Narrador = Narrador;
 
 (function (N) {
 "use strict";
 
-// Todo lo que cambia con el idioma. Los dos idiomas tienen las mismas claves.
-const TEXTOS = {
+// Everything that changes with the language. Both languages have the same keys.
+const TEXTS = {
   es: {
     contexto: "Contexto",
     hechos: "Lo que ya pasó",
     pregunta: "Pregunta",
     palabras: "Palabras",
-    sinConexion: "No pude conectarme con LM Studio. ¿Está abierto, con el servidor encendido y CORS activado?",
-    rechazado: "LM Studio rechazó el pedido. Revisá que el modelo esté cargado.",
+    noConnection: "No pude conectarme con LM Studio. ¿Está abierto, con el servidor encendido y CORS activado?",
+    rejected: "LM Studio rechazó el pedido. Revisá que el modelo esté cargado.",
 
     base: `Respondés una pregunta sobre una partida de rol.
 Recibís un contexto, a veces lo que ya pasó, una pregunta y una o más palabras sacadas al azar.
@@ -81,8 +81,8 @@ Respuesta: Un anciano les pide que lo ayuden a pagar el peaje de todos los que c
     hechos: "What already happened",
     pregunta: "Question",
     palabras: "Words",
-    sinConexion: "I couldn't connect to LM Studio. Is it open, with the server running and CORS enabled?",
-    rechazado: "LM Studio rejected the request. Check that the model is loaded.",
+    noConnection: "I couldn't connect to LM Studio. Is it open, with the server running and CORS enabled?",
+    rejected: "LM Studio rejected the request. Check that the model is loaded.",
 
     base: `You answer a question about a tabletop RPG session.
 You receive a context, sometimes what already happened, a question and one or more random words.
@@ -146,73 +146,73 @@ Answer: An old man asks them to help him pay the toll for everyone who crosses t
   }
 };
 
-// Los textos del idioma de la partida. Si no viene o no existe, español.
-function textosDe(idioma) {
-  return TEXTOS[idioma] || TEXTOS.es;
+// The texts of the game's language. If it is missing or does not exist, Spanish.
+function textsOf(language) {
+  return TEXTS[language] || TEXTS.es;
 }
 
-// Las instrucciones para el modelo: la base y, si la tabla tiene un tipo, lo propio de ese tipo.
-function armarSistema(tipo, textos) {
-  const extra = textos.tipos[tipo] || "";
-  return textos.base + "\n\n" + extra;
+// The instructions for the model: the base and, if the table has a type, the part specific to that type.
+function buildSystem(type, texts) {
+  const extra = texts.tipos[type] || "";
+  return texts.base + "\n\n" + extra;
 }
 
-// Lo que se le pregunta: el contexto, lo que ya pasó en la escena, la pregunta y las palabras.
-function armarMensaje(datos, textos) {
-  let texto = textos.contexto + ": " + datos.contexto + "\n\n";
+// What it is asked: the context, what already happened in the scene, the question and the words.
+function buildMessage(data, texts) {
+  let text = texts.contexto + ": " + data.contexto + "\n\n";
 
-  if (datos.hechos.length > 0) {
-    texto = texto + textos.hechos + ":\n";
-    for (const hecho of datos.hechos) {
-      texto = texto + "- " + hecho + "\n";
+  if (data.hechos.length > 0) {
+    text = text + texts.hechos + ":\n";
+    for (const fact of data.hechos) {
+      text = text + "- " + fact + "\n";
     }
-    texto = texto + "\n";
+    text = text + "\n";
   }
 
-  texto = texto + textos.pregunta + ": " + datos.pregunta + "\n";
-  texto = texto + textos.palabras + ": " + datos.palabras.join(" / ");
-  return texto;
+  text = text + texts.pregunta + ": " + data.pregunta + "\n";
+  text = text + texts.palabras + ": " + data.palabras.join(" / ");
+  return text;
 }
 
-// Envía el pedido a LM Studio y devuelve la respuesta. Los errores ya salen con un mensaje para el jugador.
-async function pedirRespuesta(sistema, mensaje, opciones, textos) {
-  const pedido = {
-    model: opciones.modelo,
+// Sends the request to LM Studio and returns the answer. Errors already come out with a message for the player.
+async function requestAnswer(system, message, options, texts) {
+  const request = {
+    model: options.modelo,
     messages: [
-      { role: "system", content: sistema },
-      { role: "user", content: mensaje }
+      { role: "system", content: system },
+      { role: "user", content: message }
     ],
     reasoning_effort: "none"
   };
 
-  let respuesta;
+  let reply;
   try {
-    respuesta = await fetch(opciones.direccion + "/v1/chat/completions", {
+    reply = await fetch(options.direccion + "/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(pedido),
-      signal: opciones.senal
+      body: JSON.stringify(request),
+      signal: options.abortSignal
     });
   } catch (error) {
     console.error(error);
-    throw new Error(textos.sinConexion);
+    throw new Error(texts.noConnection);
   }
 
-  if (!respuesta.ok) {
-    throw new Error(textos.rechazado);
+  if (!reply.ok) {
+    throw new Error(texts.rejected);
   }
 
-  const datos = await respuesta.json();
-  return datos.choices[0].message.content;
+  const data = await reply.json();
+  return data.choices[0].message.content;
 }
 
-function interpretar(datos, opciones) {
-  const textos = textosDe(datos.idioma);
-  const sistema = armarSistema(datos.tipo, textos);
-  const mensaje = armarMensaje(datos, textos);
-  return pedirRespuesta(sistema, mensaje, opciones, textos);
+function interpret(data, options) {
+  const texts = textsOf(data.idioma);
+  const system = buildSystem(data.tipo, texts);
+  const message = buildMessage(data, texts);
+  return requestAnswer(system, message, options, texts);
 }
 
-N.interpretacion = { interpretar };
+N.interpretation = { interpret };
 
 })(Narrador);

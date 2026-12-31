@@ -217,7 +217,7 @@ window.Narrador = Narrador;
       return this.datos.listas[k];
     }
 
-    activos(k) { return this.list(k).filter((e) => !e.cerrado); }
+    activeItems(k) { return this.list(k).filter((e) => !e.cerrado); }
 
     // Cuánto entra en un elemento (ej. los puntos de interés de un asentamiento). `def.capacidad` de la lista declara:
     // `campo` (de qué campo del elemento sale el máximo, ej. el tamaño), `valores` (máximo por cada valor de ese campo)
@@ -438,7 +438,7 @@ window.Narrador = Narrador;
       return fuera;
     }
 
-    aliasDe(k, el) {
+    aliasesOf(k, el) {
       return ((this.aliasCampos || {})[k] || []).map((ck) => String((el.campos || {})[ck] || "").trim()).filter(Boolean);
     }
 
@@ -459,15 +459,15 @@ window.Narrador = Narrador;
 
     // El nombre con el que se nombra un elemento sin confundirlo con otro que se llame igual (ej. varias casillas
     // «Pradera»): su nombre o, si está repetido, su primer alias (el código de la casilla).
-    nombreUnico(k, el) {
+    uniqueName(k, el) {
       if (!el) return null;
       const n = U.normalizeText(el.nombre);
       const repetido = this.list(k).some((x) => x !== el && U.normalizeText(x.nombre) === n);
-      return (repetido && this.aliasDe(k, el)[0]) || el.nombre;
+      return (repetido && this.aliasesOf(k, el)[0]) || el.nombre;
     }
 
     // Dónde está el jugador en el mapa de una lista (el 📍): el elemento guardado al moverse, o null.
-    ubicacion(k) {
+    location(k) {
       const cfg = ((this.datos.mapas || {})[k]) || {};
       if (!cfg.aquiId) return null;
       return this.list(k).find((e) => e.id === cfg.aquiId && !e.cerrado) || null;
@@ -475,7 +475,7 @@ window.Narrador = Narrador;
 
     // Sube por el campo `padre` (ej. «dentro de») hasta el primer elemento que tenga `campo` (ej. el tamaño de un
     // asentamiento): de una posada, al pueblo donde está. Si ninguno lo tiene, devuelve el mismo elemento.
-    subir(k, el, padre, campo) {
+    raise(k, el, padre, campo) {
       let x = el;
       const vistos = new Set();
       while (x && !vistos.has(x.id)) {
@@ -494,7 +494,7 @@ window.Narrador = Narrador;
     find(k, nombre) {
       const n = U.normalizeText(nombre).replace(/_/g, " ");
       const items = this.list(k);
-      const porNombre = (e) => U.normalizeText(e.nombre) === n, porAlias = (e) => this.aliasDe(k, e).some((a) => U.normalizeText(a) === n);
+      const porNombre = (e) => U.normalizeText(e.nombre) === n, porAlias = (e) => this.aliasesOf(k, e).some((a) => U.normalizeText(a) === n);
       const abiertos = items.filter((e) => !e.cerrado), tachados = items.filter((e) => e.cerrado);
       const u = this.ultimoPorId(k);
       if (u && (porNombre(u) || porAlias(u)) && (!u.cerrado || !abiertos.some((e) => porNombre(e) || porAlias(e)))) return u;
@@ -508,7 +508,7 @@ window.Narrador = Narrador;
     }
 
     // El último mencionado de una lista (el elemento, no el nombre), o null.
-    ultimo(k) {
+    last(k) {
       const nombre = this.datos.ultimos ? this.datos.ultimos[k] : null;
       return nombre ? this.find(k, String(nombre)) : null;
     }
@@ -519,14 +519,14 @@ window.Narrador = Narrador;
       // Si se renombra el último mencionado de la lista (ej. el conflicto en curso), sigue siéndolo con el nombre nuevo.
       const ult = this.datos.ultimos ? this.datos.ultimos[k] : null;
       const eraUltimo = cambios.nombre !== undefined && cambios.nombre !== el.nombre && ult &&
-        [el.nombre, this.nombreUnico(k, el)].some((n) => U.normalizeText(String(ult)) === U.normalizeText(n));
+        [el.nombre, this.uniqueName(k, el)].some((n) => U.normalizeText(String(ult)) === U.normalizeText(n));
       // Si es una mazmorra, su plano se acuerda de las notas de antes (ahí puede estar el tamaño), por si se borran.
       if (cambios.notas !== undefined && cambios.notas !== el.notas && el.notas && this.datos.mazmorras) {
         const m = this.datos.mazmorras.mapas.find((x) => x.lugar === el.id && !x.base && !x.interior);
         if (m && (m.datos || {}).notas_antes === undefined) (m.datos = m.datos || {}).notas_antes = String(el.notas);
       }
       Object.assign(el, cambios);
-      if (eraUltimo) this.datos.ultimos[k] = this.nombreUnico(k, el);
+      if (eraUltimo) this.datos.ultimos[k] = this.uniqueName(k, el);
       this.change();
       return el;
     }
@@ -643,7 +643,7 @@ window.Narrador = Narrador;
       let n = 0;
       for (const e of this.datos.diario) {
         if (e.descartada || e.tipo !== "contexto" || !e.notaId) continue;
-        const nota = this.notasContexto().find((x) => x.id === e.notaId);
+        const nota = this.contextNotes().find((x) => x.id === e.notaId);
         const texto = String(e.texto || "").trim();
         if (!nota || !texto || texto.includes("\n")) continue;
         const lineas = String(nota.texto || "").split("\n");
@@ -673,7 +673,7 @@ window.Narrador = Narrador;
       if (!this.datos.ultimosId) this.datos.ultimosId = {};
       const el = id ? this.list(k).find((e) => e.id === id) : this.ultimoPorId(k);
       const n = U.normalizeText(String(nombre || "")).replace(/_/g, " ");
-      const suyo = el && [el.nombre].concat(this.aliasDe(k, el)).some((x) => U.normalizeText(x) === n);
+      const suyo = el && [el.nombre].concat(this.aliasesOf(k, el)).some((x) => U.normalizeText(x) === n);
       if (el && (id || suyo)) this.datos.ultimosId[k] = el.id;
       else delete this.datos.ultimosId[k];
       this.save();
@@ -703,21 +703,21 @@ window.Narrador = Narrador;
       const e = { numero: (previa ? previa.numero : 0) + 1, expectativa: expectativa || "", tipo: tipo || "", abierta: true, inicio: new Date().toISOString() };
       this.datos.escenas.push(e);
       this.anotar({ tipo: "escena", texto: T("partida.escena", { numero: e.numero }) + (e.tipo ? " · " + e.tipo : ""), expectativa: e.expectativa });
-      this.notaDeEscena(e.numero, true);
+      this.sceneNote(e.numero, true);
       return e;
     }
 
     // La nota de Contexto de una escena (la primera con ese `escena`): ahí van la premisa (que se guarda en la escena) y,
     // como cuadros, las notas «> texto» de la escena. (Ya no tiene Texto propio: solo muestra el que tenía de antes.)
     // Con `crear`, si no existe se crea («Escena N», con el Texto vacío).
-    notaDeEscena(numero, crear) {
-      const n = this.notasContexto().find((x) => x.escena === numero);
+    sceneNote(numero, crear) {
+      const n = this.contextNotes().find((x) => x.escena === numero);
       if (n || !crear || !this.datos.escenas.some((s) => s.numero === numero)) return n || null;
       return this.agregarContexto({ titulo: T("partida.escena", { numero }), texto: "", escena: numero });
     }
 
     // Las notas «> texto» de una escena (entradas del diario), sin las descartadas.
-    notasDeEscena(numero) {
+    sceneNotes(numero) {
       return this.datos.diario.filter((x) => x.escena === numero && x.tipo === "nota" && x.deEscena && !x.descartada);
     }
 
@@ -729,15 +729,15 @@ window.Narrador = Narrador;
       const limpiar = !this.datos.escenasEnContexto;
       let limpio = false;
       for (const s of this.datos.escenas) {
-        const previa = this.notaDeEscena(s.numero);
+        const previa = this.sceneNote(s.numero);
         if (!previa) {
           const ahora = new Date().toISOString();
-          this.notasContexto().push({ id: U.newId(), titulo: T("partida.escena", { numero: s.numero }), texto: "", creada: ahora, actualizada: ahora, escena: s.numero });
+          this.contextNotes().push({ id: U.newId(), titulo: T("partida.escena", { numero: s.numero }), texto: "", creada: ahora, actualizada: ahora, escena: s.numero });
           continue;
         }
         if (!limpiar) continue;
         if (U.normalizeText(previa.titulo) === U.normalizeText(N.language.at("es", "partida.resumen_de_la_escena", { numero: s.numero }))) { previa.titulo = T("partida.escena", { numero: s.numero }); limpio = true; }
-        const repetidas = new Set(this.notasDeEscena(s.numero).map((e) => "• " + String(e.texto || "").trim()));
+        const repetidas = new Set(this.sceneNotes(s.numero).map((e) => "• " + String(e.texto || "").trim()));
         const lineas = String(previa.texto || "").split("\n"), quedan = lineas.filter((l) => !repetidas.has(l.trim()));
         if (quedan.length !== lineas.length) { previa.texto = quedan.join("\n"); limpio = true; }
       }
@@ -816,7 +816,7 @@ window.Narrador = Narrador;
     entradaDiario(id) { return this.datos.diario.find((e) => e.id === id) || null; }
 
     // Una tirada descartada (porque se corrigió la interpretación) queda tachada; no cuenta como respuesta.
-    descartar(id) {
+    discard(id) {
       const e = this.entradaDiario(id);
       if (!e) return;
       e.descartada = true;
@@ -845,8 +845,8 @@ window.Narrador = Narrador;
         this.datos.preguntas = this.datos.preguntas.filter((p) => !ids.has(p.diario));
         this.datos.escenas = this.datos.escenas.filter((s) => s.numero !== num);
         // Su nota de Contexto se va con ella (si no, la próxima escena con ese número heredaría la nota vieja).
-        const nota = this.notaDeEscena(num);
-        if (nota) this.datos.contexto = this.notasContexto().filter((x) => x !== nota);
+        const nota = this.sceneNote(num);
+        if (nota) this.datos.contexto = this.contextNotes().filter((x) => x !== nota);
         this.quitarNotasDeDiario(ids, num);
         const previa = this.escenaActual();
         if (previa && !previa.fin) previa.abierta = true;
@@ -869,7 +869,7 @@ window.Narrador = Narrador;
           for (const a of el.anotaciones || []) if (a.diario ? ids.has(a.diario) : escena && a.escena === escena) r.push({ lista: k, el, a });
         }
       }
-      for (const n of this.notasContexto()) for (const a of n.anotaciones || []) if (a.diario && ids.has(a.diario)) r.push({ nota: n, a });
+      for (const n of this.contextNotes()) for (const a of n.anotaciones || []) if (a.diario && ids.has(a.diario)) r.push({ nota: n, a });
       return r;
     }
 
@@ -887,7 +887,7 @@ window.Narrador = Narrador;
     // la casilla «Siempre presente» (ver js/consulta.js); sin marcar, el dato no está.
     // Las marcas @/# del texto se leen con las listas de los paquetes activos (ver `etiquetasDe` en la interfaz).
 
-    notasContexto() {
+    contextNotes() {
       if (!this.datos.contexto) this.datos.contexto = [];
       return this.datos.contexto;
     }
@@ -896,7 +896,7 @@ window.Narrador = Narrador;
       const ahora = new Date().toISOString();
       const n = { id: U.newId(), titulo: String(titulo || "").trim(), texto: String(texto || ""), creada: ahora, actualizada: ahora };
       if (escena) n.escena = escena;
-      this.notasContexto().push(n);
+      this.contextNotes().push(n);
       this.change();
       return n;
     }
@@ -911,7 +911,7 @@ window.Narrador = Narrador;
       const titulo = m ? m[1].trim() : crudo.split(/\s+/).slice(0, 6).join(" ").slice(0, 40);
       const texto = m ? m[2].trim() : crudo;
       const clave = U.normalizeText(titulo);
-      const previa = this.notasContexto().find((n) => U.normalizeText(n.titulo) === clave);
+      const previa = this.contextNotes().find((n) => U.normalizeText(n.titulo) === clave);
       const nota = previa || this.agregarContexto({ titulo, texto: "" });
       this.anotarEnContexto(nota.id, { texto, diario: "proximo" });
       return { nota, sumada: !!previa, agregado: texto };
@@ -923,7 +923,7 @@ window.Narrador = Narrador;
       const m = /^([^:\n]{1,60}):\s*([\s\S]+)$/.exec(String(crudo || "").trim());
       if (!m) return null;
       const clave = U.normalizeText(m[1].trim());
-      const previa = this.notasContexto().find((n) => U.normalizeText(n.titulo) === clave);
+      const previa = this.contextNotes().find((n) => U.normalizeText(n.titulo) === clave);
       if (!previa) return null;
       const texto = m[2].trim();
       this.anotarEnContexto(previa.id, { texto, diario: "proximo" });
@@ -933,7 +933,7 @@ window.Narrador = Narrador;
     // Lo sumado a una nota de Contexto desde el diario: un cuadro por vez (`n.anotaciones`, igual que en las fichas), con
     // «↩ ver en el diario». `n.texto` queda para lo que se escribe a mano en la nota. `diario`: como en `anotarEn`.
     anotarEnContexto(idNota, { texto, diario }) {
-      const n = this.notasContexto().find((x) => x.id === idNota);
+      const n = this.contextNotes().find((x) => x.id === idNota);
       texto = String(texto || "").trim();
       if (!n || !texto) return null;
       const a = { id: U.newId(), texto, escena: this.numeroEscena(), fecha: new Date().toISOString() };
@@ -946,7 +946,7 @@ window.Narrador = Narrador;
     }
 
     editarAnotacionContexto(idNota, idAnot, texto) {
-      const n = this.notasContexto().find((x) => x.id === idNota);
+      const n = this.contextNotes().find((x) => x.id === idNota);
       const a = n && (n.anotaciones || []).find((x) => x.id === idAnot);
       texto = String(texto || "").trim();
       if (!a || !texto || texto === a.texto) return false;
@@ -957,7 +957,7 @@ window.Narrador = Narrador;
     }
 
     quitarAnotacionContexto(idNota, idAnot) {
-      const n = this.notasContexto().find((x) => x.id === idNota);
+      const n = this.contextNotes().find((x) => x.id === idNota);
       if (!n) return;
       n.anotaciones = (n.anotaciones || []).filter((x) => x.id !== idAnot);
       this.change();
@@ -965,13 +965,13 @@ window.Narrador = Narrador;
 
     // Todo el texto de una nota de Contexto: lo escrito a mano y lo sumado en cuadros (para etiquetas, búsqueda, Pistas…).
     // La nota de una escena no tiene Texto: el que tenga de antes (el resumen viejo) queda guardado pero no se usa.
-    textoNota(n) {
-      const deEscena = n && n.escena && this.notaDeEscena(n.escena) === n;
+    noteText(n) {
+      const deEscena = n && n.escena && this.sceneNote(n.escena) === n;
       return [n && !deEscena ? n.texto : ""].concat(((n && n.anotaciones) || []).map((a) => a.texto)).map((t) => String(t || "").trim()).filter(Boolean).join("\n");
     }
 
     editarContexto(id, cambios) {
-      const n = this.notasContexto().find((x) => x.id === id);
+      const n = this.contextNotes().find((x) => x.id === id);
       if (!n) return null;
       if (cambios.titulo !== undefined) n.titulo = String(cambios.titulo).trim();
       if (cambios.texto !== undefined) n.texto = String(cambios.texto);
@@ -982,13 +982,13 @@ window.Narrador = Narrador;
     }
 
     borrarContexto(id) {
-      this.datos.contexto = this.notasContexto().filter((x) => x.id !== id);
+      this.datos.contexto = this.contextNotes().filter((x) => x.id !== id);
       this.change();
     }
 
     // Sube (-1) o baja (+1) una nota en la lista.
     moverContexto(id, delta) {
-      const l = this.notasContexto(), i = l.findIndex((x) => x.id === id), j = i + delta;
+      const l = this.contextNotes(), i = l.findIndex((x) => x.id === id), j = i + delta;
       if (i < 0 || j < 0 || j >= l.length) return;
       [l[i], l[j]] = [l[j], l[i]];
       this.change();
