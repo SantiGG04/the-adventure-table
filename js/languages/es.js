@@ -58,6 +58,9 @@ Narrador.language.add("es", {
   "storage.could_not_verify_the_copy_in_the_2": "No se pudo comprobar la copia en el navegador.",
   "storage.permission_to_use_the_folder_is": "Falta el permiso para usar la carpeta.",
 
+  // js/notes.js
+  "notes.prior_information": "Información previa, de las notas del jugador. Si algo contradice lo que ya pasó, vale lo que ya pasó:",
+
   // js/query.js
   "query.notes": "Notas: {short}",
   "query.latest_log_entries": "Últimos registros:",

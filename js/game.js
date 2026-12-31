@@ -15,6 +15,12 @@ window.Narrador = Narrador;
   const LAST_KEY = "narrador.ultima";
   const FORMAT = 1;
 
+  // What this browser keeps of a game apart from it: what is undecided about its rolls and its folder of notes (not the notes).
+  function forgetForever(id) {
+    N.proposals.forget(id);
+    N.vault.disconnect(id).catch(() => { /* there is nothing else to do */ });
+  }
+
   class Game {
     constructor(data) {
       this.datos = data;
@@ -87,7 +93,7 @@ window.Narrador = Narrador;
       }
       S().drop(PREFIX + id);
       if (S().read(LAST_KEY) === id) S().drop(LAST_KEY);
-      if (!S().read(TRASH + id)) N.proposals.forget(id);   // a damaged one does not go through the trash
+      if (!S().read(TRASH + id)) forgetForever(id);   // a damaged one does not go through the trash
     }
 
     // [{ id, nombre, enPapelera, escenas, lugar }], the last one deleted first.
@@ -114,10 +120,10 @@ window.Narrador = Narrador;
       return true;
     }
 
-    // What was undecided about its rolls goes with it, unless the same game is also in the list (e.g. it was imported again).
+    // What this browser keeps of it apart goes with it, unless the same game is also in the list (e.g. it was imported again).
     static deleteForever(id) {
       S().drop(TRASH + id);
-      if (!S().read(PREFIX + id)) N.proposals.forget(id);
+      if (!S().read(PREFIX + id)) forgetForever(id);
     }
 
     // Automatic copies (of the games in the folder): they come turned on; `copiasAutomaticas: false` turns them off.

@@ -9,7 +9,7 @@
 // chosen by the player, as a file «Name.json» (the same format as Export), with automatic copies if wanted. The rest (preferences, packs, what was learned) stays in the
 // browser and, if there is a folder, it is also copied into it («_datos del Narrador.json»), to take everything to another computer.
 // The last open game belongs to each browser: it does not go to the folder. Neither does what is still undecided about its rolls
-// (see js/proposals.js), whatever the place of the game is.
+// (see js/proposals.js), nor its folder of notes (see js/vault.js), whatever the place of the game is.
 var Narrador = window.Narrador || {};
 window.Narrador = Narrador;
 
@@ -20,7 +20,7 @@ window.Narrador = Narrador;
   const GAME = "narrador.partida.", BACKUP = "narrador.respaldo.", TRASH = "narrador.papelera.", LAST = "narrador.ultima", PROPOSALS = "narrador.propuestas.";
   const DATA_FILE = "_datos del Narrador.json", COPIES_FOLDER = "_copias de antes del cambio", TRASH_FOLDER = "_papelera";
   const AUTO_FOLDER = "_copias automáticas";
-  const TABLE = "datos", META = "meta";
+  const TABLE = "datos", META = "meta", NOTES = "notas.";
 
   // What belongs to each game: itself, its copy from before the change and, if it was deleted, its place in the trash. In the folder,
   // the game goes loose and the other two, each in its subfolder.
@@ -264,6 +264,7 @@ window.Narrador = Narrador;
     let dataUpdated = "";  // when preferences, packs or what was learned last changed
     let folder = null;          // createFolder(...) or null
     let folderReady = false;    // with permission and read
+    const unsavedNotes = new Map();   // game id → its folder of notes, if the browser could not keep it
     const dirtyKeys = new Set();
     let dataDirty = false;
     let chain = Promise.resolve(), scheduled = false, flushing = false;
@@ -354,6 +355,25 @@ window.Narrador = Narrador;
       async setPlace(id, place) {
         if (place === "carpeta") places[id] = "carpeta"; else delete places[id];
         await writeTable(db, META, [["lugares", Object.assign({}, places)]]);
+      },
+
+      // ---- The folder of notes of each game (see js/vault.js) ----
+      // { id, carpeta, excluidas }: `carpeta` is what the browser gives to read it, which can only be kept in its database (not as
+      // text). It is read again each time: another tab may have changed it.
+
+      async noteFolder(id) {
+        if (unsavedNotes.has(id)) return unsavedNotes.get(id);
+        if (!db) return null;
+        const r = await transaction(db, META, "readonly", (s) => s.get(NOTES + id));
+        return r || null;
+      },
+
+      // `value` null removes it. Returns whether it was written: if not, it lasts until the page is closed.
+      async saveNoteFolder(id, value) {
+        unsavedNotes.set(id, value);
+        try { await writeTable(db, META, [[NOTES + id, value || undefined]]); } catch (e) { return false; }
+        unsavedNotes.delete(id);
+        return true;
       },
 
       folderAvailable() { return A.modo === "chrome" && (typeof window.showDirectoryPicker === "function" || !!op.dir); },

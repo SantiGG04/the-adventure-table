@@ -793,6 +793,8 @@
     await testWelcome();
     await testHints();
     await testInterpretation();
+    testNotes();
+    await testVault();
     await testQuery();
     testPreferences();
     await testLanguages();
@@ -4171,6 +4173,232 @@
 
   // What the player writes with «Interpretation» below a roll (without AI): it is saved in the entry, in `significado`.
   // The request to the AI, always with a fake function instead of js/interpretation.js.
+  // The Obsidian notes. All the notes are made up and live in memory: no folder of the computer is opened.
+  function fakeVault(name, notes) {
+    const files = new Map(), log = { reads: [], modes: [], asked: 0 };
+    const V = { log, permission: "granted", afterAsking: "granted", gone: false, slow: null, unreadable: new Set() };
+    let clock = 1000;
+    V.put = (path, text) => { files.set(path, { text, date: ++clock }); };
+    V.remove = (path) => files.delete(path);
+    for (const [path, text] of Object.entries(notes)) V.put(path, text);
+    const fails = (n) => { throw Object.assign(new Error(n), { name: n }); };
+    const check = () => { if (V.permission !== "granted") fails("NotAllowedError"); if (V.gone) fails("NotFoundError"); };
+    const file = (path) => ({ kind: "file", getFile: async () => {
+      check();
+      const f = files.get(path) || fails("NotFoundError");
+      if (V.unreadable.has(path)) fails("NotReadableError");
+      return { size: f.text.length, lastModified: f.date, text: async () => { if (V.slow) await V.slow; log.reads.push(path); return f.text; } };
+    } });
+    // Without anything to write with: if the app tried to, it would fail.
+    const folder = (path, label) => ({
+      kind: "directory", name: label,
+      async queryPermission(o) { log.modes.push(o && o.mode); return V.permission; },
+      async requestPermission(o) { log.modes.push(o && o.mode); log.asked++; return (V.permission = V.afterAsking); },
+      async *entries() {
+        check();
+        const seen = new Set();
+        for (const p of Array.from(files.keys())) {
+          if (!p.startsWith(path)) continue;
+          const rest = p.slice(path.length), cut = rest.indexOf("/"), n = cut < 0 ? rest : rest.slice(0, cut);
+          if (seen.has(n)) continue;
+          seen.add(n);
+          yield [n, cut < 0 ? file(p) : folder(path + n + "/", n)];
+        }
+      },
+      async getDirectoryHandle(n) { if (!Array.from(files.keys()).some((p) => p.startsWith(path + n + "/"))) fails("NotFoundError"); return folder(path + n + "/", n); },
+    });
+    V.dir = folder("", name);
+    return V;
+  }
+
+  function testNotes() {
+    section("Obsidian notes: names, secrets and excerpts");
+    const O = N.notes, T = N.language.textsIn("es");
+    const named = (notes, text) => O.search(Object.entries(notes).map(([p, t]) => O.entry(p, t)), [{ text, weight: 1 }]).map((f) => f.entry.title);
+    const block = (notes, question, o) => {
+      o = o || {};
+      const sources = [{ text: question, weight: 3 }].concat(o.more || []);
+      const entries = Object.entries(notes).map(([p, t]) => O.entry(p, t));
+      const hidden = new Set(entries.filter((e) => e.hidden).map((e) => O.titleKey(e.path)).concat((o.hidden || []).map(O.titleKey)));
+      return O.block(O.search(entries, sources).map((f) => Object.assign({ raw: notes[f.entry.path] }, f)), sources, o.already || [], hidden, N.language.textsIn(o.language || "es"));
+    };
+
+    // Names
+    const people = { "Gente/Mara Vell.md": "Posadera.", "Gente/Ana.md": "Pescadora.", "Gente/Ana Torres.md": "Jueza.", "Lugares/La Posada del Ciervo.md": "Techo de paja.", "Gente/Íñigo Peñalba.md": "Herrero." };
+    equal(["¿Qué quiere Mara Vell?", "¿QUE QUIERE MARA VELL?", "llego a la posada del ciervo", "¿Está Inigo Penalba?", "mará véll"].map((t) => named(people, t)),
+      [["Mara Vell"], ["Mara Vell"], ["La Posada del Ciervo"], ["Íñigo Peñalba"], ["Mara Vell"]], "a note is found by its title, whatever the case, the accents and the article in front");
+    equal(["¿Qué pasa mañana?", "Vamos a Marav", "La semana que viene", "¿Quién es Ana?", "Le hablo a Ana Torres"].map((t) => named(people, t)), [[], [], [], ["Ana"], ["Ana Torres"]], "only whole words, and the longest name wins");
+    const aliases = {
+      "a.md": "---\naliases: [La Zorra, \"Vell, Mara\"]\n---\nx", "b.md": "---\nalias: Capitán Rojo\n---\nx", "c.md": "---\ntags: [pnj]\naliases:\n  - El Tuerto\n  - 'Don Braulio'\ntipo: pnj\n---\nx",
+      "d.md": "---\r\naliases:\r\n- Torre Gris\r\n---\r\nx", "e.md": "{\"aliases\": [\"No vale\"]}", "f.md": "---\n{\"aliases\": [\"Cala Honda\"]}\n---\nx",
+    };
+    equal(["veo a la zorra", "Vell, Mara", "el capitan rojo", "¿Don Braulio?", "hablo con el Tuerto", "la torre gris", "no vale", "cala honda"].map((t) => named(aliases, t).join()), ["a", "a", "b", "c", "c", "d", "", "f"], "aliases: in one line, in a list, quoted, and with the line ends of Windows");
+    const inside = { "Robledal.md": "Una aldea.\n## La herrería de [[Íñigo]]\nHay un yunque.\n## Historia\nVieja.\n### 2. El molino quemado\nCenizas.\n```\n## Torre falsa\n```\n%%\n## Torre oculta\n%%" };
+    equal(["la herreria de Íñigo", "voy al molino quemado", "¿Cuál es la historia?", "torre falsa", "torre oculta"].map((t) => named(inside, t).length), [1, 1, 0, 0, 0], "headings are names too, except the usual ones of a note and those in code or comments");
+    const short = { "Io.md": "x", "Sol.md": "x", "El.md": "x", "Notas.md": "x", "Sesión 3.md": "x", "Quién.md": "x", "12.md": "x", "Nada.md": "x", "The.md": "x", "Escena.md": "x" };
+    equal(named(short, "¿Quién es él? Nada, io. Notas de la sesión 3, the escena 12"), [], "very short or common words are not names");
+    equal(named(short, "¿Dónde está Sol?"), ["Sol"], "…but a name of three letters is");
+    const template = Object.fromEntries(["Uno", "Dos", "Tres", "Cuatro"].map((n) => ["pnj " + n + "x.md", "## Vestimenta\nCapa."]));
+    equal([named(template, "¿Qué vestimenta lleva?").length, named(Object.fromEntries(Object.entries(template).slice(1)), "¿Qué vestimenta lleva?").length], [0, 3], "a heading repeated in many notes is that of a template: it is not a name");
+
+    // Secrets
+    const secret = {
+      "front, list": "---\ntags: [pnj, secreto]\n---\nx", "front, lines": "---\ntags:\n  - pnj\n  - \"#secret\"\n---\nx", "front, words": "---\ntags: pnj secreto\n---\nx", "front, one tag": "---\nTag: Secret\n---\nx",
+      "front, long list": "---\ntags: [pnj,\n  secreto]\n---\nx", "front, JSON": "---\n{\"tags\":[\"secreto\"]}\n---\nx", "front, Windows": "---\r\ntags:\r\n- secreto\r\n---\r\nx", "front, with BOM": "\uFEFF---\ntags: secreto\n---\nx",
+      "front that never ends": "---\ntags:\n- secreto\nTexto", "property": "---\nsecreto: true\n---\nx", "text": "Hola #secreto", "at the start": "#secret", "a section": "Todo bien.\n## Verdad #secreto\nEs el asesino.",
+      "upper case": "#SECRETO", "nested": "#secreto/villano", "parent": "#trama/secreto", "comment": "%% #secreto %%", "code": "`#secreto`", "stuck": "Es él.#secreto", "after a link": "[[Mara]]#secreto", "almost": "#secretos y #secreta", "written": "Tags: #pnj, secreto", "invisible sign": "#\u200Bsecreto",
+    };
+    equal(Object.entries(secret).filter(([, t]) => !O.isSecret(t)).map(([k]) => k), [], "the tag makes the whole note secret, wherever and however it is written");
+    equal(["---\ntags: [pnj]\naliases: [El jardín secreto]\nsecreto: false\n---\nx", "Guarda un secreto.", "## Secreto\nx", "# Secret", "[[Mara#Secreto|lo de Mara]]", "#secretario", "#secretary", "", "---\n\nTexto suelto"].filter(O.isSecret), [], "the word without the tag does not, nor a link to a heading, nor other tags");
+    const both = { "Mara Vell.md": "Posadera.", "El duque.md": "Manda.\n## Verdad\nMató al rey. #secreto" };
+    const b = block(both, "¿Qué le dice el duque a Mara Vell?");
+    equal([b.used.map((x) => x.title), /duque|rey/i.test(b.text)], [["Mara Vell"], false], "of a secret note nothing goes: neither its text nor its title");
+    const links = block({ "Mara Vell.md": "Posadera. Le teme a [[El duque traidor]].\nSirve a [[Gente/El duque traidor.md|un noble]].\nVio al duque. Sabe lo de El duque traidor.\nCocina bien.\nVer [El duque traidor](El%20duque%20traidor.md).", "El duque traidor.md": "#secreto" }, "¿Mara Vell?");
+    equal([/traidor/i.test(links.text), links.used[0].text], [false, "Sirve a un noble. Cocina bien."], "another note that names a secret one: that line does not go, so its title is not told");
+    equal(block({ "Mara Vell.md": "Va a [[Cripta]].\nCocina." }, "¿Mara Vell?", { hidden: ["DM/Cripta.md"] }).used[0].text, "Cocina.", "…nor that of a note in an excluded folder");
+
+    // Cleaning
+    const dirty = "---\nedad: 40\n---\n![[retrato.png]]\n> [!info] Ficha\n**Posadera** de [[Robledal|la aldea]] y prima de [[Gente/Ana Torres]]. #pnj\n- [ ] Tiene _una_ ==deuda== ^abc\n%% borrar\nesto %%\n```js\nconst x = 1;\n```\nCobra `1d6` monedas[^1]. ![mapa](a (1).png)\n<!-- nada -->\n| Oficio | Edad |\n|---|---|\n| Cocina | 40 |\nVer [su libro](https://ejemplo.test/x).\n%% sin cerrar\nEsto tampoco";
+    equal(block({ "Mara Vell.md": dirty }, "¿Mara Vell?").used[0].text, "Ficha Posadera de la aldea y prima de Ana Torres. Tiene una deuda Cobra monedas. Oficio, Edad Cocina, 40 Ver su libro.", "without front matter, links, images, comments, code or format marks");
+
+    // Which part goes, and the limits
+    const filler = (n, w) => Array.from({ length: n }, (x, i) => "Frase de relleno " + w + " número " + i + ".").join(" ");
+    const long = { "Robledal.md": "# Robledal\n" + filler(40, "uno") + "\n## El molino quemado\n" + filler(10, "dos") + "\n## La herrería\nÍñigo guarda ahí la espada rota.\n" + filler(40, "tres"), "Íñigo Peñalba.md": "Herrero." };
+    const smithy = block(long, "¿Qué hay en la herrería de Robledal?").used[0].text;
+    equal([smithy.length <= O.LIMITS.note, smithy.includes("La herrería: Íñigo guarda ahí la espada rota."), smithy.includes("relleno uno número 0.")], [true, true, false], "a long note: the part about what was named goes, not the start");
+    const mill = block(long, "Subo al molino quemado").used[0].text;
+    equal([mill.startsWith("El molino quemado: Frase de relleno dos"), /uno|tres|espada/.test(mill)], [true, false], "found by a heading: only that section goes");
+    equal(block(long, "¿Dónde está la espada en Robledal?").used[0].text.includes("espada rota"), true, "the words of the question also guide which part goes");
+    equal(block(long, "¿Robledal?").used[0].text.startsWith("Frase de relleno uno número 0."), true, "only if nothing guides it, the start goes");
+    const single = block({ "Robledal.md": "palabra ".repeat(500) }, "¿Robledal?").used[0].text;
+    equal([single.length <= O.LIMITS.note, single.endsWith("…")], [true, true], "a phrase longer than the limit is cut");
+    const many = Object.fromEntries(Array.from({ length: 9 }, (x, i) => ["Torre " + "ABCDEFGHI"[i] + "lta.md", filler(60, "t" + i)]));
+    const lot = block(many, Object.keys(many).map((k) => k.slice(0, -3)).join(", "));
+    equal([lot.text.length <= O.LIMITS.total, lot.text.length > O.LIMITS.total - 200, lot.used.length < 9, lot.used.every((x) => x.text.length <= O.LIMITS.note)], [true, true, true, true], "all the notes together have a limit of their own");
+    const again = block({ "Mara Vell.md": "Es la dueña de la posada del puerto. Debe tres monedas de plata." }, "¿Mara Vell?", { already: ["Nota: MARA es la dueña de la posada del puerto"] });
+    equal(again.used[0].text, "Debe tres monedas de plata.", "what is already in the context is not repeated");
+    equal(block({ "Mara Vell.md": "Es la dueña de la posada del puerto." }, "¿Mara Vell?", { already: ["Es la dueña de la posada del puerto."] }), { text: "", used: [] }, "…and if nothing is left, the note does not go");
+    equal(["es", "en"].map((language) => block({ "Mara Vell.md": "Cocina." }, "¿Mara Vell?", { language }).text), [
+      "Información previa, de las notas del jugador. Si algo contradice lo que ya pasó, vale lo que ya pasó:\nNota «Mara Vell»: Cocina.",
+      "Prior information, from the player's notes. If anything contradicts what already happened, what already happened is true:\nNote “Mara Vell”: Cocina."], "they go as prior information, each with its name, in the game's language");
+    equal(block({ "Ana.md": "x", "Mara Vell.md": "Cocina.", "Robledal.md": "Aldea." }, "¿Mara Vell?", { more: [{ text: "Robledal", weight: 2 }] }).used.map((x) => x.title), ["Mara Vell", "Robledal"], "what the question names goes first");
+    equal(T("notes.prior_information") !== "notes.prior_information", true, "the label is in the texts");
+  }
+
+  async function testVault() {
+    section("Obsidian notes: the folder of each game");
+    const T = N.language.textsIn("es"), real = N.storage, realVault = N.vault;
+    const notes = () => ({ "Gente/Mara Vell.md": "Posadera.", "Gente/Duque Orsini.md": "#secreto\nEs el asesino.", "DM/Final.md": "x", "DM/Trampas/Pozo Negro.md": "Hay estacas.", "Lugares/Robledal.md": "Una aldea.", ".obsidian/Mara Vell.md": "configuración", "foto.png": "x" });
+    N.storage = N.createStorage({ ls: smallBox() });   // without the browser's database: what is saved lasts only here
+    try {
+      const F = fakeVault("Campaña", notes()), V = N.createVault({ timeLimit: 300 });
+      const ask = (text, game) => V.find(game || "g", [{ text, weight: 3 }], [], T);
+      const titles = async (text) => (await ask(text)).used.map((x) => x.path);
+      equal([await V.status("g"), await ask("Mara Vell")], [null, { text: "", used: [], reason: "" }], "without a folder, nothing is added and nothing is warned about");
+      equal(await V.connect("g", F.dir), false, "connecting says whether the browser will remember it");
+      equal(await V.status("g"), { name: "Campaña", excluded: [], permission: "granted" }, "connected");
+      equal([await titles("¿Mara Vell?"), await V.status("otra"), (await ask("¿Mara Vell?", "otra")).used], [["Gente/Mara Vell.md"], null, []], "the folder belongs to that game only");
+      equal(V.progress("g").summary, { notes: 4, secret: 1, unread: 0, folders: ["DM", "DM/Trampas", "Gente", "Lugares"], missing: [] }, "what there is: notes and folders, without those of the program itself");
+      equal(await titles("¿Duque Orsini?"), [], "a secret note is not used");
+
+      // Speed and changes
+      F.log.reads.length = 0;
+      await ask("¿Qué hay?");
+      equal(F.log.reads, [], "asking again does not read what did not change");
+      await ask("¿Mara Vell?");
+      equal(F.log.reads, ["Gente/Mara Vell.md"], "…only the notes that are going to be sent");
+      F.put("Gente/Mara Vell.md", "---\naliases: La Zorra\n---\nAhora es alcaldesa.");
+      equal([(await ask("¿La Zorra?")).used.map((x) => x.text), F.log.reads.filter((p) => !p.includes("Mara")).length], [["Ahora es alcaldesa."], 0], "an edited note: the next request uses the new version, and only that one is read");
+      F.put("Gente/Bruno.md", "Pescador."); F.remove("Lugares/Robledal.md");
+      equal([await titles("Bruno"), await titles("Robledal")], [["Gente/Bruno.md"], []], "new and deleted notes are noticed");
+      F.put("Gente/Bruno.md", "Pescador. #secreto");
+      equal(await titles("Bruno"), [], "if the tag is added, the note stops being used");
+
+      // Excluded folders
+      equal(await titles("Pozo Negro"), ["DM/Trampas/Pozo Negro.md"], "before excluding its folder, it is found");
+      await V.exclude("g", "DM", true);
+      F.log.reads.length = 0;
+      equal([await titles("Pozo Negro"), (await V.status("g")).excluded], [[], ["DM"]], "excluding a folder leaves out what it has inside, at any depth");
+      F.put("DM/Nueva Cripta.md", "x"); F.put("DMs/Otra Cripta.md", "x");
+      equal([await titles("Nueva Cripta y Otra Cripta"), F.log.reads.some((p) => p.startsWith("DM/"))], [["DMs/Otra Cripta.md"], false], "its notes are not even read, and another folder that starts the same is not excluded");
+      for (const p of ["DM/Final.md", "DM/Trampas/Pozo Negro.md", "DM/Nueva Cripta.md"]) F.remove(p);
+      F.put("Dirección/Pozo Negro.md", "Hay estacas.");
+      equal(await ask("Pozo Negro y Mara Vell"), { text: "", used: [], reason: "excluded" }, "an excluded folder that is gone (it may have been renamed): nothing is sent until it is checked");
+      await V.exclude("g", "dm", false);
+      equal([await titles("Pozo Negro"), (await V.status("g")).excluded], [["Dirección/Pozo Negro.md"], []], "unticking it uses the notes again");
+
+      // Without permission, without a folder, and what cannot be read
+      F.permission = "prompt";
+      equal([await ask("¿Mara Vell?"), (await V.status("g")).permission, F.log.asked], [{ text: "", used: [], reason: "permission" }, "prompt", 0], "if the browser asks for the permission again, the notes are not used and it says why; it is not asked for on its own");
+      equal([await V.reconnect("g"), await titles("¿Mara Vell?"), F.log.asked], [true, ["Gente/Mara Vell.md"], 1], "reconnecting asks for it and everything works again");
+      F.permission = "prompt"; F.afterAsking = "denied";
+      equal([await V.reconnect("g"), (await ask("¿Mara Vell?")).reason], [false, "permission"], "if the player says no, it goes on without notes");
+      F.permission = "granted"; F.gone = true;
+      equal((await ask("¿Mara Vell?")).reason, "missing", "a folder that is no longer there is told");
+      F.gone = false; F.unreadable.add("Lugares/Cala Honda.md"); F.put("Lugares/Cala Honda.md", "x"); F.put("Gente/Mara Vell.md", "Nació en [[Cala Honda]].\nCocina.");
+      equal([(await ask("Mara Vell en Cala Honda")).used.map((x) => x.text), V.progress("g").summary.unread], [["Cocina."], 1], "a note that cannot be read may be secret: it does not go, nor is its title told");
+      equal(Array.from(new Set(F.log.modes)), ["read"], "the only permission used is that of reading");
+
+      // A folder that takes long
+      let release;
+      F.slow = new Promise((ok) => { release = ok; });
+      F.put("Gente/Mara Vell.md", "Cocina muy bien.");
+      const late = await ask("¿Mara Vell?");
+      release(); F.slow = null;
+      equal([late.reason, late.text, await titles("¿Mara Vell?")], ["reading", "", ["Gente/Mara Vell.md"]], "if reading takes too long, the request goes without notes, and the next one has them");
+      F.slow = new Promise((ok) => { release = ok; });
+      F.put("Gente/Mara Vell.md", "Cocina bien.");
+      const during = ask("¿Mara Vell?");
+      await V.exclude("g", "Gente", true);
+      release(); F.slow = null;
+      equal([(await during).text, (await titles("¿Mara Vell?"))], ["", []], "a folder excluded while its notes were being read is already out");
+
+      // Changing and disconnecting
+      const another = fakeVault("Otra", { "Gente/Mara Vell.md": "x", "Z.md": "x" }), third = fakeVault("Tercera", { "Zafiro.md": "x" });
+      await V.connect("g", F.dir);
+      const same = (await V.status("g")).excluded;
+      await V.connect("g", another.dir);
+      const other = (await V.status("g")).excluded;
+      await V.connect("g", third.dir);
+      equal([same, other, (await V.status("g")).excluded], [["Gente"], ["Gente"], []], "choosing the same folder keeps what was excluded; another one, only what it also has");
+      await V.disconnect("g");
+      equal([await V.status("g"), (await ask("Zafiro")).text], [null, ""], "disconnecting forgets the folder");
+      await V.connect("g", third.dir);
+      N.vault = V; N.Game.deleteForever("g"); await V.disconnect("nadie");
+      equal(await V.status("g"), null, "deleting the game for good forgets it too");
+
+      // Many notes
+      const big = {};
+      for (let i = 0; i < 1000; i++) big["Carpeta " + (i % 25) + "/Persona Número" + i + ".md"] = "---\ntags: [pnj]\naliases: [Apodo" + i + "]\n---\n# Persona\n" + "Texto con [[enlaces]] y **formato** para limpiar. ".repeat(40) + "\n## Rincón " + i + "\nAlgo.";
+      const B = fakeVault("Grande", big), W = N.createVault({ timeLimit: 60000 });
+      await W.connect("grande", B.dir);
+      const t0 = performance.now(); await W.prepare("grande");
+      const t1 = performance.now(); B.log.reads.length = 0;
+      const found = await W.find("grande", [{ text: "¿Qué quiere Apodo777?", weight: 3 }], [], T);
+      const t2 = performance.now();
+      equal([found.used.map((x) => x.title), B.log.reads.length, t1 - t0 < 5000, t2 - t1 < 500], [["Persona Número777"], 1, true, true], "with 1000 notes it answers at once and reads only the one it needs");
+      console.info("1000 notas en memoria: índice " + Math.round(t1 - t0) + " ms, pedido " + Math.round(t2 - t1) + " ms");
+    } finally { N.storage = real; N.vault = realVault; }
+
+    // What stays in the browser: with a real (empty, private) folder of the browser, which is not one of the computer.
+    let own = null;
+    try { own = await navigator.storage.getDirectory(); } catch (e) { skip("Obsidian notes: what is saved in the browser (the folder has to be served)"); }
+    if (own) {
+      const base = "narrador-pruebas-notas-" + Date.now(), openItems = [];
+      const open = async () => { const S = N.createStorage({ base, ls: smallBox() }); openItems.push(S); await S.start(); return S; };
+      try {
+        N.storage = await open();
+        const V = N.createVault(), kept = await V.connect("g", own);
+        await V.exclude("g", "DM", true);
+        const status = await V.status("g");
+        N.storage.close(); N.storage = await open();
+        equal([kept, (await N.createVault().status("g")).excluded, status.excluded, N.storage.keys(), N.storage.space()], [true, ["DM"], ["DM"], [], []], "the folder and what is excluded are remembered on opening it again, apart from the games and from what is copied to their folder");
+        await V.disconnect("g");
+        equal(await V.status("g"), null, "…until it is disconnected");
+      } finally { for (const S of openItems) S.close(); indexedDB.deleteDatabase(base); N.storage = real; }
+    }
+  }
+
   async function testQuery() {
     section("Interpret with AI (with a fake function)");
     const trueOne = N.interpretation;

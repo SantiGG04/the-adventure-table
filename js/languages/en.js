@@ -58,6 +58,9 @@ Narrador.language.add("en", {
   "storage.could_not_verify_the_copy_in_the_2": "Could not verify the copy in the browser.",
   "storage.permission_to_use_the_folder_is": "Permission to use the folder is missing.",
 
+  // js/notes.js
+  "notes.prior_information": "Prior information, from the player's notes. If anything contradicts what already happened, what already happened is true:",
+
   // js/query.js
   "query.notes": "Notes: {short}",
   "query.latest_log_entries": "Latest log entries:",
