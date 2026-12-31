@@ -108,7 +108,8 @@ window.Narrador = Narrador;
     return inicio.concat(textos.slice(desde)).filter(Boolean);
   }
 
-  // Lo que recibe `interpretar`, a partir de lo que juntan las Pistas: { tipo?, contexto, hechos, pregunta, palabras }.
+  // Lo que recibe `interpretar`, a partir de lo que juntan las Pistas: { tipo?, idioma, contexto, hechos, pregunta, palabras }.
+  // `idioma` es el de la partida ("es" o "en"), no el de la interfaz.
   // Lo que el jugador ya haya escrito en esta misma tirada no se manda: se pide una lectura nueva de lo que salió.
   C.datos = function (partida, contenido, e, pesos) {
     const tirada = Object.assign({}, e);
@@ -119,6 +120,7 @@ window.Narrador = Narrador;
     const palabras = palabrasDe(contenido, d.salio.tiradas, resultado);
     const tipo = tipoDe(contenido, d.salio.tiradas);
     return Object.assign(tipo ? { tipo } : {}, {
+      idioma: contenido.idioma,
       contexto: contextoDe(d, notasGenerales(partida), resultado, palabras),
       hechos: hechosDe(d.escena.mensajes),
       pregunta: limpio(d.salio.jugador || d.salio.etiqueta),

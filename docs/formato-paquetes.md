@@ -587,6 +587,7 @@ El botón **Pistas** que aparece debajo de cada tirada del diario junta, sin IA,
   - El botón aparece si se tiró en al menos una tabla **sin** `respuesta: true` (ver 2). No aparece en lo que no sale de una tabla: dados sueltos, avisos, algo elegido al azar de una lista. Ej.: una sala con sus medidas y nada que destaque no lo tiene; si además salen dos palabras de cómo es, sí.
 - **Interpretar con IA** (opcional y apagado por defecto; `js/consulta.js`): si está `js/interpretacion.js` y el jugador lo prende en Opciones, el cuadro de **Interpretación** suma un botón que pide una propuesta. No se guarda nada hasta que el jugador la elige. Lo que se manda sale de las Pistas:
   - `tipo`: el que declaran las tablas de la tirada (`tipo_interpretacion`). Si declaran más de uno, ninguno.
+  - `idioma`: el de la partida, `"es"` o `"en"` (el de sus paquetes, no el de la interfaz).
   - `contexto`: el resultado entero, si dice algo más que las palabras; lo más relevante según las Pistas, en su orden (de los involucrados, la ficha), y los nombres de lo demás que sigue abierto. Hasta 3000 caracteres; se corta por el final.
   - `hechos`: lo que pasó en la escena hasta esa tirada, con las interpretaciones. Hasta 3000 caracteres; si no entra, quedan el comienzo de la escena y lo más reciente.
   - `pregunta` y `palabras`: lo que escribió el jugador (o la etiqueta) y lo que salió en las tablas con `palabras: true`; si no hay ninguna, el resultado.

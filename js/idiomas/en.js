@@ -994,6 +994,7 @@ Narrador.idioma.agregar("en", {
   "app.no_se_manda": "not sent",
   "app.vacio": "empty",
   "app.tipo": "Type",
+  "app.idioma_de_la_partida": "Game language",
   "app.contexto": "Context",
   "app.hechos": "Facts",
   "app.pregunta": "Question",

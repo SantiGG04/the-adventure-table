@@ -994,6 +994,7 @@ Narrador.idioma.agregar("es", {
   "app.no_se_manda": "no se manda",
   "app.vacio": "vacío",
   "app.tipo": "Tipo",
+  "app.idioma_de_la_partida": "Idioma de la partida",
   "app.contexto": "Contexto",
   "app.hechos": "Hechos",
   "app.pregunta": "Pregunta",

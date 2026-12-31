@@ -919,7 +919,7 @@ window.Narrador = Narrador;
     if (!e) return "";
     const d = datosIA(e);
     const valor = (v) => (v === undefined ? "<i>" + T("app.no_se_manda") + "</i>" : !v.length ? "<i>" + T("app.vacio") + "</i>" : Array.isArray(v) ? "<ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : esc(v));
-    return "<dl>" + [[T("app.tipo"), d.tipo], [T("app.contexto"), d.contexto], [T("app.hechos"), d.hechos], [T("app.pregunta"), d.pregunta], [T("app.palabras"), d.palabras]]
+    return "<dl>" + [[T("app.tipo"), d.tipo], [T("app.idioma_de_la_partida"), d.idioma], [T("app.contexto"), d.contexto], [T("app.hechos"), d.hechos], [T("app.pregunta"), d.pregunta], [T("app.palabras"), d.palabras]]
       .map(([nombre, v]) => "<dt>" + nombre + "</dt><dd>" + valor(v) + "</dd>").join("") + "</dl>";
   }
   function refrescarEnvioIA() {

@@ -3974,7 +3974,10 @@
     const e = jugada("¿Quién es @General_Murk?", "Uno / Dos", [["quien", "Uno"], ["quien", "Dos"]], { significado: "Esto ya lo escribí yo." });
     p.anotar({ tipo: "nota", texto: "Esto fue después." });
     const antes = JSON.stringify(p.datos), d = datos(e);
-    igual([Object.keys(d), d.tipo, d.pregunta, d.palabras], [["tipo", "contexto", "hechos", "pregunta", "palabras"], "persona", "¿Quién es General Murk?", ["Uno", "Dos"]], "datos: tipo, contexto, hechos, pregunta y palabras (sin símbolos de mención)");
+    igual([Object.keys(d), d.tipo, d.idioma, d.pregunta, d.palabras], [["tipo", "idioma", "contexto", "hechos", "pregunta", "palabras"], "persona", "es", "¿Quién es General Murk?", ["Uno", "Dos"]], "datos: tipo, idioma, contexto, hechos, pregunta y palabras (sin símbolos de mención)");
+    const deAntesIdioma = N.idioma.actual;
+    try { igual(["es", "en"].map((i) => { N.idioma.actual = i; return [CO.datos(p, Object.assign({}, c, { idioma: "en" }), e).idioma, datos(e).idioma]; }), [["en", "es"], ["en", "es"]], "idioma: el de la partida, sea cual sea el de la interfaz"); }
+    finally { N.idioma.actual = deAntesIdioma; }
     igual(d.hechos, ["Escena 2 (esperada): escapo con Nimbra", "¿Nos siguen? → Sí, y… → Nos sigue la guardia de General Murk.", "Nos metemos en el Faro viejo"],
       "hechos: lo de esta escena hasta la tirada, en orden y con las interpretaciones; sin lo descartado, lo de otra escena ni lo de después");
     const lineas = d.contexto.split("\n");
