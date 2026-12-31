@@ -115,6 +115,7 @@ Narrador.language.add("es", {
   "hints.named_in_the_scene": "nombrado en la escena",
   "hints.matches_the_words": "coincide con las palabras",
   "hints.main_one_involved": "involucrado principal",
+  "hints.another_one_involved_2": "involucrado",
   "hints.of_2": "{type} de",
   "hints.connected_to_2": "conectado con",
   "hints.named_in_the_previous_message": "nombrado en el mensaje anterior",

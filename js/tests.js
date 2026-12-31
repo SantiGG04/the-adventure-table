@@ -3988,6 +3988,9 @@
       // What only the player sees stays in the interface's language.
       const { p: p2, e: e2 } = build("en");
       equal([N.hints.build(p2, IN.es, e2).escena.messages[0].texto, N.hints.toText(N.hints.build(p2, IN.es, e2)).startsWith("HINTS FOR")], ["Scene 1: Llegamos al puente", true], "the Hints on screen stay in the interface's language");
+      const both = p2.annotate({ tipo: "jugada", texto: "¿@Rhan conoce a @Mora?", lineas: [{ tipo: "narrado", texto: "Sí." }] });
+      const reasons = (i) => { L.current = i; return N.hints.build(p2, IN.es, both).relevant.slice(0, 2).map((x) => x.reasons[0]); };
+      equal([reasons("es"), reasons("en")], [["involucrado principal", "involucrado"], ["main one involved", "another one involved"]], "the reason of each one involved is in the interface's language");
       N.interpretation = { interpret: async () => "" };
       const q = CO.create(() => {});
       await q.ask(e2.id, CO.data(p2, IN.es, e2), CO.DEFAULTS);

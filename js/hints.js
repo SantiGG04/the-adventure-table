@@ -651,7 +651,7 @@ window.Narrador = Narrador;
       return c;
     };
     for (const f of inv) {
-      const c = give(f.lista, f.id, f.nombre, f === main ? W.principal : W.involucrado, f === main ? T("hints.main_one_involved") : "involucrado", { cerrado: f.cerrado }, { tipo: f === main ? "principal" : "involucrado" });
+      const c = give(f.lista, f.id, f.nombre, f === main ? W.principal : W.involucrado, f === main ? T("hints.main_one_involved") : T("hints.another_one_involved_2"), { cerrado: f.cerrado }, { tipo: f === main ? "principal" : "involucrado" });
       c.campos = Object.values(f.campos).map((x) => x.texto + ": " + x.valor);
     }
     for (const f of inv) {
