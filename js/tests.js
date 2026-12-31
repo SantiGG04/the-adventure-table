@@ -392,7 +392,7 @@
     await mc.execute("bautizar", { donde: "Sin tamaño", nuevo: "Villa Nueva" });
     const vn = pc.find("sitios", "Villa Nueva");
     equal([vn && vn.id === withoutSize.id, vn.campos.tam, N.Game.notesText(vn), pc.datos.ultimos.sitios, pc.find("sitios", "Sin tamaño")], [true, "grande", "Fundado.", "Villa Nueva", null], "actualizar: it renames, completes fields (null does not touch), adds notes and keeps «where you are»");
-    // Going up through «inside of», where you are (📍) and «the last one» set by the tag (2026-11-15).
+    // Going up through «inside», where you are (📍) and «the last one» set by the tag (2026-11-15).
     equal([pc.raise("sitios", a1, "en", "tam") === town, pc.raise("sitios", withoutSize, "en", "tam") === withoutSize], [true, true], "subir: from what is inside to the one that has the field; if nobody has it, the same one");
     pc.datos.mapas = { sitios: { aquiId: town.id } };
     const cx0 = mc.newContext({ __latest: { sitios: null } });
@@ -1465,7 +1465,7 @@
     equal([r.sugerencias[0].nombre, r.lineas.some((l) => /^Se llama/.test(l.texto))], ["Banco", false], "the bank found has only its type as its name (without lists of names by type, D8)");
     r = await searches({ tipo: "curandero" }, [6], fakeUi(["aldea"]));
     equal(r.lineas[0].texto.startsWith("Buscar un lugar en un asentamiento (Curandero · Aldea) · d20: 6 (dificultad 16) → No lo encontrás"), true, "without a size: it asks (village, difficulty 16)");
-    // Places with hierarchy and log: what is found in a settlement is suggested «inside of» that settlement.
+    // Places with hierarchy and log: what is found in a settlement is suggested «inside» that settlement.
     const gh = p.add("lugares", { nombre: "Greenhaven", campos: { tamano: "ciudad", codigo: "1307" } });
     r = await searches({ tipo: "posada", lugar: "Greenhaven" }, [5, 6, 16, 1, 1]);
     equal(r.sugerencias.map((s) => s.notas.split(".")[0] + " → " + (s.campos || {}).dentro), ["Posada / Taberna → " + gh.id], "the inn found is suggested inside the city where it was searched for");
@@ -1483,7 +1483,7 @@
     equal([r.lineas[0].texto.startsWith("Buscar un lugar en un asentamiento (Banco · Ciudad)"), r.sugerencias.map((s) => (s.campos || {}).dentro)], [true, [gh.id]], "searching from an inn: it goes up to the city where it is");
     p.drop("lugares", innGhost.id);
     r = await searches({ tipo: "posada", tamano: "ciudad" }, [5, 6, 16, 1, 1]);
-    equal(r.sugerencias.map((s) => Object.keys(s.campos || {}).includes("dentro")), [false], "without a known place no «inside of» is suggested");
+    equal(r.sugerencias.map((s) => Object.keys(s.campos || {}).includes("dentro")), [false], "without a known place no «inside» is suggested");
     equal(c.estado.listas.lugares.registro.texto && ["tipo", "codigo", "dentro", "principal", "tamano"].every((k) => c.estado.listas.lugares.campos[k]) && c.estado.listas.pnjs.campos.lugar.lista, "lugares", "Places have type, code, inside of, main feature and log; NPCs have «Place»");
     equal([c.estado.listas.lugares.campos.conocimiento, c.estado.listas.lugares.registro.origenes], [undefined, undefined], "Places no longer have «What I know» nor «where it came from» in the log");
     equal(c.avisos.filter((a) => /campo '|mostrar|inferir|orden/.test(a)), [], "the new fields and their conditions give no notices");
@@ -1509,7 +1509,7 @@
     const mc = N.interpreter.mentions("Hay una universidad en #1307, cerca de #Greenhaven", c, p);
     equal(mc.map((m) => m.nombre + "/" + !!m.exists), ["Greenhaven/true", "Greenhaven/true"], "#1307 is recognized as the place with that code");
     equal(N.interpreter.suggestions("Voy a #1307", c, p), [], "#1307 (a known code) is not suggested as a new place");
-    // Exploration's proposals are born «inside of» the current location (the last place mentioned).
+    // Exploration's proposals are born «inside» the current location (the last place mentioned).
     p.mention("lugares", "Greenhaven");
     sequence([4]);
     r = await new N.Engine(c, p, fakeUi([])).execute("exp_asentamiento", {});
@@ -3542,13 +3542,13 @@
         localStorage.removeItem("narrador.respaldo." + pv.datos.id);
       }
 
-      // «Improve the result»: a folded group next to «Hints» in each answer of the oracle (except the exceptional yes).
+      // «Improve result»: a folded group next to «Hints» in each answer of the oracle (except the exceptional yes).
       const collapsed = (rr) => rr.botones.find((g) => g.plegado);
       sequence([70]);   // 50/50: yes
       r = await runT("bas_pregunta", { probabilidad: "50_50" });
       const gm = collapsed(r);
       equal(gm && [gm.titulo, gm.botones.map((b) => [b.texto, b.procedimiento]), gm.explicacion.includes("Este «Sí» pasaría a **«Sí excepcional»**.")],
-        ["Mejorar resultado", [["Tirar en Precio", "bas_precio_tirar"]], true], "question to the oracle: «Improve the result» folded, with its explanation and the Price button");
+        ["Mejorar resultado", [["Tirar en Precio", "bas_precio_tirar"]], true], "question to the oracle: «Improve result» folded, with its explanation and the Price button");
       sequence([5]);    // exceptional no
       r = await runT("bas_pregunta", { probabilidad: "50_50" });
       equal(collapsed(r).explicacion.includes("Este «No excepcional» pasaría a **«No»**."), true, "an exceptional no goes up to no");

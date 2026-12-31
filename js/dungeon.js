@@ -1297,7 +1297,7 @@
   // Redoes all the dungeons of a list (requested by the player, 2026-12-10: so that current games use the new tables).
   // `def` is the definition of the list; its dungeons are the items with the fixed `campos` of `def.mapa.generador.mazmorras`
   // (e.g. type = dungeon). Each one is deleted with what it has inside (by the field of the list that points to the same list, e.g.
-  // «inside of») and, in its place (same position, same «inside of», crossed out if it was, same generator batch), another comes up:
+  // «inside») and, in its place (same position, same «inside», crossed out if it was, same generator batch), another comes up:
   // `execute(proc, entry)` runs the generator's procedure (returns { nombre, notas, …fields }) and
   // `draw(name, id, batch, terrain, fields)` builds its plan (the entrance). All the plans are deleted (they all belong to some
   // dungeon); those that did not belong to a dungeon of the list are also redone, as a new dungeon (inside the place they

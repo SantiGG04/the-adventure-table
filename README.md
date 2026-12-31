@@ -41,11 +41,11 @@ Download the repository, open `index.html` in Chrome, Edge or Firefox, and click
 >
 > *The tavern is crowded because the locals are gathered to hear a rumor about a lost shipment of grain. They are waiting for someone to deliver the final confirmation of the news.*
 
-Rules and tables live in **packages** that can be replaced or edited from the app ([format](docs/formato-paquetes.md), in Spanish). It is plain JavaScript, with no frameworks, dependencies or build step.
+Rules and tables live in **packages** that can be replaced or edited from the app ([format](docs/pack-format.md)). It is plain JavaScript, with no frameworks, dependencies or build step.
 
 ## How it was made
 
-I built it with [Claude Code](https://claude.com/claude-code). Claude wrote most of the code; I defined what the app had to do, played with every version and reported what did not work. I worked directly on the module that talks to the model, [js/interpretacion.js](js/interpretacion.js).
+I built it with [Claude Code](https://claude.com/claude-code). Claude wrote most of the code; I defined what the app had to do, played with every version and reported what did not work. I worked directly on the module that talks to the model, [js/interpretation.js](js/interpretation.js).
 
 Some decisions I made:
 
@@ -60,7 +60,7 @@ Open `tests.html` to run more than 1,100 checks of the engine and the packages. 
 
 ## Limitations
 
-- The code and the package documentation are in Spanish.
+- The keys of the package format and of the saved games are in Spanish, so that existing packages and games keep working.
 - The English version is new and has been played less.
 - `js/app.js` has more than 8,000 lines and should be split.
 - Small models sometimes take a word too literally.

@@ -473,7 +473,7 @@ window.Narrador = Narrador;
       return this.list(k).find((e) => e.id === cfg.aquiId && !e.cerrado) || null;
     }
 
-    // Goes up through the `parentField` field (e.g. «inside of») to the first item that has `field` (e.g. the size of a
+    // Goes up through the `parentField` field (e.g. «inside») to the first item that has `field` (e.g. the size of a
     // settlement): from an inn, to the town it is in. If none has it, it returns the same item.
     raise(k, el, parentItem, field) {
       let x = el;

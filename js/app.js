@@ -495,7 +495,7 @@ window.Narrador = Narrador;
   // Editable fields of a list. Several kinds:
   //  - with `valores`: chosen from a fixed list (e.g. an NPC's relationship);
   //  - `tipo: "texto"`: a short text (e.g. the code of a hex);
-  //  - `tipo: "lista"` + `lista`: an item of another list is chosen (or of the same one: «inside of»). Its id is saved.
+  //  - `tipo: "lista"` + `lista`: an item of another list is chosen (or of the same one: «inside»). Its id is saved.
   //  - `tipo: "barra"`: a number from 0 to the maximum (e.g. the progress of a thread); in the panel it is seen as a bar with − and +.
   // The order is given by the list's `orden` (field ids); those not in it go afterwards, in their usual order.
   function selectableFields(list) {
@@ -621,13 +621,13 @@ window.Narrador = Narrador;
     return (before.length ? before.join(" ") + " · " : "") + it.nombre;
   }
 
-  // Field of the list that points to the same list (e.g. «inside of»): it builds the tree.
+  // Field of the list that points to the same list (e.g. «inside»): it builds the tree.
   function parentField(list) {
     const e = selectableFields(list).find(([, d]) => d.tipo === "lista" && d.lista === list);
     return e ? e[0] : null;
   }
 
-  // The item and everything inside it (so as not to offer them as its own «inside of»).
+  // The item and everything inside it (so as not to offer them as its own «inside»).
   function withDescendants(list, id) {
     const ck = parentField(list), res = new Set([id]);
     if (!ck) return res;
@@ -4526,7 +4526,7 @@ window.Narrador = Narrador;
     const ci = interiorsConfig(list);
     return !!(ci && N.interior && el && !parentWithPlan(list, el) && ci.def.campos && ci.def.campos[ci.cfg.campo] && visibleField(list, ci.cfg.campo, withEffectiveFields(list, el).campos));
   }
-  // The settlement where a point of interest is (going up through «inside of» until one with a size), its plan and the building it takes up.
+  // The settlement where a point of interest is (going up through «inside» until one with a size), its plan and the building it takes up.
   function buildingOf(list, el) {
     const def = App.content.estado.listas[list], inner = (def.capacidad && def.capacidad.dentro) || "dentro";
     let parentItem = el, info = null;
@@ -6352,7 +6352,7 @@ window.Narrador = Narrador;
     if (g.asentamiento && main === g.asentamiento.tipo) fields[g.asentamiento.campo_tamano] = settlementSize(g, title + " " + noteList);
     const item = { nombre: title, notas: noteList, campos: fields, extra: { generado: batch } };
     // Dungeons (`generador.mazmorras`): in the hexes that allow it (`si`, with `el` = the new hex), with the
-    // chosen probability, `procedimiento` is run (it returns { nombre, notas }) and it is written down «inside of» the hex with the fixed `campos` it declares (e.g. type = dungeon).
+    // chosen probability, `procedimiento` is run (it returns { nombre, notas }) and it is written down «inside» the hex with the fixed `campos` it declares (e.g. type = dungeon).
     const gm = g.mazmorras, parentItem = parentField(list);
     let inner = null;
     if (gm && gm.procedimiento && parentItem && o.mazmorras > 0 && (o.mazmorras >= 1 || U.random(1000) / 1000 <= o.mazmorras)) {
@@ -6592,7 +6592,7 @@ window.Narrador = Narrador;
   }
 
   // The «ubicar» step of a procedure (e.g. «Enter the hex #0304»): it moves you to the hex of that item.
-  // An item without a code (an inn) places you in the hex where it is («inside of»).
+  // An item without a code (an inn) places you in the hex where it is («inside»).
   async function locateFromEngine(list, el) {
     const def = App.content.estado.listas[list];
     if (!def || !def.mapa) return;

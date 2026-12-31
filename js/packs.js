@@ -690,7 +690,7 @@ window.Narrador = Narrador;
       }
       const gr = l.mapa && l.mapa.guia_rapida;
       if (gr && !gr.texto) c.avisos.push(T("packs.list_map_guia_rapida_needs_a_text", { lk }));
-      // Capacity (e.g. points of interest by settlement size): the field the maximum comes from and the one that says «inside of» have to exist.
+      // Capacity (e.g. points of interest by settlement size): the field the maximum comes from and the one that says «inside» have to exist.
       const cap = l.capacidad;
       if (cap) {
         if (!(l.campos || {})[cap.campo]) c.avisos.push(T("packs.list_capacity_field_does_not_exist", { lk, field: (cap.campo || "") }));
