@@ -5,7 +5,7 @@ A web app to create, run and play tabletop RPG adventures. You ask a question, i
 > **What does the messenger want?**
 > Prophecy / Safety
 
-It works offline, needs no installation and does not use AI when it runs. The interface is in Spanish.
+It works offline, needs no installation and does not use AI when it runs. The interface, the tables and the questions work in English and in Spanish.
 
 ## Why I made it
 
@@ -17,7 +17,7 @@ I use it mostly for solo play. The next goal is to use it to prepare and improvi
 
 ## What it does
 
-- **Answers questions.** Write a question in plain Spanish. The app works out which table to use.
+- **Answers questions.** Write a question in plain English or Spanish. The app works out which table to use.
 - **Learns from corrections.** It does not always pick the right table. If it is not sure, it shows the options and you choose. If it picks the wrong one, you select the right one from a list. It remembers both cases and uses them for similar questions.
 - **Yes or no.** An oracle with seven levels of probability and answers such as "yes, but" and "no, but".
 - **People, places and plot.** Words to interpret for characters, locations, objects and plot twists.
@@ -65,14 +65,13 @@ Open `tests.html` in the browser to run more than 950 automated checks of the en
 
 ## Limitations
 
-- The interface, the tables and the code (names and comments) are in Spanish.
+- The code (names and comments) and the package format documentation are in Spanish.
+- The English version is new: its tables and question patterns have had less play than the Spanish ones.
 - `js/app.js` has more than 8,000 lines and should be split into modules.
 - The interpreter compares words, not meaning, so a new way of asking the same thing may need another correction.
 - Games are stored in one browser. Export them if you want a backup.
 
 ## What comes next
-
-**An English version.** The tables and most of the question patterns already live in the packages, so English can be added as a second set of packages. The interface text still has to be moved out of the code.
 
 **Optional interpretation.** A button that sends a result to a local language model and suggests how to interpret it, using the characters, places and events of the game. The app will still work without it.
 
