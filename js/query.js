@@ -155,6 +155,37 @@ window.Narrador = Narrador;
     return [short(m.texto, L.pregunta), short(m.respuesta, L.respuesta), short(m.significado, L.significado)].filter(Boolean).join(" → ");
   }
 
+  // What makes two rolls of the journal the same question or roll; "" if there is no way to know. With a written question, its
+  // text (as in the answers that are remembered: whatever the likelihood is) and who or what it is about, which may come only
+  // from the tag («What does he want?»). Without it, what the tag says: the same intent with the same data. The buttons that
+  // run a procedure without a tag («+1 Clock») have nothing to compare.
+  function rollKey(content, x) {
+    const it = x.interp, params = (it && it.parametros) || {}, text = cleaned(x.texto);
+    if (text) {
+      const intent = it && N.interpreter.find(content, it.intencion);
+      const about = Object.entries((intent && intent.parametros) || {}).filter(([k, def]) => def.mencion && params[k]).map(([k]) => [k, U.normalizeText(params[k])]);
+      // In the dice («"1d6+2») the signs count.
+      const question = (!(intent && intent.literal) && U.questionKey(text)) || U.normalizeText(text);
+      return JSON.stringify(["texto", question, about]);
+    }
+    if (it) return JSON.stringify(["etiqueta", it.intencion, Object.keys(params).sort().map((k) => [k, params[k]])]);
+    const tables = ((x.rastro || {}).tiradas || []).map((t) => t.tabla);
+    return tables.length && N.language.everyone("app.table_roll").includes(x.interpretacion) ? JSON.stringify(["tabla", tables]) : "";
+  }
+
+  // Without the rolls that were made again later in the scene («Roll again», or the same question asked again): their results
+  // would contradict each other. The one being interpreted (`e`) counts as the last one. One with an interpretation stays: the
+  // player accepted it.
+  function withoutRepeated(game, content, messages, e) {
+    const later = new Set([rollKey(content, e)]);
+    return messages.slice().reverse().filter((m) => {
+      if (m.tipo !== "jugada") return true;
+      const key = rollKey(content, game.journalEntry(m.id)), repeated = !!key && later.has(key);
+      later.add(key);
+      return !repeated || !!m.significado;
+    }).reverse();
+  }
+
   // What happened in the scene, in order. If it does not all fit, the start of the scene and the most recent part remain.
   function factsOf(messages) {
     const texts = messages.map(factText);
@@ -185,7 +216,7 @@ window.Narrador = Narrador;
     return Object.assign(type ? { tipo: type } : {}, {
       idioma: content.idioma,
       contexto: contextOf(game, content, d, generalNotes(game, T), outcome, words, apart, T),
-      hechos: factsOf(d.escena.messages),
+      hechos: factsOf(withoutRepeated(game, content, d.escena.messages, e)),
       pregunta: cleaned(d.rolled.player || d.rolled.etiqueta),
       palabras: words,
     });

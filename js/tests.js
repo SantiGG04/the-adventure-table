@@ -4041,6 +4041,84 @@
     }
   }
 
+  // The same question or roll made again in the scene («Roll again» leaves the earlier one in the journal).
+  function testRepeatedFacts() {
+    const TEXTS = {
+      es: { open: "¿Está abierta?", likely: "¿está abierta? (probable)", other: "¿Hay alguien?", wants: "¿Qué quiere?", yes: "Sí.", no: "No.", meaning: "La cerraron por dentro.", scene: "Escena 1", scene2: "Escena 2" },
+      en: { open: "Is it open?", likely: "is it open? (likely)", other: "Is anyone there?", wants: "What do they want?", yes: "Yes.", no: "No.", meaning: "It was locked from inside.", scene: "Scene 1", scene2: "Scene 2" },
+    };
+    const earlier = N.language.current;
+    try {
+      for (const language of ["es", "en"]) {
+        N.language.current = language === "es" ? "en" : "es";   // the interface's does not matter
+        const t = TEXTS[language], say = (text) => "«" + language + "»: " + text;
+        const c = N.packs.combineData([{
+          formato: 1, id: "ia-repetidas", nombre: "R", version: "0", idioma: language,
+          estado: { listas: { pnjs: { texto: "PNJs", mencion: "@" } } },
+          tablas: { pal: { nombre: "Pal", tipo: "simple", dado: "d2", lista: ["Uno", "Dos"], palabras: true }, pal2: { nombre: "Pal2", tipo: "simple", dado: "d2", lista: ["Uno", "Dos"], palabras: true } },
+          interprete: { intenciones: [
+            { id: "quiere", texto: "Quiere", procedimiento: "pal", patrones: ["^quiere"], parametros: { pnj: { texto: "PNJ", mencion: "@", ultimo: true } } },
+            { id: "dados", texto: "Dados", procedimiento: "pal", literal: true, patrones: ['^"'], parametros: { expresion: { resto: true } } },
+          ] },
+        }]);
+        const newOne = () => { const p = testGame(["ia-repetidas"]); p.useContent(c); p.openScene({ expectativa: "", tipo: "" }); return p; };
+        const roll = (p, text, answer, more) => p.annotate(Object.assign({ tipo: "jugada", texto: text, lineas: [{ tipo: "narrado", texto: answer }] }, more));
+        const tag = (intent, params) => ({ interpretacion: intent, interp: { intencion: intent, parametros: params } });
+        const facts = (p, e) => N.query.data(p, c, e).hechos;
+
+        // The case that failed
+        let p = newOne();
+        const first = roll(p, t.open, t.no);
+        p.annotate({ tipo: "nota", texto: "Uno" });
+        const second = roll(p, t.likely, t.yes);
+        const other = roll(p, t.other, t.no);
+        const hints = JSON.stringify(N.hints.build(p, c, other)), before = JSON.stringify(p.datos);
+        equal(facts(p, other), [t.scene, "Uno", t.likely + " → " + t.yes], say("the same question asked again: only the last answer goes, whatever its likelihood, and the rest stays in order"));
+        equal([facts(p, second), facts(p, first)], [[t.scene, "Uno"], [t.scene]], say("the roll being interpreted counts as the last one"));
+        equal([JSON.stringify(p.datos) === before, JSON.stringify(N.hints.build(p, c, other)) === hints, N.hints.build(p, c, other).escena.messages.length], [true, true, 4], say("neither the game nor the Hints change: the Hints still show both"));
+
+        // With an interpretation saved
+        p.saveMeaning(first.id, t.meaning);
+        const accepted = t.open + " → " + t.no + " → " + t.meaning;
+        equal([facts(p, other), facts(p, second)], [[t.scene, accepted, "Uno", t.likely + " → " + t.yes], [t.scene, accepted, "Uno"]], say("an earlier one with an interpretation still goes"));
+        p.deleteMeaning(first.id);
+        p.saveMeaning(second.id, t.meaning);
+        const third = roll(p, t.open, t.no);
+        equal(facts(p, roll(p, t.other, t.yes)), [t.scene, "Uno", t.likely + " → " + t.yes + " → " + t.meaning, t.open + " → " + t.no], say("of several, those with an interpretation and the last one go"));
+        p.discard(third.id);
+        p.deleteMeaning(second.id);
+        equal(facts(p, roll(p, t.wants, "Uno")).filter((x) => x.includes(t.no) || x.includes(t.yes)), [t.likely + " → " + t.yes, t.other + " → " + t.yes], say("a discarded one does not count as the last one"));
+
+        // Only within the scene
+        p.openScene({ expectativa: "", tipo: "" });
+        roll(p, t.open, t.no);
+        equal(facts(p, roll(p, t.other, t.yes)), [t.scene2, t.open + " → " + t.no], say("each scene on its own"));
+
+        // The same text about somebody else, and the rolls without a written question
+        p = newOne();
+        const end = () => { const e = roll(p, t.other, t.no), res = facts(p, e).slice(1); p.deleteFromJournal(e.id); return res; };
+        roll(p, t.wants, "Uno", tag("quiere", { pnj: "Rhan" }));
+        roll(p, t.wants, "Dos", tag("quiere", { pnj: "Mora" }));
+        roll(p, t.wants, "Tres", tag("quiere", { pnj: "Rhan" }));
+        equal(end(), [t.wants + " → Dos", t.wants + " → Tres"], say("the same words about another NPC are another question"));
+        p = newOne();
+        roll(p, "", "Uno", tag("quiere", { pnj: "Rhan" }));
+        roll(p, "", "Dos", tag("quiere", { pnj: "Mora" }));
+        roll(p, "", "Tres", tag("quiere", { pnj: "Rhan" }));
+        equal(end(), ["quiere → Dos", "quiere → Tres"], say("a roll from a button: it is the same one with the same data"));
+        p = newOne();
+        for (const [text, answer] of [['"1d6+2', "Uno"], ['"1d6-2', "Dos"], ['"1d6+2', "Tres"]]) roll(p, text, answer, tag("dados", { expresion: text.slice(1) }));
+        equal(end(), ['"1d6-2 → Dos', '"1d6+2 → Tres'], say("dice: the signs count"));
+        p = newOne();
+        const label = N.language.t("app.table_roll");
+        for (const [table, answer] of [["pal", "Uno"], ["pal2", "Dos"], ["pal", "Tres"]]) roll(p, "", answer, { interpretacion: label, rastro: { tiradas: [{ tabla: table, tablaNombre: table, palabras: true, id: "", texto: answer, nota: "" }], elegidos: [] } });
+        roll(p, "", "1/6", { interpretacion: "+1" });
+        roll(p, "", "2/6", { interpretacion: "+1" });
+        equal(end(), [label + " → Dos", label + " → Tres", "+1 → 1/6", "+1 → 2/6"], say("a loose table: the same one, not any; an action without a tag, which adds up, is not a repeated roll"));
+      }
+    } finally { N.language.current = earlier; }
+  }
+
   // What the player writes with «Interpretation» below a roll (without AI): it is saved in the entry, in `significado`.
   // The request to the AI, always with a fake function instead of js/interpretation.js.
   async function testQuery() {
@@ -4114,6 +4192,7 @@
     testGeneralNotes(c);
     await testQueryLanguage();
     testOtherNames();
+    testRepeatedFacts();
 
     // The request
     const requests = [];
