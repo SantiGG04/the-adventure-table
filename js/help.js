@@ -34,7 +34,7 @@ window.Narrador = Narrador;
   const save = () => App().savePreferences();
 
   // ---------- Welcome ----------
-  // What is seen while the journal is empty. The questions are rolled on click (see `askExample`, in app.js), so
+  // What is seen while the journal is empty. The questions are rolled on click (see `askExample`, in rolling.js), so
   // they have to be understood on their own, without the app asking for anything else (a test takes care of it).
   A.welcome = {
     texto: T("help.the_adventure_table_helps_you_create"),

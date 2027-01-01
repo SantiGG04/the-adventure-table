@@ -1,6 +1,6 @@
 // The query to the AI to interpret a roll: what is sent and what state the request is in.
 // The request is made by `Narrador.interpretation.interpret` (js/interpretation.js). If that file is missing, nothing is queried
-// and the app works all the same. The AI only proposes: the text reaches the game only if the player chooses it («Use», in app.js).
+// and the app works all the same. The AI only proposes: the text reaches the game only if the player chooses it («Use», in journal-view.js).
 var Narrador = window.Narrador || {};
 window.Narrador = Narrador;
 

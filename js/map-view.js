@@ -325,11 +325,6 @@ window.Narrador = Narrador;
     });
   }
 
-  // ---------- Generating a map ----------
-  // The pack declares `mapa.generador`: a procedure (it receives `entrada.terreno` and `entrada.nivel`, it returns
-  // { notable, titulo, detalle }), the field of the terrain and the levels offered. The engine deals out the terrain by
-  // regions and calls the procedure for each hex; it knows no table.
-
   function renderBatch(list, cfg) {
     const l = cfg.ultimoLote;
     if (!l) return "";

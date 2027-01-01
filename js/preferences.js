@@ -1,5 +1,5 @@
 // The preferences of this browser that are changed in Options: which values are accepted and how they end up.
-// Nothing is saved or drawn here: app.js takes care of that.
+// Nothing is saved or drawn here: app-preferences.js and options-view.js take care of that.
 var Narrador = window.Narrador || {};
 window.Narrador = Narrador;
 
@@ -45,7 +45,7 @@ window.Narrador = Narrador;
     const ready = (change, stays) => ({ prefs: Object.assign({}, prefs, change), valor: stays });
     if (field === "confirmar") return ready({ confirmar: !!value }, !!value);
     if (field === "marcaNota") {
-      // "#" alone was the earlier mark: when the app opens it is changed to "//" (see readPreferences, in app.js).
+      // "#" alone was the earlier mark: when the app opens it is changed to "//" (see readPreferences, in app-preferences.js).
       if (text === "#") return { error: T("preferences.cannot_be_used_on_its_own_it") };
       return ready({ marcaNota: text }, text);
     }

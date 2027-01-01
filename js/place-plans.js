@@ -11,9 +11,6 @@ window.Narrador = Narrador;
   const App = N.app;
   const { withEffectiveFields, visibleField, withDescendants } = N.sheetFields;
 
-  // Rolls suggested on the sheet (the list's `acciones`, requested by the player): buttons that run an intent or a
-  // procedure with this item already chosen. `si` (expression with `el`, the item with its fields) decides on which sheets it appears.
-  // They also see `aqui` (it is where you are on the map) and `ultimo` (it is the last one mentioned of its list, e.g. the conflict in progress).
   // The dungeons (according to the list's `mapa.mazmorra`) that are inside an item (e.g. a hex), without the crossed-out ones.
   function dungeonsIn(list, el) {
     const def = App.content.estado.listas[list], cond = def && def.mapa && def.mapa.mazmorra;

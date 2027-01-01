@@ -110,6 +110,5 @@ window.Narrador = Narrador;
 
   // For the «[[tirar:procedimiento|Text]]» buttons of the guides and notes (js/help.js).
   App.launchProcedure = (procedure, text) => launchAction({ texto: text || procedure, procedimiento: procedure });
-  N.app = App;
   document.addEventListener("DOMContentLoaded", start);
 })(Narrador);

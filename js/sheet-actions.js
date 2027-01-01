@@ -13,6 +13,9 @@ window.Narrador = Narrador;
   const { withEffectiveFields } = N.sheetFields;
   const { dungeonNameIn } = N.placePlans;
 
+  // Rolls suggested on the sheet (the list's `acciones`, requested by the player): buttons that run an intent or a
+  // procedure with this item already chosen. `si` (expression with `el`, the item with its fields) decides on which sheets it appears.
+  // They also see `aqui` (it is where you are on the map) and `ultimo` (it is the last one mentioned of its list, e.g. the conflict in progress).
   function sheetActions(list, el) {
     const def = App.content.estado.listas[list];
     const isLast = !!el && (App.game.last(list) || {}).id === el.id;

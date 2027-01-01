@@ -354,7 +354,7 @@ a.see-journal { font-size: .8rem; white-space: nowrap; }
 .section[data-section="escena"] { --sec: #e0b25a; }
 .section[data-section="contexto"] { --sec: #b9a5e8; }
 .section[data-section="conexiones"] { --sec: #6fd0c0; }
-/* The panels of packs (lists and values) get their color from app.js (that of the pack, or the palette in turns). */
+/* The panels of packs (lists and values) get their color from panel-view.js (that of the pack, or the palette in turns). */
 .section > summary:hover h2 { color: var(--text); }
 .section .summary { color: var(--muted); font-size: .75rem; border: 1px solid var(--border); border-radius: 999px; padding: 0 .45em; }
 .section[open] .summary { display: none; }
@@ -641,7 +641,7 @@ table.crossed.rotated tbody th { white-space: normal; min-width: 14em; font-weig
   .panel { border-top: 1px solid var(--border); max-height: 40vh; }
   .play { padding: .5rem; }
   /* The journal takes the height it needs to show the last entry whole (or the welcome) and the panel keeps the rest:
-     at most 40vh, at least 1.75rem. When the panel is used it gets its 40vh back (`using-panel`, in app.js) until the next entry. */
+     at most 40vh, at least 1.75rem. When the panel is used it gets its 40vh back (`using-panel`, in journal-view.js) until the next entry. */
   .main:not(.with-side):not(.using-panel) { grid-template-rows: minmax(calc(100% - 40vh), max-content) minmax(1.75rem, 1fr); }
   .main:not(.with-side):not(.using-panel) .panel { max-height: none; }
   .journal { flex: 1 1 var(--last-height, 0px); }

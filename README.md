@@ -66,7 +66,6 @@ Open `tests.html` to run more than 1,100 checks of the engine and the packages. 
 
 - Saved data and the package format keep their keys in Spanish, so that existing games and packages do not break.
 - The English version is new and has been played less.
-- `js/app.js` has more than 8,000 lines and should be split.
 - Small models sometimes take a word too literally.
 
 ## License

@@ -15,6 +15,11 @@ window.Narrador = Narrador;
   const { openDialog } = N.sidePanel;
   const { HEX, mapConfig, hexCenter, mapCells, raiseSeen, hexNeighbors, detailOf } = N.mapView;
 
+  // ---------- Generating a map ----------
+  // The pack declares `mapa.generador`: a procedure (it receives `entrada.terreno` and `entrada.nivel`, it returns
+  // { notable, titulo, detalle }), the field of the terrain and the levels offered. The engine deals out the terrain by
+  // regions and calls the procedure for each hex; it knows no table.
+
   function generateMapDialog(list) {
     const def = App.content.estado.listas[list], g = def.mapa.generador;
     // The sea (if the pack has it as a terrain) is not offered as a land region: it comes up with the sea option.
