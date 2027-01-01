@@ -648,6 +648,23 @@ table.crossed.rotated tbody th { white-space: normal; min-width: 14em; font-weig
   .main.with-welcome .journal { flex: 1 1 auto; }
   .main.with-welcome .welcome { padding: .5rem; }
 }
+/* On a phone nothing is wider than the screen, so that no horizontal bars appear: the columns can shrink, the lists of options and
+   of tables take the width there is, the menus start at the edge of the bar (not at their button; they are lower, so as not to go
+   off the top) and only a table that does not fit is moved sideways, on its own. */
+@media (max-width: 760px) {
+  .main, .main.with-side { grid-template-columns: minmax(0, 1fr); }
+  .shortcuts { position: relative; }
+  .menu-shortcuts, .search-menu { position: static; }
+  .menu-shortcuts .menu, .menu-found { max-height: 32vh; }
+  #dialog-content select { max-width: 100%; }
+  #dialog-content > table.table { display: block; max-width: 100%; overflow-x: auto; }
+  #dialog-content > table.table td:first-child { white-space: normal; }
+  #dialog-content > table.table:not(.crossed) td:not(:first-child) { overflow-wrap: anywhere; }
+  fieldset.several.relations { min-width: 0; padding-inline: .2rem; }
+  .rel-table th, .rel-table td { padding-inline: .1rem; }
+  .rel-table thead th { font-size: .66rem; }
+  .rel-table tbody th { max-width: 5rem; }
+}
 
 /* Pack editor */
 dialog.editor { width: min(1150px, calc(100vw - 1rem)); height: calc(100vh - 1rem); max-height: none; padding: 0; }
