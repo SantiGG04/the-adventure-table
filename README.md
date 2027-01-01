@@ -2,6 +2,8 @@
 
 A web app to create, run and play tabletop RPG adventures. You ask a question, it rolls on the right tables and gives you an idea. You decide what it means.
 
+**[Open the app](https://santigg04.github.io/the-adventure-table/)**
+
 > **What does the messenger want?**
 > Prophecy / Safety
 
