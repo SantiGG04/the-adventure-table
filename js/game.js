@@ -718,6 +718,25 @@ window.Narrador = Narrador;
       return e;
     }
 
+    // The premise of the scene that a journal entry opened: the current one, which is corrected in Context. The entry keeps a
+    // copy of the one it started with; it only counts if that scene is not in the game.
+    scenePremise(entry) {
+      const s = this.datos.escenas.find((x) => x.numero === entry.escena);
+      return String((s || entry).expectativa || "").trim();
+    }
+
+    // What the player wrote to roll. If the roll opened a scene («New scene: we reach the port»), the premise said there is
+    // also the current one. What is saved does not change.
+    rollText(entry) {
+      const text = String(entry.texto || ""), params = Object.values((entry.interp && entry.interp.parametros) || {});
+      if (!text || !params.length) return text;
+      const firstOne = (type) => this.datos.diario.find((x) => x.tipo === type && x.escena === entry.escena) || {};
+      const start = firstOne("escena"), old = String(start.expectativa || "").trim(), at = old ? text.lastIndexOf(old) : -1;
+      if (at < 0 || !params.some((v) => String(v || "").trim() === old) || firstOne("jugada").id !== entry.id) return text;
+      const premise = this.scenePremise(start), before = text.slice(0, at);
+      return ((premise ? before + premise : before.replace(/[\s:,.-]+$/, "")) + text.slice(at + old.length)).trim();
+    }
+
     // The Context note of a scene (the first with that `escena`): the premise goes there (it is saved in the scene) and,
     // as boxes, the «> text» notes of the scene. (It no longer has its own Text: it only shows the one it had before.)
     // With `create`, if it does not exist it is created («Scene N», with the Text empty).

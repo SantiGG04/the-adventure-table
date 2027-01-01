@@ -238,6 +238,9 @@ window.Narrador = Narrador;
     });
   }
 
+  // The start of a scene without a premise: «Scene 1 (at random)» alone tells nothing.
+  const isBareScene = (game, x) => x.tipo === "escena" && !cleaned(game.scenePremise(x));
+
   // What happened in the scene, in order. If it does not all fit, the start of the scene and the most recent part remain.
   // `last`: a fact that goes at the end, whole, whatever is left out.
   function factsOf(messages, last) {
@@ -265,7 +268,7 @@ window.Narrador = Narrador;
     const question = askedText(d.rolled.player || d.rolled.etiqueta);
     // An answer that brought an event: the answer is already a fact, and what is asked about is the event.
     const besides = besidesAnEvent(e, d.rolled.tiradas);
-    const happened = d.escena.messages.filter((m) => !isGeneration(game.journalEntry(m.id)));
+    const happened = d.escena.messages.filter((m) => { const x = game.journalEntry(m.id); return !isGeneration(x) && !isBareScene(game, x); });
     const outcome = besides ? besides.event : lines("narrado").join(" ") || lines("mecanico")[0] || "";
     const type = besides ? "suceso" : typeOf(content, d.rolled.tiradas);
     // Of a yes or a no, only the line that says it, if the roll told something else before (e.g. how long it takes to cross a hex).

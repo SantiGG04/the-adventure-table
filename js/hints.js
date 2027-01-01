@@ -215,8 +215,8 @@ window.Narrador = Narrador;
   // `withContext`: also what was added to a Context note with «>» or «>>».
   function messageOf(game, x, T, withContext) {
     if (x.tipo === "escena") {
-      const esc = game.datos.escenas.find((s) => s.numero === x.escena);
-      return { id: x.id, tipo: "escena", texto: T("hints.scene", { scene: x.escena }) + (esc && esc.tipo ? " (" + esc.tipo + ")" : "") + (x.expectativa ? ": " + x.expectativa : "") };
+      const esc = game.datos.escenas.find((s) => s.numero === x.escena), premise = game.scenePremise(x);
+      return { id: x.id, tipo: "escena", texto: T("hints.scene", { scene: x.escena }) + (esc && esc.tipo ? " (" + esc.tipo + ")" : "") + (premise ? ": " + premise : "") };
     }
     // A system notice («Written down in…»): only what the player wrote, if they wrote something. Those from before the
     // `aviso` mark are recognized by how they start.
@@ -228,7 +228,7 @@ window.Narrador = Narrador;
       const ls = x.lineas || [];
       const narratedOnes = ls.filter((l) => l.tipo === "narrado").map(lineText).filter(Boolean);
       const resp = narratedOnes.length ? narratedOnes : ls.filter((l) => l.tipo === "mecanico").map(lineText).filter(Boolean).slice(0, 1);
-      const question = (x.texto || x.interpretacion || "").trim();
+      const question = (game.rollText(x) || x.interpretacion || "").trim();
       // `significado`: what the player wrote with «Interpretation». The Hints and the sheets' «In the journal» read it.
       if (question || resp.length) return Object.assign({ id: x.id, tipo: "jugada", texto: question, respuesta: resp.join(" ") }, x.significado ? { significado: x.significado } : {});
     }
@@ -565,7 +565,8 @@ window.Narrador = Narrador;
     const words = wordsFromResult(trace);
 
     // Who is involved: what the draw chose and what the text, the result or the player's interpretation names.
-    const allText = [e.texto || ""].concat((e.lineas || []).map(lineText), e.significado || "").join("\n");
+    const written = game.rollText(e);
+    const allText = [written].concat((e.lineas || []).map(lineText), e.significado || "").join("\n");
     const allCx = CX ? CX.all(game, content) : [];
     const seenSoFar = new Set(), inv = [];
     const addTo = (list, el) => {
@@ -721,7 +722,7 @@ window.Narrador = Narrador;
     return {
       entrada: e.id,
       rolled: {
-        player: (e.texto || "").trim(), etiqueta: String(e.interpretacion || "").trim(),
+        player: written.trim(), etiqueta: String(e.interpretacion || "").trim(),
         tiradas: trace.tiradas || [], rebuilt: !!trace.rebuilt,
         lineas: lines.map((l) => ({ tipo: l.tipo, texto: lineText(l) })).filter((l) => l.texto),
         palabras: words.tiradas.map((t) => t.texto),

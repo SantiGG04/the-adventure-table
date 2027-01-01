@@ -1145,9 +1145,9 @@ window.Narrador = Narrador;
     const adding = ed === "agregar" ? renderNoteForm(e, "agregar") : "";
     if (e.tipo === "escena") {
       // The name opens the scene's note in Context (premise and «>» notes).
-      const note = App.game.sceneNote(e.escena);
+      const note = App.game.sceneNote(e.escena), premise = App.game.scenePremise(e);
       return '<div class="d-scene">' + remove + acc + (note ? '<button type="button" class="link" data-ctx-open="' + esc(note.id) + '" title="' + T("app.open_the_scene_note_in_context") + '"><strong>' + esc(e.texto) + "</strong></button>" : "<strong>" + esc(e.texto) + "</strong>") +
-        (e.expectativa ? '<div class="expectation">' + esc(e.expectativa) + "</div>" : "") + adding + "</div>";
+        (premise ? '<div class="expectation">' + esc(premise) + "</div>" : "") + adding + "</div>";
     }
     if (e.tipo === "sistema") return '<div class="d-system">' + remove + esc(e.texto) + "</div>";
     if (e.tipo === "contexto") {
@@ -1167,7 +1167,7 @@ window.Narrador = Narrador;
         tag + suggestionsAndRollAgain(e) + adding + "</div>";
     }
     let h = '<div class="d-roll' + (e.descartada ? " discarded" : "") + '">' + remove + acc;
-    if (e.texto) h += '<div class="player">' + highlightMentions(e.texto) + "</div>";
+    if (e.texto) h += '<div class="player">' + highlightMentions(App.game.rollText(e)) + "</div>";
     if (e.interp) h += renderTag(e);
     else if (e.interpretacion) h += '<div class="interpreted">' + esc(e.interpretacion) + "</div>";
     // Held result (`ofrecer` step, e.g. «Does anything happen?» on entering a room): first it is chosen and, on rolling, everything is seen together.

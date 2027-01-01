@@ -4051,11 +4051,80 @@
     }
   }
 
+  // The premise of a scene is corrected in Context: what is sent, the Hints and the notes of Obsidian read the current one, and the
+  // journal entry keeps the one it started with. A scene without a premise is not a fact.
+  function testScenePremise() {
+    const TEXTS = {
+      es: { first: "Cruzamos el vado con @Ilvar", second: "Subimos a la Torre Gris con @Nerea", scene: "Escena 1 (al azar): ", sent: "Subimos a la Torre Gris con Nerea", open: "Nueva escena", question: "¿Nos vieron?", answer: "No.", note: "Hace frío." },
+      en: { first: "We cross the ford with @Ilvar", second: "We climb the Torre Gris with @Nerea", scene: "Scene 1 (al azar): ", sent: "We climb the Torre Gris with Nerea", open: "New scene", question: "Did they see us?", answer: "No.", note: "It is cold." },
+    };
+    const earlier = N.language.current;
+    try {
+      for (const language of ["es", "en"]) {
+        N.language.current = language;
+        const t = TEXTS[language], say = (text) => "«" + language + "»: " + text;
+        const c = N.packs.combineData([{
+          formato: 1, id: "ia-premisa", nombre: "P", version: "0", idioma: language,
+          estado: { listas: { pnjs: { texto: "PNJs", mencion: "@" } } },
+          tablas: { pal: { nombre: "Pal", tipo: "simple", dado: "d2", lista: ["Uno", "Dos"], palabras: true } },
+        }]);
+        const p = testGame(["ia-premisa"]);
+        p.useContent(c);
+        const ilvar = p.add("pnjs", { nombre: "Ilvar" }), nerea = p.add("pnjs", { nombre: "Nerea" });
+        const scene = p.openScene({ expectativa: t.first, tipo: "al azar" }), entry = p.datos.diario.find((x) => x.tipo === "escena");
+        const e = p.annotate({ tipo: "jugada", texto: t.question, lineas: [{ tipo: "narrado", texto: t.answer }] });
+        const facts = (g, x) => N.query.data(g, c, x).hechos, named = (g) => N.hints.build(g, c, e).escena.named.map((x) => x.nombre);
+        const appears = (g, el) => N.hints.appearances(g, c, "pnjs", el.id).map((m) => m.id);
+        const source = (g, text) => N.query.request(g, c, e).sources.some((x) => x.text.includes(text));
+        equal([named(p), appears(p, ilvar), source(p, "Ilvar")], [["Ilvar"], [entry.id], true], say("premise: the one it started with, as always"));
+
+        scene.expectativa = t.second;   // as the scene's note does in Context
+        const before = JSON.stringify(p.datos);
+        equal(facts(p, e), [t.scene + t.sent], say("premise corrected: the facts have the current one"));
+        equal([N.hints.build(p, c, e).escena.messages[0].texto, named(p)], [t.scene + t.second, ["Nerea"]], say("premise corrected: the Hints show it and look for names in it"));
+        equal([appears(p, ilvar), appears(p, nerea)], [[], [entry.id]], say("premise corrected: «In the journal», on the sheets, too"));
+        equal([source(p, "Torre Gris"), source(p, "Ilvar")], [true, false], say("premise corrected: names of the player's notes are looked for in it, not in the old one"));
+        equal([p.scenePremise(entry), entry.expectativa, JSON.stringify(p.datos) === before], [t.second, t.first, true], say("premise corrected: the journal reads it from the scene, and the saved game is not touched"));
+
+        // The roll that opened the scene says the premise too, if it was written there
+        const g = testGame(["ia-premisa"]);
+        g.useContent(c);
+        g.add("pnjs", { nombre: "Ilvar" }); g.add("pnjs", { nombre: "Nerea" });
+        const s2 = g.openScene({ expectativa: t.first, tipo: "al azar" });
+        const play = (text, params) => g.annotate({ tipo: "jugada", texto: text, lineas: [{ tipo: "narrado", texto: "Uno" }], interp: { intencion: "escena", parametros: params } });
+        const opening = play(t.open + ": " + t.first, { expectativa: t.first }), again = play(t.first, { expectativa: t.first });
+        const wrote = JSON.stringify([opening, again]), plain = (text) => text.replace("@", "");
+        equal([g.rollText(opening), facts(g, again)], [opening.texto, [t.scene + plain(t.first), t.open + ": " + plain(t.first) + " → Uno"]], say("the roll that opened the scene: without corrections, as it was written"));
+        s2.expectativa = t.second;
+        equal(facts(g, again), [t.scene + t.sent, t.open + ": " + t.sent + " → Uno"], say("the roll that opened the scene: the current premise also goes there"));
+        const r = N.query.request(g, c, opening);
+        equal([r.data.pregunta, r.sources.some((x) => x.text.includes("Ilvar")), N.hints.build(g, c, opening).involucrados.map((x) => x.nombre)], [t.open + ": " + t.sent, false, ["Nerea"]], say("the same when that roll is the one being interpreted"));
+        equal([g.rollText(again), JSON.stringify([opening, again]) === wrote], [t.first, true], say("another roll with the same words stays as it was written, and what is saved does not change"));
+        s2.expectativa = "";
+        equal(facts(g, again), [t.open + " → Uno"], say("premise deleted: the roll that opened the scene does not say it either"));
+
+        // A game saved before this, with the old copy in the journal
+        const old = N.Game.fromJson(p.exportGame());
+        old.useContent(c);
+        equal([facts(old, old.journalEntry(e.id)), JSON.stringify(old.journalEntry(entry.id)) === JSON.stringify(entry)], [[t.scene + t.sent], true], say("a saved game opens with the same data and sends the current premise"));
+        old.datos.escenas = [];
+        equal(old.scenePremise(old.journalEntry(entry.id)), t.first, say("if the scene is not in the game, the journal's copy stays"));
+
+        // Without a premise
+        scene.expectativa = "";
+        equal([facts(p, e), p.scenePremise(entry), named(p), N.hints.build(p, c, e).escena.messages.length], [[], "", [], 1], say("premise deleted: the scene is not a fact, and the old one does not come back"));
+        p.annotate({ tipo: "nota", texto: t.note });
+        const last = p.annotate({ tipo: "jugada", texto: "¿?", lineas: [{ tipo: "narrado", texto: "Uno" }] });
+        equal(facts(p, last), [t.note, t.question + " → " + t.answer].reverse(), say("without a premise, the rest of the scene goes as always"));
+      }
+    } finally { N.language.current = earlier; }
+  }
+
   // The same question or roll made again in the scene («Roll again» leaves the earlier one in the journal).
   function testRepeatedFacts() {
     const TEXTS = {
-      es: { open: "¿Está abierta?", likely: "¿está abierta? (probable)", other: "¿Hay alguien?", wants: "¿Qué quiere?", yes: "Sí.", no: "No.", meaning: "La cerraron por dentro.", scene: "Escena 1", scene2: "Escena 2" },
-      en: { open: "Is it open?", likely: "is it open? (likely)", other: "Is anyone there?", wants: "What do they want?", yes: "Yes.", no: "No.", meaning: "It was locked from inside.", scene: "Scene 1", scene2: "Scene 2" },
+      es: { open: "¿Está abierta?", likely: "¿está abierta? (probable)", other: "¿Hay alguien?", wants: "¿Qué quiere?", yes: "Sí.", no: "No.", meaning: "La cerraron por dentro." },
+      en: { open: "Is it open?", likely: "is it open? (likely)", other: "Is anyone there?", wants: "What do they want?", yes: "Yes.", no: "No.", meaning: "It was locked from inside." },
     };
     const earlier = N.language.current;
     try {
@@ -4085,18 +4154,18 @@
         const second = roll(p, t.likely, t.yes);
         const other = roll(p, t.other, t.no);
         const hints = JSON.stringify(N.hints.build(p, c, other)), before = JSON.stringify(p.datos);
-        equal(facts(p, other), [t.scene, "Uno", t.likely + " → " + t.yes], say("the same question asked again: only the last answer goes, whatever its likelihood, and the rest stays in order"));
-        equal([facts(p, second), facts(p, first)], [[t.scene, "Uno"], [t.scene]], say("the roll being interpreted counts as the last one"));
+        equal(facts(p, other), ["Uno", t.likely + " → " + t.yes], say("the same question asked again: only the last answer goes, whatever its likelihood, and the rest stays in order"));
+        equal([facts(p, second), facts(p, first)], [["Uno"], []], say("the roll being interpreted counts as the last one"));
         equal([JSON.stringify(p.datos) === before, JSON.stringify(N.hints.build(p, c, other)) === hints, N.hints.build(p, c, other).escena.messages.length], [true, true, 4], say("neither the game nor the Hints change: the Hints still show both"));
 
         // With an interpretation saved
         p.saveMeaning(first.id, t.meaning);
         const accepted = t.open + " → " + t.no + " → " + t.meaning;
-        equal([facts(p, other), facts(p, second)], [[t.scene, accepted, "Uno", t.likely + " → " + t.yes], [t.scene, accepted, "Uno"]], say("an earlier one with an interpretation still goes"));
+        equal([facts(p, other), facts(p, second)], [[accepted, "Uno", t.likely + " → " + t.yes], [accepted, "Uno"]], say("an earlier one with an interpretation still goes"));
         p.deleteMeaning(first.id);
         p.saveMeaning(second.id, t.meaning);
         const third = roll(p, t.open, t.no);
-        equal(facts(p, roll(p, t.other, t.yes)), [t.scene, "Uno", t.likely + " → " + t.yes + " → " + t.meaning, t.open + " → " + t.no], say("of several, those with an interpretation and the last one go"));
+        equal(facts(p, roll(p, t.other, t.yes)), ["Uno", t.likely + " → " + t.yes + " → " + t.meaning, t.open + " → " + t.no], say("of several, those with an interpretation and the last one go"));
         p.discard(third.id);
         p.deleteMeaning(second.id);
         equal(facts(p, roll(p, t.wants, "Uno")).filter((x) => x.includes(t.no) || x.includes(t.yes)), [t.likely + " → " + t.yes, t.other + " → " + t.yes], say("a discarded one does not count as the last one"));
@@ -4104,11 +4173,11 @@
         // Only within the scene
         p.openScene({ expectativa: "", tipo: "" });
         roll(p, t.open, t.no);
-        equal(facts(p, roll(p, t.other, t.yes)), [t.scene2, t.open + " → " + t.no], say("each scene on its own"));
+        equal(facts(p, roll(p, t.other, t.yes)), [t.open + " → " + t.no], say("each scene on its own"));
 
         // The same text about somebody else, and the rolls without a written question
         p = newOne();
-        const end = () => { const e = roll(p, t.other, t.no), res = facts(p, e).slice(1); p.deleteFromJournal(e.id); return res; };
+        const end = () => { const e = roll(p, t.other, t.no), res = facts(p, e); p.deleteFromJournal(e.id); return res; };
         roll(p, t.wants, "Uno", tag("quiere", { pnj: "Rhan" }));
         roll(p, t.wants, "Dos", tag("quiere", { pnj: "Mora" }));
         roll(p, t.wants, "Tres", tag("quiere", { pnj: "Rhan" }));
@@ -4134,7 +4203,7 @@
         for (const name of ["Tono de la aventura", "20 rumores", "¿Qué hay?"]) roll(p, "$" + name, "Uno", { rastro: { tiradas: [], elegidos: [] } });
         p.annotate({ tipo: "nota", texto: "Sale de $Tono de la aventura → Uno" });
         const asked = N.query.data(p, c, roll(p, "$Pal", "Dos"));
-        equal([asked.hechos.slice(1), asked.pregunta], [["$50, US$5 y Rhan", "Tono de la aventura → Uno", "20 rumores → Uno", "¿Qué hay? → Uno", "Sale de Tono de la aventura → Uno"], "Pal"], say("the «$» that asks for a table is not sent; that of a price, yes"));
+        equal([asked.hechos, asked.pregunta], [["$50, US$5 y Rhan", "Tono de la aventura → Uno", "20 rumores → Uno", "¿Qué hay? → Uno", "Sale de Tono de la aventura → Uno"], "Pal"], say("the «$» that asks for a table is not sent; that of a price, yes"));
 
         // «Generate» on the plan of a dungeon, in either language of the interface
         p = newOne();
@@ -4143,7 +4212,7 @@
           roll(p, "", "Una sala vacía.", { interpretacion: "Tras una puerta", revelado: true });
           roll(p, label, "Sí.");
         }
-        const generated = facts(p, roll(p, t.other, t.no)).slice(1);
+        const generated = facts(p, roll(p, t.other, t.no));
         equal([generated.length, generated.filter((x) => x.includes("Tamaño") || x.endsWith("8")), generated.filter((x) => x.startsWith("Tras una puerta")).length], [4, [], 2], say("generating a dungeon is not a fact; what is found in it, and what the player writes, is"));
         equal(N.hints.build(p, c, p.datos.diario[p.datos.diario.length - 1]).escena.messages.length, 7, say("the Hints still show it"));
 
@@ -4153,7 +4222,7 @@
           for (const answer of ["Uno", "Dos"]) roll(p, t.wants, answer, more);
           roll(p, "", "Tres", more);
           const e = roll(p, "", "Cuatro", more), label = more.interpretacion;
-          equal(facts(p, e).slice(1), [t.wants + " → Uno", t.wants + " → Dos", label + " → Tres"], say(name + ": they all go, also when the one being interpreted is the same"));
+          equal(facts(p, e), [t.wants + " → Uno", t.wants + " → Dos", label + " → Tres"], say(name + ": they all go, also when the one being interpreted is the same"));
         }
       }
       // The app's own packs
@@ -4530,6 +4599,7 @@
     testGeneralNotes(c);
     await testQueryLanguage();
     testOtherNames();
+    testScenePremise();
     testRepeatedFacts();
 
     // The request
@@ -4664,8 +4734,8 @@
   // The proposals and the texts without saving: each one in its roll until it is decided, in this browser and outside the game.
   async function testProposals() {
     const TEXTS = {
-      es: { question: "¿Quién es?", idea: "Es la hermana de Rhan.", idea2: "Vino a cobrar.", draft: "Creo que miente", scene: "Escena 1" },
-      en: { question: "Who is it?", idea: "It is Rhan's sister.", idea2: "They came to collect.", draft: "I think they lie", scene: "Scene 1" },
+      es: { question: "¿Quién es?", idea: "Es la hermana de Rhan.", idea2: "Vino a cobrar.", draft: "Creo que miente" },
+      en: { question: "Who is it?", idea: "It is Rhan's sister.", idea2: "They came to collect.", draft: "I think they lie" },
     };
     const earlier = { storage: N.storage, proposals: N.proposals, language: N.language.current };
     try {
@@ -4701,7 +4771,7 @@
         const e = roll(g1, "Uno"), sent = N.query.data(g1, c, e);
         const file = g1.exportGame(), copy = N.Game.saveAsNew(file, "Copia");
         equal([has(file), has(box.m.get("narrador.partida." + g1.datos.id)), of(N.Game.open(copy), a), has(N.Game.fromJson(file).exportGame())], [false, false, ["", ""], false], say("it is not in the exported file, nor in the game saved from it"));
-        equal([has(JSON.stringify(sent)), sent.hechos, has(JSON.stringify(N.hints.build(g1, c, e))), has(N.hints.toText(N.hints.build(g1, c, b)))], [false, [t.scene], false, false], say("it is not sent among the facts nor does it appear in the Hints"));
+        equal([has(JSON.stringify(sent)), sent.hechos, has(JSON.stringify(N.hints.build(g1, c, e))), has(N.hints.toText(N.hints.build(g1, c, b)))], [false, [], false, false], say("it is not sent among the facts nor does it appear in the Hints"));
         g1.saveMeaning(b.id, N.proposals.of(g1.datos.id, b.id).propuesta);
         N.proposals.save(g1.datos.id, b.id, "propuesta", "");
         equal([of(g1, b), N.query.data(g1, c, e).hechos.some((x) => x.endsWith(t.idea2)), Object.keys(JSON.parse(box.m.get(key(g1))))], [["", ""], true, [a.id]], say("once used, it is a fact and stops being a proposal"));
@@ -4907,9 +4977,9 @@
         const first = await roll(t.question, [["bas_pregunta", half]], [NO]);
         const e = await roll(t.question, [["bas_pregunta", half]], [DOUBLE_NO].concat(EVENT));
         const plain = data(first), before = JSON.stringify(p.datos), d = data(e);
-        equal([d.tipo, d.pregunta, d.palabras, d.hechos.slice(1), d.contexto], ["suceso", t.now, t.words, [t.fact], t.event], say("a no with an event: the answer is the last fact, the question is about the event, and the context says which one it is and explains it"));
+        equal([d.tipo, d.pregunta, d.palabras, d.hechos, d.contexto], ["suceso", t.now, t.words, [t.fact], t.event], say("a no with an event: the answer is the last fact, the question is about the event, and the context says which one it is and explains it"));
         equal(JSON.stringify(p.datos), before, say("the game does not change"));
-        equal([plain.tipo, plain.pregunta, plain.palabras.length, plain.hechos.length], ["oraculo", t.question, 1, 1], say("a no without an event goes as always"));
+        equal([plain.tipo, plain.pregunta, plain.palabras.length, plain.hechos.length], ["oraculo", t.question, 1, 0], say("a no without an event goes as always"));
 
         // The answer is not cut
         for (let i = 1; i <= 40; i++) p.annotate({ tipo: "nota", texto: "Hecho " + i + ": " + "pasa algo ".repeat(30) });
@@ -4941,7 +5011,7 @@
         // An event that is the answer itself, or that opens a scene
         newOne();
         const yes = data(await roll(t.question, [["vj_evento", half]], [YES, 1, 2]));
-        equal([yes.tipo, yes.pregunta, yes.hechos.length], ["suceso", t.question, 1], say("«Does anything happen?» with a yes and no double: the event is the answer, as always"));
+        equal([yes.tipo, yes.pregunta, yes.hechos.length], ["suceso", t.question, 0], say("«Does anything happen?» with a yes and no double: the event is the answer, as always"));
         newOne();
         p.add("hilos", { nombre: "Reloj", campos: { subtipo: "reloj", avanza: "tirada", avance: "0", largo: "6", probabilidad: "50_50" } });
         const opening = await roll(t.question, [["bas_escena"]], [NO].concat(EVENT), { cierraEscena: 1 }), scene = data(opening);
