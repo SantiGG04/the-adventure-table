@@ -9,23 +9,16 @@ window.Narrador = Narrador;
   const U = N.utils;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = U.escapeHtml;
+  const App = N.app;
+  const CX = N.connections;
+  const download = U.download;
+  const readCode = U.readCode, hexCode = U.hexCode, digits = U.digits;
+
   // «Tabla: Clima» → «Clima», for the lists where it is already known that they are tables.
   const withoutTable = (t) => { const p = T("app.table_3", { name: "" }); return t.startsWith(p) ? t.slice(p.length) : t; };
 
   const PREFERENCES_KEY = "narrador.preferencias";
   const PREFERENCES = { confirmar: false, marcaNota: "//" };
-
-  const App = {
-    content: null,
-    game: null,
-    engine: null,
-    interp: null,       // interpretation waiting to be confirmed (only in the mode with confirmation)
-    busy: false,     // there is a procedure running
-    question: null,     // { resolve } if a procedure waits for an answer
-    prefs: null,
-    menuOpen: null,  // key of the open shortcuts menu (f:<pack> or g:<group>)
-    moving: null,     // index of the shortcut whose group is being changed
-  };
 
   // ---------- Preferences of the app (of this browser, not of the game) ----------
 
@@ -1800,13 +1793,13 @@ window.Narrador = Narrador;
       content + "</details>";
   }
 
-  // ---------- Context: notes of the game ----------
-  // Notes with a title and free text (starting situation, plot, how everything is going, scene summaries). They belong to the engine, not to a
-  // pack. The @/# marks of the lists of the active packs work as tags inside the text.
-
   function tagsOf(text) {
     return N.interpreter.mentions(String(text || ""), App.content, App.game);
   }
+
+  // ---------- Context: notes of the game ----------
+  // Notes with a title and free text (starting situation, plot, how everything is going, scene summaries). They belong to the engine, not to a
+  // pack. The @/# marks of the lists of the active packs work as tags inside the text.
 
   // Tags of a note (title and text), without repeating: Map key → { marca, lista, nombre, existe }.
   function noteTags(n) {
@@ -3336,8 +3329,6 @@ window.Narrador = Narrador;
     }
   }
 
-
-
   // Correcting the tag of a journal roll: the earlier one is left crossed out and it is rolled again.
   function reinterpret(id, field, value) {
     // If there was an unanswered question (e.g. an open question), changing the tag cancels it and goes on with the new one.
@@ -3669,7 +3660,6 @@ window.Narrador = Narrador;
   // The sheets (and Context, the Connections map and the ⤢ sections) open next to the journal, not in a window:
   // they stay open until the player closes them with ×. «← Back» returns to the earlier view.
   // Each view of the stack: { clave, titulo, reopen }. `reopen()` renders it again (it returns false if it no longer exists).
-  App.side = { stack: [], refreshing: false };
 
   function sidePanelOpen() { return !$("#side").hidden; }
   function sidePanelView() { const p = App.side.stack; return sidePanelOpen() ? p[p.length - 1] || null : null; }
@@ -5106,7 +5096,6 @@ window.Narrador = Narrador;
   // js/connections.js; here they are only drawn and edited. It is useful, for example, to think of «the most logical NPC» for something:
   // the neighbors of an item are seen ordered by strength, and «Choose one» rolls a die weighted by that strength.
 
-  const CX = N.connections;
   const LIST_COLORS = ["#d08a5a", "#7fc4e4", "#9ad07f", "#d9c35f", "#c79be0", "#e08f9c", "#8fd1c4"];
 
   function refKey(r) { return r.lista + ":" + r.id; }
@@ -5978,7 +5967,6 @@ window.Narrador = Narrador;
   const HEX = 30;
 
   // Hex codes (in utils.js): they allow negatives, e.g. -01-05 (the map grows beyond 00).
-  const readCode = U.readCode, hexCode = U.hexCode, digits = U.digits;
   // Columns or rows that drop half a hex (also with negative numbers: −1 is odd).
   function lowerHex(n, cfg) { const odd = Math.abs(n % 2) === 1; return cfg.desplazadas === "pares" ? !odd : odd; }
 
@@ -7126,11 +7114,8 @@ window.Narrador = Narrador;
 
   // ---------- Files ----------
 
-  const download = U.download;
-
-  let onFileChosen = null;
   function chooseFile(fn) {
-    onFileChosen = fn;
+    App.onFileChosen = fn;
     const f = $("#file");
     f.value = "";
     f.click();
@@ -8839,8 +8824,8 @@ window.Narrador = Narrador;
 
     $("#file").addEventListener("change", async (ev) => {
       const file = ev.target.files[0];
-      if (!file || !onFileChosen) return;
-      try { onFileChosen(await file.text()); }
+      if (!file || !App.onFileChosen) return;
+      try { App.onFileChosen(await file.text()); }
       catch (e) { alert(T("app.could_not_import", { message: e.message })); }
     });
 
