@@ -258,7 +258,8 @@ window.Narrador = Narrador;
   C.data = (game, content, e, weights) => C.request(game, content, e, weights).data;
 
   // The same, and where to look for names of the player's notes: { data, sources } (see `search` in js/notes.js). First, the question
-  // and who it is about; then, the result; last, the most recent facts.
+  // and who it is about; then, the result; last, the scene: the latest fact, the premise (whole, however long ago it started) and the
+  // facts before that one, from the most to the least recent.
   C.request = function (game, content, e, weights) {
     const roll = Object.assign({}, e);
     delete roll.significado;
@@ -289,10 +290,14 @@ window.Narrador = Narrador;
     // What the question names with a mark («@Mara») or because it is on a sheet is a name, however it is written.
     const marked = Array.from(String(d.rolled.player || "").matchAll(/(?:^|[^\p{L}\p{N}])[@#!%](\p{L}[\p{L}\p{N}_'-]*)/gu), (m) => m[1].replace(/_/g, " "));
     const names = about.concat(marked, N.hints.namedIn(game, content, question).map((x) => x.el.nombre));
+    const start = happened.length && happened[0].tipo === "escena" ? happened[0] : null;
+    const premise = start ? game.scenePremise(game.journalEntry(start.id)) : "";
+    const recent = data.hechos.slice(start ? 1 : 0).slice(-RECENT_FACTS).reverse();
     const from = (weight, texts, more) => Array.from(new Set(texts.filter(Boolean).map(cleaned))).map((text) => Object.assign({ text, weight }, more));
     return {
       data,
-      sources: from(3, [question], { question: true }).concat(from(3, names, { question: true, isName: true }), from(2, lines("narrado").concat(words, d.involucrados.map((f) => f.nombre))), from(1, data.hechos.slice(-RECENT_FACTS))),
+      sources: from(3, [question], { question: true }).concat(from(3, names, { question: true, isName: true }), from(2, lines("narrado").concat(words, d.involucrados.map((f) => f.nombre))),
+        from(1, recent.slice(0, 1)), from(0.9, [premise]), ...recent.slice(1).map((t, i) => from(0.8 - i / 10, [t]))),
     };
   };
 

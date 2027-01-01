@@ -15,10 +15,10 @@ window.Narrador = Narrador;
   const O = {};
 
   // In characters. `total`: everything the notes add to the context, on top of its own limit, so they never take the place of
-  // what the game sends. `note`: the text of each one of those the question does not name; those it does share everything, with
-  // `least` for each. `mention`: the phrases of a note that mentions what was asked, and `mentions`, how many notes of those can go.
-  // `title`: its name.
-  O.LIMITS = { total: 1500, note: 600, least: 200, mention: 300, mentions: 4, title: 80 };
+  // what the game sends. `least`: the text that each note gets at the very least (or all of it, if it is shorter); with less than
+  // that, it does not go. `mention`: the phrases of a note that mentions what was asked, and `mentions`, how many notes of those can
+  // go. `title`: its name.
+  O.LIMITS = { total: 1500, least: 200, mention: 300, mentions: 4, title: 80 };
   // How many of the notes that mention something are worth reading to choose them.
   O.MENTIONS_TO_READ = 8;
 
@@ -188,6 +188,9 @@ window.Narrador = Narrador;
     return /[\p{L}\p{N}]/u.test(res) ? res : "";
   }
 
+  // Where a phrase ends: not after «Mr.» and the like.
+  const PHRASE_END = new RegExp("(?<=[.!?…])(?<!(?<![\\p{L}\\p{N}])(?:" + Array.from(SHORT_FORMS).join("|") + ")\\.)\\s+", "iu");
+
   // The note already clean: [{ title, level, phrases }], a section for each heading (the first one, without it). Each phrase keeps
   // its order, so that the ones that go together are known.
   O.sections = function (raw) {
@@ -196,7 +199,7 @@ window.Narrador = Narrador;
       const h = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
       const text = cleanLine(h ? h[2] : line);
       if (h) res.push({ title: text, level: h[1].length, phrases: [] });
-      else if (text) res[res.length - 1].phrases.push(...text.split(/(?<=[.!?…])\s+/));
+      else if (text) res[res.length - 1].phrases.push(...text.split(PHRASE_END));
     }
     return res;
   };
@@ -283,7 +286,7 @@ window.Narrador = Narrador;
   // Words that can go in the middle of a name («Torre del Vado», «Lord of the Marsh»).
   const JOINING = setOf("de del la las los el of the");
 
-  // The names of the question to look for: [{ key, word?, title? }]. Of what has a note, all its names; of what does not, the name as
+  // The names said in `sources`: [{ key, word?, title? }]. Of what has a note (`found`), all its names; of what does not, the name as
   // it is written. `word`: it is a single word, which only counts with a capital letter; `title`: the words of the title it is from.
   function termsOf(entries, found, sources) {
     const terms = new Map(), titles = new Map(), whole = new Set();
@@ -295,17 +298,15 @@ window.Narrador = Narrador;
       const key = " " + words.join(" ") + " ";
       if (!terms.has(key)) terms.set(key, Object.assign({ key }, words.length === 1 ? { word: words[0], title } : {}));
     };
-    const asked = found.filter((f) => f.asked);
-    for (const { entry, keys, own } of asked) {
+    for (const { entry, keys, own } of found) {
       const title = wordsOf(entry.title);
       if (own.size) {
         for (const n of entry.names) if (n.kind === "title") add(n.words, n.words.length === 1 && !title.includes(n.words[0]) ? null : title);
         for (const w of entry.short) if (titles.get(w) === 1 && !whole.has(" " + w + " ")) add([w], title);
       } else for (const k of keys) add(k.trim().split(" "), null);
     }
-    const known = asked.flatMap((f) => Array.from(f.keys)).map((k) => k.trim().split(" "));
-    for (const { text, question, isName } of sources) {
-      if (!question) continue;
+    const known = found.flatMap((f) => Array.from(f.keys)).map((k) => k.trim().split(" "));
+    for (const { text, isName } of sources) {
       const all = namedWords(text, isName), taken = new Set();
       all.forEach((x, i) => { for (const words of known) if (words.every((w, k) => all[i + k] && all[i + k].word === w)) words.forEach((w, k) => taken.add(i + k)); });
       const free = (i) => !!all[i] && !taken.has(i) && (isName || all[i].asName);
@@ -332,18 +333,21 @@ window.Narrador = Narrador;
   }
 
   // The other notes that mention in their text what the question names: first those with the full name, which is the surest, and then
-  // the ones that say it the most. With the shape of `search`, plus `mention` (the names it says). There are a few more than those
-  // that go: on reading them again, some may not say it.
+  // the ones that say it the most. With the shape of `search`, plus `mention` (the names it says).
   O.mentions = function (entries, found, sources) {
-    const terms = termsOf(entries, found, sources), res = [];
-    const already = new Set(found.filter((f) => f.asked).map((f) => f.entry));
+    const asked = found.filter((f) => f.asked), already = new Set(asked.map((f) => f.entry));
+    const terms = termsOf(entries, asked, sources.filter((s) => s.question)), res = [];
     if (terms.length) for (const e of entries) {
       if (e.hidden || already.has(e)) continue;
       const here = terms.filter((t) => (!t.word || e.capitals.has(t.word)) && e.text.includes(t.key));
       if (here.length) res.push({ entry: e, keys: new Set(here.map((t) => t.key)), own: new Set(), weight: 0, asked: false, mention: here, times: here.reduce((n, t) => n + e.text.split(t.key).length - 1, 0) });
     }
-    return res.sort((a, b) => b.mention.length - a.mention.length || b.times - a.times || a.entry.path.localeCompare(b.entry.path)).slice(0, O.MENTIONS_TO_READ);
+    return res.sort((a, b) => b.mention.length - a.mention.length || b.times - a.times || a.entry.path.localeCompare(b.entry.path));
   };
+
+  // Everything that is named in the roll and its scene, to know which phrases of a note tell something about the rest (see `block`).
+  // `found`: what `search` returned.
+  O.sceneNames = (entries, found, sources) => termsOf(entries, found, sources);
 
   // ---------- Which part goes ----------
 
@@ -351,6 +355,12 @@ window.Narrador = Narrador;
   const ENDS_IN_SIGN = /[.!?…:;,—–-]["'»”’)\]]*$/;
 
   const crop = (t, n) => (t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : t);
+  // A phrase that does not fit whole: up to where it makes a pause, if that leaves at least half of the room in use.
+  function cropPhrase(t, n) {
+    if (t.length <= n) return t;
+    const pause = Math.max(...Array.from(t.slice(0, n).matchAll(/[,;:](?=\s)/g), (m) => m.index), 0);
+    return pause >= n / 2 ? t.slice(0, pause) + "…" : crop(t, n);
+  }
   const stem = (w) => w.replace(/(?:es|s)$/, "");
   const usefulWords = (text) => new Set(wordsOf(text).filter((w) => w.length > 3 && !isCommon(w)).map(stem));
 
@@ -375,8 +385,10 @@ window.Narrador = Narrador;
 
   // The text of a note, up to `room` characters: whole if it fits; if not, the phrase that says the most about what is asked and
   // those around it. Only if nothing guides it, the start. "" if there is nothing new to tell.
+  // `scene`: for a note that is only in the scene, what is named in it (see `sceneNames`). Of those goes first the start, which
+  // usually says who or what it is, and then the phrases that name something else of the scene.
   // `said`: key of everything that already goes, so as not to repeat it. `gone`: those of the phrases of this same note.
-  function excerpt(sections, found, names, sources, said, room, gone) {
+  function excerpt(sections, found, names, sources, said, room, gone, scene) {
     const own = keyOf(found.entry.title);
     const seen = new Set();
     const isNew = (text) => { const k = keyOf(text), again = seen.has(k); seen.add(k); return !again && !gone.has(k) && (k.split(" ").length < 6 || !said.includes(k)); };
@@ -394,6 +406,26 @@ window.Narrador = Narrador;
     const everything = written(all.map((f, i) => i));
     if (everything.length <= room) return everything;
 
+    const chosen = new Set(), inOrder = (list) => written(list.sort((a, b) => a - b));
+    const tryIt = (i) => {
+      if (chosen.has(i)) return true;
+      if (inOrder(Array.from(chosen).concat(i)).length > room) return false;
+      chosen.add(i);
+      return true;
+    };
+    if (scene) {
+      if (!tryIt(0)) return cropPhrase(written([0]), room);
+      const size = () => inOrder(Array.from(chosen)).length;
+      for (let i = 1; i < all.length && inOrder(Array.from(chosen).concat(i)).length <= room / 2; i++) chosen.add(i);
+      const { names: mine, short } = found.entry;
+      const rest = scene.filter((t) => !found.keys.has(t.key) && !mine.some((n) => n.key === t.key) && !(t.word && short.includes(t.word)));
+      const howMany = all.map((f) => rest.filter((t) => says(f.text, t) || says(f.title, t)).length);
+      for (const i of howMany.map((n, k) => k).filter((k) => howMany[k]).sort((a, b) => howMany[b] - howMany[a] || a - b)) tryIt(i);
+      // What is left is for going on from the start. A phrase that is too long is skipped only if very little goes yet.
+      for (let i = 1; i < all.length && (tryIt(i) || size() < room / 2); i++);
+      return inOrder(Array.from(chosen));
+    }
+
     // The name of the note itself guides very little: all of it is about that.
     const itself = new Set(Array.from(found.own).flatMap(wordsOf).map(stem));
     const wanted = sources.map((s) => ({ words: Array.from(usefulWords(s.text)).filter((w) => !itself.has(w)), weight: s.weight }));
@@ -405,20 +437,13 @@ window.Narrador = Narrador;
       return p;
     });
     const best = points.indexOf(Math.max(...points));
-    const chosen = new Set([best]);
-    const tryIt = (i) => {
-      if (chosen.has(i)) return true;
-      const more = Array.from(chosen).concat(i).sort((a, b) => a - b);
-      if (written(more).length > room) return false;
-      chosen.add(i);
-      return true;
-    };
+    if (!tryIt(best)) return cropPhrase(written([best]), room);
     const same = (i) => all[i] && all[i].section === all[best].section;
     for (const i of [best + 1, best - 1]) if (same(i)) tryIt(i);
     for (const i of points.map((p, k) => k).filter((k) => points[k] > 0).sort((a, b) => points[b] - points[a] || a - b)) tryIt(i);
     for (let i = best + 1; same(i) && tryIt(i); i++);
     for (let i = best - 1; same(i) && tryIt(i); i--);
-    return crop(written(Array.from(chosen).sort((a, b) => a - b)), room);
+    return inOrder(Array.from(chosen));
   }
 
   // Shares out `room` among those that need it: the ones that need less than their part leave the rest to the others.
@@ -434,39 +459,59 @@ window.Narrador = Narrador;
     return res;
   }
 
-  // What is added to the context: { text, used: [{ path, title, text }] }, with everything within the limit. First, the notes that the
-  // question names, with all the room they need; then, what other notes say about that; the rest use what is left over.
-  // `found`: what `search` and `mentions` returned, each with the text of the note just read (`raw`). `already`: what is already being
-  // sent. `T`: the texts of the game's language.
-  O.block = function (found, sources, already, T) {
+  // What is added to the context: { text, used: [{ path, title, text }], left: [{ path, title }] }, with everything within the limit.
+  // First, the notes that the question names, with all the room they need; then, what other notes say about that; the rest, which
+  // are only in the scene, share equally what is left over. `left`: those that had something to tell and did not fit.
+  // `found`: what `search` and `mentions` returned, each with the text of the note just read (`raw`), and `scene`, what `sceneNames`
+  // did. `already`: what is already being sent. `T`: the texts of the game's language.
+  O.block = function (found, sources, already, T, scene) {
     const parts = new Map();   // path → { path, title, text }
     const names = found.filter((f) => !f.mention).flatMap((f) => Array.from(f.keys));
     const head = T("notes.prior_information");
     let length = head.length, said = already.map(keyOf).join("|");
+    const sections = new Map();   // path → the clean note
+    const sectionsOf = (f) => sections.get(f.entry.path) || sections.set(f.entry.path, O.sections(f.raw)).get(f.entry.path);
     const startOf = (f) => "\n" + T("query.note_2", { name: crop(f.entry.title, O.LIMITS.title), excerpt: "" });
-    const partOf = (f, said, room) => {
+    // If something of the note already goes, what is missing is added there.
+    const opening = (f) => (parts.has(f.entry.path) ? " … " : startOf(f));
+    const partOf = (f, room) => {
       const before = parts.get(f.entry.path);
-      return excerpt(O.sections(f.raw), f, new Set(names.concat(Array.from(f.keys))), sources, said, room, new Set(before ? before.text.split(/(?<=[.!?…])\s+|: /).map(keyOf) : []));
+      return excerpt(sectionsOf(f), f, new Set(names.concat(Array.from(f.keys))), sources, said, room, new Set(before ? before.text.split(/(?<=[.!?…])\s+|: /).map(keyOf) : []), f.asked || f.mention ? null : scene || []);
     };
-    // `most`: what can be used for this note, with its name. If something of it already goes, what is missing is added there.
+    // `most`: what can be used for the text of this note, without its name.
     const put = (f, most) => {
-      const before = parts.get(f.entry.path), start = before ? " … " : startOf(f), room = Math.min(most, O.LIMITS.total - length) - start.length;
-      const part = room < 60 ? "" : partOf(f, said, room);
+      const before = parts.get(f.entry.path), start = opening(f), room = Math.min(most, O.LIMITS.total - length - start.length);
+      const part = room < 60 ? "" : partOf(f, room);
       if (!part) return false;
       if (before) before.text += start + part; else parts.set(f.entry.path, { path: f.entry.path, title: f.entry.title, text: part });
       length += start.length + part.length;
       said += "|" + keyOf(part);
       return true;
     };
-    const room = O.LIMITS.total - length, asked = found.filter((f) => f.asked).slice(0, Math.floor(room / O.LIMITS.least));
-    // Each one is measured as if it were alone, up to all the room there is.
-    const shares = shareOut(room, asked.map((f) => startOf(f).length + Math.max(60, partOf(f, said, room).length)));
-    asked.forEach((f, i) => put(f, shares[i]));
+    // Shares out all the room there is among these notes, in order of importance: those for which not even the least is left stay out.
+    const putAll = (list) => {
+      const going = [], room = O.LIMITS.total - length;
+      let left = room;
+      for (const f of list) {
+        // Each one is measured as if it were alone.
+        const text = partOf(f, room).length, start = opening(f).length, need = Math.max(60, text), least = start + Math.min(need, O.LIMITS.least);
+        if (!text || least > left) continue;
+        left -= least;
+        going.push({ f, start, need });
+      }
+      // What one does not use, because its phrases do not fill its part, is shared again among those that follow.
+      while (going.length) {
+        const free = O.LIMITS.total - length - going.reduce((n, x) => n + x.start, 0), share = shareOut(free, going.map((x) => x.need))[0];
+        put(going.shift().f, share);
+      }
+    };
+    putAll(found.filter((f) => f.asked));
     let mentions = 0;
-    for (const f of found) if (f.mention && mentions < O.LIMITS.mentions && put(f, O.LIMITS.mention + startOf(f).length)) mentions++;
-    for (const f of found) if (!f.asked && !f.mention) put(f, O.LIMITS.note + startOf(f).length);
-    const used = Array.from(parts.values());
-    return { text: used.length ? head + used.map((x) => startOf({ entry: x }) + x.text).join("") : "", used };
+    for (const f of found) if (f.mention && mentions < O.LIMITS.mentions && put(f, O.LIMITS.mention)) mentions++;
+    putAll(found.filter((f) => !f.asked && !f.mention));
+    const used = Array.from(parts.values()), left = new Map();
+    for (const f of found) if (!parts.has(f.entry.path) && partOf(f, O.LIMITS.total)) left.set(f.entry.path, { path: f.entry.path, title: f.entry.title });
+    return { text: used.length ? head + used.map((x) => startOf({ entry: x }) + x.text).join("") : "", used, left: Array.from(left.values()) };
   };
 
   N.notes = O;

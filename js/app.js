@@ -966,9 +966,11 @@ window.Narrador = Narrador;
   // `notes`: what was found in the player's notes; undefined while it is being looked for, and null if there is no folder.
   function aiSendHtml(d, notes) {
     const value = (v) => (v === undefined ? "<i>" + T("app.not_sent") + "</i>" : !v.length ? "<i>" + T("app.empty") + "</i>" : Array.isArray(v) ? "<ul>" + v.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : esc(v));
+    // Those that were found and did not fit, in one line. `more`: others that were not even read.
+    const left = notes && !notes.reason ? notes.left.map((x) => N.language.quotes(esc(x.title))).concat(notes.more ? T("app.x_more_notes", { x: notes.more }) : []) : [];
     const fromNotes = () => (!notes ? "<i>" + T("app.looking_in_your_notes") + "</i>" : notes.reason ? "<i>" + T("app.your_notes_were_not_used", { reason: notesReason(notes.reason) }) + "</i>"
       : !notes.used.length ? "<i>" + T("app.no_note_is_named_here") + "</i>"
-      : "<ul>" + notes.used.map((x) => "<li>" + esc(x.title) + " <small>" + esc(x.path) + "</small></li>").join("") + "</ul><small>" + T("app.they_are_at_the_end_of_the_context") + "</small>");
+      : "<ul>" + notes.used.map((x) => "<li>" + esc(x.title) + " <small>" + esc(x.path) + "</small></li>").join("") + "</ul><small>" + T("app.they_are_at_the_end_of_the_context") + "</small>") + (left.length ? "<br><small>" + T("app.notes_without_room", { names: left.join(", ") }) + "</small>" : "");
     return "<dl>" + [[T("app.type_2"), d.tipo], [T("app.game_language"), d.idioma], [T("app.context"), d.contexto]].concat(notes === null ? [] : [[T("app.obsidian_notes"), null]], [[T("app.facts"), d.hechos], [T("app.question"), d.pregunta], [T("app.words"), d.palabras]])
       .map(([name, v]) => "<dt>" + name + "</dt><dd>" + (v === null ? fromNotes() : value(v)) + "</dd>").join("") + "</dl>";
   }

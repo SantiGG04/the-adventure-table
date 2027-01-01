@@ -2030,6 +2030,8 @@ Narrador.language.add("en", {
   "app.notes_an_excluded_folder_is_gone": "an excluded folder is gone. Check them in Options.",
   "app.notes_they_were_still_being_read": "they are still being read. Try again in a while.",
   "app.notes_they_could_not_be_read": "they could not be read. Try again.",
+  "app.notes_without_room": "Found, but there was no room for: {names}.",
+  "app.x_more_notes": "{x} more",
   "app.looking_in_your_notes": "Looking in your notes…",
   "app.no_note_is_named_here": "None of your notes is about this.",
   "app.they_are_at_the_end_of_the_context": "They go at the end of the context, with the name of each note. The folder is not sent.",

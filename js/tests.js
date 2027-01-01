@@ -4256,7 +4256,7 @@
       check();
       const f = files.get(path) || fails("NotFoundError");
       if (V.unreadable.has(path)) fails("NotReadableError");
-      return { size: f.text.length, lastModified: f.date, text: async () => { if (V.slow) await V.slow; log.reads.push(path); return f.text; } };
+      return { size: f.text.length, lastModified: f.date, text: async () => { if (V.slow) await V.slow; log.reads.push(path); return (V.onRead && V.onRead(path)) || f.text; } };
     } });
     // Without anything to write with: if the app tried to, it would fail.
     const folder = (path, label) => ({
@@ -4289,7 +4289,7 @@
       const sources = [{ text: question, weight: 3, question: true }].concat(o.more || []);
       const entries = Object.entries(notes).map(([p, t]) => O.entry(p, t));
       const found = O.search(entries, sources);
-      return O.block(found.concat(O.mentions(entries, found, sources)).map((f) => Object.assign({ raw: notes[f.entry.path] }, f)), sources, o.already || [], N.language.textsIn(o.language || "es"));
+      return O.block(found.concat(O.mentions(entries, found, sources)).map((f) => Object.assign({ raw: notes[f.entry.path] }, f)), sources, o.already || [], N.language.textsIn(o.language || "es"), O.sceneNames(entries, found, sources));
     };
 
     // Names
@@ -4338,7 +4338,7 @@
     equal([links.used.map((x) => x.title), links.used[0].text.includes("Le teme a El duque traidor."), links.text.includes("rey")], [["Mara Vell"], true, false], "another note that names or links to a secret one goes whole; the secret one does not");
     equal(block({ "The Red Duke.md": "He did it. #secret", "Mara Vell.md": "Afraid of [[The Red Duke]]." }, "What does Mara Vell know?", { language: "en" }).used.map((x) => x.text), ["Afraid of The Red Duke."], "the same in English");
     const alone = { "El duque.md": "#secreto" };
-    equal([block(alone, "¿Quién es el duque?"), block(alone, "¿Quién es nadie?")], [{ text: "", used: [] }, { text: "", used: [] }], "asking for a secret note gives the same as asking for one that does not exist");
+    equal([block(alone, "¿Quién es el duque?"), block(alone, "¿Quién es nadie?")], [{ text: "", used: [], left: [] }, { text: "", used: [], left: [] }], "asking for a secret note gives the same as asking for one that does not exist");
     equal(["es", "en"].map((l) => /Si otra nota la nombra, esa otra sí se usa\.|If another note mentions it, that other note is still used\./.test(N.language.at(l, "app.a_note_with_the_tag_secret"))), [true, true], "Options says so, in both languages");
 
     // Cleaning
@@ -4374,10 +4374,51 @@
       const [onlyOwn, [size], fits] = share(80, 80);
       equal([onlyOwn, size > O.LIMITS.total * 0.8, fits], [["Mara Vell"], true, true], "what the question names takes all the room it needs («" + language + "»)");
       const [two, sizes] = share(5, 80);
-      equal([two, sizes[0] < 250, sizes[1] > 400 && sizes[1] <= O.LIMITS.note], [["Mara Vell", "Bruno"], true, true], "…and what is only in the scene uses what is left over («" + language + "»)");
+      equal([two, sizes[0] < 250, sizes[1] > 900], [["Mara Vell", "Bruno"], true, true], "…and what is only in the scene uses all that is left over («" + language + "»)");
     }
     const three = block({ "Mara Vell.md": "Cocina.", "Bruno.md": filler(80, "b"), "Robledal.md": filler(80, "r") }, "¿Mara Vell, Bruno o Robledal?").used.map((x) => x.text.length);
     equal([three.length, Math.min(...three) < 10, three.filter((n) => n > 500).length], [3, true, 2], "several in the question share the room, and a short one leaves its part to the others");
+    // What is only in the scene
+    const SCENES = {
+      es: { premise: "Llegamos a Robledal con Mara Vell, Bruno Salvatierra y Lena Ostrova.", question: "¿Qué pasa?", latest: "Aparece Dorian Pike.", ask: "¿Qué esconde Mara Vell?",
+        starts: ["Es la posadera del puerto.", "Pesca de noche.", "Fue jueza.", "Es una aldea entre robles."], tie: "Mara le debe plata a Lena.", filler: (w, i) => "El detalle " + w + " número " + i + " no dice gran cosa.",
+        endless: "Es la hija mayor del molinero, " + "que camina de noche por el monte ".repeat(60) + ".", pause: "Es la hija mayor del molinero" },
+      en: { premise: "We reach Robledal with Mara Vell, Bruno Salvatierra and Lena Ostrova.", question: "What happens?", latest: "Dorian Pike shows up.", ask: "What is Mara Vell hiding?",
+        starts: ["She keeps the inn at the harbor.", "He fishes at night.", "She was a judge.", "It is a village among oaks."], tie: "Mara owes Lena money.", filler: (w, i) => "The detail " + w + " number " + i + " does not say much.",
+        endless: "She is the eldest daughter of the miller, " + "who walks at night through the hills ".repeat(60) + ".", pause: "She is the eldest daughter of the miller" },
+    };
+    for (const [language, t] of Object.entries(SCENES)) {
+      const say = (text) => text + " («" + language + "»)", lots = (w, n) => Array.from({ length: n || 60 }, (x, i) => t.filler(w, i)).join(" ");
+      const people4 = ["Mara Vell", "Bruno Salvatierra", "Lena Ostrova", "Robledal"], longOnes = Object.fromEntries(people4.map((n, i) => [n + ".md", t.starts[i] + " " + lots("abcd"[i])]));
+      const scene = (notes, texts, question) => block(notes, question || t.question, { language, more: texts.map((text, i) => ({ text, weight: 1 - i / 10 })) });
+      const titles = (list) => list.map((x) => x.title).sort(), sizes = (x) => x.used.map((n) => n.text.length);
+      const real = scene(longOnes, [t.premise]), ns = sizes(real);
+      equal([titles(real.used), real.left, real.text.length <= O.LIMITS.total, real.text.length > O.LIMITS.total - 120, Math.min(...ns) >= O.LIMITS.least, Math.max(...ns) - Math.min(...ns) < 130],
+        [people4.slice().sort(), [], true, true, true, true], say("three characters and a village in the premise: there is a similar part of each one"));
+      equal(real.used.filter((x) => !x.text.startsWith(t.starts[people4.indexOf(x.title)]) || !/\.$/.test(x.text) || x.text.includes("…")), [], say("…each one from its start, and without phrases cut in half"));
+      const tiny = scene(Object.assign({}, longOnes, { "Robledal.md": t.starts[3] }), [t.premise]);
+      equal([tiny.used.find((x) => x.title === "Robledal").text, Math.min(...sizes(tiny).filter((n) => n > 60)) > Math.max(...ns)], [t.starts[3], true], say("what a short note does not use goes to the others"));
+
+      // The start and, after it, what it says about the rest of the scene
+      const tied = Object.assign({}, longOnes, { "Bruno Salvatierra.md": t.starts[1] + " " + lots("b", 30) + " " + t.tie + " " + lots("z", 30) });
+      const bruno = scene(tied, [t.premise]).used.find((x) => x.title === "Bruno Salvatierra").text;
+      equal([bruno.startsWith(t.starts[1]), bruno.includes(" … " + t.tie), bruno.length <= 400], [true, true, true], say("after the start go the phrases that name something else of the scene, also by its short name"));
+      const unrelated = scene({ "Bruno Salvatierra.md": tied["Bruno Salvatierra.md"], "Robledal.md": lots("r") }, ["Bruno Salvatierra, Robledal"]).used[0].text;
+      equal(unrelated.includes(t.tie), false, say("…but not those that name what is not in it"));
+
+      // When they do not all fit
+      const crowded = Object.assign({ "Dorian Pike.md": lots("p") }, longOnes, Object.fromEntries("EFGH".split("").map((x) => ["Torre " + x + "lta.md", lots(x)])), { "Duque Orsini.md": "#secreto\n" + lots("s") });
+      const full = scene(crowded, [t.latest, t.premise, "Torre Elta, Torre Flta, Torre Glta, Torre Hlta, Duque Orsini."]);
+      equal([titles(full.used).filter((n) => !/^Torre/.test(n)), full.used.length + full.left.length, full.left.length > 0 && full.left.every((x) => /^Torre/.test(x.title)), Math.min(...sizes(full)) >= O.LIMITS.least * 0.75, full.text.length <= O.LIMITS.total],
+        [["Dorian Pike"].concat(people4).sort(), 9, true, true, true], say("if they do not all fit, first those of the latest and of the premise; the others are told, and never a secret one"));
+      const own = scene(Object.assign({}, longOnes, { "Duque Orsini.md": "#secret" }), [t.premise, "Duque Orsini"], t.ask);
+      equal([titles(own.used), titles(own.left), own.used[0].text.length > O.LIMITS.total * 0.8], [["Mara Vell"], ["Bruno Salvatierra", "Lena Ostrova", "Robledal"], true], say("what the question names can still use all the room, and it is told which ones were left out"));
+      equal(scene({ "Mara Vell.md": t.starts[0], "Robledal.md": "" }, [t.premise]).left, [], say("a note with nothing to tell is not one without room"));
+      const six = Object.fromEntries("ABCDEF".split("").map((x) => ["Torre " + x + "lta.md", x + t.pause.slice(1).padEnd(150, "o") + ", " + t.endless]));
+      const cut = scene(six, [Object.keys(six).map((k) => k.slice(0, -3)).join(", ")]).used;
+      equal([cut.length, cut.every((x) => x.text.endsWith(", " + t.pause + "…"))], [6, true], say("a phrase that does not fit on its own is cut where it makes a pause"));
+    }
+    equal(O.sections("Vive con el Sr. Pike y la Dra. Ostrova. Canta.\nMr. Pike left. He is back.")[0].phrases, ["Vive con el Sr. Pike y la Dra. Ostrova.", "Canta.", "Mr. Pike left.", "He is back."], "«Mr.» and the like do not end a phrase");
     // What the question names, in other notes
     const told = (notes, question, o) => block(notes, question, o).used.map((x) => x.title + ": " + x.text);
     const talk = {
@@ -4400,7 +4441,7 @@
     equal(told({ "Robledal.md": "Bruno pasó por la aldea.", "Bruno Salvatierra.md": "Pesca." }, "¿Llueve?", { more: [{ text: "Hablamos con Bruno Salvatierra", weight: 1 }] }), ["Bruno Salvatierra: Pesca."], "what is only named in the scene is not looked for in other notes");
     const again = block({ "Mara Vell.md": "Es la dueña de la posada del puerto. Debe tres monedas de plata." }, "¿Mara Vell?", { already: ["Nota: MARA es la dueña de la posada del puerto"] });
     equal(again.used[0].text, "Debe tres monedas de plata.", "what is already in the context is not repeated");
-    equal(block({ "Mara Vell.md": "Es la dueña de la posada del puerto." }, "¿Mara Vell?", { already: ["Es la dueña de la posada del puerto."] }), { text: "", used: [] }, "…and if nothing is left, the note does not go");
+    equal(block({ "Mara Vell.md": "Es la dueña de la posada del puerto." }, "¿Mara Vell?", { already: ["Es la dueña de la posada del puerto."] }), { text: "", used: [], left: [] }, "…and if nothing is left, the note does not go");
     equal(["es", "en"].map((language) => block({ "Mara Vell.md": "Cocina." }, "¿Mara Vell?", { language }).text), [
       "Información previa, de las notas del jugador. Si algo contradice lo que ya pasó, vale lo que ya pasó:\nNota «Mara Vell»: Cocina.",
       "Prior information, from the player's notes. If anything contradicts what already happened, what already happened is true:\nNote “Mara Vell”: Cocina."], "they go as prior information, each with its name, in the game's language");
@@ -4417,7 +4458,7 @@
       const F = fakeVault("Campaña", notes()), V = N.createVault({ timeLimit: 300 });
       const ask = (text, game) => V.find(game || "g", [{ text, weight: 3, question: true }], [], T);
       const titles = async (text) => (await ask(text)).used.map((x) => x.path);
-      equal([await V.status("g"), await ask("Mara Vell")], [null, { text: "", used: [], reason: "" }], "without a folder, nothing is added and nothing is warned about");
+      equal([await V.status("g"), await ask("Mara Vell")], [null, { text: "", used: [], left: [], more: 0, reason: "" }], "without a folder, nothing is added and nothing is warned about");
       equal(await V.connect("g", F.dir), false, "connecting says whether the browser will remember it");
       equal(await V.status("g"), { name: "Campaña", excluded: [], permission: "granted" }, "connected");
       equal([await titles("¿Mara Vell?"), await V.status("otra"), (await ask("¿Mara Vell?", "otra")).used], [["Gente/Mara Vell.md"], null, []], "the folder belongs to that game only");
@@ -4446,13 +4487,13 @@
       equal([await titles("Nueva Cripta y Otra Cripta"), F.log.reads.some((p) => p.startsWith("DM/"))], [["DMs/Otra Cripta.md"], false], "its notes are not even read, and another folder that starts the same is not excluded");
       for (const p of ["DM/Final.md", "DM/Trampas/Pozo Negro.md", "DM/Nueva Cripta.md"]) F.remove(p);
       F.put("Dirección/Pozo Negro.md", "Hay estacas.");
-      equal(await ask("Pozo Negro y Mara Vell"), { text: "", used: [], reason: "excluded" }, "an excluded folder that is gone (it may have been renamed): nothing is sent until it is checked");
+      equal(await ask("Pozo Negro y Mara Vell"), { text: "", used: [], left: [], more: 0, reason: "excluded" }, "an excluded folder that is gone (it may have been renamed): nothing is sent until it is checked");
       await V.exclude("g", "dm", false);
       equal([await titles("Pozo Negro"), (await V.status("g")).excluded], [["Dirección/Pozo Negro.md"], []], "unticking it uses the notes again");
 
       // Without permission, without a folder, and what cannot be read
       F.permission = "prompt";
-      equal([await ask("¿Mara Vell?"), (await V.status("g")).permission, F.log.asked], [{ text: "", used: [], reason: "permission" }, "prompt", 0], "if the browser asks for the permission again, the notes are not used and it says why; it is not asked for on its own");
+      equal([await ask("¿Mara Vell?"), (await V.status("g")).permission, F.log.asked], [{ text: "", used: [], left: [], more: 0, reason: "permission" }, "prompt", 0], "if the browser asks for the permission again, the notes are not used and it says why; it is not asked for on its own");
       equal([await V.reconnect("g"), await titles("¿Mara Vell?"), F.log.asked], [true, ["Gente/Mara Vell.md"], 1], "reconnecting asks for it and everything works again");
       F.permission = "prompt"; F.afterAsking = "denied";
       equal([await V.reconnect("g"), (await ask("¿Mara Vell?")).reason], [false, "permission"], "if the player says no, it goes on without notes");
@@ -4506,6 +4547,30 @@
       M.log.reads.length = 0;
       const t3 = performance.now(), inText = await X.find("grande2", [{ text: "¿Quién es Dorian Pike?", weight: 3, question: true }], [], T), t4 = performance.now();
       equal([inText.used.map((x) => x.text), M.log.reads.length, t4 - t3 < 500], [["Dorian Pike cruzó el río."], 1, true], "looking in the text of 1000 notes is also fast, and reads again only the one that mentions it");
+      // The same, with a scene that names several of them, all long.
+      const PLACES = { es: ["¿Qué pasa?", "Estoy con Apodo1, Apodo2 y Apodo3 en la Aldea Honda."], en: ["What happens?", "I am with Apodo1, Apodo2 and Apodo3 in Aldea Honda."] };
+      big["Aldea Honda.md"] = "Una aldea. " + "Hay niebla y casas de piedra por todos lados. ".repeat(80); big["Aldea Oculta.md"] = "#secreto";
+      for (let i = 0; i < 60; i++) big["Cerro " + i + "/Cerro Alto.md"] = Array.from({ length: 60 }, (x, k) => "Piedra " + i + " " + k + " del cerro pelado.").join(" ");
+      let inScene = 0;
+      for (const language of ["es", "en"]) {
+        const S = fakeVault("Grande", big), Y = N.createVault({ timeLimit: 60000 }), TL = N.language.textsIn(language), [question, premise] = PLACES[language], game = "grande-" + language;
+        const sources = [{ text: question, weight: 3, question: true }, { text: premise, weight: 1 }];
+        await Y.connect(game, S.dir); await Y.prepare(game);
+        S.log.reads.length = 0;
+        const t5 = performance.now(), several = await Y.find(game, sources, [], TL);
+        inScene = Math.max(inScene, performance.now() - t5);
+        equal([several.used.map((x) => x.title).sort(), several.left, several.more, S.log.reads.length, inScene < 500], [["Aldea Honda", "Persona Número1", "Persona Número2", "Persona Número3"], [], 0, 4, true], "the whole scene with 1000 notes is also fast, and reads again only those four («" + language + "»)");
+        const t6 = performance.now(), lots = await Y.find(game, sources.concat({ text: "Cerro Alto, Aldea Oculta", weight: 0.9 }), [], TL);
+        equal([lots.used.length + lots.left.length + lots.more, lots.more > 0, lots.text.length <= N.notes.LIMITS.total, lots.left.some((x) => /Oculta/.test(x.title)), performance.now() - t6 < 1000], [64, true, true, false, true], "if dozens are named, those that were not read are counted («" + language + "»)");
+        // The tag is added just when it is going to be read, once the list of notes has already been made.
+        let first = true;
+        S.put("Aldea Honda.md", "Una aldea. " + "Hay niebla. ".repeat(300));
+        await Y.prepare(game);
+        S.onRead = (path) => { if (first && path === "Aldea Honda.md") { first = false; return "#secreto"; } };
+        const hidden = await Y.find(game, sources.concat({ text: "Cerro Alto", weight: 1 }), [], TL);
+        equal([first, hidden.used.concat(hidden.left).some((x) => /Honda/.test(x.title)), /niebla|Honda/.test(hidden.text)], [false, false, false], "a note that has just become secret is not named among those without room («" + language + "»)");
+      }
+      console.info("1000 notas, escena con cuatro: " + Math.round(inScene) + " ms");
       console.info("1000 notas en memoria: índice " + Math.round(t1 - t0) + " ms, pedido " + Math.round(t2 - t1) + " ms, menciones " + Math.round(t4 - t3) + " ms");
     } finally { N.storage = real; N.vault = realVault; }
 
@@ -4717,7 +4782,12 @@
       for (let i = 0; i < 4; i++) p.annotate({ tipo: "nota", texto: i === 1 ? "Cruzamos el Vado Hondo." : "Seguimos viaje " + i + "." });
       p.editContext(p.addContext({ titulo: "Mundo", texto: "Todo es niebla y sal. ".repeat(200) }).id, { siempre: true });
       const y = await ask(roll("¿Llueve?", "Llueve"));
-      equal([y.notes.used.map((n) => n.title), y.notes.text.includes("Se inunda.")], [["Vado Hondo"], true], "notes: those named in the most recent part of the scene, not those of long ago");
+      equal([y.notes.used.map((n) => n.title), y.notes.text.includes("Se inunda.")], [["Nimbra", "Vado Hondo"], true], "notes: those named in the premise and in the most recent part of the scene, not those of long ago");
+      // The premise, whole and however many things have happened since, with everything that is sent.
+      const premise = "Torre Gris, Vado Hondo y Nimbra. " + "Caminamos sin hablar entre la niebla. ".repeat(15) + "Al final se ve la Isla Lejana, y el Duque Orsini.", sceneBefore = p.openScene({ expectativa: premise, tipo: "esperada" });
+      for (let i = 0; i < 6; i++) p.annotate({ tipo: "nota", texto: "Otro paso " + i + "." });
+      const far = await ask(roll("¿Qué pasa?", "Nada"));
+      equal([!!sceneBefore, far.notes.used.map((n) => n.title).sort(), far.notes.left, /Orsini/.test(JSON.stringify(far.notes.used))], [true, ["Isla Lejana", "Nimbra", "Torre Gris", "Vado Hondo"], [], false], "notes: all those of the premise, even if it is long and the scene is already well on; never the secret one");
       const e = roll("¿Qué esconde @General_Murk en la Torre Gris con el Duque Orsini?", "Cala Honda");
       const x = await ask(e);
       equal(x.notes.used.map((n) => n.title).slice(0, 3), ["General Murk", "Torre Gris", "Cala Honda"], "first those named in the question (also with a mark) and then in the result; not the secret one");

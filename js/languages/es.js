@@ -2030,6 +2030,8 @@ Narrador.language.add("es", {
   "app.notes_an_excluded_folder_is_gone": "una carpeta excluida ya no está. Revisalas en Opciones.",
   "app.notes_they_were_still_being_read": "todavía se están leyendo. Probá de nuevo en un rato.",
   "app.notes_they_could_not_be_read": "no se pudieron leer. Probá de nuevo.",
+  "app.notes_without_room": "Se encontraron, pero no hubo lugar para: {names}.",
+  "app.x_more_notes": "{x} más",
   "app.looking_in_your_notes": "Buscando en tus notas…",
   "app.no_note_is_named_here": "Ninguna de tus notas habla de esto.",
   "app.they_are_at_the_end_of_the_context": "Van al final del contexto, con el nombre de cada nota. La carpeta no se manda.",

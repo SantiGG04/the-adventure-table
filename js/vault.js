@@ -15,7 +15,7 @@ window.Narrador = Narrador;
   const AT_ONCE = 16;                 // files read at the same time
   const LARGEST = 1024 * 1024;        // a longer note is not read: it is treated as one that could not be
   const TIME_LIMIT = 20000;           // how long a request waits for the notes. The reading goes on for the next one
-  const MOST_NOTES = 12;              // how many of the named ones are read to fill the limit
+  const MOST_NOTES = 40;              // how many of the named ones are read: many more than those that fit, to tell which did not
 
   // Excluded folders are compared as Windows and macOS do: whatever the case.
   const folderKey = (path) => String(path).normalize("NFC").toLowerCase();
@@ -183,40 +183,42 @@ window.Narrador = Narrador;
 
     // ---------- Looking for notes ----------
 
+    const nothing = (reason) => ({ text: "", used: [], left: [], more: 0, reason });
+
     async function look(game, sources, already, T) {
       const con = await saved(game);
-      if (!con) return { text: "", used: [], reason: "" };
+      if (!con) return nothing("");
       if ((await permission(con.carpeta, false)) !== "granted") throw because("permission");
       const now = await refresh(game, con);
       // An excluded folder that is no longer where it was may have been moved or renamed: its notes could be anywhere.
       if (now.missing.length) throw because("excluded");
       const entries = Array.from(now.files.values()).map((x) => x.entry);
       const named = N.notes.search(entries, sources), mentions = N.notes.mentions(entries, named, sources);
-      const found = [], read = new Map();   // path → its text, or null if it cannot be used
-      for (const f of named.slice(0, MOST_NOTES).concat(mentions)) {
-        const path = f.entry.path;
-        if (!read.has(path)) {
-          let raw = null;
-          try { raw = await readNote(now.files.get(path).handle); } catch (e) { if (reasonOf(e) === "permission") throw e; }
-          // The text is the one of this very moment: the tag may have just been added.
-          read.set(path, raw === null || N.notes.isSecret(raw) ? null : raw);
-        }
-        if (read.get(path) !== null) found.push(Object.assign({ raw: read.get(path) }, f));
-      }
+      const chosen = named.slice(0, MOST_NOTES).concat(mentions.slice(0, N.notes.MENTIONS_TO_READ));
+      const read = new Map(chosen.map((f) => [f.entry.path, null]));   // path → its text, or null if it cannot be used
+      await each(Array.from(read.keys()), async (path) => {
+        let raw = null;
+        try { raw = await readNote(now.files.get(path).handle); } catch (e) { if (reasonOf(e) === "permission") throw e; }
+        // The text is the one of this very moment: the tag may have just been added.
+        read.set(path, raw === null || N.notes.isSecret(raw) ? null : raw);
+      });
+      const found = chosen.filter((f) => read.get(f.entry.path) !== null).map((f) => Object.assign({ raw: read.get(f.entry.path) }, f));
+      const more = new Set(named.concat(mentions).map((f) => f.entry.path).filter((path) => !read.has(path))).size;
       // If meanwhile it was disconnected, changed for another folder or something else was excluded, what was found is no longer valid.
       const after = await saved(game);
       if (!after || after.id !== con.id || after.excluidas.join("\n") !== con.excluidas.join("\n")) throw because("changed");
-      return Object.assign({ reason: "" }, N.notes.block(found, sources, already, T));
+      return Object.assign({ reason: "", more }, N.notes.block(found, sources, already, T, N.notes.sceneNames(entries, named, sources)));
     }
 
-    // What the notes add to a request: { text, used: [{ path, title, text }], reason }. It never fails: if the notes could not be
-    // used, `text` is empty and `reason` says why ("permission", "missing", "excluded", "reading", "changed", "error"); without a
-    // connected folder, or if nothing was named, it is "". `sources`, `already` and `T`: see N.notes.block.
+    // What the notes add to a request: { text, used: [{ path, title, text }], left: [{ path, title }], more, reason }. `left`: those
+    // that were found and did not fit; `more`: how many others there are, which were not even read. It never fails: if the notes
+    // could not be used, `text` is empty and `reason` says why ("permission", "missing", "excluded", "reading", "changed", "error");
+    // without a connected folder, or if nothing was named, it is "". `sources`, `already` and `T`: see N.notes.block.
     V.find = async function (game, sources, already, T) {
       let timer;
       const late = new Promise((ok, fail) => { timer = setTimeout(() => fail(because("reading")), op.timeLimit || TIME_LIMIT); });
       try { return await Promise.race([look(game, sources, already, T), late]); }
-      catch (e) { return { text: "", used: [], reason: (e && e.reason) || reasonOf(e) }; }
+      catch (e) { return nothing((e && e.reason) || reasonOf(e)); }
       finally { clearTimeout(timer); }
     };
 
